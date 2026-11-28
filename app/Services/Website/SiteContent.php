@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Website;
+
+use App\Enums\SettingKey;
+use App\Models\Unit;
+use App\Models\WebsiteDownload;
+use App\Models\WebsiteEvent;
+use App\Models\WebsiteGalleryItem;
+use App\Models\WebsiteMenu;
+use App\Models\WebsitePage;
+use App\Models\WebsitePost;
+use App\Services\Settings\SettingsRepository;
+use App\Support\Branding;
+use App\Support\ThemeColor;
+use App\Support\Website\PrayerTimes;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Storage;
+use IntlDateFormatter;
+
+/**
+ * Data bersama untuk semua halaman situs publik: identitas, SEO, menu, dan strip "Hari ini".
+ * Menu bawaan hanya memuat tujuan yang benar-benar berisi, sehingga tidak ada tautan mati.
+ */
+final class SiteContent
+{
+    /** @var array<string, mixed>|null */
+    private ?array $identity = null;
+
+    public function __construct(private readonly SettingsRepository $settings) {}
+
+    /**
+     * @return array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp_url: string|null, primary: string, units: list<string>}
+     */
+    public function identity(): array
+    {
+        if ($this->identity !== null) {
+            /** @var array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp_url: string|null, primary: string, units: list<string>} */
+            return $this->identity;
+        }
+        $base = $this->settings->identity();
+        $siteTitle = $this->text(SettingKey::SiteTitle);
+        $whatsapp = $this->text(SettingKey::SiteWhatsapp) ?? $base['phone'];
+
+        return $this->identity = [
+            'name' => $siteTitle ?? $base['foundation_name'],
+            'foundation' => $base['foundation_name'],
+            'city' => $base['city'],
+            'address' => $base['address'],
+            'phone' => $base['phone'],
+            'email' => $base['email'],
+            'logo_url' => Branding::assetUrl('logo', $base['logo_path']),
+            'whatsapp_url' => $this->whatsappUrl($whatsapp),
+            'primary' => $base['primary_color'] ?? ThemeColor::DEFAULT_HEX,
+            'units' => array_values(Unit::query()->where('is_active', true)->orderBy('id')->pluck('name')->all()),
+        ];
+    }
+
+    /**
+     * @return array{description: string|null, keywords: string|null, google: string|null, bing: string|null, analytics: string|null}
+     */
+    public function seo(): array
+    {
+        $analytics = $this->text(SettingKey::SiteAnalyticsId);
+
+        return [
+            'description' => $this->text(SettingKey::SiteDescription),
+            'keywords' => $this->text(SettingKey::SiteKeywords),
+            'google' => $this->text(SettingKey::SiteGoogleVerification),
+            'bing' => $this->text(SettingKey::SiteBingVerification),
+            'analytics' => $analytics !== null && preg_match('/^G-[A-Z0-9]{4,20}$/', $analytics) ? $analytics : null,
+        ];
+    }
+
+    /**
+     * @return list<array{label: string, url: string, new_tab: bool, children: list<array{label: string, url: string, new_tab: bool}>}>
+     */
+    public function menu(): array
+    {
+        $items = WebsiteMenu::query()->whereNull('parent_id')->where('is_active', true)
+            ->with(['children' => fn ($q) => $q->where('is_active', true)])
+            ->orderBy('sort_order')->orderBy('id')->get();
+
+        if ($items->isNotEmpty()) {
+            return array_values($items->map(fn (WebsiteMenu $m): array => [
+                'label' => $m->label, 'url' => $m->url, 'new_tab' => $m->open_new_tab,
+                'children' => array_values($m->children->map(fn (WebsiteMenu $c): array => [
+                    'label' => $c->label, 'url' => $c->url, 'new_tab' => $c->open_new_tab,
+                ])->all()),
+            ])->all());
+        }
+
+        // Menu bawaan: hanya bagian yang sudah berisi.
+        $pages = WebsitePage::query()->where('is_published', true)->pluck('slug')->all();
+        $menu = [];
+        foreach ([['profil-sekolah', 'Profil'], ['visi-misi', 'Visi & Misi']] as [$slug, $label]) {
+            if (in_array($slug, $pages, true)) {
+                $menu[] = ['label' => $label, 'url' => '/'.$slug, 'new_tab' => false, 'children' => []];
+            }
+        }
+        if (WebsitePost::query()->published()->exists()) {
+            $menu[] = ['label' => 'Berita', 'url' => '/berita', 'new_tab' => false, 'children' => []];
+        }
+        if (WebsiteEvent::query()->where('is_published', true)->exists()) {
+            $menu[] = ['label' => 'Agenda', 'url' => '/agenda', 'new_tab' => false, 'children' => []];
+        }
+        if (WebsiteGalleryItem::query()->exists()) {
+            $menu[] = ['label' => 'Galeri', 'url' => '/galeri', 'new_tab' => false, 'children' => []];
+        }
+        if (WebsiteDownload::query()->where('is_published', true)->exists()) {
+            $menu[] = ['label' => 'Unduhan', 'url' => '/unduhan', 'new_tab' => false, 'children' => []];
+        }
+        foreach (['hubungi-kami', 'kontak'] as $slug) {
+            if (in_array($slug, $pages, true)) {
+                $menu[] = ['label' => 'Kontak', 'url' => '/'.$slug, 'new_tab' => false, 'children' => []];
+                break;
+            }
+        }
+
+        return $menu;
+    }
+
+    /**
+     * Halaman kebijakan yang terbit, untuk kaki situs.
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    public function policyLinks(): array
+    {
+        return array_values(WebsitePage::query()->where('is_published', true)
+            ->whereIn('slug', ['kebijakan-privasi', 'kebijakan-pembayaran', 'syarat-ketentuan'])
+            ->orderBy('title')->get(['title', 'slug'])
+            ->map(fn (WebsitePage $p): array => ['label' => $p->title, 'url' => '/'.$p->slug])->all());
+    }
+
+    /**
+     * Strip "Hari ini": tanggal Masehi & Hijriah dan jadwal salat kota sekolah.
+     *
+     * @return array{date: string, hijri: string, city: string, times: list<array{name: string, time: string, iso: string}>, next: string|null}
+     */
+    public function today(?CarbonImmutable $now = null): array
+    {
+        $tz = (string) config('sekolah.website.timezone', 'Asia/Makassar');
+        $now = ($now ?? CarbonImmutable::now())->setTimezone($tz);
+        $times = PrayerTimes::forDate($now, (float) config('sekolah.website.latitude'), (float) config('sekolah.website.longitude'), $tz);
+
+        $list = [];
+        $next = null;
+        foreach ($times as $name => $at) {
+            $list[] = ['name' => $name, 'time' => $at->format('H.i'), 'iso' => $at->toIso8601String()];
+            if ($next === null && $name !== 'Terbit' && $at->greaterThan($now)) {
+                $next = $name;
+            }
+        }
+
+        $hijri = new IntlDateFormatter('id_ID@calendar=islamic-umalqura', IntlDateFormatter::NONE, IntlDateFormatter::NONE, $tz, IntlDateFormatter::TRADITIONAL, 'd MMMM y');
+
+        return [
+            'date' => $now->translatedFormat('l, j F Y'),
+            'hijri' => trim((string) $hijri->format($now->toDateTime())).' H',
+            'city' => $this->identity()['city'] ?? 'Kolaka',
+            'times' => $list,
+            'next' => $next ?? 'Subuh',
+        ];
+    }
+
+    public static function imageUrl(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        // Path relatif agar gambar tetap tampil di domain apa pun (APP_URL bisa berbeda dari alamat akses).
+        return (string) (parse_url(Storage::disk('public')->url($path), PHP_URL_PATH) ?: '/storage/'.$path);
+    }
+
+    private function whatsappUrl(?string $number): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $number) ?? '';
+        if (strlen($digits) < 9) {
+            return null;
+        }
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        }
+
+        return 'https://wa.me/'.$digits;
+    }
+
+    private function text(SettingKey $key): ?string
+    {
+        $value = $this->settings->get($key);
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+}

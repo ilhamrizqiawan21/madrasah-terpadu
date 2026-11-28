@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use App\Models\WebsiteDownload;
+use App\Models\WebsitePage;
+use App\Models\WebsitePost;
+use App\Support\Website\Blocks;
+use App\Support\Website\PrayerTimes;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Storage;
+
+test('halaman terbit tampil lewat slug, draf dan slug tak dikenal 404, rute bawaan tidak tertimpa', function (): void {
+    WebsitePage::query()->create(['title' => 'Profil Sekolah', 'slug' => 'profil-sekolah', 'is_published' => true, 'blocks' => [
+        ['type' => 'heading', 'text' => 'Sejarah singkat', 'level' => 'h2'],
+        ['type' => 'paragraph', 'text' => "Berawal dari **pengajian** sore.\n\n<script>alert(1)</script>"],
+    ]]);
+    WebsitePage::query()->create(['title' => 'Draf', 'slug' => 'draf', 'is_published' => false, 'blocks' => []]);
+
+    $this->get('/profil-sekolah')->assertOk()->assertSee('Sejarah singkat')->assertSee('<strong>pengajian</strong>', false)
+        ->assertDontSee('<script>alert(1)</script>', false);
+    $this->get('/draf')->assertNotFound();
+    $this->get('/tidak-ada')->assertNotFound();
+    $this->get('/login')->assertOk()->assertInertia(fn ($page) => $page->component('auth/login'));
+});
+
+test('berita hanya tampil setelah terbit; menu bawaan hanya berisi bagian yang ada; sitemap', function (): void {
+    $author = User::factory()->create();
+    WebsitePost::query()->create(['title' => 'Juara MHQ', 'slug' => 'juara-mhq', 'category' => 'achievement', 'body' => 'Isi', 'author_id' => $author->id, 'published_at' => now()->subDay()]);
+    WebsitePost::query()->create(['title' => 'Terjadwal', 'slug' => 'terjadwal', 'category' => 'news', 'body' => 'Isi', 'author_id' => $author->id, 'published_at' => now()->addDay()]);
+
+    $this->get('/berita')->assertOk()->assertSee('Juara MHQ')->assertDontSee('Terjadwal');
+    $this->get('/berita/juara-mhq')->assertOk();
+    $this->get('/berita/terjadwal')->assertNotFound();
+    expect(WebsitePost::query()->where('slug', 'juara-mhq')->value('views'))->toBe(1);
+
+    $this->get('/')->assertSee('href="/berita"', false)->assertDontSee('href="/galeri"', false);
+    $this->get('/sitemap.xml')->assertOk()->assertSee(url('/berita/juara-mhq'), false)->assertDontSee('terjadwal');
+});
+
+test('unduhan publik menghitung unduhan; berkas yang disembunyikan 404', function (): void {
+    Storage::fake('public');
+    Storage::disk('public')->put('website/unduhan/kalender.pdf', 'pdf');
+    $file = WebsiteDownload::query()->create(['title' => 'Kalender', 'category' => 'calendar', 'file_path' => 'website/unduhan/kalender.pdf', 'file_name' => 'kalender.pdf', 'file_size' => 3, 'is_published' => true]);
+    $hidden = WebsiteDownload::query()->create(['title' => 'Rahasia', 'category' => 'student', 'file_path' => 'website/unduhan/kalender.pdf', 'file_name' => 'x.pdf', 'file_size' => 3, 'is_published' => false]);
+
+    $this->get(route('site.download', $file))->assertOk()->assertDownload('kalender.pdf');
+    $this->get(route('site.download', $hidden))->assertNotFound();
+    expect($file->fresh()->download_count)->toBe(1);
+});
+
+test('blok dibersihkan: jenis tak dikenal dibuang, tautan javascript dan sematan peta asing dikosongkan', function (): void {
+    $blocks = Blocks::sanitize([
+        ['type' => 'script', 'text' => 'x'],
+        ['type' => 'button', 'text' => 'Klik', 'url' => 'javascript:alert(1)'],
+        ['type' => 'contact', 'address' => 'Kolaka', 'map_url' => 'https://evil.example/embed'],
+        ['type' => 'image', 'image' => '../../.env', 'caption' => 'x'],
+        ['type' => 'heading', 'text' => 'Judul', 'level' => 'h1'],
+    ]);
+
+    expect($blocks)->toHaveCount(4)
+        ->and($blocks[0]['url'])->toBe('')
+        ->and($blocks[1]['map_url'])->toBe('')
+        ->and($blocks[2]['image'])->toBe('')
+        ->and($blocks[3]['level'])->toBe('h2');
+});
+
+test('jadwal salat mendekati jadwal Kemenag (Jakarta, 29 November 2026, toleransi 4 menit)', function (): void {
+    $times = PrayerTimes::forDate(CarbonImmutable::parse('2026-11-29', 'Asia/Jakarta'), -6.2, 106.8167, 'Asia/Jakarta');
+    $expected = ['Subuh' => '04:02', 'Zuhur' => '11:44', 'Asar' => '15:09', 'Magrib' => '17:57', 'Isya' => '19:11'];
+
+    foreach ($expected as $name => $time) {
+        $diff = abs($times[$name]->diffInMinutes(CarbonImmutable::parse("2026-11-29 {$time}", 'Asia/Jakarta')));
+        expect($diff)->toBeLessThanOrEqual(4, $name);
+    }
+});

@@ -71,4 +71,11 @@ return [
         'always_on' => ['billing', 'account'],
     ],
 
+    // Situs publik (Website Sekolah): koordinat untuk jadwal salat harian di beranda. Bawaan: Kolaka.
+    'website' => [
+        'latitude' => (float) env('SITE_LATITUDE', -4.0495),
+        'longitude' => (float) env('SITE_LONGITUDE', 121.5937),
+        'timezone' => env('SITE_TIMEZONE', 'Asia/Makassar'),
+    ],
+
 ];

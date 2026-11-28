@@ -13,12 +13,22 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Gate\GateController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
+use App\Http\Controllers\SiteController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 
 // Tidak ada halaman depan publik: tamu berakhir di login, pengguna di beranda sesuai peran.
-Route::get('/', fn (): RedirectResponse => redirect()->route('dashboard'))->name('home');
+// Situs publik sekolah (Website Sekolah). Halaman bebas (/{slug}) didaftarkan paling akhir.
+Route::get('/', [SiteController::class, 'home'])->name('home');
+Route::controller(SiteController::class)->name('site.')->group(function (): void {
+    Route::get('berita', 'posts')->name('posts');
+    Route::get('berita/{slug}', 'post')->where('slug', '[a-z0-9-]+')->name('post');
+    Route::get('agenda', 'events')->name('events');
+    Route::get('galeri', 'gallery')->name('gallery');
+    Route::get('unduhan', 'downloads')->name('downloads');
+    Route::get('unduhan/{download}/berkas', 'download')->whereNumber('download')->middleware('throttle:60,1')->name('download');
+    Route::get('sitemap.xml', 'sitemap')->name('sitemap');
+});
 
 Route::get('branding/{asset}', BrandingAssetController::class)
     ->whereIn('asset', ['logo', 'favicon'])
@@ -118,3 +128,6 @@ Route::middleware(['auth:web'])->group(function (): void {
 
 require __DIR__.'/exam.php';
 require __DIR__.'/settings.php';
+
+// Halaman situs dari Website Sekolah > Halaman (mis. /profil-sekolah). Harus paling akhir.
+Route::get('{slug}', [SiteController::class, 'page'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('site.page');

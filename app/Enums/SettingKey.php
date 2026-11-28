@@ -25,6 +25,13 @@ enum SettingKey: string
     case WhatsappEnabled = 'whatsapp.enabled';
     case WhatsappProvider = 'whatsapp.provider';
     case WhatsappEndpoint = 'whatsapp.endpoint';
+    case SiteTitle = 'website.site_title';
+    case SiteDescription = 'website.meta_description';
+    case SiteKeywords = 'website.meta_keywords';
+    case SiteGoogleVerification = 'website.google_verification';
+    case SiteBingVerification = 'website.bing_verification';
+    case SiteAnalyticsId = 'website.ga4_id';
+    case SiteWhatsapp = 'website.whatsapp';
 
     public function label(): string
     {
@@ -44,6 +51,13 @@ enum SettingKey: string
             self::WhatsappEnabled => 'Aktifkan gateway WhatsApp',
             self::WhatsappProvider => 'Penyedia gateway WhatsApp',
             self::WhatsappEndpoint => 'URL endpoint WhatsApp',
+            self::SiteTitle => 'Judul situs',
+            self::SiteDescription => 'Deskripsi situs',
+            self::SiteKeywords => 'Kata kunci situs',
+            self::SiteGoogleVerification => 'Kode verifikasi Google',
+            self::SiteBingVerification => 'Kode verifikasi Bing',
+            self::SiteAnalyticsId => 'ID Google Analytics 4',
+            self::SiteWhatsapp => 'Nomor WhatsApp situs',
         };
     }
 }
