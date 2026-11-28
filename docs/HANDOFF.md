@@ -135,6 +135,8 @@ Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke 
 
 **Catatan lagi untuk Gemini:** commit `6dce2bf` (buku tamu) ikut menyapu baris menu Kartu SPP Claude dari index bersama. Pakai `git commit --only -- <path>`.
 
+**Audit kesiapan keuangan (2026-11-29, sore):** 31 menu keuangan (Keuangan Siswa 10, Akuntansi 9, Kantin 5, Laporan keuangan 7) dicek dengan data MariaDB lokal: semua 200 (< 0,3 dtk) dan ter-render tanpa galat konsol, kecuali Syarat Ujian (404 karena kunci `exam_eligibility` mati di lokal, sesuai bawaan). 31 ekspor PDF/Excel berhasil. Tes Accounting/Billing/Payments/Wallet/Reports/Navigation/Exam: 163 lulus; PHPStan seluruh kode 0 galat. Izin peran: Bendahara & Admin lengkap, Kasir Kantin hanya kasir + isi saldo. Perbaikan: `config/dompdf.php` dipublikasikan dengan `enable_font_subsetting` = true, PDF turun dari ±890 KB ke ±23 KB. **Sebelum demo/produksi:** hapus data "Pratinjau grafik" (88 entri kas + 2 pos), nyalakan kunci `billing`/`wallet`/`midtrans`/`exam_eligibility` saat peralihan (bawaan mati, ADR-021), jalankan `accounting:post-history` sekali, dan `RolesAndPermissionsSeeder`.
+
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
 ## Sedang dikerjakan
