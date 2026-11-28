@@ -20,13 +20,17 @@ final class BosSpjQuery
     public function rows(array $f): array
     {
         $search = trim($f['search'] ?? '');
+        $unit = $f['unit'] ?? null;
+        $activity = $f['activity'] ?? null;
+        $from = $f['from'] ?? null;
+        $to = $f['to'] ?? null;
 
         $expenses = BosExpense::query()->with('activity.tranche.unit:id,name')->whereNull('cancelled_at')
             ->whereHas('activity.tranche', fn (Builder $q) => $q->where('fiscal_year', $f['year'])
-                ->when(($f['unit'] ?? null) !== null, fn (Builder $u) => $u->where('unit_id', $f['unit'])))
-            ->when(($f['activity'] ?? null) !== null, fn (Builder $q) => $q->where('bos_activity_id', $f['activity']))
-            ->when(($f['from'] ?? null) !== null, fn (Builder $q) => $q->where('spent_date', '>=', $f['from']))
-            ->when(($f['to'] ?? null) !== null, fn (Builder $q) => $q->where('spent_date', '<', $f['to']))
+                ->when($unit !== null, fn (Builder $u) => $u->where('unit_id', $unit)))
+            ->when($activity !== null, fn (Builder $q) => $q->where('bos_activity_id', $activity))
+            ->when($from !== null, fn (Builder $q) => $q->where('spent_date', '>=', $from))
+            ->when($to !== null, fn (Builder $q) => $q->where('spent_date', '<', $to))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereLike('reference_no', "%{$search}%")
                 ->orWhereLike('vendor', "%{$search}%")->orWhereLike('description', "%{$search}%")))
             ->orderBy('spent_date')->orderBy('id')->limit(5000)->get();

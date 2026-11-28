@@ -44,7 +44,7 @@ class BillingReportController extends Controller
         $invoices = $this->invoiceQuery($f)->whereIn('status', self::OPEN)->whereDate('due_date', '<=', $dueUntil)
             ->with(['student:id,nis,name,unit_id', 'student.unit:id,code', 'feeType:id,name'])
             ->orderBy('due_date')->orderBy('id')->limit(5000)->get();
-        $classes = $this->classesFor($invoices->pluck('student_id')->unique()->all());
+        $classes = $this->classesFor(array_values(array_unique(array_map(fn (Invoice $i): int => $i->student_id, $invoices->all()))));
 
         $rows = array_values($invoices->map(fn (Invoice $i): array => [
             'id' => $i->id, 'student_id' => $i->student_id, 'nis' => $i->student->nis, 'name' => $i->student->name,
