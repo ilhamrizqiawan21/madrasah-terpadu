@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\Classroom;
+use App\Models\Student;
+use App\Models\Unit;
+use App\Support\AppTimezone;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Absensi > Kartu RFID & Cetak Kartu Siswa.
+ * Memakai StudentCardController untuk aksi daftar RFID, terbit QR, cabut kartu, dan cetak PDF.
+ */
+class AttendanceCardController extends Controller
+{
+    public function rfid(Request $request): Response
+    {
+        return Inertia::render('admin/attendance/rfid-cards', $this->buildProps($request));
+    }
+
+    public function print(Request $request): Response
+    {
+        return Inertia::render('admin/attendance/student-cards', [
+            ...$this->buildProps($request),
+            'csrfToken' => csrf_token(),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildProps(Request $request): array
+    {
+        $unitId = $request->integer('unit_id') ?: null;
+        $classroomId = $request->integer('classroom_id') ?: null;
+        $cardStatus = $request->string('card_status')->toString();
+        $search = trim($request->string('search')->toString());
+
+        $activeYear = AcademicYear::query()->where('is_active', true)->first();
+
+        $paginator = Student::query()
+            ->with([
+                'unit:id,code,name',
+                'activeCard:id,student_id,kind,issued_at',
+                'enrollments' => fn ($q) => $activeYear
+                    ? $q->where('academic_year_id', $activeYear->id)->with('classroom:id,name')
+                    : $q->limit(0),
+            ])
+            ->where('status', 'active')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->when($classroomId !== null && $activeYear !== null, function (Builder $q) use ($classroomId, $activeYear): void {
+                $q->whereHas('enrollments', fn (Builder $eq) => $eq
+                    ->where('academic_year_id', $activeYear->id)
+                    ->where('classroom_id', $classroomId));
+            })
+            ->when($cardStatus === 'rfid', fn (Builder $q) => $q->whereHas('activeCard', fn (Builder $cq) => $cq->where('kind', 'rfid')))
+            ->when($cardStatus === 'qr', fn (Builder $q) => $q->whereHas('activeCard', fn (Builder $cq) => $cq->where('kind', 'qr')))
+            ->when($cardStatus === 'active', fn (Builder $q) => $q->whereHas('activeCard'))
+            ->when($cardStatus === 'none', fn (Builder $q) => $q->whereDoesntHave('activeCard'))
+            ->when($search !== '', function (Builder $q) use ($search): void {
+                $q->where(function (Builder $sub) use ($search): void {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('nis', 'like', "%{$search}%")
+                        ->orWhere('nisn', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        $tz = AppTimezone::name();
+
+        $rows = array_values(array_map(function (Student $s) use ($tz): array {
+            $enrollment = $s->enrollments->first();
+            $card = $s->activeCard;
+
+            return [
+                'id' => $s->id,
+                'nis' => $s->nis,
+                'nisn' => $s->nisn,
+                'name' => $s->name,
+                'unit_id' => $s->unit_id,
+                'unit' => $s->unit->code,
+                'classroom_name' => $enrollment?->classroom->name,
+                'card_kind' => $card?->kind->value,
+                'card_kind_label' => $card?->kind->label(),
+                'card_issued_at' => $card?->issued_at->setTimezone($tz)->format('d/m/Y'),
+            ];
+        }, $paginator->items()));
+
+        $units = Unit::query()
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name'])
+            ->map(fn (Unit $u): array => ['id' => $u->id, 'code' => $u->code, 'name' => $u->name])
+            ->all();
+
+        $classrooms = Classroom::query()
+            ->when($activeYear !== null, fn (Builder $q) => $q->where('academic_year_id', $activeYear->id))
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'unit_id', 'name'])
+            ->map(fn (Classroom $c): array => ['id' => $c->id, 'unit_id' => $c->unit_id, 'name' => $c->name])
+            ->all();
+
+        return [
+            'students' => [
+                'data' => $rows,
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'from' => $paginator->firstItem(),
+                    'to' => $paginator->lastItem(),
+                ],
+            ],
+            'units' => $units,
+            'classrooms' => $classrooms,
+            'filters' => [
+                'unit_id' => $unitId,
+                'classroom_id' => $classroomId,
+                'card_status' => $cardStatus,
+                'search' => $search,
+            ],
+        ];
+    }
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\AttendanceCardController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\AttendanceHoursController;
 use App\Http\Controllers\Admin\BiometricLogController;
@@ -115,4 +116,11 @@ Route::prefix('absensi/jam-absensi')
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::put('{unit}', 'update')->whereNumber('unit')->name('update');
+    });
+
+Route::middleware('permission:'.Permission::StudentsManage->value)
+    ->controller(AttendanceCardController::class)
+    ->group(function (): void {
+        Route::get('absensi/kartu-rfid', 'rfid')->name('rfid-cards.index');
+        Route::get('absensi/cetak-kartu', 'print')->name('student-cards.index');
     });
