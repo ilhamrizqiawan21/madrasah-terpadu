@@ -218,7 +218,7 @@ final class Navigation
                     ['label' => 'Izin Siswa', 'route' => 'admin.attendance.leaves.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     ['label' => 'Izin & Cuti Pegawai', 'route' => 'admin.staff-leaves.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Kehadiran Siswa', 'route' => 'admin.attendance.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
-                    self::soon('Mesin Sidik Jari', 'log-biometrik', Permission::AttendanceManage->value, 'Log mesin absensi biometrik.'),
+                    ['label' => 'Mesin Sidik Jari', 'route' => 'admin.biometric-logs.index', 'permission' => Permission::AttendanceManage->value],
                     ['label' => 'Scan Kartu', 'route' => 'gate.index', 'permission' => Permission::AttendanceScan->value, 'feature' => Feature::Attendance],
                     ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value],
                     ['label' => 'Absensi Pegawai', 'route' => 'admin.staff-attendance.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],

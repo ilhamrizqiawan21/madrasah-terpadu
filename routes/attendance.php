@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\BiometricLogController;
 use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
 use App\Http\Controllers\Admin\SchoolCalendarController;
@@ -93,4 +94,15 @@ Route::prefix('absensi/denda-potongan')
         Route::post('/', 'store')->name('store');
         Route::put('{penalty}', 'update')->whereNumber('penalty')->name('update');
         Route::delete('{penalty}', 'destroy')->whereNumber('penalty')->name('destroy');
+    });
+
+Route::prefix('absensi/log-biometrik')
+    ->name('biometric-logs.')
+    ->middleware('permission:'.Permission::AttendanceManage->value)
+    ->controller(BiometricLogController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('{biometricLog}/status', 'updateStatus')->whereNumber('biometricLog')->name('status');
+        Route::delete('{biometricLog}', 'destroy')->whereNumber('biometricLog')->name('destroy');
     });
