@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import ZisController from '@/actions/App/Http/Controllers/Admin/Accounting/ZisController';
 import { digits } from '@/components/accounting/bos-scope';
+import { VoucherLink } from '@/components/accounting/voucher-link';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -46,6 +47,7 @@ type Row = {
     cancelled: boolean;
     cancel_reason: string | null;
     recorder: string;
+    cash_entry_id: number;
 };
 type Filters = {
     period: string;
@@ -241,21 +243,25 @@ export default function Zis(props: Props) {
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (r) =>
-                r.cancelled ? null : (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            cancelForm.reset();
-                            cancelForm.clearErrors();
-                            setCancelling(r);
-                        }}
-                    >
-                        <Ban className="size-3.5" />
-                        Batalkan
-                    </Button>
-                ),
+            render: (r) => (
+                <div className="flex justify-center gap-1">
+                    <VoucherLink entryId={r.cash_entry_id} />
+                    {r.cancelled ? null : (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                cancelForm.reset();
+                                cancelForm.clearErrors();
+                                setCancelling(r);
+                            }}
+                        >
+                            <Ban className="size-3.5" />
+                            Batalkan
+                        </Button>
+                    )}
+                </div>
+            ),
         },
     ];
 

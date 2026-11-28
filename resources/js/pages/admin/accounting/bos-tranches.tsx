@@ -12,6 +12,7 @@ import {
     SummaryTile,
     digits,
 } from '@/components/accounting/bos-scope';
+import { VoucherLink } from '@/components/accounting/voucher-link';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -46,6 +47,7 @@ type Row = {
     cancelled: boolean;
     cancel_reason: string | null;
     can_cancel: boolean;
+    cash_entry_id: number;
 };
 
 type Props = BosScopeProps & {
@@ -146,21 +148,25 @@ export default function BosTranches(props: Props) {
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (r) =>
-                r.can_cancel ? (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            cancelForm.reset();
-                            cancelForm.clearErrors();
-                            setCancelling(r);
-                        }}
-                    >
-                        <Ban className="size-3.5" />
-                        Batalkan
-                    </Button>
-                ) : null,
+            render: (r) => (
+                <div className="flex justify-center gap-1">
+                    <VoucherLink entryId={r.cash_entry_id} />
+                    {r.can_cancel ? (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                cancelForm.reset();
+                                cancelForm.clearErrors();
+                                setCancelling(r);
+                            }}
+                        >
+                            <Ban className="size-3.5" />
+                            Batalkan
+                        </Button>
+                    ) : null}
+                </div>
+            ),
         },
     ];
 

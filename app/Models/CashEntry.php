@@ -59,6 +59,14 @@ class CashEntry extends Model
     }
 
     /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    /**
      * @return BelongsTo<CashAccount, $this>
      */
     public function account(): BelongsTo

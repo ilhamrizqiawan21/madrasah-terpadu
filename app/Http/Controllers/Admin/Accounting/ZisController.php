@@ -128,7 +128,7 @@ class ZisController extends Controller
             'id' => $t->id, 'kind' => $t->kind, 'category' => ZisTransaction::CATEGORIES[$t->category] ?? $t->category,
             'transaction_date' => $t->transaction_date->toDateString(), 'amount' => $t->amount, 'cash_box' => $t->cash_box,
             'party_type' => $types[$t->party_type] ?? $t->party_type, 'party_name' => $t->party_name,
-            'reference_no' => $t->reference_no, 'notes' => $t->notes,
+            'reference_no' => $t->reference_no, 'notes' => $t->notes, 'cash_entry_id' => $t->cash_entry_id,
             'cancelled' => $t->cancelled_at !== null, 'cancel_reason' => $t->cancel_reason,
             'recorder' => $t->recorder->name,
         ];

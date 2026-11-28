@@ -52,6 +52,7 @@ class BosController extends Controller
             'rows' => $tranches->map(fn (BosTranche $t): array => [
                 'id' => $t->id, 'name' => $t->name, 'received_date' => $t->received_date->toDateString(),
                 'amount' => $t->amount, 'cash_box' => $t->cash_box, 'reference_no' => $t->reference_no, 'notes' => $t->notes,
+                'cash_entry_id' => $t->cash_entry_id,
                 'budgeted' => $budgets[$t->id] ?? 0, 'spent' => $spent[$t->id] ?? 0,
                 'cancelled' => $t->cancelled_at !== null, 'cancel_reason' => $t->cancel_reason,
                 'can_cancel' => $t->cancelled_at === null && ($budgets[$t->id] ?? null) === null,

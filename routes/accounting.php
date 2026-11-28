@@ -32,6 +32,7 @@ Route::prefix('akuntansi')
             Route::post('buku-kas/pengeluaran', 'storeExpense')->name('cash-book.expense');
             Route::post('buku-kas/{entry}/koreksi', 'reverse')->whereNumber('entry')->name('cash-book.reverse');
             Route::get('buku-kas/pdf', 'exportPdf')->name('cash-book.pdf');
+            Route::get('buku-kas/{entry}/bukti', 'voucher')->whereNumber('entry')->name('cash-book.voucher');
             Route::get('buku-kas/excel', 'exportExcel')->name('cash-book.excel');
         });
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Role as RoleEnum;
+use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Support\Terbilang;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -104,4 +106,22 @@ test('pos akun yang sudah dipakai tidak bisa dihapus atau diganti alirannya, dan
 
     app(FeatureFlags::class)->update([Feature::CashBook->value => false], $this->treasurer);
     $this->actingAs($this->treasurer)->get(route('admin.cash-book.index'))->assertNotFound();
+});
+
+test('setiap entri kas punya bukti kas masuk/keluar yang bisa dicetak', function (): void {
+    income($this, $this->grant, 1_250_000);
+    $in = CashEntry::query()->sole();
+    expense($this, $this->grant, 250_000);
+    $out = CashEntry::query()->where('direction', 'out')->sole();
+
+    $this->actingAs($this->treasurer)->get(route('admin.cash-book.voucher', $in))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs($this->treasurer)->post(route('admin.cash-book.reverse', $out), ['reason' => 'Batal bayar']);
+    $this->actingAs($this->treasurer)->get(route('admin.cash-book.voucher', $out))->assertOk();
+
+    expect(CashBookController::voucherNumber($in))->toStartWith('BKM/')
+        ->and(Terbilang::rupiah(1_250_000))->toBe('satu juta dua ratus lima puluh ribu rupiah');
+
+    $teacher = User::factory()->create();
+    $teacher->assignRole(RoleEnum::Teacher->value);
+    $this->actingAs($teacher)->get(route('admin.cash-book.voucher', $in))->assertForbidden();
 });

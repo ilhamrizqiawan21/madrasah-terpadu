@@ -3,6 +3,7 @@ import { MinusCircle, RotateCcw, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import CashBookController from '@/actions/App/Http/Controllers/Admin/Accounting/CashBookController';
+import { VoucherLink } from '@/components/accounting/voucher-link';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -290,21 +291,25 @@ export default function CashBook(props: Props) {
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (r) =>
-                r.can_reverse ? (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            reverseForm.reset();
-                            reverseForm.clearErrors();
-                            setReversing(r);
-                        }}
-                    >
-                        <RotateCcw className="size-3.5" />
-                        Koreksi
-                    </Button>
-                ) : null,
+            render: (r) => (
+                <div className="flex justify-center gap-1">
+                    <VoucherLink entryId={r.id} />
+                    {r.can_reverse ? (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                reverseForm.reset();
+                                reverseForm.clearErrors();
+                                setReversing(r);
+                            }}
+                        >
+                            <RotateCcw className="size-3.5" />
+                            Koreksi
+                        </Button>
+                    ) : null}
+                </div>
+            ),
         },
     ];
 

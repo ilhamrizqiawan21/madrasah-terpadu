@@ -21,7 +21,7 @@
         .net { margin-top: 14px; padding: 10px 12px; border: 2px solid #135b42; font-size: 14px; font-weight: bold; }
         .status { margin-top: 8px; font-size: 10px; color: #444; }
         .cancelled { color: #b91c1c; font-weight: bold; }
-        .sign { margin-top: 36px; }
+        .sign { margin-top: 6px; }
         .sign td { width: 50%; text-align: center; vertical-align: top; }
         .space { height: 56px; }
     </style>
@@ -71,10 +71,11 @@
     <div class="status @if(str_starts_with($status, 'DIBATALKAN')) cancelled @endif">Status: {{ $status }}</div>
     @if($notes)<div class="status">Catatan: {{ $notes }}</div>@endif
 
+    <div style="margin-top: 30px; text-align: right;">{{ $city ? $city.', ' : '' }}{{ $printedAt }}</div>
     <table class="sign">
         <tr>
             <td>Penerima,<div class="space"></div><strong>{{ $name }}</strong></td>
-            <td>{{ $city ? $city.', ' : '' }}{{ $printedAt }}<br>Bendahara,<div class="space"></div>(..............................)</td>
+            <td>Bendahara,<div class="space"></div>(..............................)</td>
         </tr>
     </table>
 </body>

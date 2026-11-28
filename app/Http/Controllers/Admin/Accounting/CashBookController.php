@@ -9,9 +9,12 @@ use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
+use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
 use App\Support\Money;
 use App\Support\PeriodRange;
+use App\Support\Terbilang;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,7 +36,53 @@ class CashBookController extends Controller
     public function __construct(
         private readonly CashLedgerService $ledger,
         private readonly ReportExportService $exports,
+        private readonly SettingsRepository $settings,
     ) {}
+
+    /**
+     * Bukti kas masuk/keluar satu entri (A5), dipakai semua menu yang menulis ke Buku Kas Umum.
+     */
+    public function voucher(CashEntry $entry): HttpResponse
+    {
+        $entry->load(['account', 'fundingAccount', 'recorder:id,name', 'unit:id,name']);
+        $identity = $this->settings->identity();
+        $isIn = $entry->direction === CashAccount::IN;
+        $reversedBy = CashEntry::query()->where('reverses_entry_id', $entry->id)->first();
+
+        $pdf = Pdf::loadView('pdf.cash-voucher', [
+            'foundationName' => $identity['foundation_name'] ?: $identity['app_name'],
+            'address' => $identity['address'], 'city' => $identity['city'], 'unit' => $entry->unit->name,
+            'title' => $isIn ? 'Bukti Kas Masuk' : 'Bukti Kas Keluar',
+            'number' => self::voucherNumber($entry),
+            'date' => $entry->entry_date->translatedFormat('d F Y'),
+            'partyLabel' => $isIn ? 'Diterima dari' : 'Dibayarkan kepada',
+            'party' => $entry->counterparty,
+            'account' => $entry->account->label(),
+            'funding' => ! $isIn ? $entry->fundingAccount->label() : null,
+            'description' => $entry->description,
+            'box' => CashEntry::BOXES[$entry->cash_box] ?? $entry->cash_box,
+            'reference' => $entry->reference_no,
+            'amount' => Money::format($entry->amount),
+            'words' => Terbilang::rupiah($entry->amount),
+            'isIn' => $isIn,
+            'recorder' => $entry->recorder->name,
+            'reversal' => match (true) {
+                $reversedBy !== null => 'DIKOREKSI / DIBATALKAN pada '.$reversedBy->entry_date->format('d/m/Y').': '.$reversedBy->reversal_reason,
+                $entry->reverses_entry_id !== null => 'Entri koreksi atas '.self::voucherNumber(CashEntry::query()->findOrFail($entry->reverses_entry_id)).': '.$entry->reversal_reason,
+                default => null,
+            },
+        ])->setPaper('a5', 'landscape');
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.str_replace('/', '-', self::voucherNumber($entry)).'.pdf"',
+        ]);
+    }
+
+    public static function voucherNumber(CashEntry $e): string
+    {
+        return sprintf('%s/%s/%06d', $e->direction === CashAccount::IN ? 'BKM' : 'BKK', $e->entry_date->format('Y/m'), $e->id);
+    }
 
     public function index(Request $request): Response
     {

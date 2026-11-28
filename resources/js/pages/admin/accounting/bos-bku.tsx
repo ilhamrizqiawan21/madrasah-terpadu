@@ -12,6 +12,7 @@ import {
     SummaryTile,
     digits,
 } from '@/components/accounting/bos-scope';
+import { VoucherLink } from '@/components/accounting/voucher-link';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -188,21 +189,25 @@ export default function BosBku(props: Props) {
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (r) =>
-                r.expense_id ? (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            cancelForm.reset();
-                            cancelForm.clearErrors();
-                            setCancelling(r);
-                        }}
-                    >
-                        <Ban className="size-3.5" />
-                        Batalkan
-                    </Button>
-                ) : null,
+            render: (r) => (
+                <div className="flex justify-center gap-1">
+                    <VoucherLink entryId={r.id} />
+                    {r.expense_id ? (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                cancelForm.reset();
+                                cancelForm.clearErrors();
+                                setCancelling(r);
+                            }}
+                        >
+                            <Ban className="size-3.5" />
+                            Batalkan
+                        </Button>
+                    ) : null}
+                </div>
+            ),
         },
     ];
 
