@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\BookCategoryController;
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\Admin\BookLoanController;
 use App\Http\Controllers\Admin\InventoryAssetController;
+use App\Http\Controllers\Admin\TransportRouteController;
+use App\Http\Controllers\Admin\TransportVehicleController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -52,5 +54,27 @@ Route::prefix('fasilitas')
                 Route::get('/', 'index')->name('index');
                 Route::post('/', 'store')->name('store');
                 Route::post('{loan}/kembali', 'returnBook')->whereNumber('loan')->name('return');
+            });
+
+        Route::prefix('armada')
+            ->name('transport-vehicles.')
+            ->controller(TransportVehicleController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::put('{vehicle}', 'update')->whereNumber('vehicle')->name('update');
+                Route::delete('{vehicle}', 'destroy')->whereNumber('vehicle')->name('destroy');
+            });
+
+        Route::prefix('rute-antar-jemput')
+            ->name('transport-routes.')
+            ->controller(TransportRouteController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::put('{route}', 'update')->whereNumber('route')->name('update');
+                Route::delete('{route}', 'destroy')->whereNumber('route')->name('destroy');
+                Route::post('{route}/peserta', 'addPassenger')->whereNumber('route')->name('passengers.store');
+                Route::delete('peserta/{passenger}', 'removePassenger')->whereNumber('passenger')->name('passengers.destroy');
             });
     });

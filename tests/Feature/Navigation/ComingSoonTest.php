@@ -33,11 +33,11 @@ test('menu segera membuka halaman sedang disiapkan, bukan beranda', function ():
         );
 
     $this->actingAs(soonUser(RoleEnum::Admin))
-        ->get(route('admin.soon', ['module' => 'armada']))
+        ->get(route('admin.soon', ['module' => 'cadangan']))
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/coming-soon')
-            ->where('module.label', 'Kendaraan Antar-Jemput')
-            ->where('module.group', 'Fasilitas')
+            ->where('module.label', 'Cadangan Data')
+            ->where('module.group', 'Pengaturan')
         );
 });
 
@@ -49,7 +49,7 @@ test('modul segera yang tidak dikenal menghasilkan 404', function (): void {
 
 test('modul segera tetap memeriksa izin peran', function (): void {
     $this->actingAs(soonUser(RoleEnum::Teacher))
-        ->get(route('admin.soon', ['module' => 'armada']))
+        ->get(route('admin.soon', ['module' => 'cadangan']))
         ->assertForbidden();
 });
 

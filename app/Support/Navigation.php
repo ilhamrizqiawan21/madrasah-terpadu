@@ -311,8 +311,8 @@ final class Navigation
                     ['label' => 'Kategori Buku', 'route' => 'admin.book-categories.index', 'permission' => $settings],
                     ['label' => 'Katalog Buku', 'route' => 'admin.books.index', 'permission' => $settings],
                     ['label' => 'Peminjaman Buku', 'route' => 'admin.book-loans.index', 'permission' => $settings],
-                    self::soon('Kendaraan Antar-Jemput', 'armada', $settings, 'Kendaraan antar-jemput siswa.'),
-                    self::soon('Rute Antar-Jemput', 'rute-bus', $settings, 'Rute antar-jemput dan siswa peserta.'),
+                    ['label' => 'Kendaraan Antar-Jemput', 'route' => 'admin.transport-vehicles.index', 'permission' => $settings],
+                    ['label' => 'Rute Antar-Jemput', 'route' => 'admin.transport-routes.index', 'permission' => $settings],
                 ],
             ],
             [
