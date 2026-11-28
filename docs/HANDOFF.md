@@ -125,7 +125,7 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 - Kartu SPP: tab Menunggak/Belum jatuh tempo/Lunas, saringan rombel, Cetak Rekap, **Bayar Cepat Massal** (`BulkPaymentService`, satu kuitansi per siswa lewat kasir biasa).
 - Kualitas: PHPStan 0 error (kode keuangan), aturan arsitektur "controller tanpa DB facade" dipenuhi (`CashAccountService`), 846 tes lulus, `vp check` hijau.
 
-**Menunggu keputusan pemilik:** honor mengajar dari Dana BOS. Aplikasi lama memisah gaji yayasan (kas SPP) dan honor JP (BOS, dicatat ke RKAS/K7) dengan tipe bayar gaji saja / honor saja / gabungan. Penggajian baru membayar satu gaji bersih dari satu sumber dana (dana BOS terkunci dari payroll).
+**Ditunda pemilik (2026-11-29, "cukup dulu"), belum dikerjakan:** honor mengajar dari Dana BOS. Aplikasi lama memisah gaji yayasan (kas SPP) dan honor JP (BOS, dicatat ke RKAS/K7) dengan tipe bayar gaji saja / honor saja / gabungan. Penggajian baru membayar satu gaji bersih dari satu sumber dana (dana BOS terkunci dari payroll). Usulan bila dilanjutkan: slip dibayar dua bagian, bagian honor memotong pagu kegiatan RKAS (± setengah hari, tanpa mengubah data lama). Semua pekerjaan audit sudah di-commit, belum di-push.
 
 Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke pendapatan kantin; potongan absensi gaji otomatis dari presensi pegawai.
 
