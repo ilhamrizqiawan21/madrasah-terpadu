@@ -220,7 +220,7 @@ final class Navigation
                     ['label' => 'Kehadiran Siswa', 'route' => 'admin.attendance.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     self::soon('Mesin Sidik Jari', 'log-biometrik', Permission::AttendanceManage->value, 'Log mesin absensi biometrik.'),
                     ['label' => 'Scan Kartu', 'route' => 'gate.index', 'permission' => Permission::AttendanceScan->value, 'feature' => Feature::Attendance],
-                    self::soon('Absensi per Mapel', 'presensi-mapel', Permission::AttendanceView->value, 'Kehadiran siswa per jam pelajaran.'),
+                    ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value],
                     ['label' => 'Absensi Pegawai', 'route' => 'admin.staff-attendance.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Buku Tamu', 'route' => 'admin.guest-book.index', 'permission' => Permission::AttendanceManage->value],
                     self::soon('Kartu RFID', 'aktivasi-rfid', Permission::StudentsManage->value, 'Pendaftaran UID kartu RFID siswa. Saat ini dari profil siswa.'),

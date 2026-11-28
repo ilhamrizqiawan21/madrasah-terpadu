@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
 use App\Http\Controllers\Admin\SchoolCalendarController;
+use App\Http\Controllers\Admin\SubjectAttendanceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,4 +69,16 @@ Route::prefix('absensi/buku-tamu')
         Route::put('{guestBookEntry}', 'update')->whereNumber('guestBookEntry')->name('update');
         Route::post('{guestBookEntry}/keluar', 'checkout')->whereNumber('guestBookEntry')->name('checkout');
         Route::delete('{guestBookEntry}', 'destroy')->whereNumber('guestBookEntry')->name('destroy');
+    });
+
+Route::prefix('absensi/per-mapel')
+    ->name('subject-attendance.')
+    ->controller(SubjectAttendanceController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')
+            ->middleware('permission:'.Permission::AttendanceView->value)
+            ->name('index');
+        Route::post('/', 'store')
+            ->middleware('permission:'.Permission::AttendanceManage->value)
+            ->name('store');
     });
