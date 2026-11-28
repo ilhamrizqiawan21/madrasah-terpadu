@@ -137,7 +137,7 @@ class PayrollController extends Controller
             'paid_date' => ['required', 'date_format:Y-m-d'],
         ], [], ['slip_ids' => 'slip', 'funding_account_id' => 'sumber dana', 'cash_box' => 'kas', 'paid_date' => 'tanggal bayar']);
 
-        $total = $this->payroll->pay(array_map('intval', $data['slip_ids']), (int) $data['funding_account_id'], (string) $data['cash_box'], (string) $data['paid_date'], CashAccountController::actor($request));
+        $total = $this->payroll->pay(array_values(array_map('intval', $data['slip_ids'])), (int) $data['funding_account_id'], (string) $data['cash_box'], (string) $data['paid_date'], CashAccountController::actor($request));
 
         return CashAccountController::done(count($data['slip_ids']).' slip dibayar, total '.Money::format($total).'. Tercatat di Buku Kas Umum.');
     }

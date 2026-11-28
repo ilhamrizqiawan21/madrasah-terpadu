@@ -73,7 +73,7 @@ final class CashPostingService
         if ($entry->amount <= 0 || $this->posted(self::SOURCE_TOPUP, $entry->id)) {
             return;
         }
-        $student = Student::query()->findOrFail(Wallet::query()->whereKey($entry->wallet_id)->value('student_id'));
+        $student = Student::query()->whereKey((int) Wallet::query()->whereKey($entry->wallet_id)->value('student_id'))->firstOrFail();
         $online = ! str_starts_with($entry->idempotency_key, 'topup-cash:');
 
         $this->ledger->record([

@@ -51,6 +51,7 @@ final class ZisService
 
         return DB::transaction(function () use ($data, $actor, $isReceipt): ZisTransaction {
             $category = ZisTransaction::CATEGORIES[$data['category']];
+            $notes = self::clean($data['notes'] ?? null);
             $party = trim($data['party_name']);
             $fund = $this->categoryAccount($data['unit_id'], $data['category']);
 
@@ -61,7 +62,7 @@ final class ZisService
                 'amount' => $data['amount'], 'cash_box' => $data['cash_box'],
                 'reference_no' => $data['reference_no'] ?? null, 'counterparty' => $party,
                 'description' => mb_substr(($isReceipt ? "Penerimaan {$category}" : "Penyaluran {$category}")
-                    .(($data['notes'] ?? '') !== '' && $data['notes'] !== null ? ': '.trim($data['notes']) : ''), 0, 255),
+                    .($notes !== null ? ': '.$notes : ''), 0, 255),
                 'source_type' => $isReceipt ? self::SOURCE_RECEIPT : self::SOURCE_DISTRIBUTION,
             ], $actor);
 

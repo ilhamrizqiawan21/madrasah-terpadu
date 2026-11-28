@@ -11,13 +11,17 @@ final class Terbilang
 
     public static function rupiah(int $amount): string
     {
-        return $amount === 0 ? 'nol rupiah' : trim(self::words($amount)).' rupiah';
+        return match (true) {
+            $amount === 0 => 'nol rupiah',
+            $amount < 0 => 'minus '.self::rupiah(-$amount),
+            default => trim(self::words($amount)).' rupiah',
+        };
     }
 
     private static function words(int $n): string
     {
         return match (true) {
-            $n === 0 => '',
+            $n <= 0 => '',
             $n < 12 => ' '.self::WORDS[$n],
             $n < 20 => self::words($n - 10).' belas',
             $n < 100 => self::words(intdiv($n, 10)).' puluh'.self::words($n % 10),

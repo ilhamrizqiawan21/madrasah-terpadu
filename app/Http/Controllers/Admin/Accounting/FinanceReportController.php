@@ -44,8 +44,7 @@ class FinanceReportController extends Controller
         $rows = [];
         foreach ($units as $unit) {
             $fund = $funds[$unit->id] ?? null;
-            $flow = fn (string $op, string $date) => $fund === null ? collect() : CashEntry::query()->where('funding_account_id', $fund)->where('entry_date', $op, $date);
-            $opening = $fund === null ? 0 : (int) $flow('<', $start)->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v")->value('v');
+            $opening = $fund === null ? 0 : (int) CashEntry::query()->where('funding_account_id', $fund)->where('entry_date', '<', $start)->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v")->value('v');
             $inYear = $fund === null ? collect() : CashEntry::query()->where('funding_account_id', $fund)->where('entry_date', '>=', $start)->where('entry_date', '<', $end)->get(['direction', 'amount']);
             $in = (int) $inYear->where('direction', 'in')->sum('amount');
             $out = (int) $inYear->where('direction', 'out')->sum('amount');
@@ -180,7 +179,7 @@ class FinanceReportController extends Controller
 
         $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
         if ($format = $this->exportFormat($request)) {
-            $table = array_map(fn (array $s): array => [$s['name'], (string) $s['position'], $s['months'], $s['teaching_hours'], $s['gross'], $s['deductions'], $s['net']], $staff);
+            $table = array_values(array_map(fn (array $s): array => [$s['name'], (string) $s['position'], $s['months'], $s['teaching_hours'], $s['gross'], $s['deductions'], $s['net']], $staff));
             $table[] = ['JUMLAH', '', null, array_sum(array_column($staff, 'teaching_hours')), array_sum(array_column($staff, 'gross')), array_sum(array_column($staff, 'deductions')), array_sum(array_column($staff, 'net'))];
 
             return $this->export($format, "rekap-penggajian-{$year}", 'Rekap Penggajian Tahunan', "{$unitName} · Tahun {$year}",
@@ -211,8 +210,14 @@ class FinanceReportController extends Controller
      */
     private function yearOptions(Collection $years): array
     {
-        return $years->push(CarbonImmutable::now(AppTimezone::name())->year)->map(fn (mixed $y): int => (int) $y)
-            ->unique()->sortDesc()->values()->all();
+        $list = [CarbonImmutable::now(AppTimezone::name())->year];
+        foreach ($years as $y) {
+            $list[] = (int) $y;
+        }
+        $list = array_values(array_unique($list));
+        rsort($list);
+
+        return $list;
     }
 
     /**

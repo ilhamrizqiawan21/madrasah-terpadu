@@ -18,7 +18,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,9 +52,8 @@ class SppCardController extends Controller
             ->where('students.status', StudentStatus::Active)
             ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereLike('students.name', "%{$search}%")->orWhereLike('students.nis', "%{$search}%")))
-            ->when($arrearsOnly, fn (Builder $q) => $q->whereExists(
-                Invoice::query()->select(DB::raw(1))->whereColumn('invoices.student_id', 'students.id')
-                    ->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+            ->when($arrearsOnly, fn (Builder $q) => $q->whereIn('students.id',
+                Invoice::query()->select('student_id')->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
             ))
             ->orderBy('students.name')
             ->paginate(25)->withQueryString();

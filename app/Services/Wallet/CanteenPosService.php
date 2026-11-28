@@ -48,11 +48,9 @@ final class CanteenPosService
     ) {}
 
     /**
-     * @return array{
-     *     student: array{id: int, nis: string, name: string, unit: string, classroom: string},
-     *     wallet: array{balance: int, daily_limit: int, spent_today: int, remaining_limit: int, is_frozen: bool},
-     *     vouchers: array{total_remaining: int, count: int},
-     * }|null
+     * Ringkasan siswa (lihat summaryFor) atau null bila kartu tidak dikenali / siswa tidak aktif.
+     *
+     * @return array<string, mixed>|null
      */
     public function lookupByToken(string $rawToken): ?array
     {
@@ -143,7 +141,7 @@ final class CanteenPosService
 
         return [
             'balance' => $balance,
-            'offers' => $offers->map(function (RewardOffer $o) use ($balance): array {
+            'offers' => array_values($offers->map(function (RewardOffer $o) use ($balance): array {
                 $needed = max($o->cost_points, $o->min_balance);
                 $note = match (true) {
                     $o->stock !== null && $o->stock <= 0 => 'Stok habis',
@@ -152,7 +150,7 @@ final class CanteenPosService
                 };
 
                 return ['id' => $o->id, 'name' => $o->name, 'cost_points' => $o->cost_points, 'voucher_amount' => $o->voucher_amount, 'eligible' => $note === null, 'note' => $note];
-            })->values()->all(),
+            })->all()),
         ];
     }
 

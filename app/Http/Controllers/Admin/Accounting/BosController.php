@@ -323,7 +323,7 @@ class BosController extends Controller
             ->withCount('expenses')
             ->orderBy('bos_tranche_id')->orderBy('code')->orderBy('name')->get();
 
-        return $activities->map(function (BosActivity $a) use ($byId): array {
+        return array_values($activities->map(function (BosActivity $a) use ($byId): array {
             /** @var BosTranche $t */
             $t = $byId[$a->bos_tranche_id];
 
@@ -332,7 +332,7 @@ class BosController extends Controller
                 'code' => $a->code, 'name' => $a->name, 'notes' => $a->notes, 'budget' => $a->budget,
                 'spent' => (int) $a->getAttribute('spent'), 'can_delete' => (int) $a->getAttribute('expenses_count') === 0,
             ];
-        })->values()->all();
+        })->all());
     }
 
     /**

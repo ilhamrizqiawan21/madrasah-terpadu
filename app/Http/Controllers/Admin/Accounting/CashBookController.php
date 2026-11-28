@@ -16,11 +16,9 @@ use App\Support\PeriodRange;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -33,6 +31,8 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class CashBookController extends Controller
 {
+    private const string SIGNED_SUM = "COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)";
+
     public function __construct(
         private readonly CashLedgerService $ledger,
         private readonly ReportExportService $exports,
@@ -65,7 +65,7 @@ class CashBookController extends Controller
             'amount' => Money::format($entry->amount),
             'words' => Terbilang::rupiah($entry->amount),
             'isIn' => $isIn,
-            'recorder' => $entry->recorder?->name ?? 'Sistem',
+            'recorder' => $entry->recorded_by === null ? 'Sistem' : $entry->recorder->name,
             'reversal' => match (true) {
                 $reversedBy !== null => 'DIKOREKSI / DIBATALKAN pada '.$reversedBy->entry_date->format('d/m/Y').': '.$reversedBy->reversal_reason,
                 $entry->reverses_entry_id !== null => 'Entri koreksi atas '.self::voucherNumber(CashEntry::query()->findOrFail($entry->reverses_entry_id)).': '.$entry->reversal_reason,
@@ -105,7 +105,7 @@ class CashBookController extends Controller
                     ->orWhere(fn (Builder $x) => $x->where('entry_date', '>=', $first->entry_date->toDateString())
                         ->where('entry_date', '<', $first->entry_date->addDay()->toDateString())
                         ->where('id', '<', $first->id)))
-                ->sum(self::signedSql());
+                ->selectRaw(self::SIGNED_SUM.' AS v')->value('v');
             $running = $summary['opening'] + $before;
         }
 
@@ -279,7 +279,7 @@ class CashBookController extends Controller
     private function summary(array $f): array
     {
         $range = $f['range'];
-        $opening = $range->start === null ? 0 : (int) $this->scoped($f)->where('entry_date', '<', $range->start->toDateString())->sum(self::signedSql());
+        $opening = $range->start === null ? 0 : (int) $this->scoped($f)->where('entry_date', '<', $range->start->toDateString())->selectRaw(self::SIGNED_SUM.' AS v')->value('v');
         $period = $this->scoped($f)
             ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
             ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()))
@@ -290,11 +290,6 @@ class CashBookController extends Controller
         $out = (int) ($period?->getAttribute('total_out') ?? 0);
 
         return ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out];
-    }
-
-    private static function signedSql(): Expression
-    {
-        return DB::raw("CASE WHEN direction = 'in' THEN amount ELSE -amount END");
     }
 
     /**
@@ -329,7 +324,7 @@ class CashBookController extends Controller
             'reversal_reason' => $e->reversal_reason,
             'reversed_reason' => $reversed[$e->id] ?? null,
             'can_reverse' => $e->reverses_entry_id === null && ! isset($reversed[$e->id]) && ! isset(CashEntry::LOCKED_SOURCES[(string) $e->source_type]),
-            'recorder' => $e->relationLoaded('recorder') ? ($e->recorder?->name ?? 'Sistem') : null,
+            'recorder' => $e->relationLoaded('recorder') ? ($e->recorded_by === null ? 'Sistem' : $e->recorder->name) : null,
         ];
     }
 }

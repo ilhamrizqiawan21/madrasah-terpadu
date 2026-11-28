@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Enrollment;
+use App\Models\ExamResult;
 use App\Models\Graduation;
 use App\Models\Student;
 use App\Models\Unit;
@@ -17,7 +18,6 @@ use App\Services\Settings\SettingsRepository;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,7 +51,7 @@ class GraduationController extends Controller
         $studentIds = array_map(fn (Enrollment $e): int => $e->student_id, $enrollments);
         $graduations = $year === null ? collect() : Graduation::query()->where('academic_year_id', $year->id)
             ->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
-        $averages = $year === null ? collect() : DB::table('exam_results')
+        $averages = $year === null ? collect() : ExamResult::query()
             ->join('exam_sessions', 'exam_sessions.id', '=', 'exam_results.exam_session_id')
             ->whereIn('exam_sessions.student_id', $studentIds)
             ->whereNotNull('exam_results.score')

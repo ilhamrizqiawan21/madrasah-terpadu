@@ -9,15 +9,13 @@ use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashAccountService;
 use App\Services\Accounting\CashLedgerService;
-use App\Services\Audit\AuditLogger;
 use App\Services\Reports\ReportExportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -31,7 +29,7 @@ class CashAccountController extends Controller
 
     public function __construct(
         private readonly CashLedgerService $ledger,
-        private readonly AuditLogger $audit,
+        private readonly CashAccountService $accounts,
         private readonly ReportExportService $exports,
     ) {}
 
@@ -72,45 +70,21 @@ class CashAccountController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->data($request, null);
-        DB::transaction(function () use ($data, $request): void {
-            $account = CashAccount::query()->create($data);
-            $this->audit->record('cash_account.created', $account, null, $data, self::actor($request)->id);
-        });
+        $this->accounts->create($this->data($request, null), self::actor($request));
 
         return self::done('Pos akun ditambahkan.');
     }
 
     public function update(Request $request, CashAccount $account): RedirectResponse
     {
-        $data = $this->data($request, $account);
-        $hasEntries = CashEntry::query()->where('cash_account_id', $account->id)->orWhere('funding_account_id', $account->id)->exists();
-        if (($data['direction'] !== $account->direction || $data['unit_id'] !== $account->unit_id) && ($hasEntries || $account->system_key !== null)) {
-            throw ValidationException::withMessages(['direction' => 'Jenis aliran dan unit tidak bisa diubah karena pos ini sudah dipakai di buku kas.']);
-        }
-
-        DB::transaction(function () use ($data, $account, $request): void {
-            $before = $account->only(array_keys($data));
-            $account->fill($data)->save();
-            $this->audit->record('cash_account.updated', $account, $before, $data, self::actor($request)->id);
-        });
+        $this->accounts->update($account, $this->data($request, $account), self::actor($request));
 
         return self::done('Pos akun diperbarui.');
     }
 
     public function destroy(Request $request, CashAccount $account): RedirectResponse
     {
-        if ($account->system_key !== null) {
-            throw ValidationException::withMessages(['master' => 'Pos sistem tidak bisa dihapus.']);
-        }
-        if (CashEntry::query()->where('cash_account_id', $account->id)->orWhere('funding_account_id', $account->id)->exists()) {
-            throw ValidationException::withMessages(['master' => 'Pos ini sudah dipakai di buku kas. Nonaktifkan saja agar riwayat tetap utuh.']);
-        }
-
-        DB::transaction(function () use ($account, $request): void {
-            $this->audit->record('cash_account.deleted', $account, $account->only(['unit_id', 'name', 'direction']), null, self::actor($request)->id);
-            $account->delete();
-        });
+        $this->accounts->delete($account, self::actor($request));
 
         return self::done('Pos akun dihapus.');
     }
@@ -154,11 +128,7 @@ class CashAccountController extends Controller
         ], [], ['income_ids' => 'pos pemasukan', 'income_ids.*' => 'pos pemasukan']);
 
         $ids = array_values(array_map(intval(...), $data['income_ids'] ?? []));
-        DB::transaction(function () use ($account, $ids, $request): void {
-            $before = $account->allowedFundingAccounts()->pluck('cash_accounts.id')->all();
-            $account->allowedFundingAccounts()->sync($ids);
-            $this->audit->record('cash_allocation.updated', $account, ['income_ids' => $before], ['income_ids' => $ids], self::actor($request)->id);
-        });
+        $this->accounts->syncAllocation($account, $ids, self::actor($request));
 
         return self::done($ids === [] ? 'Aturan dihapus: pos ini boleh dibiayai semua sumber dana.' : 'Aturan alokasi dana disimpan.');
     }
