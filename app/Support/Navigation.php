@@ -345,10 +345,10 @@ final class Navigation
                 'items' => [
                     self::soon('Proyeksi Pemasukan', 'potensi-pemasukan', $finance, 'Proyeksi pemasukan dari tagihan yang terbit.', null, Feature::Billing),
                     self::soon('Tunggakan', 'laporan-keuangan', $finance, 'Piutang per jenis tagihan dan rombel beserta tunggakan teratas.', 'T-1302, rilis peralihan uang', Feature::Billing),
-                    self::soon('Kas BOS', 'laporan-bos', $finance, 'Laporan buku kas dana BOS.'),
+                    ['label' => 'Kas BOS', 'route' => 'admin.reports.finance.bos', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     self::soon('Arus Kas', 'neraca-cashflow', $finance, 'Arus kas masuk dan keluar.'),
-                    self::soon('Kas ZIS', 'laporan-zis', $finance, 'Mutasi kas zakat, infak, dan sedekah.'),
-                    self::soon('Rekap Penggajian', 'laporan-payroll', $finance, 'Rekap penggajian dan kinerja pegawai.'),
+                    ['label' => 'Kas ZIS', 'route' => 'admin.reports.finance.zis', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Rekap Penggajian', 'route' => 'admin.reports.finance.payroll', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Transaksi Kantin', 'route' => 'admin.reports.canteen.index', 'permission' => $reports, 'feature' => Feature::Wallet],
                     self::soon('Penjualan Koperasi & Seragam', 'laporan-koperasi', $reports, 'Rekap penjualan koperasi dan seragam.'),
                     self::soon('Leger Nilai', 'leger', $reports, 'Leger nilai per rombel dan semester.'),

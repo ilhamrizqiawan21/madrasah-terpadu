@@ -1,0 +1,183 @@
+import { Head, router } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
+import { SummaryTile } from '@/components/accounting/bos-scope';
+import { DateText } from '@/components/app/date-text';
+import { EmptyState } from '@/components/app/empty-state';
+import { ExportButtons } from '@/components/app/export-buttons';
+import { MoneyText } from '@/components/app/money-text';
+import { PageHeader } from '@/components/app/page-header';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import StaffLayout from '@/layouts/staff-layout';
+
+type Tranche = {
+    name: string;
+    received_date: string;
+    amount: number;
+    budget: number;
+    spent: number;
+};
+type Row = {
+    unit: string;
+    opening: number;
+    in: number;
+    out: number;
+    closing: number;
+    budget: number;
+    absorption: number | null;
+    tranches: Tranche[];
+};
+type Props = { rows: Row[]; year: number; yearOptions: number[] };
+
+export default function FinanceBosReport({ rows, year, yearOptions }: Props) {
+    const url = FinanceReportController.bos.url();
+    const sum = (k: 'opening' | 'in' | 'out' | 'closing' | 'budget') =>
+        rows.reduce((s, r) => s + r[k], 0);
+
+    return (
+        <StaffLayout
+            breadcrumbs={[
+                { title: 'Laporan', href: '#' },
+                { title: 'Kas BOS', href: url },
+            ]}
+        >
+            <Head title="Laporan Kas BOS" />
+            <div className="@container space-y-4">
+                <PageHeader
+                    title="Laporan Kas BOS"
+                    description="Penerimaan, pagu RKAS, belanja, dan saldo Dana BOS semua unit untuk satu tahun anggaran."
+                    actions={
+                        <ExportButtons
+                            pdfHref={`${url}?year=${year}&export=pdf`}
+                            excelHref={`${url}?year=${year}&export=excel`}
+                        />
+                    }
+                />
+                <Select
+                    value={String(year)}
+                    onValueChange={(v) =>
+                        router.get(url, { year: v }, { replace: true })
+                    }
+                >
+                    <SelectTrigger
+                        className="w-full @lg:w-52"
+                        aria-label="Tahun anggaran"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {yearOptions.map((y) => (
+                            <SelectItem key={y} value={String(y)}>
+                                Tahun anggaran {y}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+
+                <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+                    <SummaryTile
+                        label="Diterima"
+                        amount={sum('in')}
+                        tone="text-success"
+                    />
+                    <SummaryTile label="Pagu RKAS" amount={sum('budget')} />
+                    <SummaryTile
+                        label="Dibelanjakan"
+                        amount={sum('out')}
+                        hint={
+                            sum('budget') > 0
+                                ? `Serapan ${Math.round((sum('out') / sum('budget')) * 100)}%`
+                                : undefined
+                        }
+                    />
+                    <SummaryTile label="Saldo akhir" amount={sum('closing')} />
+                </section>
+
+                {rows.length === 0 ? (
+                    <EmptyState
+                        title="Belum ada Dana BOS"
+                        description={`Belum ada dana BOS tercatat untuk tahun anggaran ${year}.`}
+                    />
+                ) : (
+                    rows.map((r) => (
+                        <section
+                            key={r.unit}
+                            className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs"
+                        >
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
+                                <h2 className="font-semibold">{r.unit}</h2>
+                                <p className="text-sm text-muted-foreground">
+                                    Saldo awal <MoneyText amount={r.opening} />{' '}
+                                    · Saldo akhir{' '}
+                                    <MoneyText
+                                        amount={r.closing}
+                                        className="font-semibold text-foreground"
+                                    />
+                                    {r.absorption !== null &&
+                                        ` · Serapan ${r.absorption}%`}
+                                </p>
+                            </div>
+                            <table className="w-full text-sm">
+                                <thead className="bg-muted/50 text-xs text-muted-foreground">
+                                    <tr>
+                                        <th className="px-4 py-2 text-left font-medium">
+                                            Termin
+                                        </th>
+                                        <th className="px-4 py-2 text-right font-medium">
+                                            Dana cair
+                                        </th>
+                                        <th className="px-4 py-2 text-right font-medium">
+                                            Pagu RKAS
+                                        </th>
+                                        <th className="px-4 py-2 text-right font-medium">
+                                            Realisasi
+                                        </th>
+                                        <th className="px-4 py-2 text-right font-medium">
+                                            Sisa dana
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {r.tranches.map((t) => (
+                                        <tr key={t.name + t.received_date}>
+                                            <td className="px-4 py-2">
+                                                {t.name}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    <DateText
+                                                        value={t.received_date}
+                                                    />
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-2 text-right">
+                                                <MoneyText amount={t.amount} />
+                                            </td>
+                                            <td className="px-4 py-2 text-right">
+                                                <MoneyText amount={t.budget} />
+                                            </td>
+                                            <td className="px-4 py-2 text-right">
+                                                <MoneyText amount={t.spent} />
+                                            </td>
+                                            <td className="px-4 py-2 text-right font-medium">
+                                                <MoneyText
+                                                    amount={t.amount - t.spent}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    ))
+                )}
+            </div>
+        </StaffLayout>
+    );
+}
+
+FinanceBosReport.layout = (page: ReactNode) => page;

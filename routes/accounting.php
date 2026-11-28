@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
+use App\Http\Controllers\Admin\Accounting\FinanceReportController;
 use App\Http\Controllers\Admin\Accounting\PayrollController;
 use App\Http\Controllers\Admin\Accounting\ZisController;
 use Illuminate\Support\Facades\Route;
@@ -86,3 +87,14 @@ Route::prefix('akuntansi/penggajian')
         Route::get('rekap/pdf', 'exportPdf')->name('payroll.pdf');
         Route::get('rekap/excel', 'exportExcel')->name('payroll.excel');
     });
+
+// Laporan keuangan (grup Laporan di sidebar).
+Route::prefix('laporan')->controller(FinanceReportController::class)->group(function (): void {
+    Route::middleware(['permission:'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])->group(function (): void {
+        Route::get('kas-bos', 'bos')->name('reports.finance.bos');
+        Route::get('kas-zis', 'zis')->name('reports.finance.zis');
+    });
+    Route::get('rekap-penggajian', 'payroll')
+        ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
+        ->name('reports.finance.payroll');
+});
