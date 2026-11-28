@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Enums\SettingKey;
 use App\Models\User;
 use App\Models\WebsiteDownload;
 use App\Models\WebsitePage;
 use App\Models\WebsitePost;
+use App\Services\Settings\SettingsRepository;
 use App\Support\Website\Blocks;
 use App\Support\Website\PrayerTimes;
 use Carbon\CarbonImmutable;
+use Database\Seeders\WebsiteLegacyPagesSeeder;
 use Illuminate\Support\Facades\Storage;
 
 test('halaman terbit tampil lewat slug, draf dan slug tak dikenal 404, rute bawaan tidak tertimpa', function (): void {
@@ -74,4 +77,19 @@ test('jadwal salat mendekati jadwal Kemenag (Jakarta, 29 November 2026, tolerans
         $diff = abs($times[$name]->diffInMinutes(CarbonImmutable::parse("2026-11-29 {$time}", 'Asia/Jakarta')));
         expect($diff)->toBeLessThanOrEqual(4, $name);
     }
+});
+
+test('isi halaman dari aplikasi lama: 5 halaman dengan slug lama, tidak menimpa suntingan admin, kontak dari Identitas', function (): void {
+    $this->seed(WebsiteLegacyPagesSeeder::class);
+    expect(WebsitePage::query()->pluck('slug')->sort()->values()->all())->toBe([
+        'hubungi-kami-peta-lokasi', 'kebijakan-pembayaran-pengembalian-dana', 'kebijakan-privasi', 'profil-sekolah', 'syarat-ketentuan',
+    ]);
+
+    WebsitePage::query()->where('slug', 'profil-sekolah')->update(['title' => 'Profil versi admin']);
+    $this->seed(WebsiteLegacyPagesSeeder::class);
+    expect(WebsitePage::query()->where('slug', 'profil-sekolah')->value('title'))->toBe('Profil versi admin');
+
+    app(SettingsRepository::class)->setMany([SettingKey::Phone->value => '0812 0000 1111'], User::factory()->create());
+    $this->get('/hubungi-kami-peta-lokasi')->assertOk()->assertSee('0812 0000 1111')->assertSee('https://maps.app.goo.gl/ZTcKpCsQLioy3FnV9', false);
+    $this->get('/')->assertSee('href="/hubungi-kami-peta-lokasi"', false)->assertSee('Kebijakan Privasi', false);
 });

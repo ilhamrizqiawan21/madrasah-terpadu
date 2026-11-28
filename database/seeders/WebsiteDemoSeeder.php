@@ -51,22 +51,11 @@ class WebsiteDemoSeeder extends Seeder
             ['type' => 'welcome', 'name' => 'Ketua Yayasan', 'role' => 'Yayasan Amal Jaya Berkah', 'photo' => '',
                 'message' => "Pendidikan adalah amanah yang kami jalankan bersama orang tua. Di madrasah ini anak-anak belajar ilmu pengetahuan, sekaligus belajar menjaga salat, menghormati guru, dan menyayangi teman.\n\nKami membuka pintu bagi Bapak dan Ibu untuk berkunjung, bertanya, dan ikut memberi masukan. Semoga Allah memudahkan setiap langkah anak-anak kita."],
             ['type' => 'cta', 'title' => 'Ingin melihat langsung suasana belajar?', 'subtitle' => 'Jadwalkan kunjungan pada hari sekolah, Senin sampai Sabtu pukul 08.00–11.00.',
-                'button_text' => 'Hubungi kami', 'button_url' => '/hubungi-kami'],
+                'button_text' => 'Hubungi kami', 'button_url' => '/hubungi-kami-peta-lokasi'],
         ]);
 
-        $this->page('profil-sekolah', 'Profil Sekolah', [
-            ['type' => 'hero', 'title' => 'Profil sekolah', 'subtitle' => 'Sejarah singkat, visi, dan misi Yayasan Amal Jaya Berkah.', 'image' => $img('tilawah-pagi'), 'button_text' => '', 'button_url' => ''],
-            ['type' => 'two_col', 'title' => 'Berawal dari pengajian sore',
-                'text' => "Yayasan bermula dari kelompok mengaji anak-anak di serambi masjid. Dari sana tumbuh TPQ, lalu Raudhatul Athfal, dan kemudian Madrasah Ibtidaiyah.\n\nHingga kini kegiatan pagi tetap dibuka dengan tilawah bersama sebelum pelajaran dimulai.",
-                'image' => $img('tpq-sore'), 'image_side' => 'left'],
-            ['type' => 'vision_mission', 'vision' => 'Membentuk generasi yang mencintai Al-Qur\'an, beradab, dan siap belajar sepanjang hayat.',
-                'missions' => "Membiasakan tilawah dan salat berjamaah setiap hari sekolah\nMenyelenggarakan pembelajaran yang menyenangkan dan sesuai tahap tumbuh kembang anak\nMembangun komunikasi yang terbuka antara guru dan orang tua\nMenjaga lingkungan madrasah yang bersih, aman, dan ramah anak"],
-        ]);
-
-        $this->page('hubungi-kami', 'Hubungi Kami', [
-            ['type' => 'paragraph', 'text' => 'Kantor yayasan melayani tamu pada hari sekolah pukul 08.00–14.00 WITA. Untuk pertanyaan pendaftaran, silakan kirim pesan WhatsApp terlebih dahulu.'],
-            ['type' => 'contact', 'address' => "Jl. Tamalaki, Laloeha\nKec. Kolaka, Kabupaten Kolaka\nSulawesi Tenggara 93561", 'phone' => '', 'email' => '', 'map_url' => ''],
-        ]);
+        // Profil, Kontak, dan kebijakan memakai isi asli: WebsiteLegacyPagesSeeder.
+        $this->call(WebsiteLegacyPagesSeeder::class);
 
         $posts = [
             ['juara-mhq', 'achievement', 'Siswa MI meraih juara Musabaqah Hifzhil Qur\'an tingkat kabupaten', 2,

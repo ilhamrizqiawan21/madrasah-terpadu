@@ -112,7 +112,7 @@ final class SiteContent
         if (WebsiteDownload::query()->where('is_published', true)->exists()) {
             $menu[] = ['label' => 'Unduhan', 'url' => '/unduhan', 'new_tab' => false, 'children' => []];
         }
-        foreach (['hubungi-kami', 'kontak'] as $slug) {
+        foreach (['hubungi-kami-peta-lokasi', 'hubungi-kami', 'kontak'] as $slug) {
             if (in_array($slug, $pages, true)) {
                 $menu[] = ['label' => 'Kontak', 'url' => '/'.$slug, 'new_tab' => false, 'children' => []];
                 break;
@@ -130,7 +130,7 @@ final class SiteContent
     public function policyLinks(): array
     {
         return array_values(WebsitePage::query()->where('is_published', true)
-            ->whereIn('slug', ['kebijakan-privasi', 'kebijakan-pembayaran', 'syarat-ketentuan'])
+            ->whereIn('slug', ['kebijakan-privasi', 'kebijakan-pembayaran-pengembalian-dana', 'kebijakan-pembayaran', 'syarat-ketentuan'])
             ->orderBy('title')->get(['title', 'slug'])
             ->map(fn (WebsitePage $p): array => ['label' => $p->title, 'url' => '/'.$p->slug])->all());
     }

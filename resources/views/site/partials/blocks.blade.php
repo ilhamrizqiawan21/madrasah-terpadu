@@ -143,6 +143,12 @@
             @break
 
         @case('contact')
+            @php
+                // Kosong = pakai Pengaturan > Identitas Sekolah, agar kontak hanya diubah di satu tempat.
+                $b['address'] = $b['address'] ?: ($site['address'] ?? '');
+                $b['phone'] = $b['phone'] ?: ($site['phone'] ?? '');
+                $b['email'] = $b['email'] ?: ($site['email'] ?? '');
+            @endphp
             <section class="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[0.8fr_1.2fr] lg:px-8">
                 <dl class="space-y-5">
                     @if ($b['address'])<div><dt class="text-sm font-semibold text-primary">Alamat</dt><dd class="mt-1 whitespace-pre-line">{{ $b['address'] }}</dd></div>@endif
