@@ -86,6 +86,7 @@ Route::middleware(['auth:web'])->group(function (): void {
             require __DIR__.'/facilities.php';
             require __DIR__.'/wallet.php';
             require __DIR__.'/cooperative.php';
+            require __DIR__.'/website.php';
         });
 
     Route::prefix('wali')

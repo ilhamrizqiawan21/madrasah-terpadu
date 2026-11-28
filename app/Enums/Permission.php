@@ -21,6 +21,7 @@ enum Permission: string
     case CashBookManage = 'cash_book.manage';
     case PayrollManage = 'payroll.manage';
     case CooperativeManage = 'cooperative.manage';
+    case WebsiteManage = 'website.manage';
     case StudentsView = 'students.view';
     case StudentsManage = 'students.manage';
     case GuardiansManage = 'guardians.manage';
@@ -80,6 +81,7 @@ enum Permission: string
             self::CashBookManage => 'Kelola buku kas, BOS & ZIS',
             self::PayrollManage => 'Kelola penggajian',
             self::CooperativeManage => 'Kelola koperasi & penjualan seragam',
+            self::WebsiteManage => 'Kelola situs sekolah',
             self::StudentsView => 'Lihat data siswa',
             self::StudentsManage => 'Kelola data siswa',
             self::GuardiansManage => 'Kelola data wali',

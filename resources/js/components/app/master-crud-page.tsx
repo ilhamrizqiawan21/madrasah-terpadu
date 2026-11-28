@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { DateInput } from '@/components/app/date-input';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { FormDialog } from '@/components/app/form-dialog';
@@ -28,7 +29,7 @@ export type MasterOption = { value: string; label: string };
 export type MasterField = {
     key: string;
     label: string;
-    type?: 'text' | 'number' | 'time' | 'select' | 'textarea';
+    type?: 'text' | 'number' | 'time' | 'date' | 'select' | 'textarea';
     options?: MasterOption[];
     required?: boolean;
     placeholder?: string;
@@ -332,6 +333,15 @@ export function MasterCrudPage<T extends Row>({
                                     placeholder={field.placeholder}
                                     required={field.required}
                                     rows={4}
+                                />
+                            ) : field.type === 'date' ? (
+                                <DateInput
+                                    id={`master-${field.key}`}
+                                    value={form.data[field.key] ?? ''}
+                                    onChange={(e) =>
+                                        form.setData(field.key, e.target.value)
+                                    }
+                                    required={field.required}
                                 />
                             ) : field.type === 'time' ? (
                                 <TimeInput
