@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AttendanceReportController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BehaviorReportController;
 use App\Http\Controllers\Admin\HabitReportController;
+use App\Http\Controllers\Admin\OperationalReportController;
 use App\Http\Controllers\Admin\QuranReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +39,14 @@ Route::prefix('laporan')
             Route::get('pembiasaan/pdf', [HabitReportController::class, 'exportPdf'])->name('habits.pdf');
             Route::get('pembiasaan/excel', [HabitReportController::class, 'exportExcel'])->name('habits.excel');
         });
+
+        Route::get('leger', [OperationalReportController::class, 'ledger'])->name('ledger.index');
+        Route::get('absensi-pegawai', [OperationalReportController::class, 'staffAttendance'])->name('staff-attendance.index');
+        Route::get('izin-siswa', [OperationalReportController::class, 'studentLeaves'])
+            ->middleware('feature:'.Feature::Attendance->value)
+            ->name('student-leaves.index');
+        Route::get('asrama', [OperationalReportController::class, 'dormitory'])->name('dormitory.index');
+        Route::get('perpustakaan', [OperationalReportController::class, 'library'])->name('library.index');
     });
 
 Route::get('laporan/jejak-audit', [AuditLogController::class, 'index'])
