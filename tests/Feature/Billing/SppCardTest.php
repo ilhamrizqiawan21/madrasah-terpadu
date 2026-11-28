@@ -8,6 +8,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\Role as RoleEnum;
 use App\Models\FeeType;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
@@ -55,4 +56,36 @@ test('kartu per siswa memuat riwayat pembayaran dan bisa dicetak; peran tanpa iz
     $teacher = User::factory()->create();
     $teacher->assignRole(RoleEnum::Teacher->value);
     $this->actingAs($teacher)->get(route('admin.spp-cards.index'))->assertForbidden();
+});
+
+test('tab status memisahkan menunggak dan lunas, rekap bisa dicetak', function (): void {
+    $this->inv->update(['due_date' => now('Asia/Makassar')->subDays(3)->toDateString()]);
+
+    $this->actingAs($this->treasurer)->get(route('admin.spp-cards.index', ['status' => 'overdue']))
+        ->assertInertia(fn (Assert $page) => $page->has('rows.data', 1)->where('rows.data.0.name', 'Ali')
+            ->where('counts.overdue', 1)->where('counts.paid', 1)->where('counts.all', 2));
+    $this->actingAs($this->treasurer)->get(route('admin.spp-cards.index', ['status' => 'paid']))
+        ->assertInertia(fn (Assert $page) => $page->has('rows.data', 1)->where('rows.data.0.name', 'Budi'));
+    $this->actingAs($this->treasurer)->get(route('admin.spp-cards.recap'))->assertOk()->assertHeader('content-type', 'application/pdf');
+});
+
+test('bayar cepat massal melunasi sisa tagihan satu pos biaya untuk banyak siswa', function (): void {
+    $fee = $this->inv->fee_type_id;
+    $cici = Student::factory()->create(['unit_id' => $this->ali->unit_id, 'name' => 'Cici', 'nis' => '1003']);
+    $other = Invoice::factory()->create(['student_id' => $cici->id, 'fee_type_id' => $fee, 'amount' => 250_000, 'status' => InvoiceStatus::Unpaid]);
+
+    $this->actingAs($this->treasurer)->get(route('admin.spp-cards.index', ['bulk_fee' => $fee]))
+        ->assertInertia(fn (Assert $page) => $page->has('bulk', 2)->where('bulk.0.name', 'Ali')->where('bulk.0.amount', 180_000));
+
+    $this->actingAs($this->treasurer)->post(route('admin.spp-cards.bulk-pay'), [
+        'fee_type_id' => $fee, 'student_ids' => [$this->ali->id, $cici->id], 'method' => 'cash',
+    ])->assertSessionHasNoErrors();
+
+    expect($this->inv->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and($other->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and(Payment::query()->whereIn('student_id', [$this->ali->id, $cici->id])->count())->toBe(3);
+
+    $teacher = User::factory()->create();
+    $teacher->assignRole(RoleEnum::Teacher->value);
+    $this->actingAs($teacher)->post(route('admin.spp-cards.bulk-pay'), ['fee_type_id' => $fee, 'student_ids' => [$cici->id], 'method' => 'cash'])->assertForbidden();
 });

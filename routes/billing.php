@@ -69,8 +69,13 @@ Route::prefix('keuangan')->group(function (): void {
         ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
         ->group(function (): void {
             Route::get('kartu-spp', 'index')->name('spp-cards.index');
-            Route::get('kartu-spp/{student}/pdf', 'pdf')->name('spp-cards.pdf');
+            Route::get('kartu-spp/{student}/pdf', 'pdf')->whereNumber('student')->name('spp-cards.pdf');
+            Route::get('kartu-spp/rekap/pdf', 'recapPdf')->name('spp-cards.recap');
         });
+
+    Route::post('kartu-spp/bayar-massal', [SppCardController::class, 'bulkPay'])
+        ->middleware(['permission:'.Permission::PaymentsReceive->value, 'feature:'.Feature::Billing->value])
+        ->name('spp-cards.bulk-pay');
 
     Route::controller(InvoiceAdjustmentController::class)
         ->middleware(['permission:'.Permission::InvoicesAdjust->value, 'feature:'.Feature::Billing->value])
