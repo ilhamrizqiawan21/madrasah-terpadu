@@ -114,7 +114,20 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 
 **Kartu SPP — selesai (`b178b4e`):** menu Kartu SPP (cari siswa, unit, hanya belum lunas, ringkasan per siswa), kartu per siswa + riwayat pembayaran + tautan kuitansi, cetak PDF A4.
 
-**Grup Keuangan/Akuntansi milik Claude selesai seluruhnya.** Sisa ide (belum diminta): posting penjualan kantin (pindah dari Titipan Saldo Kantin ke pendapatan kantin), potongan absensi gaji otomatis dari presensi pegawai, laporan "Kas BOS"/"Kas ZIS"/"Rekap Penggajian" di grup Laporan (masih "Segera").
+**Grup Keuangan/Akuntansi milik Claude selesai seluruhnya.**
+
+**Audit keuangan & paritas aplikasi lama (2026-11-29, sebelum review klien):** halaman keuangan aplikasi lama dibaca hanya-baca (judul, kolom, label form, tombol) lalu dibandingkan. Ditambahkan:
+
+- Laporan baru: Kas BOS, Kas ZIS (+ mutasi), Rekap Penggajian (+ tampilan bulanan dengan hari terlambat dari presensi pegawai), Tunggakan, Proyeksi Pemasukan (murni / + tunggakan lalu), Arus Kas. Semua `?export=pdf|excel`. Grup Laporan keuangan tidak ada lagi yang "Segera" kecuali Koperasi.
+- BOS: jenis dana (Reguler/Kinerja/Afirmasi/BPOPP, migrasi `100007`), PDF daftar termin, cetak SPJ K7 per mata anggaran (juga per triwulan/bulan di laporan).
+- ZIS: golongan penerima "Bantuan siswa dhuafa/yatim".
+- Kasir Sekolah: isian uang tunai diterima + kembalian.
+- Kartu SPP: tab Menunggak/Belum jatuh tempo/Lunas, saringan rombel, Cetak Rekap, **Bayar Cepat Massal** (`BulkPaymentService`, satu kuitansi per siswa lewat kasir biasa).
+- Kualitas: PHPStan 0 error (kode keuangan), aturan arsitektur "controller tanpa DB facade" dipenuhi (`CashAccountService`), 846 tes lulus, `vp check` hijau.
+
+**Menunggu keputusan pemilik:** honor mengajar dari Dana BOS. Aplikasi lama memisah gaji yayasan (kas SPP) dan honor JP (BOS, dicatat ke RKAS/K7) dengan tipe bayar gaji saja / honor saja / gabungan. Penggajian baru membayar satu gaji bersih dari satu sumber dana (dana BOS terkunci dari payroll).
+
+Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke pendapatan kantin; potongan absensi gaji otomatis dari presensi pegawai.
 
 **Catatan lagi untuk Gemini:** commit `6dce2bf` (buku tamu) ikut menyapu baris menu Kartu SPP Claude dari index bersama. Pakai `git commit --only -- <path>`.
 
