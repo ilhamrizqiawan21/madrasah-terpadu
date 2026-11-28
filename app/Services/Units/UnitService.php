@@ -58,6 +58,34 @@ final class UnitService
         });
     }
 
+    /**
+     * @param  array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}  $hours
+     */
+    public function updateAttendanceHours(Unit $unit, array $hours, User $actor): Unit
+    {
+        return DB::transaction(function () use ($unit, $hours, $actor): Unit {
+            $locked = Unit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
+            $before = $this->snapshot($locked);
+
+            $locked->forceFill([
+                'attendance_settings' => [
+                    ...$locked->attendance_settings,
+                    ...$hours,
+                ],
+            ])->save();
+
+            $this->auditLogger->record(
+                action: 'updated_attendance_hours',
+                subject: $locked,
+                before: $before,
+                after: $this->snapshot($locked),
+                userId: $actor->id,
+            );
+
+            return $locked;
+        });
+    }
+
     public function setActive(Unit $unit, bool $active, User $actor): Unit
     {
         if ($unit->is_active === $active) {

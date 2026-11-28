@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\AttendanceHoursController;
 use App\Http\Controllers\Admin\BiometricLogController;
 use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
@@ -105,4 +106,13 @@ Route::prefix('absensi/log-biometrik')
         Route::post('/', 'store')->name('store');
         Route::patch('{biometricLog}/status', 'updateStatus')->whereNumber('biometricLog')->name('status');
         Route::delete('{biometricLog}', 'destroy')->whereNumber('biometricLog')->name('destroy');
+    });
+
+Route::prefix('absensi/jam-absensi')
+    ->name('attendance-hours.')
+    ->middleware('permission:'.Permission::UnitsManage->value)
+    ->controller(AttendanceHoursController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::put('{unit}', 'update')->whereNumber('unit')->name('update');
     });
