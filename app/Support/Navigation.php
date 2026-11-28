@@ -279,7 +279,7 @@ final class Navigation
                 'items' => [
                     ['label' => 'Kategori Akun', 'route' => 'admin.cash-accounts.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Pemasukan Lain', 'route' => 'admin.external-income.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
-                    self::soon('Penggajian', 'payroll', $finance, 'Penggajian guru dan staf.'),
+                    ['label' => 'Penggajian', 'route' => 'admin.payroll.index', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Zakat & Infak (ZIS)', 'route' => 'admin.zis.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Buku Kas Umum', 'route' => 'admin.cash-book.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Dana BOS Masuk', 'route' => 'admin.bos-tranches.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],

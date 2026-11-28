@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
+use App\Http\Controllers\Admin\Accounting\PayrollController;
 use App\Http\Controllers\Admin\Accounting\ZisController;
 use Illuminate\Support\Facades\Route;
 
@@ -66,4 +67,21 @@ Route::prefix('akuntansi')
             Route::get('pemasukan-lain/pdf', 'exportPdf')->name('external-income.pdf');
             Route::get('pemasukan-lain/excel', 'exportExcel')->name('external-income.excel');
         });
+    });
+
+// Penggajian memakai izin sendiri (payroll.manage) di bawah kunci fitur yang sama.
+Route::prefix('akuntansi/penggajian')
+    ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
+    ->controller(PayrollController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('payroll.index');
+        Route::post('/', 'store')->name('payroll.store');
+        Route::post('buat-draf', 'generate')->name('payroll.generate');
+        Route::post('bayar', 'pay')->name('payroll.pay');
+        Route::put('{slip}', 'update')->whereNumber('slip')->name('payroll.update');
+        Route::delete('{slip}', 'destroy')->whereNumber('slip')->name('payroll.destroy');
+        Route::post('{slip}/batal', 'cancel')->whereNumber('slip')->name('payroll.cancel');
+        Route::get('{slip}/slip', 'slipPdf')->whereNumber('slip')->name('payroll.slip');
+        Route::get('rekap/pdf', 'exportPdf')->name('payroll.pdf');
+        Route::get('rekap/excel', 'exportExcel')->name('payroll.excel');
     });
