@@ -129,6 +129,10 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 
 Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke pendapatan kantin; potongan absensi gaji otomatis dari presensi pegawai.
 
+**UI warna & grafik (2026-11-29, `76713d6`, ADR-032):** palet aksen 6 warna + `StatTile` + ikon modul di `PageHeader` + komponen grafik (`resources/js/components/charts/`) terpasang di semua halaman keuangan dan laporan keuangan. Makna warna: masuk teal, keluar oranye, saldo biru, jumlah/sisa kuning tua, saldo awal/dibatalkan magenta, target ungu. Berikutnya (Prioritas 2, belum dikerjakan): grafik untuk Laporan Absensi Siswa, Poin BK, Mutabaah, Hafalan & PIB, Hasil CBT (grup Gemini; pakai komponen yang sama). Masih banyak halaman non-keuangan dengan kartu buatan tangan yang bisa diganti `StatTile`.
+
+- **Data pratinjau grafik di MariaDB lokal:** pos akun "Pratinjau grafik · Hibah/Operasional" + ±88 entri kas Jan–Nov di unit 1 (dibuat untuk cek visual). Hapus sebelum demo bila tidak diinginkan: hapus `cash_entries` dengan `description LIKE 'Pratinjau grafik%'` (entri pembalik dulu), lalu kedua pos akunnya.
+
 **Catatan lagi untuk Gemini:** commit `6dce2bf` (buku tamu) ikut menyapu baris menu Kartu SPP Claude dari index bersama. Pakai `git commit --only -- <path>`.
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
