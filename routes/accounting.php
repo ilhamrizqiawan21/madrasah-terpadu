@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
+use App\Http\Controllers\Admin\Accounting\ZisController;
 use Illuminate\Support\Facades\Route;
 
 // Akuntansi & Kas (ADR-030). Dimuat dari routes/wallet.php di dalam grup /admin.
@@ -49,6 +50,14 @@ Route::prefix('akuntansi')
             Route::post('bku/{expense}/batal', 'cancelExpense')->whereNumber('expense')->name('bos-bku.cancel');
             Route::get('bku/pdf', 'bkuPdf')->name('bos-bku.pdf');
             Route::get('bku/excel', 'bkuExcel')->name('bos-bku.excel');
+        });
+
+        Route::controller(ZisController::class)->group(function (): void {
+            Route::get('zis', 'index')->name('zis.index');
+            Route::post('zis', 'store')->name('zis.store');
+            Route::post('zis/{transaction}/batal', 'cancel')->whereNumber('transaction')->name('zis.cancel');
+            Route::get('zis/pdf', 'exportPdf')->name('zis.pdf');
+            Route::get('zis/excel', 'exportExcel')->name('zis.excel');
         });
 
         Route::controller(ExternalIncomeController::class)->group(function (): void {

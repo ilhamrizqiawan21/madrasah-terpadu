@@ -32,8 +32,10 @@ class CashAccount extends Model
 
     public const string SYSTEM_BOS_EXPENSE = 'bos_expense';
 
+    public const string SYSTEM_ZIS_DISTRIBUTION = 'zis_distribution';
+
     /** Sumber dana terikat: hanya boleh dibelanjakan lewat menunya sendiri (mis. BOS lewat BKU BOS). */
-    public const array RESTRICTED_FUNDING = [self::SYSTEM_BOS_INCOME];
+    public const array RESTRICTED_FUNDING = [self::SYSTEM_BOS_INCOME, 'zis_infaq', 'zis_shodaqoh', 'zis_zakat_mal', 'zis_zakat_fitrah'];
 
     /**
      * @return array<string, string>
