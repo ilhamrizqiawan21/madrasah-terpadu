@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Notifications\InvoicePaidNotification;
 use App\Notifications\PaymentReviewRequiredNotification;
 use App\Notifications\WalletTopupNotification;
+use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\ReceiptNumberSequence;
 use App\Services\Notifications\GuardianNotifier;
@@ -43,6 +44,7 @@ final class MidtransNotificationProcessor
     public function __construct(
         private readonly MidtransClient $midtrans,
         private readonly AuditLogger $audit,
+        private readonly CashPostingService $cashPosting,
         private readonly GuardianNotifier $notifier,
         private readonly WalletService $wallets,
         private readonly ReceiptNumberSequence $receipts,
@@ -231,6 +233,7 @@ final class MidtransNotificationProcessor
                 'order_id' => $order->order_id,
                 'allocations' => $allocations,
             ]);
+            $this->cashPosting->postPayment($payment);
 
             $this->notifier->notifyStudentGuardians($order->student, new InvoicePaidNotification(
                 paymentId: $payment->id,

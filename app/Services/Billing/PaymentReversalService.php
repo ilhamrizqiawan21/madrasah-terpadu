@@ -10,6 +10,7 @@ use App\Enums\PaymentMethod;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ final class PaymentReversalService
 {
     public function __construct(
         private readonly AuditLogger $audit,
+        private readonly CashPostingService $cashPosting,
     ) {}
 
     public function reverse(User $actor, Payment $payment, string $reason): Payment
@@ -103,6 +105,8 @@ final class PaymentReversalService
                 ],
                 userId: $actor->id,
             );
+
+            $this->cashPosting->reversePayment($locked, $cleanReason, $actor);
 
             return $locked;
         });

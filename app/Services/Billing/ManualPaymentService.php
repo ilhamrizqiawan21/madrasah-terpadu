@@ -13,6 +13,7 @@ use App\Models\PaymentAllocation;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\InvoicePaidNotification;
+use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\GuardianNotifier;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ final class ManualPaymentService
         private readonly AuditLogger $audit,
         private readonly GuardianNotifier $notifier,
         private readonly ReceiptNumberSequence $receipts,
+        private readonly CashPostingService $cashPosting,
     ) {}
 
     /**
@@ -158,6 +160,8 @@ final class ManualPaymentService
                 ],
                 userId: $actor->id,
             );
+
+            $this->cashPosting->postPayment($payment);
 
             return $payment;
         });

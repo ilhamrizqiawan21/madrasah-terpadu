@@ -65,7 +65,7 @@ class CashBookController extends Controller
             'amount' => Money::format($entry->amount),
             'words' => Terbilang::rupiah($entry->amount),
             'isIn' => $isIn,
-            'recorder' => $entry->recorder->name,
+            'recorder' => $entry->recorder?->name ?? 'Sistem',
             'reversal' => match (true) {
                 $reversedBy !== null => 'DIKOREKSI / DIBATALKAN pada '.$reversedBy->entry_date->format('d/m/Y').': '.$reversedBy->reversal_reason,
                 $entry->reverses_entry_id !== null => 'Entri koreksi atas '.self::voucherNumber(CashEntry::query()->findOrFail($entry->reverses_entry_id)).': '.$entry->reversal_reason,
@@ -329,7 +329,7 @@ class CashBookController extends Controller
             'reversal_reason' => $e->reversal_reason,
             'reversed_reason' => $reversed[$e->id] ?? null,
             'can_reverse' => $e->reverses_entry_id === null && ! isset($reversed[$e->id]) && ! isset(CashEntry::LOCKED_SOURCES[(string) $e->source_type]),
-            'recorder' => $e->relationLoaded('recorder') ? $e->recorder->name : null,
+            'recorder' => $e->relationLoaded('recorder') ? ($e->recorder?->name ?? 'Sistem') : null,
         ];
     }
 }

@@ -26,7 +26,7 @@ final class CashLedgerService
     /**
      * @param  array{unit_id: int, entry_date: string, cash_account_id: int, amount: int, cash_box: string, funding_account_id?: int|null, reference_no?: string|null, counterparty?: string|null, description: string, source_type?: string|null, source_id?: int|null}  $data
      */
-    public function record(array $data, User $actor): CashEntry
+    public function record(array $data, ?User $actor): CashEntry
     {
         if ($data['amount'] <= 0) {
             throw ValidationException::withMessages(['amount' => 'Nominal harus lebih dari nol.']);
@@ -70,13 +70,13 @@ final class CashLedgerService
                 'description' => trim($data['description']),
                 'source_type' => $data['source_type'] ?? null,
                 'source_id' => $data['source_id'] ?? null,
-                'recorded_by' => $actor->id,
+                'recorded_by' => $actor?->id,
                 'created_at' => now(),
             ]);
 
             $this->audit->record('cash_entry.recorded', $entry, null, [
                 'direction' => $entry->direction, 'amount' => $entry->amount, 'account' => $account->name, 'funding' => $funding->name,
-            ], $actor->id);
+            ], $actor?->id);
 
             return $entry;
         });
@@ -86,14 +86,14 @@ final class CashLedgerService
      * Membatalkan entri dengan entri pembalik bertanggal hari ini. Pemasukan yang dananya sudah
      * dibelanjakan tidak bisa dibatalkan (saldo sumber dana tidak boleh minus).
      */
-    public function reverse(CashEntry $entry, string $reason, User $actor): CashEntry
+    public function reverse(CashEntry $entry, string $reason, ?User $actor, bool $allowNegative = false): CashEntry
     {
         $reason = trim($reason);
         if ($reason === '') {
             throw ValidationException::withMessages(['reason' => 'Alasan koreksi wajib diisi.']);
         }
 
-        return DB::transaction(function () use ($entry, $reason, $actor): CashEntry {
+        return DB::transaction(function () use ($entry, $reason, $actor, $allowNegative): CashEntry {
             $locked = CashEntry::query()->whereKey($entry->id)->lockForUpdate()->firstOrFail();
             if ($locked->reverses_entry_id !== null) {
                 throw ValidationException::withMessages(['reason' => 'Entri koreksi tidak bisa dikoreksi lagi.']);
@@ -103,7 +103,7 @@ final class CashLedgerService
             }
 
             CashAccount::query()->whereKey($locked->funding_account_id)->lockForUpdate()->first();
-            if ($locked->direction === CashAccount::IN) {
+            if ($locked->direction === CashAccount::IN && ! $allowNegative) {
                 $available = $this->fundingBalance($locked->funding_account_id);
                 if ($locked->amount > $available) {
                     throw ValidationException::withMessages([
@@ -127,11 +127,11 @@ final class CashLedgerService
                 'source_id' => $locked->source_id,
                 'reverses_entry_id' => $locked->id,
                 'reversal_reason' => mb_substr($reason, 0, 255),
-                'recorded_by' => $actor->id,
+                'recorded_by' => $actor?->id,
                 'created_at' => now(),
             ]);
 
-            $this->audit->record('cash_entry.reversed', $locked, null, ['reversal_id' => $reversal->id, 'reason' => $reason], $actor->id);
+            $this->audit->record('cash_entry.reversed', $locked, null, ['reversal_id' => $reversal->id, 'reason' => $reason], $actor?->id);
 
             return $reversal;
         });

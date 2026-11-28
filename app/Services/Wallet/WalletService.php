@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletEntry;
+use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,7 @@ final class WalletService
 
     public function __construct(
         private readonly AuditLogger $audit,
+        private readonly CashPostingService $cashPosting,
     ) {}
 
     public function ensureWallet(Student $student): Wallet
@@ -71,17 +73,23 @@ final class WalletService
             ]);
         }
 
-        return $this->recordEntry(
-            student: $student,
-            type: WalletEntryType::Topup,
-            signedAmount: $amount,
-            idempotencyKey: $idempotencyKey,
-            actor: $actor,
-            description: $description ?? 'Isi saldo dompet kantin',
-            referenceType: $referenceType,
-            referenceId: $referenceId,
-            enforcePurchaseGuards: false,
-        );
+        return DB::transaction(function () use ($student, $amount, $idempotencyKey, $actor, $description, $referenceType, $referenceId): WalletEntry {
+            $entry = $this->recordEntry(
+                student: $student,
+                type: WalletEntryType::Topup,
+                signedAmount: $amount,
+                idempotencyKey: $idempotencyKey,
+                actor: $actor,
+                description: $description ?? 'Isi saldo dompet kantin',
+                referenceType: $referenceType,
+                referenceId: $referenceId,
+                enforcePurchaseGuards: false,
+            );
+            // Uang isi saldo masuk ke Buku Kas Umum sebagai titipan siswa (ADR-030 §9).
+            $this->cashPosting->postTopUp($entry);
+
+            return $entry;
+        });
     }
 
     public function purchase(
@@ -159,18 +167,23 @@ final class WalletService
         $wallet = Wallet::query()->findOrFail($topUp->wallet_id);
         $student = Student::query()->findOrFail($wallet->student_id);
 
-        return $this->recordEntry(
-            student: $student,
-            type: WalletEntryType::Reversal,
-            signedAmount: -$topUp->amount,
-            idempotencyKey: "topup-cancel:{$topUp->id}",
-            actor: $actor,
-            description: "Batal isi saldo: {$cleanReason}",
-            referenceType: WalletEntry::class,
-            referenceId: $topUp->id,
-            enforcePurchaseGuards: false,
-            preventNegativeBalance: true,
-        );
+        return DB::transaction(function () use ($student, $topUp, $actor, $cleanReason): WalletEntry {
+            $entry = $this->recordEntry(
+                student: $student,
+                type: WalletEntryType::Reversal,
+                signedAmount: -$topUp->amount,
+                idempotencyKey: "topup-cancel:{$topUp->id}",
+                actor: $actor,
+                description: "Batal isi saldo: {$cleanReason}",
+                referenceType: WalletEntry::class,
+                referenceId: $topUp->id,
+                enforcePurchaseGuards: false,
+                preventNegativeBalance: true,
+            );
+            $this->cashPosting->reverseTopUp($topUp, $cleanReason, $actor);
+
+            return $entry;
+        });
     }
 
     public function adjust(
