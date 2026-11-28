@@ -78,6 +78,12 @@ it('authorizes reports.view and matches habit report counts across modes and exp
             ->where('summary.verified_logs', 1)
             ->where('rows.data.0.total_done', 1)
             ->where('rows.data.0.coverage_pct', '100%')
+            ->has('charts.trend', 30)
+            ->where('charts.trend.26.date', '2026-11-27')
+            ->where('charts.trend.26.value', 100)
+            ->where('charts.items.0.done', 1)
+            ->where('charts.items.0.expected', 30)
+            ->where('charts.active_students', 1)
         );
 
     $this->actingAs($admin)

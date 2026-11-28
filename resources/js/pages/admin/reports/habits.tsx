@@ -1,11 +1,23 @@
 import { Head, router } from '@inertiajs/react';
+import {
+    BadgeCheck,
+    HandHeart,
+    ListChecks,
+    Sparkles,
+    Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import HabitReportController from '@/actions/App/Http/Controllers/Admin/HabitReportController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
+import { ChartCard } from '@/components/charts/chart-card';
+import type { LinePoint } from '@/components/charts/line-chart';
+import { LineChart } from '@/components/charts/line-chart';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -31,6 +43,11 @@ type Props = {
         active_items: number;
         active_students: number;
     };
+    charts: {
+        trend: LinePoint[];
+        items: { name: string; done: number; expected: number }[];
+        active_students: number;
+    };
     rows: {
         data: ReportRow[];
         meta: {
@@ -49,6 +66,7 @@ type Props = {
 export default function HabitReportPage({
     filters,
     summary,
+    charts,
     rows,
     units,
     classrooms,
@@ -79,11 +97,21 @@ export default function HabitReportPage({
         date_to: filters.date_to,
     };
 
+    const avgCompliance =
+        charts.trend.length > 0
+            ? Math.round(
+                  charts.trend.reduce((sum, p) => sum + p.value, 0) /
+                      charts.trend.length,
+              )
+            : null;
+
     return (
         <>
             <Head title="Laporan pembiasaan" />
             <div className="space-y-6">
                 <PageHeader
+                    icon={HandHeart}
+                    accent="violet"
                     title="Laporan pembiasaan"
                     description="Keterlaksanaan pembiasaan siswa per item dan per rombel."
                     actions={
@@ -172,55 +200,95 @@ export default function HabitReportPage({
                         </SelectContent>
                     </Select>
 
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_from}
-                        onChange={(e) => visit({ date_from: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_from: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Dari tanggal"
                     />
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_to}
-                        onChange={(e) => visit({ date_to: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_to: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Sampai tanggal"
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Total ceklis
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.total_logs}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Terverifikasi
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.verified_logs}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Item aktif
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.active_items}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Siswa aktif
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.active_students}
-                        </div>
-                    </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatTile
+                        label="Total ceklis"
+                        value={summary.total_logs.toLocaleString('id-ID')}
+                        hint={
+                            avgCompliance !== null
+                                ? `Rata-rata kepatuhan ${avgCompliance}%`
+                                : undefined
+                        }
+                        icon={ListChecks}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Terverifikasi"
+                        value={summary.verified_logs.toLocaleString('id-ID')}
+                        hint={
+                            summary.total_logs > 0
+                                ? `${Math.round((summary.verified_logs / summary.total_logs) * 100)}% dari total ceklis`
+                                : undefined
+                        }
+                        icon={BadgeCheck}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Item aktif"
+                        value={summary.active_items.toLocaleString('id-ID')}
+                        icon={Sparkles}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Siswa aktif"
+                        value={summary.active_students.toLocaleString('id-ID')}
+                        icon={Users}
+                        accent="violet"
+                    />
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-5">
+                    <ChartCard
+                        className="lg:col-span-3"
+                        title="Kepatuhan harian"
+                        description="Ceklis selesai ÷ ceklis yang seharusnya (siswa aktif × item aktif) per hari."
+                    >
+                        <LineChart
+                            points={charts.trend}
+                            accent="teal"
+                            format="percent"
+                            valueLabel="Kepatuhan"
+                            ariaLabel="Tren persentase kepatuhan pembiasaan harian"
+                        />
+                    </ChartCard>
+                    <ChartCard
+                        className="lg:col-span-2"
+                        title="Kepatuhan per item"
+                        description="Ceklis selesai dibanding yang seharusnya selama periode ini."
+                    >
+                        <ProgressBars
+                            items={charts.items.map((i) => ({
+                                label: i.name,
+                                value: i.done,
+                                target: i.expected,
+                            }))}
+                            accent="teal"
+                            unit="ceklis"
+                            emptyText="Belum ada item pembiasaan aktif."
+                        />
+                    </ChartCard>
                 </div>
 
                 {rows.data.length === 0 ? (

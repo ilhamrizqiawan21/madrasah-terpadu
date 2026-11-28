@@ -11,6 +11,7 @@ use App\Models\Enrollment;
 use App\Models\HabitItem;
 use App\Models\HabitLog;
 use App\Models\Student;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -41,7 +42,7 @@ class HabitReportService
         $logs = HabitLog::query()
             ->with(['item:id,name,aspect', 'student:id,unit_id'])
             ->where('done', true)
-            ->whereBetween('log_date', [$dateFrom, $dateTo])
+            ->whereBetween('log_date', [$dateFrom, $dateTo.' 23:59:59'])
             ->whereHas('student', $studentFilter)
             ->get();
 
@@ -68,6 +69,77 @@ class HabitReportService
             'rows' => $result['rows'],
             'summary' => $summary,
         ];
+    }
+
+    /**
+     * Data grafik: tingkat kepatuhan harian (ceklis selesai ÷ ceklis yang seharusnya, yaitu siswa
+     * aktif × item aktif yang berlaku untuk unitnya) dan kepatuhan per item sepanjang periode.
+     *
+     * @return array{
+     *     trend: list<array{date: string, value: int}>,
+     *     items: list<array{name: string, done: int, expected: int}>,
+     *     active_students: int
+     * }
+     */
+    public function charts(?int $unitId, ?int $classroomId, string $dateFrom, string $dateTo): array
+    {
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $studentFilter = $this->studentScope($unitId, $classroomId, $activeYearId);
+
+        $studentUnits = Student::query()
+            ->where('status', StudentStatus::Active->value)
+            ->tap($studentFilter)
+            ->pluck('unit_id');
+
+        $items = HabitItem::query()
+            ->where('is_active', true)
+            ->when($unitId !== null, fn (Builder $q) => $q->where(fn (Builder $inner) => $inner->whereNull('unit_id')->orWhere('unit_id', $unitId)))
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'name', 'unit_id']);
+
+        $from = CarbonImmutable::parse($dateFrom);
+        $to = CarbonImmutable::parse($dateTo);
+        if ($studentUnits->isEmpty() || $items->isEmpty() || $to->lessThan($from) || $from->diffInDays($to) > 366) {
+            return ['trend' => [], 'items' => [], 'active_students' => $studentUnits->count()];
+        }
+
+        // Ceklis yang seharusnya per hari: tiap siswa × item umum + item unitnya.
+        $general = $items->whereNull('unit_id')->count();
+        $perUnit = $items->whereNotNull('unit_id')->countBy('unit_id');
+        $expected = $studentUnits->sum(fn (?int $unit): int => $general + (int) $perUnit->get($unit, 0));
+
+        $logs = HabitLog::query()
+            ->where('done', true)
+            ->whereIn('habit_item_id', $items->pluck('id'))
+            ->whereBetween('log_date', [$dateFrom, $dateTo.' 23:59:59'])
+            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value)->tap($studentFilter))
+            ->get(['student_id', 'habit_item_id', 'log_date']);
+
+        $doneByDay = $logs->countBy(fn (HabitLog $log): string => $log->log_date->toDateString());
+        $trend = [];
+        for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
+            $done = (int) $doneByDay->get($day->toDateString(), 0);
+            $trend[] = [
+                'date' => $day->toDateString(),
+                'value' => $expected > 0 ? (int) min(100, round($done / $expected * 100)) : 0,
+            ];
+        }
+
+        $days = count($trend);
+        $studentsPerUnit = $studentUnits->countBy();
+        $doneByItem = $logs->countBy('habit_item_id');
+        $itemRows = array_values($items
+            ->map(fn (HabitItem $item): array => [
+                'name' => $item->name,
+                'done' => (int) $doneByItem->get($item->id, 0),
+                'expected' => $days * ($item->unit_id === null ? $studentUnits->count() : (int) $studentsPerUnit->get($item->unit_id, 0)),
+            ])
+            ->filter(fn (array $row): bool => $row['expected'] > 0)
+            ->sortByDesc(fn (array $row): float => $row['done'] / $row['expected'])
+            ->all());
+
+        return ['trend' => $trend, 'items' => $itemRows, 'active_students' => $studentUnits->count()];
     }
 
     /**
