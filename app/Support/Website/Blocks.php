@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Website;
 
 /**
- * Jenis blok penyusun halaman situs (paritas 12 blok "Desain Halaman" aplikasi lama). Halaman disimpan
+ * Jenis blok penyusun halaman situs (12 blok "Desain Halaman" aplikasi lama, ditambah Jenjang dan Jadwal harian). Halaman disimpan
  * sebagai daftar blok berisi teks/tautan/path gambar, lalu dirender oleh templat situs. Tidak ada HTML,
  * CSS, atau JavaScript bebas, sehingga isi halaman tidak bisa menyisipkan skrip.
  */
@@ -21,6 +21,15 @@ final class Blocks
         'hero' => ['label' => 'Pembuka halaman', 'hint' => 'Judul besar, kalimat pengantar, foto, dan satu tombol.', 'fields' => [
             'title' => ['Judul', 'text'], 'subtitle' => ['Kalimat pengantar', 'textarea'], 'image' => ['Foto', 'image'],
             'button_text' => ['Teks tombol', 'text'], 'button_url' => ['Tautan tombol', 'url'],
+        ]],
+        'programs' => ['label' => 'Jenjang / program (3 kartu)', 'hint' => 'Tiga kartu berfoto, mis. RA, MI, dan TPQ. Kartu yang namanya kosong tidak ditampilkan.', 'fields' => [
+            'title' => ['Judul bagian', 'text'], 'subtitle' => ['Kalimat pengantar', 'textarea'],
+            'item1_name' => ['Kartu 1: nama', 'text'], 'item1_meta' => ['Kartu 1: usia atau jam', 'text'], 'item1_text' => ['Kartu 1: keterangan', 'textarea'], 'item1_image' => ['Kartu 1: foto', 'image'], 'item1_url' => ['Kartu 1: tautan (opsional)', 'url'],
+            'item2_name' => ['Kartu 2: nama', 'text'], 'item2_meta' => ['Kartu 2: usia atau jam', 'text'], 'item2_text' => ['Kartu 2: keterangan', 'textarea'], 'item2_image' => ['Kartu 2: foto', 'image'], 'item2_url' => ['Kartu 2: tautan (opsional)', 'url'],
+            'item3_name' => ['Kartu 3: nama', 'text'], 'item3_meta' => ['Kartu 3: usia atau jam', 'text'], 'item3_text' => ['Kartu 3: keterangan', 'textarea'], 'item3_image' => ['Kartu 3: foto', 'image'], 'item3_url' => ['Kartu 3: tautan (opsional)', 'url'],
+        ]],
+        'schedule' => ['label' => 'Jadwal harian', 'hint' => 'Satu kegiatan per baris, dengan format "07.15 | Tilawah pagi".', 'fields' => [
+            'title' => ['Judul', 'text'], 'subtitle' => ['Keterangan', 'text'], 'items' => ['Kegiatan (satu per baris: jam | kegiatan)', 'textarea'],
         ]],
         'two_col' => ['label' => 'Teks dan foto berdampingan', 'hint' => 'Mis. sejarah sekolah dengan foto gedung.', 'fields' => [
             'title' => ['Judul', 'text'], 'text' => ['Isi', 'textarea'], 'image' => ['Foto', 'image'],
@@ -89,7 +98,7 @@ final class Blocks
                 if ($kind === 'url' && $value !== '' && ! self::safeUrl($value, $key === 'map_url')) {
                     $value = '';
                 }
-                if ($kind === 'image' && ($value !== '' && ! preg_match('#^website/[A-Za-z0-9/_.-]+$#', $value))) {
+                if ($kind === 'image' && $value !== '' && (! preg_match('#^website/[A-Za-z0-9/_.-]+$#', $value) || str_contains($value, '..'))) {
                     $value = '';
                 }
                 $clean[$key] = $value;
@@ -98,6 +107,24 @@ final class Blocks
         }
 
         return $blocks;
+    }
+
+    /**
+     * Lengkapi isian yang belum ada dengan nilai bawaan (string kosong / opsi pertama), agar templat
+     * tidak gagal pada blok lama atau blok yang disimpan sebelum isian baru ditambahkan.
+     *
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>
+     */
+    public static function withDefaults(array $block): array
+    {
+        foreach (self::TYPES[$block['type'] ?? '']['fields'] ?? [] as $key => [, $kind]) {
+            if (! isset($block[$key]) || ! is_scalar($block[$key])) {
+                $block[$key] = str_starts_with($kind, 'select:') ? explode('|', substr($kind, 7))[0] : '';
+            }
+        }
+
+        return $block;
     }
 
     public static function safeUrl(string $url, bool $mapEmbed = false): bool

@@ -180,7 +180,7 @@ final class WebsiteManager
     {
         $paths = [];
         foreach ($blocks as $block) {
-            foreach (['image', 'photo'] as $key) {
+            foreach (['image', 'photo', 'item1_image', 'item2_image', 'item3_image'] as $key) {
                 if (is_array($block) && is_string($block[$key] ?? null) && $block[$key] !== '') {
                     $paths[] = $block[$key];
                 }

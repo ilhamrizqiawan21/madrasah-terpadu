@@ -42,16 +42,23 @@ class WebsiteDemoSeeder extends Seeder
         $today = CarbonImmutable::now('Asia/Makassar')->startOfDay();
 
         $this->page(WebsitePage::HOME_SLUG, 'Beranda', [
-            ['type' => 'hero', 'title' => 'Belajar mengaji, belajar adab, belajar bersama.',
-                'subtitle' => 'Raudhatul Athfal, Madrasah Ibtidaiyah, dan Taman Pendidikan Al-Qur\'an Darul Istiqamah di Kolaka. Satu yayasan yang menemani anak dari usia empat tahun hingga lulus madrasah.',
-                'image' => $img('halaman-sekolah'), 'button_text' => 'Kenali sekolah kami', 'button_url' => '/profil-sekolah'],
-            ['type' => 'two_col', 'title' => 'Tiga jenjang, satu kampus',
-                'text' => "**Raudhatul Athfal (RA)** untuk anak usia 4–6 tahun: bermain sambil mengenal huruf hijaiyah, doa harian, dan kebiasaan baik.\n\n**Madrasah Ibtidaiyah (MI)** untuk usia 6–12 tahun: kurikulum nasional Kementerian Agama ditambah tahfidz juz 30 dan praktik ibadah.\n\n**TPQ** di sore hari untuk anak sekitar kampus yang ingin lancar membaca Al-Qur'an dengan metode Iqro.",
-                'image' => $img('kelas-ra'), 'image_side' => 'right'],
+            ['type' => 'hero', 'title' => "Belajar Al-Qur'an dan adab sejak usia empat tahun",
+                'subtitle' => 'Raudhatul Athfal, Madrasah Ibtidaiyah, dan TPQ Darul Istiqamah berada dalam satu yayasan di Laloeha, Kolaka. Anak dapat bersekolah di sini dari usia empat tahun sampai lulus kelas 6.',
+                'image' => $img('halaman-sekolah'), 'button_text' => 'Lihat profil sekolah', 'button_url' => '/profil-sekolah'],
+            ['type' => 'programs', 'title' => 'Tiga jenjang dalam satu yayasan',
+                'subtitle' => 'Anak yang lulus RA dapat melanjutkan ke MI di kampus yang sama, dengan guru dan kebiasaan harian yang sudah dikenalnya.',
+                'item1_name' => 'Raudhatul Athfal', 'item1_meta' => 'Usia 4 sampai 6 tahun', 'item1_image' => $img('kelas-ra'), 'item1_url' => '',
+                'item1_text' => 'Pengenalan huruf hijaiyah, doa harian, dan kebiasaan baik melalui kegiatan bermain.',
+                'item2_name' => 'Madrasah Ibtidaiyah', 'item2_meta' => 'Kelas 1 sampai 6', 'item2_image' => $img('ujian-mi'), 'item2_url' => '',
+                'item2_text' => 'Kurikulum Kementerian Agama dengan tambahan hafalan juz 30 dan praktik ibadah setiap hari.',
+                'item3_name' => "Taman Pendidikan Al-Qur'an", 'item3_meta' => 'Sore hari', 'item3_image' => $img('tpq-sore'), 'item3_url' => '',
+                'item3_text' => "Belajar membaca Al-Qur'an dengan metode Iqro untuk anak usia 5 sampai 12 tahun."],
+            ['type' => 'schedule', 'title' => 'Sehari di madrasah', 'subtitle' => 'Jadwal siswa MI pada hari Senin sampai Kamis.',
+                'items' => "07.00 | Apel dan doa pagi\n07.15 | Tilawah dan murajaah hafalan\n07.45 | Pelajaran pertama\n09.45 | Istirahat dan salat Duha\n10.15 | Pelajaran kedua\n11.45 | Salat Zuhur berjamaah\n12.30 | Siswa pulang"],
             ['type' => 'welcome', 'name' => 'Ketua Yayasan', 'role' => 'Yayasan Amal Jaya Berkah', 'photo' => '',
-                'message' => "Pendidikan adalah amanah yang kami jalankan bersama orang tua. Di madrasah ini anak-anak belajar ilmu pengetahuan, sekaligus belajar menjaga salat, menghormati guru, dan menyayangi teman.\n\nKami membuka pintu bagi Bapak dan Ibu untuk berkunjung, bertanya, dan ikut memberi masukan. Semoga Allah memudahkan setiap langkah anak-anak kita."],
-            ['type' => 'cta', 'title' => 'Ingin melihat langsung suasana belajar?', 'subtitle' => 'Jadwalkan kunjungan pada hari sekolah, Senin sampai Sabtu pukul 08.00–11.00.',
-                'button_text' => 'Hubungi kami', 'button_url' => '/hubungi-kami-peta-lokasi'],
+                'message' => "Terima kasih telah mengunjungi situs kami. Pendidikan anak adalah amanah yang kami jalankan bersama orang tua.\n\nDi madrasah ini anak mempelajari pelajaran umum dan agama, menjaga salat, serta belajar menghormati guru dan teman. Kami mengundang Bapak dan Ibu untuk berkunjung dan berbincang langsung dengan para guru."],
+            ['type' => 'cta', 'title' => 'Ingin melihat langsung suasana belajar?', 'subtitle' => 'Kunjungan dapat dijadwalkan pada hari sekolah, Senin sampai Sabtu pukul 08.00 sampai 11.00 WITA.',
+                'button_text' => 'Atur jadwal kunjungan', 'button_url' => '/hubungi-kami-peta-lokasi'],
         ]);
 
         // Profil, Kontak, dan kebijakan memakai isi asli: WebsiteLegacyPagesSeeder.
@@ -59,13 +66,13 @@ class WebsiteDemoSeeder extends Seeder
 
         $posts = [
             ['juara-mhq', 'achievement', 'Siswa MI meraih juara Musabaqah Hifzhil Qur\'an tingkat kabupaten', 2,
-                "Salah satu siswa kelas 5 Madrasah Ibtidaiyah meraih juara pertama cabang hafalan 5 juz pada Musabaqah Hifzhil Qur'an tingkat Kabupaten Kolaka.\n\nPersiapan dilakukan selama tiga bulan melalui setoran harian setelah salat Zuhur bersama guru tahfidz.\n\n_Ini tulisan contoh. Ganti dengan berita asli lewat Website Sekolah › Berita & Artikel._"],
-            ['ujian-mi', 'announcement', 'Jadwal Penilaian Akhir Semester ganjil', 6,
-                "Penilaian Akhir Semester ganjil untuk MI berlangsung selama satu pekan. Siswa hadir pukul 07.15 dan pulang setelah salat Zuhur berjamaah.\n\nKartu peserta dapat diambil wali kelas. Mohon pastikan anak beristirahat cukup selama masa ujian.\n\n_Ini tulisan contoh._"],
+                "Salah satu siswa kelas 5 Madrasah Ibtidaiyah meraih juara pertama cabang hafalan 5 juz pada Musabaqah Hifzhil Qur'an tingkat Kabupaten Kolaka.\n\nIa berlatih selama tiga bulan dengan setoran hafalan setiap hari setelah salat Zuhur bersama guru tahfidz."],
+            ['ujian-mi', 'announcement', 'Jadwal Penilaian Akhir Semester Ganjil', 6,
+                "Penilaian Akhir Semester ganjil untuk MI berlangsung selama satu pekan. Siswa hadir pukul 07.15 dan pulang setelah salat Zuhur berjamaah.\n\nKartu peserta dibagikan oleh wali kelas. Mohon pastikan anak cukup beristirahat selama masa ujian."],
             ['kelas-ra', 'news', 'Belajar huruf hijaiyah lewat permainan balok di RA', 11,
-                "Anak-anak Raudhatul Athfal mengenal huruf hijaiyah dengan menyusun balok kayu bergambar huruf. Cara ini membantu anak mengingat bentuk huruf sambil melatih motorik halus.\n\n_Ini tulisan contoh._"],
+                'Anak-anak Raudhatul Athfal mengenal huruf hijaiyah dengan menyusun balok kayu bergambar huruf. Kegiatan ini membantu anak mengingat bentuk huruf sekaligus melatih motorik halus.'],
             ['tpq-sore', 'news', 'TPQ sore kembali dibuka untuk anak di sekitar kampus', 18,
-                "Kelas TPQ sore kembali dibuka setiap Senin sampai Kamis pukul 16.00–17.30. Anak usia 5–12 tahun dari lingkungan sekitar dapat bergabung.\n\n_Ini tulisan contoh._"],
+                'Kelas TPQ sore kembali dibuka setiap Senin sampai Kamis pukul 16.00 sampai 17.30. Pendaftaran terbuka untuk anak usia 5 sampai 12 tahun.'],
         ];
         foreach ($posts as [$image, $category, $title, $daysAgo, $body]) {
             WebsitePost::query()->updateOrCreate(['slug' => str($title)->slug()->limit(150, '')->toString()], [
@@ -75,10 +82,10 @@ class WebsiteDemoSeeder extends Seeder
         }
 
         $events = [
-            ['Penilaian Akhir Semester ganjil (MI)', 'academic', 3, 8, '07.15–11.30', 'Ruang kelas MI'],
+            ['Penilaian Akhir Semester Ganjil MI', 'academic', 3, 8, '07.15 sampai 11.30', 'Ruang kelas MI'],
             ['Pertemuan wali murid dan pembagian rapor', 'meeting', 13, null, '08.00 WITA', 'Aula yayasan'],
             ['Libur semester ganjil', 'holiday', 15, 28, null, null],
-            ['Peringatan Isra Mikraj', 'phbi', 34, null, '08.00–10.00', 'Masjid kampus'],
+            ['Peringatan Isra Mikraj', 'phbi', 34, null, '08.00 sampai 10.00', 'Masjid kampus'],
             ['Kemah pramuka siaga', 'student', 41, 42, null, 'Lapangan madrasah'],
         ];
         foreach ($events as [$title, $category, $start, $end, $time, $location]) {

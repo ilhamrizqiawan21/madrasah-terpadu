@@ -19,6 +19,12 @@ export default defineConfig({
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                // Situs publik: huruf Arab untuk basmalah dan nama waktu salat (ADR-033).
+                bunny('Amiri', {
+                    weights: [400, 700],
+                    subsets: ['arabic'],
+                    preload: false,
+                }),
             ],
         }),
         inertia(),

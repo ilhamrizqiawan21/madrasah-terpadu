@@ -1,7 +1,9 @@
 /*
- * Situs publik sekolah (Website Sekolah). Terpisah dari app.css agar halaman publik ringan.
- * Warna dasar --site-primary diisi dari Pengaturan > Tampilan; turunannya dihitung dengan color-mix.
- * Arah desain: lihat docs/DECISIONS.md ADR-033.
+ * Situs publik sekolah (Website Sekolah, ADR-033). Terpisah dari app.css agar halaman publik ringan.
+ * --site-primary diisi dari Pengaturan > Tampilan; semua turunan dihitung dengan color-mix.
+ *
+ * Arah: foto kegiatan penuh layar, malam hijau tua + emas, satu motif bintang delapan (dari aplikasi,
+ * ADR-027) di bagian gelap, bingkai kubah untuk foto, dan penunjuk waktu salat sebagai ciri utama.
  */
 @import 'tailwindcss' source(none);
 @import '@fontsource-variable/plus-jakarta-sans';
@@ -17,16 +19,21 @@
         serif;
 
     --color-primary: var(--site-primary);
-    --color-primary-deep: color-mix(in oklch, var(--site-primary) 72%, black);
-    --color-primary-soft: color-mix(in oklch, var(--site-primary) 9%, white);
-    --color-primary-line: color-mix(in oklch, var(--site-primary) 22%, white);
-    --color-ink: color-mix(in oklch, var(--site-primary) 18%, #101513);
-    --color-ink-soft: color-mix(in oklch, var(--color-ink) 68%, white);
-    --color-paper: #f7f8f5;
-    --color-line: color-mix(in oklch, var(--color-ink) 12%, var(--color-paper));
-    /* Satu-satunya aksen: penanda waktu salat berikutnya & tautan aktif. Teks kuningan memakai versi gelap (AA). */
-    --color-brass: #b8862b;
-    --color-brass-ink: #7d5a12;
+    --color-primary-deep: color-mix(in oklch, var(--site-primary) 70%, black);
+    --color-primary-soft: color-mix(in oklch, var(--site-primary) 8%, white);
+    --color-primary-line: color-mix(in oklch, var(--site-primary) 20%, white);
+    /* Malam: latar gelap bagian identitas (jadwal harian, ajakan, kaki situs). */
+    --color-night: color-mix(in oklch, var(--site-primary) 34%, #03100b);
+    --color-night-2: color-mix(in oklch, var(--site-primary) 48%, #03100b);
+    --color-ink: color-mix(in oklch, var(--site-primary) 16%, #0e1512);
+    --color-ink-soft: color-mix(in oklch, var(--color-ink) 66%, white);
+    --color-paper: #f5f6f2;
+    --color-line: color-mix(in oklch, var(--color-ink) 11%, var(--color-paper));
+    /* Emas: aksen tunggal. gold untuk latar gelap, gold-ink untuk teks di latar terang (kontras AA). */
+    --color-gold: #d8ab45;
+    --color-gold-ink: #85630f;
+
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -35,81 +42,211 @@
 
 html {
     scroll-behavior: smooth;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    html {
-        scroll-behavior: auto;
-    }
+    -webkit-text-size-adjust: 100%;
 }
 
 body {
-    font-feature-settings: 'ss01';
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
 }
 
-/* Bingkai lengkung kubah: motif tunggal situs, diambil dari kubah masjid pada logo yayasan. */
+::selection {
+    background: color-mix(in oklch, var(--color-gold) 45%, white);
+    color: var(--color-ink);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+/* Motif bintang delapan: hanya di bagian gelap. */
+.motif {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1'%3E%3Cpath d='M32 4L40 24L60 32L40 40L32 60L24 40L4 32L24 24Z'/%3E%3Crect x='16' y='16' width='32' height='32' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 72px 72px;
+}
+
+/* Bingkai kubah (dari logo masjid yayasan). */
 .arch {
-    border-radius: 50% 50% 1rem 1rem / 34% 34% 1rem 1rem;
+    border-radius: 999px 999px 1.25rem 1.25rem / 46% 46% 1.25rem 1.25rem;
 }
 
-.arch-sm {
-    border-radius: 50% 50% 0.5rem 0.5rem / 30% 30% 0.5rem 0.5rem;
+.arch-tall {
+    border-radius: 999px 999px 1rem 1rem / 30% 30% 1rem 1rem;
 }
 
-/* Isi Markdown (berita, paragraf halaman). */
+/* Header melayang di atas foto hero, lalu menjadi padat setelah digulir. */
+.site-header[data-immersive='true']:not([data-scrolled='true']) {
+    background: transparent;
+    border-color: transparent;
+    color: white;
+    box-shadow: none;
+}
+
+.site-header[data-immersive='true']:not([data-scrolled='true'])
+    .btn-outline-header {
+    border-color: rgb(255 255 255 / 0.55);
+    color: white;
+}
+
+.site-header[data-immersive='true']:not([data-scrolled='true'])
+    .nav-link:hover {
+    background: rgb(255 255 255 / 0.12);
+}
+
+.site-header[data-immersive='true'][data-scrolled='true'] {
+    background: rgb(255 255 255 / 0.86);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    box-shadow: 0 1px 0 var(--color-line);
+}
+
+/* Satu-satunya gerakan otomatis: foto hero mengendap dan teks pembuka naik sekali saat halaman dibuka. */
+@media (prefers-reduced-motion: no-preference) {
+    .hero-photo {
+        animation: hero-settle 1.8s var(--ease-out-soft) both;
+    }
+
+    .hero-rise > * {
+        animation: hero-rise 0.9s var(--ease-out-soft) both;
+    }
+
+    .hero-rise > *:nth-child(2) {
+        animation-delay: 0.08s;
+    }
+
+    .hero-rise > *:nth-child(3) {
+        animation-delay: 0.16s;
+    }
+
+    .hero-rise > *:nth-child(4) {
+        animation-delay: 0.24s;
+    }
+
+    .hero-rise > *:nth-child(5) {
+        animation-delay: 0.32s;
+    }
+}
+
+@keyframes hero-settle {
+    from {
+        transform: scale(1.07);
+    }
+    to {
+        transform: scale(1);
+    }
+}
+
+@keyframes hero-rise {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Rel galeri: gulir menyamping dengan jepretan per foto. */
+.rail {
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar {
+    display: none;
+}
+
+.rail > * {
+    scroll-snap-align: start;
+}
+
+/* Isi Markdown (berita, paragraf halaman, kebijakan). */
 .prose-site {
     color: var(--color-ink);
-    line-height: 1.75;
+    line-height: 1.78;
     font-size: 1.0625rem;
 }
+
 .prose-site > * + * {
     margin-top: 1.1em;
 }
+
 .prose-site h2 {
-    font-size: 1.5rem;
-    font-weight: 700;
+    font-size: 1.55rem;
+    font-weight: 750;
     line-height: 1.25;
     margin-top: 2em;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
 }
+
 .prose-site h3 {
     font-size: 1.2rem;
     font-weight: 700;
     margin-top: 1.6em;
 }
+
 .prose-site a {
     color: var(--color-primary);
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
 }
+
 .prose-site a:hover {
     color: var(--color-primary-deep);
 }
+
 .prose-site ul,
 .prose-site ol {
+    padding-left: 1.3em;
+}
+
+.prose-site ul {
+    list-style: none;
+    padding-left: 0;
+}
+
+.prose-site ul > li {
+    position: relative;
     padding-left: 1.4em;
 }
-.prose-site ul {
-    list-style: disc;
+
+.prose-site ul > li::before {
+    content: '';
+    position: absolute;
+    left: 0.15em;
+    top: 0.72em;
+    width: 0.45em;
+    height: 0.45em;
+    transform: rotate(45deg);
+    background: var(--color-gold);
 }
+
 .prose-site ol {
     list-style: decimal;
 }
+
 .prose-site li + li {
-    margin-top: 0.35em;
+    margin-top: 0.55em;
 }
+
 .prose-site blockquote {
-    border-left: 3px solid var(--color-primary-line);
+    border-left: 3px solid var(--color-gold);
     padding-left: 1em;
     color: var(--color-ink-soft);
 }
+
 .prose-site strong {
     font-weight: 700;
 }
 
-:focus-visible {
-    outline: 2px solid var(--color-brass);
-    outline-offset: 3px;
+.prose-invert {
+    color: rgb(255 255 255 / 0.88);
+}
+
+.prose-invert a {
+    color: var(--color-gold);
 }

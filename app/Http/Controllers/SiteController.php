@@ -34,6 +34,7 @@ class SiteController extends Controller
         return view('site.home', [
             'blocks' => $home !== null ? $home->blocks : [],
             'today' => $this->site->today(),
+            'facts' => $this->site->facts(),
             'posts' => WebsitePost::query()->published()->orderByDesc('published_at')->limit(4)->get(),
             'events' => WebsiteEvent::query()->where('is_published', true)
                 ->where(fn (Builder $q) => $q->where('starts_on', '>=', $today)->orWhere('ends_on', '>=', $today))

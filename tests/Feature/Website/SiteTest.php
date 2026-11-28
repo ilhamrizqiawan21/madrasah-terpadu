@@ -93,3 +93,23 @@ test('isi halaman dari aplikasi lama: 5 halaman dengan slug lama, tidak menimpa 
     $this->get('/hubungi-kami-peta-lokasi')->assertOk()->assertSee('0812 0000 1111')->assertSee('https://maps.app.goo.gl/ZTcKpCsQLioy3FnV9', false);
     $this->get('/')->assertSee('href="/hubungi-kami-peta-lokasi"', false)->assertSee('Kebijakan Privasi', false);
 });
+
+test('blok Jenjang dan Jadwal harian tampil; kartu tanpa nama disembunyikan; baris fakta hanya angka nyata', function (): void {
+    WebsitePage::query()->create(['title' => 'Beranda', 'slug' => 'beranda', 'is_published' => true, 'blocks' => [
+        ['type' => 'hero', 'title' => 'Belajar Al-Qur\'an sejak dini', 'subtitle' => 'RA, MI, dan TPQ.'],
+        ['type' => 'programs', 'title' => 'Tiga jenjang', 'item1_name' => 'Raudhatul Athfal', 'item1_meta' => 'Usia 4 sampai 6 tahun', 'item2_name' => '', 'item3_name' => 'TPQ'],
+        ['type' => 'schedule', 'title' => 'Sehari di madrasah', 'items' => "07.00 | Apel pagi\n11.45 | Salat Zuhur berjamaah"],
+    ]]);
+
+    $response = $this->get('/')->assertOk()
+        ->assertSee('Belajar Al-Qur&#039;an sejak dini', false)
+        ->assertSee('Raudhatul Athfal')->assertSee('Usia 4 sampai 6 tahun')->assertSee('TPQ')
+        ->assertSee('Salat Zuhur berjamaah')->assertSee('11.45')
+        ->assertSee('Waktu', false);
+    expect(substr_count($response->getContent(), 'arch-tall relative aspect-[3/4]'))->toBe(2);
+
+    // Tanpa siswa/guru/unit aktif, baris fakta tidak muncul sama sekali.
+    $response->assertDontSee('Sekolah dalam angka');
+    App\Models\Unit::factory()->create(['is_active' => true]);
+    $this->get('/')->assertSee('Sekolah dalam angka')->assertSee('jenjang pendidikan');
+});

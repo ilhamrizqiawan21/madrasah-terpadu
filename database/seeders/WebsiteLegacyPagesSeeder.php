@@ -9,8 +9,9 @@ use App\Support\Website\Blocks;
 use Illuminate\Database\Seeder;
 
 /**
- * Isi 5 halaman situs dari aplikasi lama (amaljayaberkah.id, dibaca 2026-11-29), disalin apa adanya ke
- * blok halaman baru. Slug lama dipertahankan agar tautan dan hasil Google tetap mengarah ke halaman
+ * Isi 5 halaman situs dari aplikasi lama (amaljayaberkah.id, dibaca 2026-11-29), disalin ke blok halaman
+ * baru. Fakta & teks kebijakan dipertahankan; frasa promosi di Profil ("ekosistem Smart Campus modern",
+ * "berdaya saing global", "terkemuka") dihapus atas arahan pemilik (bahasa profesional, tanpa kata khas AI). Slug lama dipertahankan agar tautan dan hasil Google tetap mengarah ke halaman
  * yang benar. Hanya membuat halaman yang belum ada (suntingan admin tidak ditimpa), jadi aman dijalankan
  * sekali saat peralihan di produksi:
  *
@@ -26,7 +27,7 @@ class WebsiteLegacyPagesSeeder extends Seeder
             ['type' => 'hero', 'title' => 'Pesantren & Madrasah Terpadu Darul Istiqamah Kolaka',
                 'subtitle' => 'Lembaga pendidikan Islam terpadu yang memadukan kurikulum Kementerian Agama, kurikulum ketahfidzan bersanad, dan pembinaan adab santri di Kabupaten Kolaka, Sulawesi Tenggara.'],
             ['type' => 'two_col', 'title' => 'Sejarah & Komitmen Lembaga',
-                'text' => "Didirikan dengan visi mencetak generasi Qur'ani yang tangguh dan berdaya saing global, Yayasan Darul Istiqamah Kolaka mengelola 3 jenjang pendidikan terpadu: Madrasah Ibtidaiyah (MI), Raudhatul Athfal (RA), dan Taman Pendidikan Al-Qur'an (TPQ).\n\nDidukung ekosistem Smart Campus modern, sistem pembayaran administrasi online berbasis Payment Gateway, serta pendampingan asatidz lulusan perguruan tinggi Islam terkemuka."],
+                'text' => "Yayasan Darul Istiqamah Kolaka mengelola tiga jenjang pendidikan: Raudhatul Athfal (RA), Madrasah Ibtidaiyah (MI), dan Taman Pendidikan Al-Qur'an (TPQ).\n\nSantri didampingi asatidz lulusan perguruan tinggi Islam. Orang tua dapat membayar administrasi sekolah secara online maupun di loket kasir."],
             ['type' => 'vision_mission', 'vision' => 'Terwujudnya generasi santri yang bertaqwa, berakhlak mulia, cerdas, berprestasi, dan berjiwa kepemimpinan Islam.',
                 'missions' => "Menyelenggarakan program Tahfidzul Qur'an yang mutqin dan bersanad.\nMengintegrasikan kurikulum Kementerian Agama dan sains modern.\nMenumbuhkan kemandirian, adab santri, dan kecakapan teknologi digital."],
             ['type' => 'contact', 'address' => 'Jl. Tamalaki, Laloeha, Kec. Kolaka, Kabupaten Kolaka, Sulawesi Tenggara 93561'],
@@ -41,7 +42,7 @@ class WebsiteLegacyPagesSeeder extends Seeder
         $this->page('kebijakan-privasi', 'Kebijakan Privasi & Perlindungan Data Pribadi', 'Cara Yayasan Darul Istiqamah Kolaka mengumpulkan, menyimpan, memproses, dan melindungi data pribadi sesuai UU PDP.', [
             ['type' => 'paragraph', 'text' => 'Berlaku efektif sejak: 15 Agustus 2026'],
             ['type' => 'heading', 'text' => '1. Pendahuluan & Landasan Hukum', 'level' => 'h2'],
-            ['type' => 'paragraph', 'text' => 'Yayasan Darul Istiqamah Kolaka ("Kami") berkomitmen teguh untuk melindungi data pribadi seluruh santri, orang tua/wali murid, calon santri, serta tenaga pendidik sesuai dengan **Undang-Undang Republik Indonesia Nomor 27 Tahun 2022 tentang Perlindungan Data Pribadi (UU PDP)**. Kebijakan ini menjelaskan bagaimana data Anda dikumpulkan, disimpan, diproses, dan dilindungi.'],
+            ['type' => 'paragraph', 'text' => 'Yayasan Darul Istiqamah Kolaka ("Kami") melindungi data pribadi seluruh santri, orang tua/wali murid, calon santri, serta tenaga pendidik sesuai dengan **Undang-Undang Republik Indonesia Nomor 27 Tahun 2022 tentang Perlindungan Data Pribadi (UU PDP)**. Kebijakan ini menjelaskan bagaimana data Anda dikumpulkan, disimpan, diproses, dan dilindungi.'],
             ['type' => 'heading', 'text' => '2. Jenis Data Pribadi yang Dikumpulkan', 'level' => 'h2'],
             ['type' => 'paragraph', 'text' => "- **Data Identitas Santri:** Nama lengkap, Nomor Induk Siswa (NIS), NISN, tempat dan tanggal lahir, jenis kelamin, agama, golongan darah, foto profil, dan catatan rekam medis dasar.\n- **Data Identitas Keluarga:** Nomor Kartu Keluarga (No. KK), NIK orang tua/wali, nama ayah dan ibu kandung, pekerjaan orang tua, alamat domisili lengkap, serta nomor handphone / WhatsApp aktif.\n- **Data Akademik & Finansial:** Nilai rapor Kurikulum Merdeka, catatan presensi biometrik kehadiran, histori transaksi tagihan SPP, slip pembayaran, saldo e-wallet jajan kantin, dan data penelusuran lulusan (tracer study)."],
             ['type' => 'heading', 'text' => '3. Tujuan Pemrosesan Data', 'level' => 'h2'],

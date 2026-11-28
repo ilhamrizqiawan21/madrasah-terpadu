@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Website;
 
+use App\Enums\Role;
 use App\Enums\SettingKey;
+use App\Enums\StudentStatus;
+use App\Models\Student;
 use App\Models\Unit;
+use App\Models\User;
 use App\Models\WebsiteDownload;
 use App\Models\WebsiteEvent;
 use App\Models\WebsiteGalleryItem;
@@ -28,6 +32,9 @@ final class SiteContent
 {
     /** @var array<string, mixed>|null */
     private ?array $identity = null;
+
+    /** @var array<string, string> */
+    private const ARABIC_NAMES = ['Subuh' => 'الصبح', 'Terbit' => 'الشروق', 'Zuhur' => 'الظهر', 'Asar' => 'العصر', 'Magrib' => 'المغرب', 'Isya' => 'العشاء'];
 
     public function __construct(private readonly SettingsRepository $settings) {}
 
@@ -136,9 +143,25 @@ final class SiteContent
     }
 
     /**
+     * Angka nyata dari data sekolah untuk baris fakta di beranda. Nilai nol tidak ditampilkan.
+     *
+     * @return list<array{value: int, label: string}>
+     */
+    public function facts(): array
+    {
+        $facts = [
+            ['value' => Student::query()->where('status', StudentStatus::Active->value)->count(), 'label' => 'siswa aktif'],
+            ['value' => User::query()->where('is_active', true)->whereHas('roles', fn ($q) => $q->where('name', Role::Teacher->value))->count(), 'label' => 'guru'],
+            ['value' => Unit::query()->where('is_active', true)->count(), 'label' => 'jenjang pendidikan'],
+        ];
+
+        return array_values(array_filter($facts, fn (array $f): bool => $f['value'] > 0));
+    }
+
+    /**
      * Strip "Hari ini": tanggal Masehi & Hijriah dan jadwal salat kota sekolah.
      *
-     * @return array{date: string, hijri: string, city: string, times: list<array{name: string, time: string, iso: string}>, next: string|null}
+     * @return array{date: string, hijri: string, city: string, times: list<array{name: string, arabic: string, time: string, iso: string}>, next: string|null}
      */
     public function today(?CarbonImmutable $now = null): array
     {
@@ -149,7 +172,7 @@ final class SiteContent
         $list = [];
         $next = null;
         foreach ($times as $name => $at) {
-            $list[] = ['name' => $name, 'time' => $at->format('H.i'), 'iso' => $at->toIso8601String()];
+            $list[] = ['name' => $name, 'arabic' => self::ARABIC_NAMES[$name] ?? '', 'time' => $at->format('H.i'), 'iso' => $at->toIso8601String()];
             if ($next === null && $name !== 'Terbit' && $at->greaterThan($now)) {
                 $next = $name;
             }

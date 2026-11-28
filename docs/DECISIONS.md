@@ -350,6 +350,9 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 6. **Tidak ada tautan mati:** menu bawaan hanya memuat bagian yang berisi; bagian beranda (berita, agenda, galeri, unduhan) hanya tampil bila ada data.
 7. Konten & foto contoh (`WebsiteDemoSeeder`, foto dibuat AI di `database/seeders/website-samples/`) hanya untuk pratinjau; menolak jalan di produksi.
 
+8. **Revisi desain (2026-11-29, arahan pemilik: lebih modern dan proper):** hero foto penuh layar dengan basmalah (Amiri) dan judul besar; header melayang di atas bagian gelap lalu memadat saat digulir; **penunjuk waktu salat** sebagai ciri utama (busur kubah Subuh sampai Isya, titik posisi sekarang, nama salat berikutnya dalam huruf Arab, hitung mundur); baris fakta dari data nyata (siswa aktif, guru, jenjang; nol tidak tampil); blok baru **Jenjang** (3 kartu berbingkai kubah) dan **Jadwal harian** (pita malam bermotif); kabar bergaya majalah; rel galeri; kaki situs malam bermotif; halaman panjang (kebijakan) dengan daftar isi menempel. Warna: hijau dari Pengaturan, malam (hijau tua), emas `#D8AB45` (teks di latar terang `#85630F`). Satu gerakan pembuka di hero, menghormati `prefers-reduced-motion`. Huruf Arab Amiri di-host sendiri lewat plugin font Vite (Bunny, diunduh saat build).
+9. **Bahasa:** teks situs profesional tanpa kosakata khas AI dan tanpa tanda pisah panjang (antislop-copywriting). Isi 5 halaman lama disalin (`WebsiteLegacyPagesSeeder`), frasa promosi di Profil dihapus, fakta dan teks kebijakan dipertahankan.
+
 **Akibat:** deploy membutuhkan `php artisan storage:link` (sudah di DEPLOYMENT) dan ekstensi PHP `intl`. Pemasangan paket npm `adhan` ditolak pengaman sesi, sehingga jadwal salat dihitung sendiri dan diuji terhadap jadwal Kemenag (toleransi 4 menit).
 
 ## Usulan terbuka (menunggu klien, lihat PRD §8)

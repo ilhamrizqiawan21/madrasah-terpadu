@@ -1,9 +1,9 @@
 @extends('site.layout')
 
 @section('content')
-    @php($size = fn (int $bytes) => $bytes >= 1048576 ? number_format($bytes / 1048576, 1, ',', '.').' MB' : max(1, (int) round($bytes / 1024)).' KB')
+    @php $size = fn (int $bytes) => $bytes >= 1048576 ? number_format($bytes / 1048576, 1, ',', '.').' MB' : max(1, (int) round($bytes / 1024)).' KB'; @endphp
     @include('site.partials.page-head', ['title' => 'Unduhan', 'lead' => 'Brosur pendaftaran, kalender akademik, surat edaran, dan dokumen kesiswaan.'])
-    <div class="mx-auto max-w-6xl px-5 lg:px-8">
+    <div class="mx-auto max-w-7xl px-5 pt-6 lg:px-8">
         @forelse ($groups as $category => $files)
             <section class="mt-8">
                 <h2 class="text-lg font-bold">{{ \App\Models\WebsiteDownload::CATEGORIES[$category] ?? $category }}</h2>
