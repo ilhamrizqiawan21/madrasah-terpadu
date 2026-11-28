@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Support\Navigation;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -171,4 +172,23 @@ test('tahun ajaran terpilih di luar daftar terbaru tetap dipakai dan ditampilkan
             ->has('schoolContext.academicYears', 7)
             ->where('schoolContext.academicYears', fn ($years): bool => collect($years)->contains('id', $oldest->id)),
         );
+});
+
+test('navigasi mempertahankan prefix subdirektori APP_URL agar tautan tidak 404 di subpath', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+
+    URL::forceRootUrl('https://contoh.test/madrasah-terpadu');
+
+    try {
+        $items = collect(Navigation::forUser($admin))->flatMap(fn (array $group) => $group['items']);
+
+        expect($items)->not->toBeEmpty();
+
+        foreach ($items as $item) {
+            expect($item['href'])->toStartWith('/madrasah-terpadu/');
+        }
+    } finally {
+        URL::forceRootUrl(null);
+    }
 });

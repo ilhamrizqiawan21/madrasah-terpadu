@@ -35,11 +35,11 @@
         @if ($brandingFaviconUrl ?? null)
             <link rel="icon" href="{{ $brandingFaviconUrl }}">
         @else
-            <link rel="icon" href="/favicon.ico" sizes="any">
-            <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+            <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+            <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
         @endif
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+        <link rel="manifest" href="{{ route('pwa.manifest') }}">
         <meta name="theme-color" content="{{ $brandingPrimaryColor ?? '#135B42' }}">
 
         @viteReactRefresh

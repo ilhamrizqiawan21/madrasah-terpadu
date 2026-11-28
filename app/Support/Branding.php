@@ -16,9 +16,9 @@ final class Branding
             return null;
         }
 
-        return route('branding.show', [
+        return AppUrl::routePath('branding.show', [
             'asset' => $asset,
             'v' => substr(hash('sha256', $path), 0, 10),
-        ], absolute: false);
+        ]);
     }
 }

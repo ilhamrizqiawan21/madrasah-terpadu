@@ -7,6 +7,7 @@ namespace App\Http\Resources;
 use App\Enums\Role;
 use App\Models\Classroom;
 use App\Models\User;
+use App\Support\AppUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -63,7 +64,7 @@ class StaffUserResource extends JsonResource
                 'base_salary' => $profile->base_salary,
                 'allowance' => $profile->allowance,
                 'hourly_rate' => $profile->hourly_rate,
-                'photo_url' => $profile->photo_path !== null ? route('admin.users.photo', $this->id, absolute: false) : null,
+                'photo_url' => $profile->photo_path !== null ? AppUrl::routePath('admin.users.photo', $this->id) : null,
             ] : null,
             'homeroom_classrooms' => $homerooms,
             'two_factor_enabled' => $this->two_factor_confirmed_at !== null,

@@ -66,8 +66,8 @@ final class Navigation
                     'label' => $item['label'],
                     'route' => $route,
                     'href' => isset($item['route'])
-                        ? route($item['route'], $item['query'] ?? [], absolute: false)
-                        : route('admin.soon', ['module' => $item['soon'] ?? ''], absolute: false),
+                        ? AppUrl::routePath($item['route'], $item['query'] ?? [])
+                        : AppUrl::routePath('admin.soon', ['module' => $item['soon'] ?? '']),
                     'permission' => $item['permission'],
                     'soon' => isset($item['soon']),
                 ];

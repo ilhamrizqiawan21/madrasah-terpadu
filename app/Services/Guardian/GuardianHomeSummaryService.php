@@ -32,6 +32,7 @@ use App\Models\Student;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
+use App\Support\AppUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -477,7 +478,7 @@ final class GuardianHomeSummaryService
                 'starts_on' => $period->starts_on->toDateString(),
                 'total_amount' => $totalAmount,
                 'invoices' => $blockingInvoices,
-                'href' => route('guardian.billing', absolute: false),
+                'href' => AppUrl::routePath('guardian.billing'),
             ];
         }
 

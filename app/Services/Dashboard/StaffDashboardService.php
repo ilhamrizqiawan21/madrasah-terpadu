@@ -37,6 +37,7 @@ use App\Models\User;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
+use App\Support\AppUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -515,7 +516,7 @@ final class StaffDashboardService
                         ->where('status', LeaveRequestStatus::Pending->value)
                         ->whereHas('student', fn (Builder $s) => $homeroomOnly ? $inHomeroom($inUnit($s)) : $inUnit($s))
                         ->count(),
-                    'href' => route('admin.attendance.leaves.index', absolute: false),
+                    'href' => AppUrl::routePath('admin.attendance.leaves.index'),
                 ];
             }
 
@@ -531,7 +532,7 @@ final class StaffDashboardService
                             : $inUnit($s->where('status', StudentStatus::Active->value)))
                         ->distinct()
                         ->count('student_id'),
-                    'href' => route('admin.habits.verify.index', absolute: false),
+                    'href' => AppUrl::routePath('admin.habits.verify.index'),
                 ];
             }
 
@@ -543,7 +544,7 @@ final class StaffDashboardService
                         ->where('status', 'open')
                         ->whereHas('student', $inUnit)
                         ->count(),
-                    'href' => route('admin.behavior.discipline.index', absolute: false),
+                    'href' => AppUrl::routePath('admin.behavior.discipline.index'),
                 ];
             }
 
@@ -555,7 +556,7 @@ final class StaffDashboardService
                         ->where('status', 'pending')
                         ->whereHas('student', $inUnit)
                         ->count(),
-                    'href' => route('admin.behavior.rewards.index', absolute: false),
+                    'href' => AppUrl::routePath('admin.behavior.rewards.index'),
                 ];
             }
 

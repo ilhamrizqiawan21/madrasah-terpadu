@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Dashboard\FoundationDashboardService;
 use App\Services\Dashboard\StaffDashboardService;
 use App\Services\Features\FeatureFlags;
+use App\Support\AppUrl;
 use App\Support\Navigation;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -161,7 +162,7 @@ class DashboardController extends Controller
                 'key' => $m[0],
                 'label' => $m[1],
                 'detail' => $m[2],
-                'href' => ! $allowed ? null : ($built ? route($m[3], absolute: false) : route('admin.soon', ['module' => $m[3]], absolute: false)),
+                'href' => ! $allowed ? null : ($built ? AppUrl::routePath($m[3]) : AppUrl::routePath('admin.soon', ['module' => $m[3]])),
             ];
         }, $modules);
     }
