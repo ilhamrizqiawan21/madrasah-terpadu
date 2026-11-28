@@ -1,31 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import type { LucideIcon } from 'lucide-react';
 import {
     Bell,
     Menu,
-    BookOpen,
     CalendarClock,
-    CalendarCheck,
-    ChartColumn,
     ChevronDown,
     ChevronRight,
     ChevronsUpDown,
-    ClipboardCheck,
-    Globe,
-    GraduationCap,
-    HeartHandshake,
     House,
-    Inbox,
-    Landmark,
-    LifeBuoy,
-    MonitorPlay,
-    MoonStar,
     Package,
-    Settings,
-    Store,
-    UserPlus,
-    Users,
-    Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import SchoolContextController from '@/actions/App/Http/Controllers/Admin/SchoolContextController';
@@ -64,6 +46,7 @@ import {
 } from '@/components/ui/sidebar';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
+import { groupIcons, usePathActive } from '@/lib/staff-nav';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
 import type {
@@ -95,59 +78,6 @@ type AttentionItem = {
     count: number;
     href: string;
 };
-
-const groupIcons: Record<string, LucideIcon> = {
-    'user-plus': UserPlus,
-    users: Users,
-    'graduation-cap': GraduationCap,
-    'monitor-play': MonitorPlay,
-    landmark: Landmark,
-    'life-buoy': LifeBuoy,
-    globe: Globe,
-    'book-open': BookOpen,
-    'calendar-check': CalendarCheck,
-    'heart-handshake': HeartHandshake,
-    'moon-star': MoonStar,
-    'clipboard-check': ClipboardCheck,
-    wallet: Wallet,
-    store: Store,
-    package: Package,
-    inbox: Inbox,
-    'chart-column': ChartColumn,
-    settings: Settings,
-};
-
-/**
- * Hanya satu item menu yang aktif: item dengan path terpanjang yang cocok dengan URL sekarang
- * (mis. /admin/siswa/mutasi mengalahkan /admin/siswa). Item dengan path sama dibedakan lewat query.
- */
-function usePathActive(hrefs: string[]) {
-    const page = usePage();
-    const [currentPath, currentQuery = ''] = page.url.split('?');
-
-    const matches = hrefs.filter((href) => {
-        const path = href.split('?')[0];
-
-        return currentPath === path || currentPath.startsWith(`${path}/`);
-    });
-    const longest = Math.max(
-        -1,
-        ...matches.map((href) => href.split('?')[0].length),
-    );
-    const candidates = matches.filter(
-        (href) => href.split('?')[0].length === longest,
-    );
-    const best =
-        candidates.find(
-            (href) =>
-                (href.split('?')[1] ?? '') !== '' &&
-                currentQuery.includes(href.split('?')[1]),
-        ) ??
-        candidates.find((href) => !href.includes('?')) ??
-        candidates[0];
-
-    return (href: string): boolean => best !== undefined && href === best;
-}
 
 export default function StaffLayout({
     breadcrumbs = [],

@@ -1,5 +1,13 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Clock, LockOpen, OctagonX } from 'lucide-react';
+import {
+    CircleCheck,
+    Clock,
+    Hourglass,
+    Lock,
+    LockOpen,
+    OctagonX,
+    PenLine,
+} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
@@ -11,6 +19,7 @@ import { DataTable } from '@/components/app/data-table';
 import { DateText } from '@/components/app/date-text';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
@@ -322,37 +331,37 @@ export default function CbtMonitorIndex({
                     description={`${exam.subject} · Pembaruan otomatis setiap 5 detik (${exam.status_label})`}
                 />
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-lg border border-border bg-card p-3">
-                        <p className="text-xs text-muted-foreground">
-                            Belum mulai
-                        </p>
-                        <p className="text-xl font-semibold tabular-nums">
-                            {data.summary.not_started}
-                        </p>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3">
-                        <p className="text-xs text-muted-foreground">
-                            Mengerjakan
-                        </p>
-                        <p className="text-xl font-semibold tabular-nums">
-                            {data.summary.in_progress}
-                        </p>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3">
-                        <p className="text-xs text-muted-foreground">
-                            Terkunci
-                        </p>
-                        <p className="text-xl font-semibold text-destructive tabular-nums">
-                            {data.summary.locked}
-                        </p>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3">
-                        <p className="text-xs text-muted-foreground">Selesai</p>
-                        <p className="text-xl font-semibold text-success tabular-nums">
-                            {data.summary.finished}
-                        </p>
-                    </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatTile
+                        label="Belum mulai"
+                        value={data.summary.not_started}
+                        icon={Hourglass}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Mengerjakan"
+                        value={data.summary.in_progress}
+                        icon={PenLine}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Terkunci"
+                        value={data.summary.locked}
+                        icon={Lock}
+                        accent="magenta"
+                        tone={
+                            data.summary.locked > 0
+                                ? 'text-destructive'
+                                : undefined
+                        }
+                    />
+                    <StatTile
+                        label="Selesai"
+                        value={data.summary.finished}
+                        icon={CircleCheck}
+                        accent="teal"
+                        tone="text-success"
+                    />
                 </div>
 
                 <DataTable

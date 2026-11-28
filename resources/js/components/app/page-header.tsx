@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Accent } from '@/components/app/accent';
 import { accentClass } from '@/components/app/accent';
+import { groupAccents, groupIcons, useActiveNavGroup } from '@/lib/staff-nav';
 import { cn } from '@/lib/utils';
 
 type PageHeaderProps = {
@@ -9,7 +10,10 @@ type PageHeaderProps = {
     description?: string;
     actions?: ReactNode;
     className?: string;
-    /** Ikon modul berwarna di samping judul (ADR-032). */
+    /**
+     * Ikon modul berwarna di samping judul (ADR-032). Tanpa ikon, judul memakai ikon dan warna
+     * grup menu staf yang memuat halaman ini; di luar area staf tidak ada ikon.
+     */
     icon?: LucideIcon;
     accent?: Accent;
 };
@@ -19,9 +23,13 @@ export function PageHeader({
     description,
     actions,
     className,
-    icon: Icon,
-    accent = 'teal',
+    icon,
+    accent,
 }: PageHeaderProps) {
+    const group = useActiveNavGroup();
+    const Icon = icon ?? (group ? groupIcons[group.icon ?? ''] : undefined);
+    const tone =
+        accent ?? (group ? groupAccents[group.key] : undefined) ?? 'teal';
     return (
         <div
             className={cn(
@@ -35,7 +43,7 @@ export function PageHeader({
                         aria-hidden
                         className={cn(
                             'mt-0.5 hidden size-10 shrink-0 place-items-center rounded-xl sm:grid',
-                            accentClass[accent].chip,
+                            accentClass[tone].chip,
                         )}
                     >
                         <Icon className="size-5" strokeWidth={1.75} />

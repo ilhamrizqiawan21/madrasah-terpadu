@@ -13,6 +13,7 @@ import ReportCardController from '@/actions/App/Http/Controllers/Admin/ReportCar
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
+import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -182,15 +183,10 @@ export default function ReportCardsIndex({
             <Head title="E-Rapor" />
 
             <div className="space-y-4">
-                <div>
-                    <h1 className="text-lg font-semibold tracking-tight">
-                        E-Rapor
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                        Unggah rapor PDF per siswa per semester dan terbitkan
-                        agar dapat diunduh wali.
-                    </p>
-                </div>
+                <PageHeader
+                    title="E-Rapor"
+                    description="Unggah rapor PDF per siswa per semester dan terbitkan agar dapat diunduh wali."
+                />
 
                 <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
                     <div className="w-44 space-y-1">

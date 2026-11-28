@@ -5,6 +5,7 @@ import StaffLeaveRequestController from '@/actions/App/Http/Controllers/Admin/St
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
+import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -131,20 +132,16 @@ export default function StaffLeavesIndex({
             <Head title="Izin & Cuti Pegawai" />
 
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-lg font-semibold tracking-tight">
-                            Izin &amp; Cuti Pegawai
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
-                            Pengajuan izin, sakit, atau tugas luar pegawai.
-                        </p>
-                    </div>
-                    <Button onClick={() => setOpen(true)}>
-                        <Plus className="mr-1.5 h-4 w-4" />
-                        Ajukan Izin
-                    </Button>
-                </div>
+                <PageHeader
+                    title="Izin & Cuti Pegawai"
+                    description="Pengajuan izin, sakit, atau tugas luar pegawai."
+                    actions={
+                        <Button onClick={() => setOpen(true)}>
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Ajukan Izin
+                        </Button>
+                    }
+                />
 
                 <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
                     <div className="w-48 space-y-1">

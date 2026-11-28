@@ -1,12 +1,22 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ClipboardPlus, Printer } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import {
+    Briefcase,
+    ClipboardPlus,
+    GraduationCap,
+    Printer,
+    Search,
+    Store,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import AlumniTracerController from '@/actions/App/Http/Controllers/Admin/AlumniTracerController';
+import type { Accent } from '@/components/app/accent';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +52,13 @@ type Props = {
 };
 
 const ALL = 'semua';
+
+const ACTIVITY_TILE: Record<string, { icon: LucideIcon; accent: Accent }> = {
+    study: { icon: GraduationCap, accent: 'blue' },
+    employed: { icon: Briefcase, accent: 'teal' },
+    entrepreneur: { icon: Store, accent: 'amber' },
+    job_seeking: { icon: Search, accent: 'orange' },
+};
 
 export default function AlumniIndex({ responses, summary, filters }: Props) {
     const [search, setSearch] = useState(filters.search);
@@ -186,21 +203,17 @@ export default function AlumniIndex({ responses, summary, filters }: Props) {
                     }
                 />
 
-                <dl className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     {summary.map((s) => (
-                        <div
+                        <StatTile
                             key={s.value}
-                            className="rounded-lg border border-border bg-card p-3 shadow-xs"
-                        >
-                            <dt className="text-xs text-muted-foreground">
-                                {s.label}
-                            </dt>
-                            <dd className="text-xl font-semibold tabular-nums">
-                                {s.total}
-                            </dd>
-                        </div>
+                            label={s.label}
+                            value={s.total.toLocaleString('id-ID')}
+                            icon={ACTIVITY_TILE[s.value]?.icon}
+                            accent={ACTIVITY_TILE[s.value]?.accent}
+                        />
                     ))}
-                </dl>
+                </div>
 
                 <div className="flex flex-wrap gap-2 print:hidden">
                     <Input
