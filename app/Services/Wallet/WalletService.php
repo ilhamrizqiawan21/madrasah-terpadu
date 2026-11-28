@@ -9,6 +9,7 @@ use App\Enums\WalletEntryType;
 use App\Exceptions\Wallet\DailyLimitExceededException;
 use App\Exceptions\Wallet\FrozenWalletException;
 use App\Exceptions\Wallet\InsufficientBalanceException;
+use App\Models\CooperativeSale;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\Wallet;
@@ -117,6 +118,44 @@ final class WalletService
             referenceType: $referenceType,
             referenceId: $referenceId,
             enforcePurchaseGuards: true,
+        );
+    }
+
+    /**
+     * Pembelian barang koperasi (seragam, buku, atribut) dari saldo. Saldo harus cukup dan dompet tidak
+     * dibekukan, tetapi tidak dihitung ke batas jajan harian kantin: nominalnya jauh di atas uang jajan
+     * dan transaksinya dicatat petugas, bukan dilakukan siswa.
+     */
+    public function cooperativePurchase(
+        Student $student,
+        int $amount,
+        string $idempotencyKey,
+        User $actor,
+        string $description,
+        int $saleId,
+    ): WalletEntry {
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal belanja harus lebih dari nol.',
+            ]);
+        }
+
+        $wallet = $this->ensureWallet($student);
+        if ($wallet->is_frozen) {
+            throw new FrozenWalletException;
+        }
+
+        return $this->recordEntry(
+            student: $student,
+            type: WalletEntryType::Purchase,
+            signedAmount: -$amount,
+            idempotencyKey: $idempotencyKey,
+            actor: $actor,
+            description: $description,
+            referenceType: CooperativeSale::class,
+            referenceId: $saleId,
+            enforcePurchaseGuards: false,
+            preventNegativeBalance: true,
         );
     }
 
@@ -229,9 +268,11 @@ final class WalletService
         $startUtc = $nowWita->startOfDay()->setTimezone(AppTimezone::name());
         $endUtc = $nowWita->endOfDay()->setTimezone(AppTimezone::name());
 
+        // Pembelian koperasi (dan pembaliknya) tidak memakai jatah jajan harian.
         $purchases = (int) WalletEntry::query()
             ->where('wallet_id', $wallet->id)
             ->where('type', WalletEntryType::Purchase->value)
+            ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', CooperativeSale::class))
             ->whereBetween('created_at', [$startUtc, $endUtc])
             ->sum('amount');
 
@@ -239,6 +280,10 @@ final class WalletService
             ->where('wallet_id', $wallet->id)
             ->where('type', WalletEntryType::Reversal->value)
             ->where('amount', '>', 0)
+            ->where(fn ($q) => $q->whereNull('reference_id')->orWhereNotIn('reference_id', WalletEntry::query()
+                ->select('id')
+                ->where('wallet_id', $wallet->id)
+                ->where('reference_type', CooperativeSale::class)))
             ->whereBetween('created_at', [$startUtc, $endUtc])
             ->sum('amount');
 

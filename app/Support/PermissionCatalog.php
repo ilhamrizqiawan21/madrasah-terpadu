@@ -63,6 +63,7 @@ final class PermissionCatalog
                 self::row('Tagihan', P::InvoicesView, P::InvoicesIssue),
                 self::row('Penyesuaian & pembatalan tagihan', null, P::InvoicesAdjust),
                 self::row('Kasir sekolah', null, P::PaymentsReceive),
+                self::row('Koperasi: barang & penjualan seragam/atribut', null, P::CooperativeManage),
                 self::row('Pembalikan pembayaran', null, P::PaymentsReverse),
                 self::row('Bukti transfer & pembayaran online', null, P::PaymentsReconcile),
             ]],

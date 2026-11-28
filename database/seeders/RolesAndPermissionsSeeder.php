@@ -65,6 +65,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::ReportsView,
                 PermissionEnum::CashBookManage,
                 PermissionEnum::PayrollManage,
+                PermissionEnum::CooperativeManage,
             ],
             RoleEnum::Teacher->value => [
                 PermissionEnum::StudentsView,

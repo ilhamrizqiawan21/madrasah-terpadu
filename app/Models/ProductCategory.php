@@ -38,4 +38,12 @@ class ProductCategory extends Model
     {
         return $this->hasMany(CanteenProduct::class);
     }
+
+    /**
+     * @return HasMany<CooperativeProduct, $this>
+     */
+    public function cooperativeProducts(): HasMany
+    {
+        return $this->hasMany(CooperativeProduct::class);
+    }
 }

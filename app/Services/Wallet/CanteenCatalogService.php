@@ -41,8 +41,8 @@ final class CanteenCatalogService
 
     public function deleteCategory(ProductCategory $category, User $actor): void
     {
-        if ($category->canteenProducts()->exists()) {
-            throw ValidationException::withMessages(['master' => 'Kategori ini masih dipakai menu. Pindahkan atau hapus menunya dulu.']);
+        if ($category->canteenProducts()->exists() || $category->cooperativeProducts()->exists()) {
+            throw ValidationException::withMessages(['master' => 'Kategori ini masih dipakai menu kantin atau barang koperasi. Pindahkan atau hapus dulu.']);
         }
 
         DB::transaction(function () use ($category, $actor): void {
