@@ -200,10 +200,10 @@ final class Navigation
                 'icon' => 'monitor-play',
                 'items' => [
                     ['label' => 'Tugas & PR', 'route' => 'admin.assignments.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::Assignments],
-                    self::soon('Bank Soal', 'bank-soal', Permission::CbtView->value, 'Kumpulan soal per mapel yang dapat dipakai ulang. Saat ini soal dibuat per ujian di Jadwal Ujian.', null, Feature::Cbt),
+                    ['label' => 'Bank Soal', 'route' => 'admin.cbt.question-bank.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Jadwal Ujian', 'route' => 'admin.cbt.exams.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
-                    self::soon('Pantau Ujian', 'pantau-ujian', Permission::CbtView->value, 'Pemantauan peserta ujian yang sedang berlangsung. Saat ini dibuka dari detail ujian.', null, Feature::Cbt),
-                    self::soon('Hasil Ujian', 'hasil-ujian', Permission::CbtView->value, 'Rekap nilai ujian lintas ujian. Saat ini dibuka dari detail ujian.', null, Feature::Cbt),
+                    ['label' => 'Pantau Ujian', 'route' => 'admin.cbt.monitor-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
+                    ['label' => 'Hasil Ujian', 'route' => 'admin.cbt.results-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'E-Rapor', 'route' => 'admin.report-cards.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::ReportCards],
                     ['label' => 'PIN Ujian Siswa', 'route' => 'admin.cbt.pins.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                 ],

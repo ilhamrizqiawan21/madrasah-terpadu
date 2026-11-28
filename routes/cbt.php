@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Admin\CbtEssayScoreController;
 use App\Http\Controllers\Admin\CbtExamController;
 use App\Http\Controllers\Admin\CbtMonitorController;
+use App\Http\Controllers\Admin\CbtOverviewController;
 use App\Http\Controllers\Admin\CbtQuestionController;
 use App\Http\Controllers\Admin\CbtResultController;
 use App\Http\Controllers\Admin\CbtStudentPinController;
@@ -32,6 +33,9 @@ Route::middleware('feature:'.Feature::Cbt->value)
                 ->name('pins.reset-classroom');
 
             Route::get('daftar', [CbtExamController::class, 'index'])->name('exams.index');
+            Route::get('bank-soal', [CbtOverviewController::class, 'questionBank'])->name('question-bank.index');
+            Route::get('pantau', [CbtOverviewController::class, 'monitor'])->name('monitor-overview.index');
+            Route::get('hasil', [CbtOverviewController::class, 'results'])->name('results-overview.index');
             Route::post('daftar', [CbtExamController::class, 'store'])->name('exams.store');
             Route::put('daftar/{exam}', [CbtExamController::class, 'update'])->whereNumber('exam')->name('exams.update');
             Route::patch('daftar/{exam}/status', [CbtExamController::class, 'updateStatus'])->whereNumber('exam')->name('exams.status.update');

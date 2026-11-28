@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * Ujian CBT (T-1503, ADR-020).
@@ -104,6 +105,22 @@ class Exam extends Model
     public function questions(): HasMany
     {
         return $this->hasMany(ExamQuestion::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<ExamSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(ExamSession::class);
+    }
+
+    /**
+     * @return HasManyThrough<ExamResult, ExamSession, $this>
+     */
+    public function results(): HasManyThrough
+    {
+        return $this->hasManyThrough(ExamResult::class, ExamSession::class);
     }
 
     public function isLocked(): bool

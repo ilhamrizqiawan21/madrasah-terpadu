@@ -23,7 +23,7 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
-2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **Absensi > Mesin Sidik Jari** selesai (seluruh modul fitur grup **Absensi** selesai). Sebelumnya: **Denda & Potongan** (`dd438fc`), **Absensi per Mapel** (`c1fe320`), **Buku Tamu** (`6dce2bf`), **Kamar Asrama** (`T-1606`, `77a7820`), **Jadwal Pelajaran** (`T-1602`, `05f45bd`), **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
+2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **E-Learning > Bank Soal, Pantau Ujian, Hasil Ujian** selesai (seluruh grup **E-Learning** & **Absensi** selesai). Sebelumnya: **Mesin Sidik Jari** (`1820c99`), **Denda & Potongan** (`dd438fc`), **Absensi per Mapel** (`c1fe320`), **Buku Tamu** (`6dce2bf`), **Kamar Asrama** (`T-1606`, `77a7820`), **Jadwal Pelajaran** (`T-1602`, `05f45bd`), **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
 ## Keadaan sekarang
 
@@ -72,8 +72,9 @@ Pemilik memandu menu demi menu; nama menu dibuat ramah. Yang disamakan **alur**,
     - **Absensi > Buku Tamu (`6dce2bf`)**: migrasi `000034`, `GuestBookEntry`, `GuestBookService`, `Admin\GuestBookController`, rute `absensi/buku-tamu` di `routes/attendance.php`, `admin/attendance/guest-book.tsx`, `GuestBookTest.php`.
     - **Absensi > Absensi per Mapel (`c1fe320`)**: migrasi `000035`, `SubjectAttendance`, `SubjectAttendanceService`, `Admin\SubjectAttendanceController`, rute `absensi/per-mapel` di `routes/attendance.php`, `admin/attendance/subject.tsx`, `SubjectAttendanceTest.php`.
     - **Absensi > Denda & Potongan (`dd438fc`)**: migrasi `000036`, `StaffAttendancePenalty`, `StaffAttendancePenaltyService`, `Admin\StaffAttendancePenaltyController`, rute `absensi/denda-potongan` di `routes/attendance.php`, `admin/attendance/penalties.tsx` (`MasterCrudPage`), `StaffAttendancePenaltyTest.php`.
-    - **Absensi > Mesin Sidik Jari**: migrasi `000037`, `BiometricLog`, `BiometricLogService`, `Admin\BiometricLogController`, rute `absensi/log-biometrik` di `routes/attendance.php`, `admin/attendance/biometric-logs.tsx`, `BiometricLogTest.php`.
-    - **Langkah berikutnya**: sisa **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`).
+    - **Absensi > Mesin Sidik Jari (`1820c99`)**: migrasi `000037`, `BiometricLog`, `BiometricLogService`, `Admin\BiometricLogController`, rute `absensi/log-biometrik` di `routes/attendance.php`, `admin/attendance/biometric-logs.tsx`, `BiometricLogTest.php`.
+    - **E-Learning > Bank Soal, Pantau Ujian, Hasil Ujian**: `CbtOverviewController` (`questionBank`, `monitor`, `results`), rute `ujian/bank-soal`, `ujian/pantau`, `ujian/hasil` di `routes/cbt.php`, `admin/cbt/overview.tsx`, `CbtOverviewTest.php` (memakai `Exam::visibleTo`, tautan langsung ke detail soal/monitor/essay/hasil/ekspor Excel).
+    - **Langkah berikutnya**: grup **Kesiswaan & Asrama** (`Daftar Surat`, `Izin Pulang Asrama`), **Fasilitas**, atau **Pengaduan**.
 
 ## Keuangan, Kantin, Akuntansi & Kas — milik Claude (2026-11-28)
 
