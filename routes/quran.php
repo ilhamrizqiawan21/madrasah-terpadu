@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\MemorizationMaterialController;
 use App\Http\Controllers\Admin\MemorizationTargetController;
 use App\Http\Controllers\Admin\PibController;
 use App\Http\Controllers\Admin\RubricController;
+use App\Http\Controllers\Admin\SurahController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('hafalan')
@@ -21,6 +22,10 @@ Route::prefix('hafalan')
         Route::post('/', [MemorizationController::class, 'store'])
             ->middleware('permission:'.Permission::QuranRecord->value)
             ->name('store');
+
+        Route::get('surat', [SurahController::class, 'index'])
+            ->middleware('permission:'.Permission::QuranManage->value)
+            ->name('surahs.index');
 
         Route::prefix('materi')
             ->name('materials.')

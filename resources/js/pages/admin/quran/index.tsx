@@ -69,6 +69,7 @@ type Props = {
     recentRecords: RecentRecord[];
     today: string;
     canRecord: boolean;
+    initialKind?: 'quran' | 'hadith' | 'prayer';
 };
 
 export default function MemorizationIndex({
@@ -79,13 +80,14 @@ export default function MemorizationIndex({
     recentRecords,
     today,
     canRecord,
+    initialKind = 'quran',
 }: Props) {
     const firstVersion = rubricVersions[0] ?? null;
 
     const form = useForm({
         student_id: students[0] ? String(students[0].id) : '',
         rubric_version_id: firstVersion ? String(firstVersion.id) : '',
-        kind: 'quran' as 'quran' | 'hadith' | 'prayer',
+        kind: initialKind,
         type: 'ziyadah' as 'ziyadah' | 'murajaah',
         memorization_material_id: '',
         surah_from: '114',

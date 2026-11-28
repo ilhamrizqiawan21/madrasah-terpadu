@@ -78,8 +78,12 @@ class MemorizationController extends Controller
             ])
             ->all();
 
+        $requestedKind = $request->string('kind')->toString();
+        $initialKind = in_array($requestedKind, ['quran', 'hadith', 'prayer'], true) ? $requestedKind : 'quran';
+
         $recentRecords = MemorizationRecord::query()
             ->with(['student:id,nis,name', 'material:id,title'])
+            ->when(in_array($requestedKind, ['quran', 'hadith', 'prayer'], true), fn ($q) => $q->where('kind', $requestedKind))
             ->orderByDesc('recorded_on')
             ->orderByDesc('id')
             ->limit(25)
@@ -111,6 +115,7 @@ class MemorizationController extends Controller
             'recentRecords' => $recentRecords,
             'today' => $today,
             'canRecord' => $actor->can(Permission::QuranRecord->value),
+            'initialKind' => $initialKind,
         ]);
     }
 
