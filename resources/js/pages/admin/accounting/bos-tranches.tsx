@@ -1,5 +1,12 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Ban, PlusCircle } from 'lucide-react';
+import {
+    ArrowDownLeft,
+    Ban,
+    Landmark,
+    PlusCircle,
+    Target,
+    TrendingUp,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
@@ -209,6 +216,8 @@ export default function BosTranches(props: Props) {
             <Head title="Dana BOS Masuk" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={Landmark}
+                    accent="blue"
                     title="Dana BOS Masuk"
                     description="Catat setiap pencairan Dana BOS per termin. Dana langsung tercatat di Buku Kas Umum dan menjadi batas anggaran RKAS termin itu."
                     actions={
@@ -228,12 +237,16 @@ export default function BosTranches(props: Props) {
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
                     <SummaryTile
+                        icon={ArrowDownLeft}
+                        accent="teal"
                         label="Dana diterima"
                         amount={summary.received}
                         hint={`Tahun anggaran ${filters.year}`}
                         tone="text-success"
                     />
                     <SummaryTile
+                        icon={Target}
+                        accent="violet"
                         label="Sudah dianggarkan"
                         amount={summary.budgeted}
                     />
@@ -246,7 +259,12 @@ export default function BosTranches(props: Props) {
                                 : undefined
                         }
                     />
-                    <SummaryTile label="Realisasi" amount={summary.spent} />
+                    <SummaryTile
+                        icon={TrendingUp}
+                        accent="teal"
+                        label="Realisasi"
+                        amount={summary.spent}
+                    />
                 </section>
 
                 <DataTable

@@ -1,5 +1,14 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Ban, FileText, PlusCircle } from 'lucide-react';
+import {
+    ArrowDownLeft,
+    ArrowUpRight,
+    Ban,
+    BookOpen,
+    FileText,
+    History,
+    Landmark,
+    PlusCircle,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
@@ -236,6 +245,8 @@ export default function BosBku(props: Props) {
             <Head title="BKU BOS" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={BookOpen}
+                    accent="blue"
                     title="BKU BOS"
                     description="Buku kas Dana BOS: penerimaan termin dan belanja per kegiatan RKAS dengan saldo berjalan. Setiap belanja juga tercatat di Buku Kas Umum."
                     actions={
@@ -269,16 +280,27 @@ export default function BosBku(props: Props) {
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
                     <SummaryTile
+                        icon={History}
+                        accent="magenta"
                         label="Saldo awal tahun"
                         amount={summary.opening}
                     />
                     <SummaryTile
+                        icon={ArrowDownLeft}
+                        accent="teal"
                         label="Penerimaan"
                         amount={summary.in}
                         tone="text-success"
                     />
-                    <SummaryTile label="Pengeluaran" amount={summary.out} />
                     <SummaryTile
+                        icon={ArrowUpRight}
+                        accent="orange"
+                        label="Pengeluaran"
+                        amount={summary.out}
+                    />
+                    <SummaryTile
+                        icon={Landmark}
+                        accent="blue"
                         label="Saldo akhir"
                         amount={summary.closing}
                         hint={`Tahun anggaran ${filters.year}`}

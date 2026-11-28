@@ -1,3 +1,14 @@
+import {
+    ArrowDownLeft,
+    ShoppingBag,
+    Ticket,
+    Utensils,
+    Wallet,
+} from 'lucide-react';
+import { StatTile } from '@/components/app/stat-tile';
+import { ChartCard } from '@/components/charts/chart-card';
+import { LineChart } from '@/components/charts/line-chart';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import CanteenReportController from '@/actions/App/Http/Controllers/Admin/CanteenReportController';
@@ -38,6 +49,8 @@ type Props = {
         floating_balance: number;
     };
     byCashier: CashierRow[];
+    daily: { date: string; value: number }[];
+    topMenus: { label: string; value: number }[];
     units: { code: string; name: string }[];
     filters: { unit: string; from: string; to: string };
 };
@@ -45,6 +58,8 @@ type Props = {
 export default function CanteenReportIndex({
     summary,
     byCashier,
+    daily,
+    topMenus,
     units,
     filters,
 }: Props) {
@@ -133,6 +148,8 @@ export default function CanteenReportIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={Utensils}
+                    accent="violet"
                     title="Laporan kantin & dompet siswa"
                     description="Penjualan harian per kasir, top-up per metode, saldo mengendap, dan pemakaian voucher."
                     actions={
@@ -186,60 +203,73 @@ export default function CanteenReportIndex({
                     </div>
                 </div>
 
-                <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-xl border border-border bg-card p-4">
-                        <dt className="text-xs text-muted-foreground">
-                            Total penjualan ({summary.tx_count} transaksi)
-                        </dt>
-                        <dd className="mt-1 text-xl font-semibold">
-                            <MoneyText amount={summary.sales_total} />
-                        </dd>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Dompet: <MoneyText amount={summary.sales_wallet} />
-                        </p>
-                    </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <StatTile
+                        label={`Total penjualan (${summary.tx_count} transaksi)`}
+                        amount={summary.sales_total}
+                        hint={
+                            <>
+                                Dompet:{' '}
+                                <MoneyText amount={summary.sales_wallet} />
+                            </>
+                        }
+                        icon={ShoppingBag}
+                        accent="orange"
+                    />
+                    <StatTile
+                        label="Subsidi voucher sekolah"
+                        amount={summary.sales_voucher}
+                        hint="Terpisah dari uang wali"
+                        icon={Ticket}
+                        accent="violet"
+                    />
+                    <StatTile
+                        label="Top-up masuk"
+                        amount={summary.topup_cash + summary.topup_online}
+                        hint={
+                            <>
+                                Tunai: <MoneyText amount={summary.topup_cash} />{' '}
+                                · Online:{' '}
+                                <MoneyText amount={summary.topup_online} />
+                            </>
+                        }
+                        icon={ArrowDownLeft}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Saldo mengendap siswa"
+                        amount={summary.floating_balance}
+                        hint="Akumulasi dompet aktif"
+                        icon={Wallet}
+                        accent="blue"
+                    />
+                </div>
 
-                    <div className="rounded-xl border border-border bg-card p-4">
-                        <dt className="text-xs text-muted-foreground">
-                            Subsidi voucher sekolah
-                        </dt>
-                        <dd className="mt-1 text-xl font-semibold text-primary">
-                            <MoneyText amount={summary.sales_voucher} />
-                        </dd>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Terpisah dari uang wali
-                        </p>
-                    </div>
-
-                    <div className="rounded-xl border border-border bg-card p-4">
-                        <dt className="text-xs text-muted-foreground">
-                            Top-up masuk
-                        </dt>
-                        <dd className="mt-1 text-xl font-semibold">
-                            <MoneyText
-                                amount={
-                                    summary.topup_cash + summary.topup_online
-                                }
-                            />
-                        </dd>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Tunai: <MoneyText amount={summary.topup_cash} /> ·
-                            Online: <MoneyText amount={summary.topup_online} />
-                        </p>
-                    </div>
-
-                    <div className="rounded-xl border border-border bg-card p-4">
-                        <dt className="text-xs text-muted-foreground">
-                            Saldo mengendap siswa
-                        </dt>
-                        <dd className="mt-1 text-xl font-semibold">
-                            <MoneyText amount={summary.floating_balance} />
-                        </dd>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Akumulasi dompet aktif
-                        </p>
-                    </div>
-                </dl>
+                <div className="grid gap-4 lg:grid-cols-5">
+                    <ChartCard
+                        title="Omzet harian"
+                        description="Total belanja kantin per hari"
+                        className="lg:col-span-3"
+                    >
+                        <LineChart
+                            points={daily}
+                            accent="orange"
+                            valueLabel="Omzet"
+                            ariaLabel="Grafik omzet kantin harian"
+                        />
+                    </ChartCard>
+                    <ChartCard
+                        title="Menu terlaris"
+                        description="Berdasarkan nilai penjualan"
+                        className="lg:col-span-2"
+                    >
+                        <ProgressBars
+                            items={topMenus}
+                            accent="orange"
+                            emptyText="Belum ada penjualan menu pada periode ini."
+                        />
+                    </ChartCard>
+                </div>
 
                 <DataTable
                     columns={columns}

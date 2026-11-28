@@ -132,6 +132,7 @@ class CashBookController extends Controller
                 ],
             ],
             'summary' => $summary,
+            'trend' => $this->dailyBalance($f, $summary['opening']),
             'showRunning' => $running !== null,
             'filters' => [...$range->toFilters(), 'unit' => $unitId, 'direction' => $f['direction'], 'box' => $f['box'], 'search' => $f['search']],
             'periodLabel' => $range->label,
@@ -270,6 +271,33 @@ class CashBookController extends Controller
             ->when($f['direction'] !== null, fn (Builder $q) => $q->where('direction', $f['direction']))
             ->when($f['search'] !== '', fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereLike('description', "%{$f['search']}%")
                 ->orWhereLike('reference_no', "%{$f['search']}%")->orWhereLike('counterparty', "%{$f['search']}%")));
+    }
+
+    /**
+     * Saldo akhir tiap hari yang ada transaksinya dalam periode (untuk grafik garis), maks. 400 titik.
+     *
+     * @param  array{range: PeriodRange, unit: int|null, direction: string|null, box: string|null, search: string}  $f
+     * @return list<array{date: string, value: int}>
+     */
+    private function dailyBalance(array $f, int $opening): array
+    {
+        $range = $f['range'];
+        $days = $this->scoped($f)
+            ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
+            ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()))
+            ->orderBy('entry_date')->limit(20000)->get(['entry_date', 'direction', 'amount'])
+            ->groupBy(fn (CashEntry $e): string => $e->entry_date->toDateString());
+        $balance = $opening;
+        $out = [];
+        if ($range->start !== null && $days->isNotEmpty()) {
+            $out[] = ['date' => $range->start->toDateString(), 'value' => $opening];
+        }
+        foreach ($days as $date => $entries) {
+            $balance += (int) $entries->sum(fn (CashEntry $e): int => $e->signedAmount());
+            $out[] = ['date' => (string) $date, 'value' => $balance];
+        }
+
+        return array_slice($out, -400);
     }
 
     /**

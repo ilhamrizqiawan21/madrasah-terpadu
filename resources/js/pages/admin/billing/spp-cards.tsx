@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ChevronRight, Printer, Zap } from 'lucide-react';
+import { ChevronRight, IdCard, Printer, Zap } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
@@ -274,6 +274,8 @@ export default function SppCards(props: Props) {
             <Head title="Kartu SPP" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={IdCard}
+                    accent="teal"
                     title="Kartu SPP"
                     description="Rekap tagihan dan pembayaran per siswa. Buka kartu siswa untuk rincian dan kuitansi, cetak rekap, atau lunasi satu pos biaya untuk banyak siswa sekaligus."
                     actions={

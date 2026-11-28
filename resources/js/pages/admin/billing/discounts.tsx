@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Power, PowerOff } from 'lucide-react';
+import { Percent, Plus, Power, PowerOff } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import StudentDiscountController from '@/actions/App/Http/Controllers/Admin/StudentDiscountController';
@@ -299,6 +299,8 @@ export default function DiscountsIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={Percent}
+                    accent="teal"
                     title="Diskon & beasiswa"
                     description="Potongan berulang per siswa per jenis tagihan yang otomatis tercatat sebagai penyesuaian saat penerbitan."
                     actions={

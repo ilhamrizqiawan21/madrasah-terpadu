@@ -1,5 +1,11 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { PlusCircle, RotateCcw, Search } from 'lucide-react';
+import {
+    ArrowDownLeft,
+    PlusCircle,
+    ReceiptText,
+    RotateCcw,
+    Search,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import CashBookController from '@/actions/App/Http/Controllers/Admin/Accounting/CashBookController';
@@ -26,6 +32,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
@@ -249,6 +256,8 @@ export default function ExternalIncome(props: Props) {
 
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={ArrowDownLeft}
+                    accent="blue"
                     title="Pemasukan Lain"
                     description="Pendapatan di luar pembayaran siswa: hibah, sewa, CSR, bantuan. Setiap pemasukan langsung tercatat di Buku Kas Umum dan menjadi sumber dana."
                     actions={
@@ -266,38 +275,30 @@ export default function ExternalIncome(props: Props) {
                     aria-label={`Ringkasan ${periodLabel}`}
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-3"
                 >
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Total pemasukan
-                        </p>
-                        <MoneyText
-                            amount={summary.total}
-                            className="mt-1 block text-xl font-semibold text-success"
-                        />
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            {periodLabel}
-                        </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Jumlah transaksi
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums">
-                            {summary.count}
-                        </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Dikoreksi
-                        </p>
-                        <MoneyText
-                            amount={summary.cancelled}
-                            className={cn(
-                                'mt-1 block text-xl font-semibold',
-                                summary.cancelled > 0 && 'text-destructive',
-                            )}
-                        />
-                    </div>
+                    <StatTile
+                        label="Total pemasukan"
+                        amount={summary.total}
+                        hint={periodLabel}
+                        icon={ArrowDownLeft}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Jumlah transaksi"
+                        value={summary.count}
+                        icon={ReceiptText}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Dikoreksi"
+                        amount={summary.cancelled}
+                        icon={RotateCcw}
+                        accent="magenta"
+                        tone={
+                            summary.cancelled > 0
+                                ? 'text-destructive'
+                                : undefined
+                        }
+                    />
                 </section>
 
                 <div className="flex flex-wrap gap-2">

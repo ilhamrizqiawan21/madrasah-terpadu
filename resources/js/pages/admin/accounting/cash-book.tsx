@@ -1,5 +1,14 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { MinusCircle, RotateCcw, Search } from 'lucide-react';
+import {
+    ArrowDownLeft,
+    ArrowUpRight,
+    BookOpen,
+    History,
+    Landmark,
+    MinusCircle,
+    RotateCcw,
+    Search,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import CashBookController from '@/actions/App/Http/Controllers/Admin/Accounting/CashBookController';
@@ -25,6 +34,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { StatTile } from '@/components/app/stat-tile';
+import { ChartCard } from '@/components/charts/chart-card';
+import { LineChart } from '@/components/charts/line-chart';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
@@ -60,6 +72,7 @@ type Filters = {
 type Props = {
     rows: PaginatedResource<CashRow>;
     summary: { opening: number; in: number; out: number; closing: number };
+    trend: { date: string; value: number }[];
     showRunning: boolean;
     filters: Filters;
     periodLabel: string;
@@ -77,6 +90,7 @@ export default function CashBook(props: Props) {
     const {
         rows,
         summary,
+        trend,
         showRunning,
         filters,
         periodLabel,
@@ -316,23 +330,29 @@ export default function CashBook(props: Props) {
     const tiles = [
         {
             label: 'Saldo awal periode',
+            icon: History,
+            accent: 'magenta' as const,
             value: summary.opening,
             hint: 'Sisa kas sebelum periode',
         },
         {
             label: 'Total kas masuk',
+            icon: ArrowDownLeft,
+            accent: 'teal' as const,
             value: summary.in,
             hint: 'Pendapatan & koreksi',
-            tone: 'text-success',
         },
         {
             label: 'Total kas keluar',
+            icon: ArrowUpRight,
+            accent: 'orange' as const,
             value: summary.out,
             hint: 'Belanja & koreksi',
-            tone: 'text-destructive',
         },
         {
             label: 'Saldo akhir',
+            icon: Landmark,
+            accent: 'blue' as const,
             value: summary.closing,
             hint: 'Kas tersedia',
             tone: summary.closing < 0 ? 'text-destructive' : undefined,
@@ -353,6 +373,8 @@ export default function CashBook(props: Props) {
 
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={BookOpen}
+                    accent="blue"
                     title="Buku Kas Umum"
                     description="Jurnal kas masuk dan keluar dengan saldo berjalan. Entri tidak bisa diubah atau dihapus; kesalahan dikoreksi dengan entri pembalik."
                     actions={
@@ -386,24 +408,15 @@ export default function CashBook(props: Props) {
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
                     {tiles.map((t) => (
-                        <div
+                        <StatTile
                             key={t.label}
-                            className="rounded-xl border border-border bg-card p-4 shadow-xs"
-                        >
-                            <p className="text-xs text-muted-foreground">
-                                {t.label}
-                            </p>
-                            <MoneyText
-                                amount={t.value}
-                                className={cn(
-                                    'mt-1 block text-xl font-semibold',
-                                    t.tone,
-                                )}
-                            />
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                {t.hint}
-                            </p>
-                        </div>
+                            label={t.label}
+                            amount={t.value}
+                            hint={t.hint}
+                            tone={t.tone}
+                            icon={t.icon}
+                            accent={t.accent}
+                        />
                     ))}
                 </section>
                 <p className="text-xs text-muted-foreground">
@@ -412,6 +425,19 @@ export default function CashBook(props: Props) {
                         : ''}
                     Periode: {periodLabel}
                 </p>
+
+                {trend.length > 1 && (
+                    <ChartCard
+                        title="Pergerakan saldo kas"
+                        description={`Saldo akhir tiap hari bertransaksi · ${periodLabel}`}
+                    >
+                        <LineChart
+                            points={trend}
+                            accent="blue"
+                            ariaLabel={`Grafik saldo kas harian ${periodLabel}`}
+                        />
+                    </ChartCard>
+                )}
 
                 {filters.unit !== null && fundingAccounts.length > 0 && (
                     <section

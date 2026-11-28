@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Eye, Send } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, FilePlus2, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import BillingRunController from '@/actions/App/Http/Controllers/Admin/BillingRunController';
@@ -315,6 +315,8 @@ export default function BillingIssuePage({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={FilePlus2}
+                    accent="teal"
                     title="Terbitkan tagihan"
                     description="Buat tagihan siswa per unit, tingkat, rombel, atau siswa terpilih dengan pratinjau sebelum disimpan."
                 />

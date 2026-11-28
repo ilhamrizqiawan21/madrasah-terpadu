@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Power, PowerOff } from 'lucide-react';
+import { Plus, Power, PowerOff, Tags } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import FeeTypeController from '@/actions/App/Http/Controllers/Admin/FeeTypeController';
@@ -334,6 +334,8 @@ export default function FeeTypesIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={Tags}
+                    accent="teal"
                     title="Jenis tagihan"
                     description="Master pos tagihan per unit, sifat bulanan atau sekali, dan nominal bawaan."
                     actions={

@@ -1,3 +1,4 @@
+import { History, Hourglass, Target, TrendingUp } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
@@ -16,6 +17,8 @@ import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import { PeriodFilter } from '@/components/app/period-filter';
 import { Button } from '@/components/ui/button';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import StaffLayout from '@/layouts/staff-layout';
 
 type Row = {
@@ -64,6 +67,8 @@ export default function ProjectionReport(props: Props) {
             <Head title="Proyeksi Pemasukan" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={TrendingUp}
+                    accent="violet"
                     title="Potensi & Realisasi Pemasukan"
                     description="Target pemasukan dari tagihan yang jatuh tempo pada periode ini dibandingkan dengan yang sudah dibayar, per pos biaya."
                     actions={
@@ -102,6 +107,8 @@ export default function ProjectionReport(props: Props) {
 
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
+                        icon={Target}
+                        accent="violet"
                         label="Total target"
                         amount={sum('target')}
                         hint={periodLabel}
@@ -117,14 +124,35 @@ export default function ProjectionReport(props: Props) {
                         }
                     />
                     <SummaryTile
+                        icon={Hourglass}
+                        accent="amber"
                         label="Sisa piutang"
                         amount={sum('remaining')}
                     />
                     <SummaryTile
+                        icon={History}
+                        accent="magenta"
                         label="Tunggakan lalu"
                         amount={sum('arrears')}
                     />
                 </section>
+
+                {rows.length > 0 && (
+                    <ChartCard
+                        title="Capaian per pos biaya"
+                        description="Realisasi dibanding total target"
+                    >
+                        <ProgressBars
+                            accent="teal"
+                            items={rows.map((r) => ({
+                                label: r.fee_type,
+                                sublabel: `${r.students} siswa`,
+                                value: r.paid,
+                                target: r.target,
+                            }))}
+                        />
+                    </ChartCard>
+                )}
 
                 {rows.length === 0 ? (
                     <EmptyState

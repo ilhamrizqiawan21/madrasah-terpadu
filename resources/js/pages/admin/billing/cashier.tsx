@@ -211,6 +211,8 @@ export default function CashierIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={Banknote}
+                    accent="teal"
                     title="Kasir pembayaran"
                     description="Terima pembayaran tunai atau transfer di loket, termasuk cicilan sebagian per tagihan."
                 />

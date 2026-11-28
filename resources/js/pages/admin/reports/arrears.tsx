@@ -1,3 +1,4 @@
+import { AlertTriangle, ReceiptText, Users } from 'lucide-react';
 import { Head, Link, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
@@ -16,6 +17,9 @@ import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import { Label } from '@/components/ui/label';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ProgressBars } from '@/components/charts/progress-bars';
+import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 
 type Row = {
@@ -39,6 +43,36 @@ type Props = BillingFilterProps & {
 export default function ArrearsReport(props: Props) {
     const { rows, summary, filters } = props;
     const url = BillingReportController.arrears.url();
+    const byClass = Object.values(
+        rows.reduce<Record<string, { label: string; value: number }>>(
+            (acc, r) => {
+                const key = `${r.classroom} · ${r.unit}`;
+                acc[key] ??= { label: key, value: 0 };
+                acc[key].value += r.remaining;
+
+                return acc;
+            },
+            {},
+        ),
+    ).sort((a, b) => b.value - a.value);
+    const dueUntil = new Date(filters.due_until).getTime();
+    const AGES = [
+        { label: '0–30 hari', max: 30 },
+        { label: '31–60 hari', max: 60 },
+        { label: '61–90 hari', max: 90 },
+        { label: '> 90 hari', max: Infinity },
+    ];
+    const byAge = AGES.map((a, i) => ({
+        label: a.label,
+        value: rows
+            .filter((r) => {
+                const days =
+                    (dueUntil - new Date(r.due_date).getTime()) / 86_400_000;
+
+                return days <= a.max && (i === 0 || days > AGES[i - 1].max);
+            })
+            .reduce((s, r) => s + r.remaining, 0),
+    }));
     const qs = new URLSearchParams(cleanQuery(filters)).toString();
 
     const columns: DataTableColumn<Row>[] = [
@@ -95,6 +129,8 @@ export default function ArrearsReport(props: Props) {
             <Head title="Laporan Tunggakan" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={AlertTriangle}
+                    accent="violet"
                     title="Piutang & Tunggakan"
                     description="Tagihan belum lunas yang sudah jatuh tempo, per siswa. Klik nama siswa untuk membuka Kartu SPP-nya."
                     actions={
@@ -129,29 +165,48 @@ export default function ArrearsReport(props: Props) {
                 </div>
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-3">
                     <SummaryTile
+                        icon={AlertTriangle}
+                        accent="orange"
                         label="Total tunggakan"
                         amount={summary.total}
                         tone={
                             summary.total > 0 ? 'text-destructive' : undefined
                         }
                     />
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Siswa menunggak
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums">
-                            {summary.students}
-                        </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Tagihan terbuka
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums">
-                            {summary.count}
-                        </p>
-                    </div>
+                    <StatTile
+                        label="Siswa menunggak"
+                        value={summary.students}
+                        icon={Users}
+                        accent="magenta"
+                    />
+                    <StatTile
+                        label="Tagihan terbuka"
+                        value={summary.count}
+                        icon={ReceiptText}
+                        accent="amber"
+                    />
                 </section>
+                {rows.length > 0 && (
+                    <div className="grid gap-4 @3xl:grid-cols-2">
+                        <ChartCard
+                            title="Tunggakan per rombel"
+                            description="Rombel dengan piutang terbesar"
+                        >
+                            <ProgressBars
+                                items={byClass}
+                                accent="orange"
+                                limit={6}
+                            />
+                        </ChartCard>
+                        <ChartCard
+                            title="Umur tunggakan"
+                            description="Lama lewat jatuh tempo"
+                        >
+                            <ProgressBars items={byAge} accent="magenta" />
+                        </ChartCard>
+                    </div>
+                )}
+
                 <DataTable
                     columns={columns}
                     data={rows}

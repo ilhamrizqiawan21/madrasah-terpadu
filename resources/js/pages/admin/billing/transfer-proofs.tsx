@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Check, Eye, X } from 'lucide-react';
+import { Check, Eye, FileCheck, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import TransferProofController from '@/actions/App/Http/Controllers/Admin/TransferProofController';
@@ -282,6 +282,8 @@ export default function TransferProofsIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={FileCheck}
+                    accent="teal"
                     title="Verifikasi bukti transfer"
                     description="Periksa foto bukti transfer dari wali murid lalu setujui menjadi pembayaran atau tolak dengan alasan."
                 />

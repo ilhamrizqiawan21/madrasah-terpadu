@@ -1,4 +1,7 @@
 import { router } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import type { Accent } from '@/components/app/accent';
+import { StatTile } from '@/components/app/stat-tile';
 import { MoneyText } from '@/components/app/money-text';
 import {
     Select,
@@ -85,29 +88,16 @@ export function BosScope({
     );
 }
 
-export function SummaryTile({
-    label,
-    amount,
-    hint,
-    tone,
-}: {
+/** Dipertahankan untuk halaman lama; isi baru memakai StatTile langsung. */
+export function SummaryTile(props: {
     label: string;
     amount: number;
     hint?: string;
     tone?: string;
+    icon?: LucideIcon;
+    accent?: Accent;
 }) {
-    return (
-        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <MoneyText
-                amount={amount}
-                className={`mt-1 block text-xl font-semibold ${tone ?? ''}`}
-            />
-            {hint && (
-                <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
-            )}
-        </div>
-    );
+    return <StatTile {...props} />;
 }
 
 export const digits = (v: string) => v.replace(/\D/g, '').slice(0, 11);

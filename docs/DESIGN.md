@@ -39,6 +39,8 @@ Arah warna: hijau tua kebiruan (identitas madrasah tanpa jatuh ke hijau neon) di
 
 Palet aktif per layar maksimal: netral + primary + satu warna status yang relevan. `--accent-attention` hanya muncul di titik yang meminta tindakan.
 
+**Aksen & grafik (ADR-032, 2026-11-29):** enam warna kategori `--chart-1..6` (teal, oranye, biru, kuning tua, magenta, ungu; urutan tetap, tervalidasi buta warna) dengan pasangan lembut `--tint-<nama>` / `--tint-<nama>-foreground`. Dipakai untuk ikon & garis kartu ringkasan (`StatTile`), ikon modul di `PageHeader`, dan grafik. Maknanya tetap di semua halaman: masuk = teal, keluar = oranye, saldo = biru, jumlah/sisa = kuning tua, saldo awal/dibatalkan = magenta, target/pagu = ungu. Batas "satu warna status per layar" tetap berlaku untuk warna **status**; aksen tidak pernah menandai status.
+
 ### Tipografi
 
 - **Plus Jakarta Sans** (self-hosted `@fontsource-variable/plus-jakarta-sans`). Alasan: dirancang oleh Tokotype untuk identitas kota Jakarta, nyaman untuk teks Indonesia, angka tegas untuk nominal. Bukan pilihan default "Inter" (lihat antislop R-06).
@@ -156,6 +158,6 @@ Jalankan skill `antislop-ui` dan jawab "ya" untuk semua butir di checklist-nya, 
 - [ ] Layar disusun dari keputusan pengguna (§3), bukan template "4 kartu statistik + grafik + tabel".
 - [ ] Tidak ada angka, nama, atau aktivitas karangan di UI; data kosong = empty state jujur.
 - [ ] Tidak ada gradien, glassmorphism, glow, titik berdenyut, badge kapsul dekoratif, emoji.
-- [ ] Hanya token dari §2; tidak ada warna/hex/radius baru.
+- [ ] Hanya token dari §2 (termasuk aksen ADR-032); tidak ada warna/hex/radius baru di komponen.
 - [ ] Diperiksa di 360 px, 768 px, 1280 px, light dan dark, dengan keyboard saja.
 - [ ] Empat keadaan (§5) ada dan teksnya menyebut sebab + aksi.

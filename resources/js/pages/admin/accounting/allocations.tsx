@@ -1,3 +1,4 @@
+import { GitFork } from 'lucide-react';
 import { Head, router, useForm } from '@inertiajs/react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
@@ -73,6 +74,8 @@ export default function CashAllocations({
 
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={GitFork}
+                    accent="blue"
                     title="Alokasi Dana"
                     description="Atur sumber dana mana yang boleh membiayai setiap pos pengeluaran. Pos tanpa aturan boleh dibiayai sumber dana apa pun di unitnya."
                 />

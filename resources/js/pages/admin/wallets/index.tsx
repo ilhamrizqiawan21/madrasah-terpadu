@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { FileText, Plus } from 'lucide-react';
+import { FileText, Plus, Wallet } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import WalletController from '@/actions/App/Http/Controllers/Admin/WalletController';
@@ -187,6 +187,8 @@ export default function AdminWalletsIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={Wallet}
+                    accent="orange"
                     title="Saldo & isi saldo kantin"
                     description="Kelola saldo dompet kantin siswa dan isi saldo tunai di loket."
                     actions={

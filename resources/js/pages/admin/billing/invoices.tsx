@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Plus, ReceiptText } from 'lucide-react';
+import { BadgeCheck, Hourglass, Plus, ReceiptText } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import BillingRunController from '@/actions/App/Http/Controllers/Admin/BillingRunController';
@@ -28,6 +28,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
 
@@ -282,6 +283,8 @@ export default function InvoicesIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={ReceiptText}
+                    accent="teal"
                     title="Tagihan"
                     description="Daftar tagihan siswa, saringan tunggakan, dan kartu tagihan per siswa."
                     actions={
@@ -300,30 +303,24 @@ export default function InvoicesIndex({
                 />
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-lg border border-border bg-card p-4">
-                        <div className="text-xs text-muted-foreground">
-                            Total tagihan (aktif)
-                        </div>
-                        <div className="mt-1 text-lg font-semibold">
-                            <MoneyText amount={summary.total_billed} />
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-4">
-                        <div className="text-xs text-muted-foreground">
-                            Sudah terbayar
-                        </div>
-                        <div className="mt-1 text-lg font-semibold text-primary">
-                            <MoneyText amount={summary.total_paid} />
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-4">
-                        <div className="text-xs text-muted-foreground">
-                            Sisa piutang
-                        </div>
-                        <div className="mt-1 text-lg font-semibold">
-                            <MoneyText amount={summary.total_remaining} />
-                        </div>
-                    </div>
+                    <StatTile
+                        label="Total tagihan (aktif)"
+                        amount={summary.total_billed}
+                        icon={ReceiptText}
+                        accent="violet"
+                    />
+                    <StatTile
+                        label="Sudah terbayar"
+                        amount={summary.total_paid}
+                        icon={BadgeCheck}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Sisa piutang"
+                        amount={summary.total_remaining}
+                        icon={Hourglass}
+                        accent="amber"
+                    />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">

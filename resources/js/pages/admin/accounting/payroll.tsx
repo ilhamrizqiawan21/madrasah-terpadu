@@ -1,5 +1,14 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Ban, FilePlus2, Pencil, Printer, Trash2, Wallet } from 'lucide-react';
+import {
+    BadgeCheck,
+    Ban,
+    FilePlus2,
+    Pencil,
+    Printer,
+    Trash2,
+    Users,
+    Wallet,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import PayrollController from '@/actions/App/Http/Controllers/Admin/Accounting/PayrollController';
@@ -25,6 +34,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 
@@ -371,6 +381,8 @@ export default function Payroll(props: Props) {
             <Head title="Penggajian" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={Wallet}
+                    accent="blue"
                     title="Penggajian"
                     description="Slip gaji per pegawai per bulan. Buat draf dari data pegawai, sesuaikan honor dan potongan, lalu bayar satuan atau sekaligus. Pembayaran tercatat di Buku Kas Umum."
                     actions={
@@ -438,28 +450,28 @@ export default function Payroll(props: Props) {
                     aria-label={`Ringkasan ${monthLabel}`}
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
-                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                        <p className="text-xs text-muted-foreground">
-                            Pegawai aktif
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums">
-                            {summary.staff}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            {monthLabel}
-                        </p>
-                    </div>
+                    <StatTile
+                        label="Pegawai aktif"
+                        value={summary.staff}
+                        hint={monthLabel}
+                        icon={Users}
+                        accent="magenta"
+                    />
                     <SummaryTile
                         label={`Draf (${summary.draft} slip)`}
                         amount={summary.draft_total}
                         tone={summary.draft > 0 ? 'text-warning' : undefined}
                     />
                     <SummaryTile
+                        icon={BadgeCheck}
+                        accent="teal"
                         label={`Dibayar (${summary.paid} slip)`}
                         amount={summary.paid_total}
                         tone="text-success"
                     />
                     <SummaryTile
+                        icon={Wallet}
+                        accent="blue"
                         label="Total gaji bulan ini"
                         amount={summary.draft_total + summary.paid_total}
                     />

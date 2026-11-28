@@ -322,6 +322,20 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Akibat:** migrasi `2026_11_28_100006`; rute `canteen.redeem-points`. Penukaran tidak bisa dibatalkan kasir (sama seperti persetujuan BK); voucher yang tidak terpakai hangus sesuai masa berlakunya.
 
+## ADR-032 — Warna aksen dan grafik agar halaman tidak datar (Diterima, 2026-11-29; arahan pemilik)
+
+**Konteks:** pemilik menilai isi menu terlalu datar dan meminta grafik di menu yang pantas serta warna tambahan, bukan hanya untuk grafik. DESIGN.md §2 sebelumnya membatasi tiap layar ke netral + primary + satu warna status, dan token `--chart-1..5` memakai ulang warna status (hijau lunas, kuning terlambat) sehingga dua kategori hampir sama.
+
+**Keputusan:**
+
+1. **Palet kategori enam warna** dengan urutan tetap: teal `#0f8a73`, oranye `#e8743b`, biru `#3b7dd8`, kuning tua `#b98100`, magenta `#c2558f`, ungu `#7a5bd6` (`--chart-1..6`). Divalidasi skrip dataviz: rentang terang, chroma, pemisahan buta warna (ΔE ≥ 8 untuk pasangan bersebelahan), dan kontras ≥ 3:1 di permukaan putih.
+2. **Aksen lembut** per warna: `--tint-<nama>` (latar) + `--tint-<nama>-foreground` (teks, kontras ≥ 4,5:1). Kelas Tailwind `bg-tint-teal`, `text-tint-teal-foreground`, dst. Peta di `resources/js/components/app/accent.ts`.
+3. **Makna tetap, sama di semua halaman:** masuk/diterima/realisasi = teal; keluar/belanja = oranye; saldo/gaji bersih = biru; jumlah/sisa = kuning tua; saldo awal/tunggakan lalu/dibatalkan = magenta; pagu/target = ungu. Judul halaman memakai ikon modul berwarna grup: Keuangan Siswa teal, Akuntansi biru, Kantin oranye, Laporan ungu.
+4. **Warna status tetap khusus** (success/warning/destructive) untuk status nyata dan tidak dipakai sebagai warna seri atau aksen.
+5. Komponen bersama: `StatTile` (kartu ringkasan berikon + garis aksen), `PageHeader` (`icon`, `accent`), `ChartCard`, `ColumnChart`, `LineChart`, `ProgressBars` di `resources/js/components/charts/`. SVG/CSS sendiri tanpa pustaka grafik; legenda untuk ≥ 2 seri, tooltip saat disorot/fokus, keadaan kosong.
+
+**Akibat:** DESIGN.md §2 diperbarui (aturan "satu warna status per layar" kini berlaku untuk warna status, bukan aksen). Grafik terpasang di Buku Kas Umum, RKAS BOS, Arus Kas, Proyeksi Pemasukan, Tunggakan, Kas BOS, Kas ZIS, Rekap Penggajian, dan Transaksi Kantin. Menu non-keuangan (Absensi, Poin BK, Mutabaah, Hafalan, Hasil CBT) dapat memakai komponen yang sama.
+
 ## Usulan terbuka (menunggu klien, lihat PRD §8)
 
 - **U-01** Rumus nilai sikap (PRD §4.11). **Ditutup oleh ADR-029** (2026-11-27). Sisa untuk klien: cocokkan nama dimensi & label skala kokurikuler dengan panduan KMA 1503, dan kirim contoh format impor RDM.

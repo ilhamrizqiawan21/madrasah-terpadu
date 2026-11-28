@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { FileText } from 'lucide-react';
+import { FileText, HandHeart } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
@@ -17,6 +17,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ColumnChart } from '@/components/charts/column-chart';
 import StaffLayout from '@/layouts/staff-layout';
 
 type Option = { value: string; label: string };
@@ -138,6 +140,8 @@ export default function FinanceZisReport(props: Props) {
             <Head title="Laporan Kas ZIS" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={HandHeart}
+                    accent="violet"
                     title="Laporan Kas ZIS"
                     description="Mutasi dana zakat, infaq, dan shodaqoh per kategori: saldo awal, diterima, disalurkan, dan saldo akhir."
                     actions={
@@ -183,6 +187,31 @@ export default function FinanceZisReport(props: Props) {
                         </SelectContent>
                     </Select>
                 </div>
+
+                <ChartCard
+                    title={`Diterima dan disalurkan per kategori · ${periodLabel}`}
+                    series={[
+                        { key: 'in', label: 'Diterima', accent: 'teal' },
+                        { key: 'out', label: 'Disalurkan', accent: 'magenta' },
+                    ]}
+                >
+                    <ColumnChart
+                        height={200}
+                        data={categories.map((c) => ({
+                            label: c.label,
+                            values: { in: c.in, out: c.out },
+                        }))}
+                        series={[
+                            { key: 'in', label: 'Diterima', accent: 'teal' },
+                            {
+                                key: 'out',
+                                label: 'Disalurkan',
+                                accent: 'magenta',
+                            },
+                        ]}
+                        ariaLabel="Grafik ZIS diterima dan disalurkan per kategori"
+                    />
+                </ChartCard>
 
                 <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
                     <table className="w-full text-sm">

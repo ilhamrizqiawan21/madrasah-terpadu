@@ -1,5 +1,11 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ArrowDownCircle, ArrowUpCircle, Ban, Search } from 'lucide-react';
+import {
+    ArrowDownCircle,
+    ArrowUpCircle,
+    Ban,
+    HandHeart,
+    Search,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import ZisController from '@/actions/App/Http/Controllers/Admin/Accounting/ZisController';
@@ -278,6 +284,8 @@ export default function Zis(props: Props) {
             <Head title="Zakat & Infak (ZIS)" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={HandHeart}
+                    accent="blue"
                     title="Zakat & Infak (ZIS)"
                     description="Dana amanah zakat, infaq, dan shodaqoh. Saldo dijaga per kategori: penyaluran tidak bisa melebihi saldo kategorinya, dan dana ZIS tidak bisa dipakai untuk belanja lain."
                     actions={

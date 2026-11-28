@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Download, Eye, Upload } from 'lucide-react';
+import { Download, Eye, History, Upload } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import OpeningBalanceController from '@/actions/App/Http/Controllers/Admin/OpeningBalanceController';
@@ -127,6 +127,8 @@ export default function OpeningBalancesPage() {
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={History}
+                    accent="teal"
                     title="Saldo awal migrasi"
                     description="Impor tunggakan dari aplikasi lama (Excel/CSV) sebagai tagihan berjenis Saldo Awal."
                     actions={

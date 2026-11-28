@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { FileText } from 'lucide-react';
+import { ArrowDownLeft, FileText, Landmark, Target } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
@@ -18,6 +18,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import StaffLayout from '@/layouts/staff-layout';
 
 type Tranche = {
@@ -96,6 +98,8 @@ export default function FinanceBosReport({
             <Head title="Laporan Kas BOS" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={Landmark}
+                    accent="violet"
                     title="Laporan Kas BOS"
                     description="Penerimaan, pagu RKAS, belanja, dan saldo Dana BOS semua unit untuk satu tahun anggaran."
                     actions={
@@ -128,11 +132,18 @@ export default function FinanceBosReport({
 
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
+                        icon={ArrowDownLeft}
+                        accent="teal"
                         label="Diterima"
                         amount={sum('in')}
                         tone="text-success"
                     />
-                    <SummaryTile label="Pagu RKAS" amount={sum('budget')} />
+                    <SummaryTile
+                        icon={Target}
+                        accent="violet"
+                        label="Pagu RKAS"
+                        amount={sum('budget')}
+                    />
                     <SummaryTile
                         label="Dibelanjakan"
                         amount={sum('out')}
@@ -142,8 +153,32 @@ export default function FinanceBosReport({
                                 : undefined
                         }
                     />
-                    <SummaryTile label="Saldo akhir" amount={sum('closing')} />
+                    <SummaryTile
+                        icon={Landmark}
+                        accent="blue"
+                        label="Saldo akhir"
+                        amount={sum('closing')}
+                    />
                 </section>
+
+                {rows.some((r) => r.tranches.length > 0) && (
+                    <ChartCard
+                        title="Realisasi per termin"
+                        description="Belanja dibanding dana cair, semua unit"
+                    >
+                        <ProgressBars
+                            accent="violet"
+                            items={rows.flatMap((r) =>
+                                r.tranches.map((t) => ({
+                                    label: t.name,
+                                    sublabel: r.unit,
+                                    value: t.spent,
+                                    target: t.amount,
+                                })),
+                            )}
+                        />
+                    </ChartCard>
+                )}
 
                 {rows.length === 0 ? (
                     <EmptyState

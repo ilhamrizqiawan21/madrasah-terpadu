@@ -1,5 +1,13 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, PlusCircle, Trash2 } from 'lucide-react';
+import {
+    ClipboardList,
+    Hourglass,
+    Landmark,
+    Pencil,
+    PlusCircle,
+    Target,
+    Trash2,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
@@ -27,6 +35,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import { formatRupiah } from '@/lib/format';
@@ -236,6 +246,8 @@ export default function BosRkas(props: Props) {
             <Head title="RKAS BOS" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={ClipboardList}
+                    accent="blue"
                     title="RKAS BOS"
                     description="Rencana kegiatan dan pagu anggaran per termin. Total pagu tidak boleh melebihi dana termin, dan belanja di BKU BOS tidak boleh melebihi pagu kegiatannya."
                     actions={
@@ -289,8 +301,15 @@ export default function BosRkas(props: Props) {
                     aria-label="Ringkasan anggaran"
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
-                    <SummaryTile label="Dana termin" amount={totalFunds} />
                     <SummaryTile
+                        icon={Landmark}
+                        accent="blue"
+                        label="Dana termin"
+                        amount={totalFunds}
+                    />
+                    <SummaryTile
+                        icon={Target}
+                        accent="violet"
                         label="Total pagu"
                         amount={budget}
                         hint={`Belum dianggarkan ${formatRupiah(totalFunds - budget)}`}
@@ -304,8 +323,32 @@ export default function BosRkas(props: Props) {
                                 : undefined
                         }
                     />
-                    <SummaryTile label="Sisa pagu" amount={budget - spent} />
+                    <SummaryTile
+                        icon={Hourglass}
+                        accent="amber"
+                        label="Sisa pagu"
+                        amount={budget - spent}
+                    />
                 </section>
+
+                {rows.length > 0 && (
+                    <ChartCard
+                        title="Serapan per kegiatan"
+                        description="Realisasi belanja dibanding pagu"
+                    >
+                        <ProgressBars
+                            accent="violet"
+                            items={[...rows]
+                                .sort((a, b) => b.budget - a.budget)
+                                .map((r) => ({
+                                    label: r.name,
+                                    sublabel: r.tranche,
+                                    value: r.spent,
+                                    target: r.budget,
+                                }))}
+                        />
+                    </ChartCard>
+                )}
 
                 <DataTable
                     columns={columns}

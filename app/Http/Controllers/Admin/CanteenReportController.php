@@ -36,6 +36,8 @@ class CanteenReportController extends Controller
         return Inertia::render('admin/reports/canteen', [
             'summary' => $data['summary'],
             'byCashier' => $data['by_cashier'],
+            'daily' => $data['daily'],
+            'topMenus' => $data['top_menus'],
             'units' => $units->map(fn (Unit $u): array => ['code' => $u->code, 'name' => $u->name])->values()->all(),
             'filters' => [
                 'unit' => $unitCode,

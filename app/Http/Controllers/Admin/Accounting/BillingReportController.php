@@ -192,7 +192,20 @@ class BillingReportController extends Controller
             return $this->export($format, 'arus-kas', 'Laporan Arus Kas', "{$unitName} · {$range->label}", ['Uraian', 'Jumlah (Rp)'], $table);
         }
 
+        // Arus kas per bulan pada tahun akhir periode (grafik kolom), dari Buku Kas Umum.
+        $year = ($range->end ?? CarbonImmutable::now(AppTimezone::name()))->year;
+        $monthly = array_fill(1, 12, ['in' => 0, 'out' => 0]);
+        $scoped()->where('entry_date', '>=', "{$year}-01-01")->where('entry_date', '<', ($year + 1).'-01-01')
+            ->get(['entry_date', 'direction', 'amount'])
+            ->each(function (CashEntry $e) use (&$monthly): void {
+                $monthly[$e->entry_date->month][$e->direction] += $e->amount;
+            });
+
         return Inertia::render('admin/reports/cashflow', [
+            'monthly' => array_map(fn (int $m, array $v): array => [
+                'label' => CarbonImmutable::create(2000, $m, 1)->translatedFormat('M'), 'values' => $v,
+            ], array_keys($monthly), $monthly),
+            'monthlyYear' => $year,
             'inflows' => $inflows, 'outflows' => $outflows,
             'summary' => ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out],
             'filters' => [...$range->toFilters(), 'unit' => $unitId],

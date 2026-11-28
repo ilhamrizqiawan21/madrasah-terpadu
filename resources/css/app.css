@@ -85,6 +85,21 @@
     --color-chart-3: var(--chart-3);
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
+    --color-chart-6: var(--chart-6);
+
+    /* Warna aksen (ADR-032): identitas visual per kartu/modul; bukan status. */
+    --color-tint-teal: var(--tint-teal);
+    --color-tint-teal-foreground: var(--tint-teal-foreground);
+    --color-tint-orange: var(--tint-orange);
+    --color-tint-orange-foreground: var(--tint-orange-foreground);
+    --color-tint-blue: var(--tint-blue);
+    --color-tint-blue-foreground: var(--tint-blue-foreground);
+    --color-tint-amber: var(--tint-amber);
+    --color-tint-amber-foreground: var(--tint-amber-foreground);
+    --color-tint-magenta: var(--tint-magenta);
+    --color-tint-magenta-foreground: var(--tint-magenta-foreground);
+    --color-tint-violet: var(--tint-violet);
+    --color-tint-violet-foreground: var(--tint-violet-foreground);
 
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -122,11 +137,26 @@
     --border: oklch(0.9 0.008 85);
     --input: oklch(0.9 0.008 85);
     --ring: var(--primary);
-    --chart-1: oklch(0.42 0.08 165);
-    --chart-2: oklch(0.55 0.12 150);
-    --chart-3: oklch(0.68 0.14 70);
-    --chart-4: oklch(0.75 0.14 75);
-    --chart-5: oklch(0.48 0.015 160);
+    /* Palet kategori grafik, urutan tetap (tervalidasi CVD & kontras 3:1 di permukaan putih, dataviz). */
+    --chart-1: #0f8a73;
+    --chart-2: #e8743b;
+    --chart-3: #3b7dd8;
+    --chart-4: #b98100;
+    --chart-5: #c2558f;
+    --chart-6: #7a5bd6;
+    /* Aksen lembut: latar + teks (kontras teks ≥ 4,5:1 di atas latarnya). */
+    --tint-teal: #e6f4f0;
+    --tint-teal-foreground: #0b6b59;
+    --tint-orange: #fdeee6;
+    --tint-orange-foreground: #a8481a;
+    --tint-blue: #e8f0fb;
+    --tint-blue-foreground: #2a5fa8;
+    --tint-amber: #fbf3df;
+    --tint-amber-foreground: #7d5700;
+    --tint-magenta: #f9e9f1;
+    --tint-magenta-foreground: #97366a;
+    --tint-violet: #efebfb;
+    --tint-violet-foreground: #5a3fb0;
     --radius: 0.5rem;
     /* Sidebar staf berwarna identitas (ADR-028); diturunkan dari --primary agar ikut warna Pengaturan > Tampilan. */
     --sidebar: var(--primary);
@@ -173,11 +203,25 @@
     --border: oklch(0.32 0.012 160);
     --input: oklch(0.32 0.012 160);
     --ring: var(--primary);
-    --chart-1: oklch(0.72 0.09 165);
-    --chart-2: oklch(0.72 0.12 150);
-    --chart-3: oklch(0.78 0.13 70);
-    --chart-4: oklch(0.78 0.13 75);
-    --chart-5: oklch(0.72 0.01 160);
+    /* Mode gelap belum aktif (tema dikunci terang); nilai disiapkan agar token tidak kosong. */
+    --chart-1: #00a888;
+    --chart-2: #e76624;
+    --chart-3: #338ced;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #9887ef;
+    --tint-teal: color-mix(in oklch, #00a888 22%, var(--card));
+    --tint-teal-foreground: #00a888;
+    --tint-orange: color-mix(in oklch, #e76624 22%, var(--card));
+    --tint-orange-foreground: #e76624;
+    --tint-blue: color-mix(in oklch, #338ced 22%, var(--card));
+    --tint-blue-foreground: #338ced;
+    --tint-amber: color-mix(in oklch, #d28e05 22%, var(--card));
+    --tint-amber-foreground: #d28e05;
+    --tint-magenta: color-mix(in oklch, #e24d8b 22%, var(--card));
+    --tint-magenta-foreground: #e24d8b;
+    --tint-violet: color-mix(in oklch, #9887ef 22%, var(--card));
+    --tint-violet-foreground: #9887ef;
     --sidebar: oklch(0.21 0.012 160);
     --sidebar-foreground: oklch(0.95 0.01 85);
     --sidebar-primary: oklch(0.72 0.09 165);

@@ -1,5 +1,15 @@
+import type { LucideIcon } from 'lucide-react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Banknote, FileText, Search, Wallet as WalletIcon } from 'lucide-react';
+import {
+    ArrowDownLeft,
+    Ban,
+    Banknote,
+    CreditCard,
+    FileText,
+    Search,
+    Wallet,
+    Wallet as WalletIcon,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import WalletController from '@/actions/App/Http/Controllers/Admin/WalletController';
@@ -24,6 +34,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import type { Accent } from '@/components/app/accent';
+import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -331,17 +343,35 @@ export default function WalletTopups(props: Props) {
         value: number;
         hint: string;
         tone?: string;
+        icon: LucideIcon;
+        accent: Accent;
     }[] = [
         {
             label: 'Total masuk',
             value: summary.net,
+            icon: ArrowDownLeft,
+            accent: 'teal',
             hint: `${summary.count} transaksi`,
         },
-        { label: 'Tunai di loket', value: summary.cash, hint: 'Setoran kasir' },
-        { label: 'Online', value: summary.online, hint: 'Midtrans' },
+        {
+            label: 'Tunai di loket',
+            value: summary.cash,
+            hint: 'Setoran kasir',
+            icon: Banknote,
+            accent: 'amber',
+        },
+        {
+            label: 'Online',
+            value: summary.online,
+            hint: 'Midtrans',
+            icon: CreditCard,
+            accent: 'blue',
+        },
         {
             label: 'Dibatalkan',
             value: summary.cancelled,
+            icon: Ban,
+            accent: 'magenta',
             hint: 'Tidak dihitung',
             tone: summary.cancelled > 0 ? 'text-destructive' : undefined,
         },
@@ -361,6 +391,8 @@ export default function WalletTopups(props: Props) {
 
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={Wallet}
+                    accent="orange"
                     title="Riwayat Isi Saldo"
                     description="Jurnal isi saldo dompet kantin, tunai di loket dan online. Setoran tunai yang salah dibatalkan dengan alasan; saldo tidak pernah ditimpa."
                     actions={
@@ -387,24 +419,15 @@ export default function WalletTopups(props: Props) {
                     className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
                 >
                     {tiles.map((t) => (
-                        <div
+                        <StatTile
                             key={t.label}
-                            className="rounded-xl border border-border bg-card p-4 shadow-xs"
-                        >
-                            <p className="text-xs text-muted-foreground">
-                                {t.label}
-                            </p>
-                            <MoneyText
-                                amount={t.value}
-                                className={cn(
-                                    'mt-1 block text-xl font-semibold',
-                                    t.tone,
-                                )}
-                            />
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                {t.hint}
-                            </p>
-                        </div>
+                            label={t.label}
+                            amount={t.value}
+                            hint={t.hint}
+                            tone={t.tone}
+                            icon={t.icon}
+                            accent={t.accent}
+                        />
                     ))}
                 </section>
                 <p className="text-xs text-muted-foreground">

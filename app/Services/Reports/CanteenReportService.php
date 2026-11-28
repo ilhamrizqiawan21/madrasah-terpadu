@@ -42,6 +42,8 @@ final class CanteenReportService
      *         paid_from_wallet: int,
      *         paid_from_vouchers: int,
      *     }>,
+     *     daily: list<array{date: string, value: int}>,
+     *     top_menus: list<array{label: string, value: int}>,
      * }
      */
     public function build(?Unit $unit, string $fromDate, string $toDate): array
@@ -104,6 +106,30 @@ final class CanteenReportService
             ->toBase()
             ->first();
 
+        // Omzet harian (WITA) dan menu terlaris dari kolom JSON `items` (grafik laporan).
+        $daily = [];
+        $menus = [];
+        CanteenTransaction::query()
+            ->join('students', 'students.id', '=', 'canteen_transactions.student_id')
+            ->where('canteen_transactions.status', CanteenTransactionStatus::Completed->value)
+            ->whereBetween('canteen_transactions.created_at', [$fromUtc, $toUtc])
+            ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id))
+            ->select(['canteen_transactions.created_at', 'canteen_transactions.total', 'canteen_transactions.items'])
+            ->limit(50000)->get()
+            ->each(function (CanteenTransaction $t) use (&$daily, &$menus): void {
+                $day = $t->created_at->setTimezone(self::BUSINESS_TIMEZONE)->toDateString();
+                $daily[$day] = ($daily[$day] ?? 0) + $t->total;
+                foreach ($t->items ?? [] as $item) {
+                    $name = trim((string) $item['name']);
+                    if ($name === '' || ! isset($item['product_id'])) {
+                        continue;
+                    }
+                    $menus[$name] = ($menus[$name] ?? 0) + (int) $item['amount'];
+                }
+            });
+        ksort($daily);
+        arsort($menus);
+
         $floatingBalance = (int) Wallet::query()
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id))
@@ -120,6 +146,8 @@ final class CanteenReportService
                 'floating_balance' => $floatingBalance,
             ],
             'by_cashier' => $byCashier,
+            'daily' => array_map(fn (string $d, int $v): array => ['date' => $d, 'value' => $v], array_keys($daily), $daily),
+            'top_menus' => array_map(fn (string $n, int $v): array => ['label' => $n, 'value' => $v], array_slice(array_keys($menus), 0, 8), array_slice($menus, 0, 8)),
         ];
     }
 }

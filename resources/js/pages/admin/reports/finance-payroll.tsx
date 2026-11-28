@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Printer } from 'lucide-react';
+import { Coins, MinusCircle, Printer, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
 import PayrollController from '@/actions/App/Http/Controllers/Admin/Accounting/PayrollController';
@@ -16,6 +16,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ColumnChart } from '@/components/charts/column-chart';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 
@@ -91,6 +93,8 @@ export default function FinancePayrollReport(props: Props) {
             <Head title="Rekap Penggajian" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={Wallet}
+                    accent="violet"
                     title="Rekap Penggajian"
                     description="Total gaji per bulan dan per pegawai dalam satu tahun. Slip yang dibatalkan tidak dihitung."
                     actions={
@@ -169,11 +173,23 @@ export default function FinancePayrollReport(props: Props) {
 
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
+                        icon={Coins}
+                        accent="violet"
                         label="Pendapatan kotor"
                         amount={sum('gross')}
                     />
-                    <SummaryTile label="Potongan" amount={sum('deductions')} />
-                    <SummaryTile label="Gaji bersih" amount={sum('net')} />
+                    <SummaryTile
+                        icon={MinusCircle}
+                        accent="orange"
+                        label="Potongan"
+                        amount={sum('deductions')}
+                    />
+                    <SummaryTile
+                        icon={Wallet}
+                        accent="blue"
+                        label="Gaji bersih"
+                        amount={sum('net')}
+                    />
                     <SummaryTile
                         label="Sudah dibayar"
                         amount={sum('paid')}
@@ -185,6 +201,34 @@ export default function FinancePayrollReport(props: Props) {
                         }
                     />
                 </section>
+
+                <ChartCard
+                    title={`Gaji bersih per bulan · ${filters.year}`}
+                    series={[
+                        { key: 'net', label: 'Gaji bersih', accent: 'blue' },
+                        { key: 'paid', label: 'Sudah dibayar', accent: 'teal' },
+                    ]}
+                >
+                    <ColumnChart
+                        data={months.map((m) => ({
+                            label: m.month.slice(0, 3),
+                            values: { net: m.net, paid: m.paid },
+                        }))}
+                        series={[
+                            {
+                                key: 'net',
+                                label: 'Gaji bersih',
+                                accent: 'blue',
+                            },
+                            {
+                                key: 'paid',
+                                label: 'Sudah dibayar',
+                                accent: 'teal',
+                            },
+                        ]}
+                        ariaLabel={`Grafik gaji bersih per bulan tahun ${filters.year}`}
+                    />
+                </ChartCard>
 
                 {filters.month !== null && (
                     <section className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">

@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Eye, RefreshCw, Search } from 'lucide-react';
+import { CreditCard, Eye, RefreshCw, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import OnlinePaymentController from '@/actions/App/Http/Controllers/Admin/OnlinePaymentController';
@@ -268,6 +268,8 @@ export default function OnlinePaymentsIndex({
 
             <div className="space-y-6">
                 <PageHeader
+                    icon={CreditCard}
+                    accent="teal"
                     title="Pembayaran online"
                     description="Status hanya berubah dari webhook Midtrans yang lolos verifikasi."
                     actions={

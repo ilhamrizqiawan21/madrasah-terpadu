@@ -1,3 +1,9 @@
+import {
+    ArrowDownLeft,
+    ArrowLeftRight,
+    ArrowUpRight,
+    History,
+} from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
@@ -15,11 +21,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ColumnChart } from '@/components/charts/column-chart';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 
 type Line = { account: string; amount: number };
 type Props = {
+    monthly: { label: string; values: { in: number; out: number } }[];
+    monthlyYear: number;
     inflows: Line[];
     outflows: Line[];
     summary: { opening: number; in: number; out: number; closing: number };
@@ -79,6 +89,8 @@ function Section({
 
 export default function CashflowReport(props: Props) {
     const {
+        monthly,
+        monthlyYear,
         inflows,
         outflows,
         summary,
@@ -106,6 +118,8 @@ export default function CashflowReport(props: Props) {
             <Head title="Laporan Arus Kas" />
             <div className="@container space-y-4">
                 <PageHeader
+                    icon={ArrowLeftRight}
+                    accent="violet"
                     title="Laporan Arus Kas"
                     description="Kas masuk dan keluar per pos akun dari Buku Kas Umum, beserta saldo awal dan akhir periode."
                     actions={
@@ -148,22 +162,52 @@ export default function CashflowReport(props: Props) {
 
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
+                        icon={History}
+                        accent="magenta"
                         label="Saldo awal"
                         amount={summary.opening}
                         hint={periodLabel}
                     />
                     <SummaryTile
+                        icon={ArrowDownLeft}
+                        accent="teal"
                         label="Kas masuk"
                         amount={summary.in}
                         tone="text-success"
                     />
-                    <SummaryTile label="Kas keluar" amount={summary.out} />
+                    <SummaryTile
+                        icon={ArrowUpRight}
+                        accent="orange"
+                        label="Kas keluar"
+                        amount={summary.out}
+                    />
                     <SummaryTile
                         label="Saldo akhir"
                         amount={summary.closing}
                         hint={`${net >= 0 ? 'Surplus' : 'Defisit'} bersih ${formatRupiah(Math.abs(net))}`}
                     />
                 </section>
+
+                <ChartCard
+                    title={`Kas masuk dan keluar per bulan · ${monthlyYear}`}
+                    series={[
+                        { key: 'in', label: 'Kas masuk', accent: 'teal' },
+                        { key: 'out', label: 'Kas keluar', accent: 'orange' },
+                    ]}
+                >
+                    <ColumnChart
+                        data={monthly}
+                        series={[
+                            { key: 'in', label: 'Kas masuk', accent: 'teal' },
+                            {
+                                key: 'out',
+                                label: 'Kas keluar',
+                                accent: 'orange',
+                            },
+                        ]}
+                        ariaLabel={`Grafik kas masuk dan keluar per bulan tahun ${monthlyYear}`}
+                    />
+                </ChartCard>
 
                 <div className="grid gap-4 @3xl:grid-cols-2">
                     <Section
