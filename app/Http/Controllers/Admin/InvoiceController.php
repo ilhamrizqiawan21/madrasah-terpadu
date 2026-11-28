@@ -12,6 +12,7 @@ use App\Models\Classroom;
 use App\Models\FeeType;
 use App\Models\Invoice;
 use App\Models\InvoiceAdjustment;
+use App\Models\Payment;
 use App\Models\PaymentAllocation;
 use App\Models\Student;
 use App\Models\Unit;
@@ -324,6 +325,13 @@ class InvoiceController extends Controller
                 'total_remaining' => max(0, $totalBilled - $totalPaid),
             ],
             'invoices' => $rows,
+            'payments' => Payment::query()->where('student_id', $student->id)->orderByDesc('paid_at')->orderByDesc('id')->limit(200)->get()
+                ->map(fn (Payment $p): array => [
+                    'id' => $p->id, 'receipt_number' => $p->receipt_number,
+                    'paid_at' => $p->paid_at->timezone('Asia/Makassar')->toIso8601String(),
+                    'method' => $p->method->label(), 'amount' => $p->amount,
+                    'reversed' => $p->reversed_at !== null, 'reversal_reason' => $p->reversal_reason,
+                ])->values()->all(),
         ]);
     }
 }

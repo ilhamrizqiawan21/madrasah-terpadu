@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\InvoiceAdjustmentController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\OnlinePaymentController;
 use App\Http\Controllers\Admin\OpeningBalanceController;
+use App\Http\Controllers\Admin\SppCardController;
 use App\Http\Controllers\Admin\StudentDiscountController;
 use App\Http\Controllers\Admin\TransferProofController;
 use App\Http\Controllers\Billing\ReceiptController;
@@ -62,6 +63,13 @@ Route::prefix('keuangan')->group(function (): void {
             Route::get('tagihan', 'index')->name('invoices.index');
             Route::get('tagihan/{invoice}', 'show')->name('invoices.show');
             Route::get('siswa/{student}/tagihan', 'studentCard')->name('students.invoices');
+        });
+
+    Route::controller(SppCardController::class)
+        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
+        ->group(function (): void {
+            Route::get('kartu-spp', 'index')->name('spp-cards.index');
+            Route::get('kartu-spp/{student}/pdf', 'pdf')->name('spp-cards.pdf');
         });
 
     Route::controller(InvoiceAdjustmentController::class)

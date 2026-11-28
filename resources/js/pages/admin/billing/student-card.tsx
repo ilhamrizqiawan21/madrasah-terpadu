@@ -1,7 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye, Printer, ReceiptText } from 'lucide-react';
 import type { ReactNode } from 'react';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
+import SppCardController from '@/actions/App/Http/Controllers/Admin/SppCardController';
+import ReceiptController from '@/actions/App/Http/Controllers/Billing/ReceiptController';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
 import { MoneyText } from '@/components/app/money-text';
@@ -37,12 +39,22 @@ type Props = {
         total_remaining: number;
     };
     invoices: StudentInvoiceRow[];
+    payments: {
+        id: number;
+        receipt_number: string;
+        paid_at: string;
+        method: string;
+        amount: number;
+        reversed: boolean;
+        reversal_reason: string | null;
+    }[];
 };
 
 export default function StudentBillingCardPage({
     student,
     summary,
     invoices,
+    payments,
 }: Props) {
     return (
         <StaffLayout
@@ -51,29 +63,44 @@ export default function StudentBillingCardPage({
                     title: 'Keuangan Siswa',
                     href: InvoiceController.index.url(),
                 },
-                { title: 'Tagihan', href: InvoiceController.index.url() },
+                { title: 'Kartu SPP', href: SppCardController.index.url() },
                 {
                     title: student.name,
                     href: InvoiceController.studentCard.url(student.id),
                 },
             ]}
         >
-            <Head title={`Kartu tagihan — ${student.name}`} />
+            <Head title={`Kartu SPP — ${student.name}`} />
 
             <div className="space-y-6">
                 <PageHeader
-                    title={`Kartu tagihan — ${student.name}`}
+                    title={`Kartu SPP — ${student.name}`}
                     description={`NIS ${student.nis} · ${student.unit_name}`}
                     actions={
-                        <Button variant="outline" asChild>
-                            <Link href={InvoiceController.index.url()}>
-                                <ArrowLeft
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Kembali ke daftar tagihan
-                            </Link>
-                        </Button>
+                        <>
+                            <Button variant="outline" asChild>
+                                <Link href={SppCardController.index.url()}>
+                                    <ArrowLeft
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Kembali
+                                </Link>
+                            </Button>
+                            <Button asChild>
+                                <a
+                                    href={SppCardController.pdf.url(student.id)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Printer
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Cetak kartu
+                                </a>
+                            </Button>
+                        </>
                     }
                 />
 
@@ -207,6 +234,71 @@ export default function StudentBillingCardPage({
                         </table>
                     </div>
                 )}
+
+                <section className="space-y-2">
+                    <h2 className="text-base font-semibold">
+                        Riwayat pembayaran
+                    </h2>
+                    {payments.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            Belum ada pembayaran.
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-border rounded-lg border border-border bg-card shadow-xs">
+                            {payments.map((p) => (
+                                <li
+                                    key={p.id}
+                                    className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
+                                >
+                                    <div className="min-w-48 flex-1">
+                                        <div className="font-medium tabular-nums">
+                                            {p.receipt_number}
+                                        </div>
+                                        <div className="text-xs text-muted-foreground">
+                                            <DateText
+                                                value={p.paid_at}
+                                                mode="datetime"
+                                            />{' '}
+                                            · {p.method}
+                                        </div>
+                                    </div>
+                                    {p.reversed && (
+                                        <StatusBadge variant="destructive">
+                                            Dibatalkan: {p.reversal_reason}
+                                        </StatusBadge>
+                                    )}
+                                    <MoneyText
+                                        amount={p.amount}
+                                        className={
+                                            p.reversed
+                                                ? 'text-muted-foreground line-through'
+                                                : 'font-semibold'
+                                        }
+                                    />
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        asChild
+                                        aria-label={`Kuitansi ${p.receipt_number}`}
+                                    >
+                                        <a
+                                            href={ReceiptController.staff.url(
+                                                p.id,
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            <ReceiptText
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        </a>
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
             </div>
         </StaffLayout>
     );
