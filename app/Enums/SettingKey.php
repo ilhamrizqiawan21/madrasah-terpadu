@@ -22,6 +22,9 @@ enum SettingKey: string
     case HabitStreakEnabled = 'habits.streak_enabled';
     case HabitStreakDays = 'habits.streak_days';
     case HabitStreakPoints = 'habits.streak_points';
+    case WhatsappEnabled = 'whatsapp.enabled';
+    case WhatsappProvider = 'whatsapp.provider';
+    case WhatsappEndpoint = 'whatsapp.endpoint';
 
     public function label(): string
     {
@@ -38,6 +41,9 @@ enum SettingKey: string
             self::HabitStreakEnabled => 'Aktifkan poin streak mutabaah',
             self::HabitStreakDays => 'Jumlah hari streak mutabaah',
             self::HabitStreakPoints => 'Poin streak mutabaah',
+            self::WhatsappEnabled => 'Aktifkan gateway WhatsApp',
+            self::WhatsappProvider => 'Penyedia gateway WhatsApp',
+            self::WhatsappEndpoint => 'URL endpoint WhatsApp',
         };
     }
 }

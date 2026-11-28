@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Admin\AppearanceSettingController;
 use App\Http\Controllers\Admin\FeatureFlagController;
 use App\Http\Controllers\Admin\IdentitySettingController;
+use App\Http\Controllers\Admin\SystemSettingController;
 use App\Http\Controllers\Admin\UnitController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +28,13 @@ Route::middleware('permission:'.Permission::SettingsManage->value)
 
         Route::get('kunci-fitur', [FeatureFlagController::class, 'edit'])->name('features.edit');
         Route::put('kunci-fitur', [FeatureFlagController::class, 'update'])->name('features.update');
+
+        Route::get('payment-gateway', [SystemSettingController::class, 'paymentGateway'])->name('payment-gateway');
+        Route::get('whatsapp', [SystemSettingController::class, 'whatsapp'])->name('whatsapp');
+        Route::put('whatsapp', [SystemSettingController::class, 'updateWhatsapp'])->name('whatsapp.update');
+        Route::get('cadangan', [SystemSettingController::class, 'backup'])->name('backup');
+        Route::post('cadangan', [SystemSettingController::class, 'createBackup'])->name('backup.store');
+        Route::get('impor-data', [SystemSettingController::class, 'importHub'])->name('import');
     });
 
 Route::middleware('permission:'.Permission::UnitsManage->value)
