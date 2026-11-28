@@ -87,12 +87,13 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 - Izin baru `cash_book.manage`, `payroll.manage` (bendahara + admin). Kunci fitur `cash_book` (lokal sudah dinyalakan). `App\Support\PeriodRange` + komponen `PeriodFilter` = pilihan periode bersama halaman keuangan.
 - Migrasi Claude memakai nomor `2026_11_28_1000NN` (Gemini `0000NN`).
 
-**Berikutnya (menunggu arahan pemilik, berhenti di sini atas permintaan 2026-11-28):**
-1. BOS: Termin (pencairan → entri masuk otomatis), RKAS (pagu kegiatan ≤ dana termin), BKU BOS / SPJ K7 (belanja per kegiatan, realisasi ≤ pagu).
-2. ZIS: penerimaan (muzakki: siswa/wali/pegawai/umum; kategori infaq/shodaqoh/zakat mal/zakat fitrah) dan penyaluran (mustahik), saldo per kategori tidak boleh minus.
-3. Penggajian: komponen gaji per pegawai per bulan, bayar satuan/massal → BKU, slip A4, batal slip = pembalik.
-4. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
-5. Kartu SPP (Keuangan Siswa) masih "Segera".
+**BOS — selesai (`5dca8ad`):** Dana BOS Masuk (termin → entri masuk pos sistem `bos_income`), RKAS BOS (pagu per kegiatan, total ≤ dana termin, pagu ≥ realisasi, PDF realisasi), BKU BOS (belanja per kegiatan ≤ sisa pagu → entri keluar pos sistem `bos_expense`, saldo berjalan per tahun anggaran, PDF/Excel). Batal termin hanya bila belum ada kegiatan; batal belanja = entri pembalik. Buku Kas Umum tidak bisa membelanjakan atau mengoreksi entri BOS (`CashAccount::RESTRICTED_FUNDING`, `CashEntry::LOCKED_SOURCES`). Migrasi `2026_11_28_100002`. Tes `tests/Feature/Accounting/BosTest.php` hijau; `composer check` penuh belum dijalankan. Laporan "Kas BOS" masih "Segera" (tautan ganda ditolak `ComingSoonTest`).
+
+**Berikutnya (urutan pemilik):**
+1. ZIS: penerimaan (muzakki: siswa/wali/pegawai/umum; kategori infaq/shodaqoh/zakat mal/zakat fitrah) dan penyaluran (mustahik), saldo per kategori tidak boleh minus.
+2. Penggajian: komponen gaji per pegawai per bulan, bayar satuan/massal → BKU, slip A4, batal slip = pembalik.
+3. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
+4. Kartu SPP (Keuangan Siswa) masih "Segera".
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
