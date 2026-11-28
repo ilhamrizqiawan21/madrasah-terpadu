@@ -66,24 +66,26 @@ Pemilik memandu menu demi menu; nama menu dibuat ramah. Yang disamakan **alur**,
 - Pola: halaman master sederhana pakai `MasterCrudPage` (field `text|number|time|select|textarea`); layout halaman Inertia wajib fungsi panah (`Page.layout = (page) => page`).
 - PPDB dilewati atas arahan pemilik. `app/Services/Quran/MemorizationProgressService.php` punya perubahan Pint yang belum di-commit (bukan dari tugas ini).
 - **Sesi Gemini 2026-11-28 (lanjutan):**
-  - **E-Learning > Tugas & PR (`T-1603`)**, **E-Learning > E-Rapor (`T-1604`)**, **Absensi > Presensi & Izin Pegawai (`T-1601`)**: sudah di-commit & push (`b7ba3d4`). Catatan: integrasi kartu gerbang pegawai (`GateScanController`) belum dihubungkan.
-  - **Jadwal Pelajaran (`T-1602`, `05f45bd`)**: admin sudah ada sebelumnya (`LessonPeriod`, `LessonSchedule`); ditambahkan kartu **"Jadwal pelajaran hari ini"** di beranda wali (`GuardianHomeSummaryService`, `GuardianHomeResource`, `guardian/home.tsx`) saat `Feature::LessonSchedule` aktif.
-  - **Kamar Asrama (`T-1606`, `77a7820`)**: migrasi `000033`, `DormitoryRoom`, `DormitoryPlacement`, `DormitoryService` (kunci kamar, cek gender & kapasitas), `Admin\DormitoryController`, `routes/dormitory.php`, `admin/dormitory/index.tsx`, `DormitoryTest.php`. Kunci `dormitory` tetap bawaan nonaktif.
-  - **Absensi > Buku Tamu (`6dce2bf`)**: migrasi `000034`, `GuestBookEntry`, `GuestBookService`, `Admin\GuestBookController`, rute `absensi/buku-tamu` di `routes/attendance.php`, `admin/attendance/guest-book.tsx`, `GuestBookTest.php`.
-  - **Absensi > Absensi per Mapel**: migrasi `000035`, `SubjectAttendance`, `SubjectAttendanceService`, `Admin\SubjectAttendanceController`, rute `absensi/per-mapel` di `routes/attendance.php`, `admin/attendance/subject.tsx`, `SubjectAttendanceTest.php`.
-  - **Langkah berikutnya**: sisa **Absensi** (`Denda & Potongan`, `Mesin Sidik Jari`), lalu sisa **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`).
+    - **E-Learning > Tugas & PR (`T-1603`)**, **E-Learning > E-Rapor (`T-1604`)**, **Absensi > Presensi & Izin Pegawai (`T-1601`)**: sudah di-commit & push (`b7ba3d4`). Catatan: integrasi kartu gerbang pegawai (`GateScanController`) belum dihubungkan.
+    - **Jadwal Pelajaran (`T-1602`, `05f45bd`)**: admin sudah ada sebelumnya (`LessonPeriod`, `LessonSchedule`); ditambahkan kartu **"Jadwal pelajaran hari ini"** di beranda wali (`GuardianHomeSummaryService`, `GuardianHomeResource`, `guardian/home.tsx`) saat `Feature::LessonSchedule` aktif.
+    - **Kamar Asrama (`T-1606`, `77a7820`)**: migrasi `000033`, `DormitoryRoom`, `DormitoryPlacement`, `DormitoryService` (kunci kamar, cek gender & kapasitas), `Admin\DormitoryController`, `routes/dormitory.php`, `admin/dormitory/index.tsx`, `DormitoryTest.php`. Kunci `dormitory` tetap bawaan nonaktif.
+    - **Absensi > Buku Tamu (`6dce2bf`)**: migrasi `000034`, `GuestBookEntry`, `GuestBookService`, `Admin\GuestBookController`, rute `absensi/buku-tamu` di `routes/attendance.php`, `admin/attendance/guest-book.tsx`, `GuestBookTest.php`.
+    - **Absensi > Absensi per Mapel**: migrasi `000035`, `SubjectAttendance`, `SubjectAttendanceService`, `Admin\SubjectAttendanceController`, rute `absensi/per-mapel` di `routes/attendance.php`, `admin/attendance/subject.tsx`, `SubjectAttendanceTest.php`.
+    - **Langkah berikutnya**: sisa **Absensi** (`Denda & Potongan`, `Mesin Sidik Jari`), lalu sisa **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`).
 
 ## Keuangan, Kantin, Akuntansi & Kas — milik Claude (2026-11-28)
 
 Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Siswa, Pembayaran online, Kantin, Akuntansi & Kas**; Gemini = grup menu lainnya. Arahan pemilik: modul uang adalah titik berat klien, hasilnya harus **lebih baik** dari aplikasi lama (bukan sekadar meniru).
 
 **Kantin (selesai):**
+
 - Kategori Menu + Daftar Menu (`3c4c8c6`): kategori dipakai bersama Koperasi (kolom `module`), menu punya harga, stok porsi opsional, status dijual/disembunyikan.
 - Kasir Kantin berbasis menu (`05fc4a4`): keranjang → tempel kartu → konfirmasi (saldo, voucher, sisa limit, pembagian bayar) → struk 58 mm. Total dihitung server, stok dikunci & dikurangi dalam transaksi yang sama, klik ganda aman, koreksi mengembalikan stok, notifikasi wali menyebut menu yang dibeli.
 - Riwayat Isi Saldo (`7cfce87`): periode, unit, rombel, metode; setor tunai; batal setoran tunai (alasan wajib, sekali, tidak boleh membuat saldo minus, wali diberi tahu); ekspor PDF/Excel.
 - Perbaikan halaman Saldo Siswa putih (`9d29747`): paginasi dikirim `{data, meta}`.
 
 **Akuntansi & Kas — Tahap 1 selesai (`95b44ed`, ADR-030 `419cba6`):**
+
 - Satu buku besar `cash_entries` append-only per unit; koreksi = entri pembalik (`reverses_entry_id`, alasan). Semua tulis lewat `App\Services\Accounting\CashLedgerService`.
 - Kategori Akun (COA, `cash_accounts` in/out), Alokasi Dana (`cash_account_allocations`), Buku Kas Umum (saldo awal/akhir, saldo berjalan, saldo per sumber dana, tunai/bank, PDF/Excel), Pemasukan Lain.
 - Pengeluaran wajib menyebut sumber dana; ditolak bila melebihi saldo sumbernya atau dilarang Alokasi Dana. Pemasukan yang dananya sudah terpakai tidak bisa dikoreksi.
@@ -101,6 +103,7 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 **Penggajian — selesai (`f0a6cc8`):** draf slip per pegawai per bulan (tombol "Buat draf semua pegawai" mengambil gaji pokok/tunjangan/tarif JP dari profil pegawai, jumlah JP dari slip bulan lalu), ubah honor & potongan, bayar satuan/massal dari satu sumber dana (semua atau tidak sama sekali, satu entri BKU per slip, pos sistem `payroll`), batal slip dibayar = entri pembalik lalu boleh draf baru, slip A4 (`pdf.payroll-slip`), rekap PDF/Excel. Izin `payroll.manage`. Migrasi `2026_11_28_100004`. Catatan: kolom `date` dibandingkan dengan `whereDate` (SQLite menyimpan `Y-m-d H:i:s`). Potongan absensi masih diisi manual (belum ditarik dari presensi pegawai Gemini).
 
 **Permintaan klien 2026-11-28:**
+
 - "Setiap transaksi ada slip": selesai (`2524611`). Satu **Bukti Kas Masuk/Keluar** A5 (`admin.cash-book.voucher`, nomor `BKM|BKK/YYYY/MM/id`, terbilang `App\Support\Terbilang`) dengan tombol cetak di Buku Kas Umum, Pemasukan Lain, Dana BOS Masuk, BKU BOS, dan ZIS. Kuitansi SPP, struk isi saldo, struk kantin, dan slip gaji sudah ada sebelumnya.
 - "Tukar poin sikap baik jadi jajan kantin": **selesai (`e1fd46a`, ADR-031)**. Klien memutuskan tanpa persetujuan BK. Admin/BK menandai penawaran "Bisa ditukar langsung di kasir kantin" + "Minimal saldo poin agar layak" di Reward & Voucher; Kasir Kantin menampilkan poin & penawaran setelah kartu ditempel, tombol Tukar memotong poin dan menerbitkan voucher yang langsung dipakai belanja. Migrasi `2026_11_28_100006`. Belum dicek di browser (alur kasir lengkap butuh kartu + poin di data lokal).
 
