@@ -222,7 +222,7 @@ final class Navigation
                     ['label' => 'Scan Kartu', 'route' => 'gate.index', 'permission' => Permission::AttendanceScan->value, 'feature' => Feature::Attendance],
                     self::soon('Absensi per Mapel', 'presensi-mapel', Permission::AttendanceView->value, 'Kehadiran siswa per jam pelajaran.'),
                     ['label' => 'Absensi Pegawai', 'route' => 'admin.staff-attendance.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],
-                    self::soon('Buku Tamu', 'buku-tamu', Permission::AttendanceManage->value, 'Pencatatan tamu sekolah: nama, keperluan, dan waktu kunjungan.'),
+                    ['label' => 'Buku Tamu', 'route' => 'admin.guest-book.index', 'permission' => Permission::AttendanceManage->value],
                     self::soon('Kartu RFID', 'aktivasi-rfid', Permission::StudentsManage->value, 'Pendaftaran UID kartu RFID siswa. Saat ini dari profil siswa.'),
                     self::soon('Cetak Kartu Siswa', 'cetak-kartu', Permission::StudentsManage->value, 'Cetak kartu siswa per rombel. Saat ini dari Rombel dan profil siswa.'),
                     ['label' => 'Kalender Sekolah', 'route' => 'admin.attendance.calendar.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
@@ -262,7 +262,7 @@ final class Navigation
                 'items' => [
                     ['label' => 'Jenis & Tarif Biaya', 'route' => 'admin.fee-types.index', 'permission' => Permission::FeeTypesManage->value, 'feature' => Feature::Billing],
                     ['label' => 'Diskon & Beasiswa', 'route' => 'admin.discounts.index', 'permission' => Permission::FeeTypesManage->value, 'feature' => Feature::Billing],
-                    self::soon('Kartu SPP', 'kartu-spp', $finance, 'Kartu tagihan dan riwayat pembayaran per siswa. Saat ini dibuka dari Tagihan.', null, Feature::Billing),
+                    ['label' => 'Kartu SPP', 'route' => 'admin.spp-cards.index', 'permission' => $finance, 'feature' => Feature::Billing],
                     ['label' => 'Tagihan', 'route' => 'admin.invoices.index', 'permission' => $finance, 'feature' => Feature::Billing],
                     ['label' => 'Kasir Sekolah', 'route' => 'admin.cashier.index', 'permission' => Permission::PaymentsReceive->value, 'feature' => Feature::Billing],
                     ['label' => 'Bukti Transfer', 'route' => 'admin.transfer-proofs.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Billing],

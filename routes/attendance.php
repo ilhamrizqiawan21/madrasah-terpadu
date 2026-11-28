@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
 use App\Http\Controllers\Admin\SchoolCalendarController;
 use Illuminate\Support\Facades\Route;
@@ -55,4 +56,16 @@ Route::prefix('presensi')
                     Route::delete('{holiday}', 'destroy')->whereNumber('holiday')->name('destroy');
                 });
             });
+    });
+
+Route::prefix('absensi/buku-tamu')
+    ->name('guest-book.')
+    ->middleware('permission:'.Permission::AttendanceManage->value)
+    ->controller(GuestBookController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{guestBookEntry}', 'update')->whereNumber('guestBookEntry')->name('update');
+        Route::post('{guestBookEntry}/keluar', 'checkout')->whereNumber('guestBookEntry')->name('checkout');
+        Route::delete('{guestBookEntry}', 'destroy')->whereNumber('guestBookEntry')->name('destroy');
     });

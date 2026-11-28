@@ -1,9 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { BedDouble, Plus, UserMinus, UserPlus } from 'lucide-react';
+import { Plus, UserMinus, UserPlus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import DormitoryController from '@/actions/App/Http/Controllers/Admin/DormitoryController';
-import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -24,6 +23,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
@@ -82,7 +86,6 @@ export default function DormitoryIndex({
     const [search, setSearch] = useState(filters.search);
     const [roomDialogOpen, setRoomDialogOpen] = useState(false);
     const [editingRoom, setEditingRoom] = useState<RoomRow | null>(null);
-    const [deletingRoom, setDeletingRoom] = useState<RoomRow | null>(null);
     const [placingRoom, setPlacingRoom] = useState<RoomRow | null>(null);
     const [endingOccupant, setEndingOccupant] = useState<{
         roomName: string;
@@ -108,7 +111,11 @@ export default function DormitoryIndex({
         left_on: today,
     });
 
-    const applyFilters = (next: { gender?: string; search?: string }): void => {
+    const applyFilters = (next: {
+        gender?: string;
+        search?: string;
+        page?: number;
+    }): void => {
         router.get(
             DormitoryController.index.url({
                 query: {
@@ -121,6 +128,7 @@ export default function DormitoryIndex({
                         (next.search ?? search).trim() !== ''
                             ? (next.search ?? search).trim()
                             : undefined,
+                    page: next.page,
                 },
             }),
             {},
@@ -162,7 +170,6 @@ export default function DormitoryIndex({
         const url = editingRoom
             ? DormitoryController.updateRoom.url(editingRoom.id)
             : DormitoryController.storeRoom.url();
-
         const method = editingRoom ? 'put' : 'post';
 
         roomForm.submit(method, url, {
@@ -216,8 +223,8 @@ export default function DormitoryIndex({
     const columns: DataTableColumn<RoomRow>[] = [
         {
             key: 'name',
-            header: 'Kamar',
-            cell: (row) => (
+            label: 'Kamar',
+            render: (row) => (
                 <div>
                     <div className="font-medium text-foreground">
                         {row.name}
@@ -232,9 +239,9 @@ export default function DormitoryIndex({
         },
         {
             key: 'unit',
-            header: 'Unit',
+            label: 'Unit',
             className: 'hidden @3xl:table-cell',
-            cell: (row) => (
+            render: (row) => (
                 <span className="text-sm text-muted-foreground">
                     {row.unit}
                 </span>
@@ -242,15 +249,15 @@ export default function DormitoryIndex({
         },
         {
             key: 'gender',
-            header: 'Jenis Kelamin',
-            cell: (row) => (
-                <StatusBadge variant="neutral">{row.gender_label}</StatusBadge>
+            label: 'Jenis Kelamin',
+            render: (row) => (
+                <StatusBadge variant="muted">{row.gender_label}</StatusBadge>
             ),
         },
         {
             key: 'capacity',
-            header: 'Kapasitas',
-            cell: (row) => {
+            label: 'Kapasitas',
+            render: (row) => {
                 const full = row.occupied >= row.capacity;
 
                 return (
@@ -267,9 +274,9 @@ export default function DormitoryIndex({
         },
         {
             key: 'occupants',
-            header: 'Penghuni',
+            label: 'Penghuni',
             className: 'hidden @3xl:table-cell',
-            cell: (row) =>
+            render: (row) =>
                 row.occupants.length === 0 ? (
                     <span className="text-xs text-muted-foreground">
                         Belum ada penghuni
@@ -312,39 +319,53 @@ export default function DormitoryIndex({
         },
         {
             key: 'status',
-            header: 'Status',
-            cell: (row) => (
-                <StatusBadge variant={row.is_active ? 'success' : 'neutral'}>
+            label: 'Status',
+            render: (row) => (
+                <StatusBadge variant={row.is_active ? 'success' : 'muted'}>
                     {row.is_active ? 'Aktif' : 'Nonaktif'}
                 </StatusBadge>
             ),
         },
         {
             key: 'actions',
-            header: '',
-            stickyRight: true,
-            cell: (row) => (
+            label: 'Aksi',
+            align: 'right',
+            render: (row) => (
                 <RowActions
-                    items={[
-                        {
-                            label: 'Tempatkan siswa',
-                            icon: UserPlus,
-                            onSelect: () => openPlaceDialog(row),
-                            disabled:
-                                !row.is_active || row.occupied >= row.capacity,
-                        },
-                        {
-                            label: 'Ubah kamar',
-                            onSelect: () => openEditRoom(row),
-                        },
-                        {
-                            label: 'Hapus kamar',
-                            destructive: true,
-                            onSelect: () => setDeletingRoom(row),
-                            disabled: row.occupied > 0,
-                        },
-                    ]}
-                />
+                    itemName={row.name}
+                    onEdit={() => openEditRoom(row)}
+                    onDelete={
+                        row.occupied === 0
+                            ? () =>
+                                  router.delete(
+                                      DormitoryController.destroyRoom.url(
+                                          row.id,
+                                      ),
+                                      { preserveScroll: true },
+                                  )
+                            : undefined
+                    }
+                    deleteTitle="Hapus kamar asrama?"
+                >
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={
+                                    !row.is_active ||
+                                    row.occupied >= row.capacity
+                                }
+                                aria-label={`Tempatkan siswa ke ${row.name}`}
+                                onClick={() => openPlaceDialog(row)}
+                            >
+                                <UserPlus className="size-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Tempatkan siswa</TooltipContent>
+                    </Tooltip>
+                </RowActions>
             ),
         },
     ];
@@ -353,8 +374,10 @@ export default function DormitoryIndex({
         <StaffLayout
             breadcrumbs={[
                 { title: 'Beranda', href: dashboard().url },
-                { title: 'Kesiswaan & Asrama' },
-                { title: 'Kamar Asrama' },
+                {
+                    title: 'Kamar Asrama',
+                    href: DormitoryController.index.url(),
+                },
             ]}
         >
             <Head title="Kamar Asrama" />
@@ -416,11 +439,18 @@ export default function DormitoryIndex({
 
                 <DataTable
                     columns={columns}
-                    rows={rooms.data}
-                    pagination={rooms.meta}
-                    getRowKey={(row) => row.id}
+                    data={rooms.data}
+                    rowKey={(row) => row.id}
+                    pagination={{
+                        currentPage: rooms.meta.current_page,
+                        lastPage: rooms.meta.last_page,
+                        perPage: rooms.meta.per_page,
+                        total: rooms.meta.total,
+                        from: rooms.meta.from,
+                        to: rooms.meta.to,
+                    }}
+                    onPageChange={(page) => applyFilters({ page })}
                     empty={{
-                        icon: BedDouble,
                         title: 'Belum ada kamar asrama',
                         description:
                             'Tambahkan kamar asrama untuk mulai menempatkan siswa.',
@@ -587,7 +617,9 @@ export default function DormitoryIndex({
                         <DateInput
                             id="place-date"
                             value={placeForm.data.placed_on}
-                            onChange={(v) => placeForm.setData('placed_on', v)}
+                            onChange={(e) =>
+                                placeForm.setData('placed_on', e.target.value)
+                            }
                         />
                         <InputError message={placeForm.errors.placed_on} />
                     </div>
@@ -632,41 +664,13 @@ export default function DormitoryIndex({
                     <DateInput
                         id="end-date"
                         value={endForm.data.left_on}
-                        onChange={(v) => endForm.setData('left_on', v)}
+                        onChange={(e) =>
+                            endForm.setData('left_on', e.target.value)
+                        }
                     />
                     <InputError message={endForm.errors.left_on} />
                 </div>
             </FormDialog>
-
-            <ConfirmDialog
-                open={deletingRoom !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeletingRoom(null);
-                    }
-                }}
-                title="Hapus kamar asrama?"
-                description={
-                    deletingRoom
-                        ? `Kamar "${deletingRoom.name}" akan dihapus permanen.`
-                        : undefined
-                }
-                confirmLabel="Hapus"
-                destructive
-                onConfirm={() => {
-                    if (!deletingRoom) {
-                        return;
-                    }
-
-                    router.delete(
-                        DormitoryController.destroyRoom.url(deletingRoom.id),
-                        {
-                            preserveScroll: true,
-                            onSuccess: () => setDeletingRoom(null),
-                        },
-                    );
-                }}
-            />
         </StaffLayout>
     );
 }
