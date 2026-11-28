@@ -103,9 +103,13 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 - "Setiap transaksi ada slip": selesai (`2524611`). Satu **Bukti Kas Masuk/Keluar** A5 (`admin.cash-book.voucher`, nomor `BKM|BKK/YYYY/MM/id`, terbilang `App\Support\Terbilang`) dengan tombol cetak di Buku Kas Umum, Pemasukan Lain, Dana BOS Masuk, BKU BOS, dan ZIS. Kuitansi SPP, struk isi saldo, struk kantin, dan slip gaji sudah ada sebelumnya.
 - "Tukar poin sikap baik jadi jajan kantin": **sudah ada** di Kesiswaan > Reward & Voucher (poin kebaikan → penawaran reward → disetujui → `CanteenVoucher` bernominal + masa berlaku → dipotong di Kasir Kantin). Menunggu konfirmasi klien apakah alurnya sudah sesuai atau perlu penukaran langsung di kasir tanpa persetujuan BK.
 
-**Berikutnya (urutan pemilik):**
-1. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
-2. Kartu SPP (Keuangan Siswa) masih "Segera".
+**Posting otomatis — selesai (`a83eba6`):** `CashPostingService` dipanggil di `ManualPaymentService`, `MidtransNotificationProcessor`, `PaymentReversalService`, dan `WalletService::topUp/cancelCashTopUp` (transaksi yang sama, idempoten). Pembayaran → satu entri masuk per jenis tagihan (pos sistem `fee_<id>` "Tagihan · <nama>"), pembatalan membalik walau dana sudah terpakai (saldo boleh minus). Isi saldo → pos terikat "Titipan Saldo Kantin" (`wallet_deposit`). `cash_entries.recorded_by` boleh kosong (= "Sistem", migrasi `100005`). **Deploy: jalankan sekali `php artisan accounting:post-history`** (ada `--dry-run`).
+
+**Kartu SPP — selesai (`b178b4e`):** menu Kartu SPP (cari siswa, unit, hanya belum lunas, ringkasan per siswa), kartu per siswa + riwayat pembayaran + tautan kuitansi, cetak PDF A4.
+
+**Grup Keuangan/Akuntansi milik Claude selesai seluruhnya.** Sisa ide (belum diminta): posting penjualan kantin (pindah dari Titipan Saldo Kantin ke pendapatan kantin), potongan absensi gaji otomatis dari presensi pegawai, laporan "Kas BOS"/"Kas ZIS"/"Rekap Penggajian" di grup Laporan (masih "Segera").
+
+**Catatan lagi untuk Gemini:** commit `6dce2bf` (buku tamu) ikut menyapu baris menu Kartu SPP Claude dari index bersama. Pakai `git commit --only -- <path>`.
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
