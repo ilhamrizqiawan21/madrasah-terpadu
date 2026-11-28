@@ -10,6 +10,8 @@ use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\FeatureFlag;
 use App\Models\MemorizationRecord;
+use App\Models\MemorizationTarget;
+use App\Models\MemorizedAyah;
 use App\Models\PibChapter;
 use App\Models\PibMaterial;
 use App\Models\PibScore;
@@ -54,7 +56,7 @@ it('authorizes reports.view and matches quran and pib report counts across modes
     $rubric = Rubric::query()->create(['unit_id' => $unit->id, 'name' => 'Tahfidz']);
     $version = RubricVersion::query()->create(['rubric_id' => $rubric->id, 'version_number' => 1, 'pass_threshold' => 75, 'published_at' => now()]);
 
-    MemorizationRecord::query()->create([
+    $record = MemorizationRecord::query()->create([
         'student_id' => $student->id,
         'teacher_id' => $teacher->id,
         'rubric_version_id' => $version->id,
@@ -70,6 +72,20 @@ it('authorizes reports.view and matches quran and pib report counts across modes
         'passed' => true,
         'recorded_on' => '2026-11-27',
     ]);
+
+    // Target kelas: An-Nas 1–6 (6 ayat); siswa sudah hafal 4 di antaranya + 1 ayat di luar target.
+    MemorizationTarget::query()->create([
+        'unit_id' => $unit->id,
+        'grade' => $classroom->grade,
+        'academic_year_id' => $year->id,
+        'kind' => 'quran',
+        'title' => 'Juz 30 akhir',
+        'ranges' => [['surah' => 114, 'ayah_from' => 1, 'ayah_to' => 6]],
+        'is_active' => true,
+    ]);
+    foreach ([[114, 1], [114, 2], [114, 3], [114, 4], [113, 1]] as [$surah, $ayah]) {
+        MemorizedAyah::query()->create(['student_id' => $student->id, 'surah' => $surah, 'ayah' => $ayah, 'first_passed_record_id' => $record->id]);
+    }
 
     $chap = PibChapter::query()->create(['unit_id' => $unit->id, 'name' => 'Thaharah', 'sort_order' => 1]);
     $sub = PibSubchapter::query()->create(['pib_chapter_id' => $chap->id, 'name' => 'Wudhu', 'sort_order' => 1]);
@@ -96,6 +112,12 @@ it('authorizes reports.view and matches quran and pib report counts across modes
             ->where('summary.pib_scores', 1)
             ->where('rows.data.0.deposits', 1)
             ->where('rows.data.0.pib_count', 1)
+            ->where('charts.classrooms.0.students', 1)
+            ->where('charts.classrooms.0.quran_target', 6)
+            ->where('charts.classrooms.0.quran_done', 4)
+            ->where('charts.granularity', 'day')
+            ->where('charts.timeline.26.key', '2026-11-27')
+            ->where('charts.timeline.26.passed', 1)
         );
 
     $this->actingAs($admin)

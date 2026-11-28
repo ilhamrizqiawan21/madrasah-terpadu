@@ -9,8 +9,11 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\MemorizationRecord;
+use App\Models\MemorizationTarget;
+use App\Models\MemorizedAyah;
 use App\Models\PibScore;
 use App\Models\Student;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -35,7 +38,7 @@ class QuranReportService
 
         $records = MemorizationRecord::query()
             ->with(['student:id,nis,name,unit_id', 'student.unit:id,code', 'teacher:id,name'])
-            ->whereBetween('recorded_on', [$dateFrom, $dateTo])
+            ->whereBetween('recorded_on', [$dateFrom, $dateTo.' 23:59:59'])
             ->whereHas('student', $studentFilter)
             ->orderByDesc('recorded_on')
             ->orderByDesc('id')
@@ -72,6 +75,148 @@ class QuranReportService
             'rows' => $result['rows'],
             'summary' => $summary,
         ];
+    }
+
+    /**
+     * Data grafik: capaian target hafalan per rombel tahun ajaran aktif (ayat target yang sudah
+     * dihafal dan materi hadits/doa target yang sudah lulus, dijumlah seluruh siswa rombel; aturan
+     * sama dengan MemorizationProgressService) dan setoran lulus/belum lulus per hari atau per bulan.
+     *
+     * @return array{
+     *     classrooms: list<array{label: string, students: int, quran_done: int, quran_target: int, material_done: int, material_target: int}>,
+     *     granularity: 'day'|'month',
+     *     timeline: list<array{key: string, passed: int, failed: int}>
+     * }
+     */
+    public function charts(?int $unitId, ?int $classroomId, string $dateFrom, string $dateTo): array
+    {
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+
+        return [
+            'classrooms' => $activeYearId !== null ? $this->targetProgress($unitId, $classroomId, (int) $activeYearId) : [],
+            ...$this->depositTimeline($unitId, $classroomId, $activeYearId, $dateFrom, $dateTo),
+        ];
+    }
+
+    /**
+     * @return list<array{label: string, students: int, quran_done: int, quran_target: int, material_done: int, material_target: int}>
+     */
+    private function targetProgress(?int $unitId, ?int $classroomId, int $yearId): array
+    {
+        $enrollments = Enrollment::query()
+            ->with(['classroom:id,unit_id,grade,name', 'classroom.unit:id,code'])
+            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->where('academic_year_id', $yearId)
+            ->whereHas('classroom', fn (Builder $q) => $q
+                ->where('is_active', true)
+                ->when($unitId !== null, fn (Builder $c) => $c->where('unit_id', $unitId))
+                ->when($classroomId !== null, fn (Builder $c) => $c->whereKey($classroomId)))
+            ->get(['student_id', 'classroom_id']);
+
+        if ($enrollments->isEmpty()) {
+            return [];
+        }
+
+        $targets = MemorizationTarget::query()
+            ->active()
+            ->where('academic_year_id', $yearId)
+            ->whereIn('unit_id', $enrollments->pluck('classroom.unit_id')->unique()->all())
+            ->get()
+            ->groupBy(fn (MemorizationTarget $t): string => $t->unit_id.'|'.$t->grade);
+
+        // Target per (unit, tingkat): kunci ayat "surah:ayat" dan id materi hadits/doa.
+        $targetSets = [];
+        foreach ($targets as $key => $group) {
+            $ayahs = [];
+            $materials = [];
+            foreach ($group as $target) {
+                if ($target->kind === 'quran') {
+                    foreach ($target->ranges ?? [] as $r) {
+                        for ($a = $r['ayah_from']; $a <= $r['ayah_to']; $a++) {
+                            $ayahs[$r['surah'].':'.$a] = true;
+                        }
+                    }
+                } elseif (in_array($target->kind, ['hadith', 'prayer'], true)) {
+                    foreach ($target->material_ids ?? [] as $id) {
+                        $materials[(int) $id] = true;
+                    }
+                }
+            }
+            $targetSets[$key] = ['ayahs' => $ayahs, 'materials' => $materials];
+        }
+
+        $studentIds = $enrollments->pluck('student_id')->all();
+        $memorized = MemorizedAyah::query()
+            ->whereIn('student_id', $studentIds)
+            ->get(['student_id', 'surah', 'ayah'])
+            ->groupBy('student_id')
+            ->map(fn (Collection $g): array => $g->mapWithKeys(fn (MemorizedAyah $m): array => [$m->surah.':'.$m->ayah => true])->all());
+        $passedMaterials = MemorizationRecord::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('kind', ['hadith', 'prayer'])
+            ->where('passed', true)
+            ->whereNotNull('memorization_material_id')
+            ->get(['student_id', 'memorization_material_id'])
+            ->groupBy('student_id')
+            ->map(fn (Collection $g): array => $g->mapWithKeys(fn (MemorizationRecord $r): array => [(int) $r->memorization_material_id => true])->all());
+
+        $rows = [];
+        foreach ($enrollments->groupBy('classroom_id') as $group) {
+            /** @var Enrollment $first */
+            $first = $group->first();
+            $classroom = $first->classroom;
+            $set = $targetSets[$classroom->unit_id.'|'.$classroom->grade] ?? ['ayahs' => [], 'materials' => []];
+            $row = [
+                'label' => ($classroom->unit->code ?? '-').' · '.$classroom->name,
+                'students' => $group->count(),
+                'quran_done' => 0,
+                'quran_target' => count($set['ayahs']) * $group->count(),
+                'material_done' => 0,
+                'material_target' => count($set['materials']) * $group->count(),
+            ];
+            foreach ($group as $enrollment) {
+                $row['quran_done'] += count(array_intersect_key($set['ayahs'], $memorized->get($enrollment->student_id, [])));
+                $row['material_done'] += count(array_intersect_key($set['materials'], $passedMaterials->get($enrollment->student_id, [])));
+            }
+            $rows[] = $row;
+        }
+
+        usort($rows, fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+
+        return $rows;
+    }
+
+    /**
+     * @return array{granularity: 'day'|'month', timeline: list<array{key: string, passed: int, failed: int}>}
+     */
+    private function depositTimeline(?int $unitId, ?int $classroomId, ?int $activeYearId, string $dateFrom, string $dateTo): array
+    {
+        $from = CarbonImmutable::parse($dateFrom);
+        $to = CarbonImmutable::parse($dateTo);
+        if ($to->lessThan($from)) {
+            return ['granularity' => 'day', 'timeline' => []];
+        }
+        $daily = $from->diffInDays($to) < 31;
+
+        $timeline = [];
+        for ($cursor = $daily ? $from : $from->startOfMonth(); $cursor->lessThanOrEqualTo($to); $cursor = $daily ? $cursor->addDay() : $cursor->addMonth()) {
+            $key = $daily ? $cursor->toDateString() : $cursor->format('Y-m');
+            $timeline[$key] = ['key' => $key, 'passed' => 0, 'failed' => 0];
+        }
+
+        $records = MemorizationRecord::query()
+            ->whereBetween('recorded_on', [$dateFrom, $dateTo.' 23:59:59'])
+            ->whereHas('student', $this->studentScope($unitId, $classroomId, $activeYearId))
+            ->get(['recorded_on', 'passed']);
+
+        foreach ($records as $record) {
+            $key = $daily ? $record->recorded_on->toDateString() : $record->recorded_on->format('Y-m');
+            if (isset($timeline[$key])) {
+                $timeline[$key][$record->passed ? 'passed' : 'failed']++;
+            }
+        }
+
+        return ['granularity' => $daily ? 'day' : 'month', 'timeline' => array_values($timeline)];
     }
 
     /**

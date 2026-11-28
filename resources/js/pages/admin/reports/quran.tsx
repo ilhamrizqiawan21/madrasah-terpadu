@@ -1,11 +1,17 @@
 import { Head, router } from '@inertiajs/react';
+import { BadgeCheck, BookOpen, ClipboardList, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import QuranReportController from '@/actions/App/Http/Controllers/Admin/QuranReportController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
+import type { Series } from '@/components/charts/chart-card';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ColumnChart } from '@/components/charts/column-chart';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -14,8 +20,25 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatDate } from '@/lib/format';
 
 type ReportRow = Record<string, string | number>;
+
+const DEPOSIT_SERIES: Series[] = [
+    { key: 'passed', label: 'Lulus', accent: 'teal' },
+    { key: 'failed', label: 'Belum lulus', accent: 'orange' },
+];
+
+function bucketLabel(key: string, granularity: 'day' | 'month'): string {
+    if (granularity === 'day') {
+        return String(Number(key.slice(8, 10)));
+    }
+
+    return new Date(`${key}-01T00:00:00`).toLocaleDateString('id-ID', {
+        month: 'short',
+        year: '2-digit',
+    });
+}
 
 type Props = {
     filters: {
@@ -31,6 +54,18 @@ type Props = {
         avg_score: number;
         pib_scores: number;
         avg_pib: number;
+    };
+    charts: {
+        classrooms: {
+            label: string;
+            students: number;
+            quran_done: number;
+            quran_target: number;
+            material_done: number;
+            material_target: number;
+        }[];
+        granularity: 'day' | 'month';
+        timeline: { key: string; passed: number; failed: number }[];
     };
     rows: {
         data: ReportRow[];
@@ -50,6 +85,7 @@ type Props = {
 export default function QuranReportPage({
     filters,
     summary,
+    charts,
     rows,
     units,
     classrooms,
@@ -80,11 +116,15 @@ export default function QuranReportPage({
         date_to: filters.date_to,
     };
 
+    const targetRows = charts.classrooms.filter((c) => c.quran_target > 0);
+
     return (
         <>
             <Head title="Laporan hafalan & PIB" />
             <div className="space-y-6">
                 <PageHeader
+                    icon={BookOpen}
+                    accent="violet"
                     title="Laporan hafalan & PIB"
                     description="Progres hafalan per rombel, rekap setoran per guru, dan rekap materi PIB."
                     actions={
@@ -178,63 +218,108 @@ export default function QuranReportPage({
                         </SelectContent>
                     </Select>
 
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_from}
-                        onChange={(e) => visit({ date_from: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_from: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Dari tanggal"
                     />
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_to}
-                        onChange={(e) => visit({ date_to: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_to: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Sampai tanggal"
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Total setoran
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.deposits}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Setoran lulus
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.passed}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Rata-rata hafalan
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.avg_score}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Penilaian PIB
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.pib_scores}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Rata-rata PIB
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.avg_pib}
-                        </div>
-                    </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <StatTile
+                        label="Total setoran"
+                        value={summary.deposits.toLocaleString('id-ID')}
+                        icon={BookOpen}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Setoran lulus"
+                        value={summary.passed.toLocaleString('id-ID')}
+                        hint={
+                            summary.deposits > 0
+                                ? `${Math.round((summary.passed / summary.deposits) * 100)}% dari setoran`
+                                : undefined
+                        }
+                        icon={BadgeCheck}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Rata-rata hafalan"
+                        value={summary.avg_score.toLocaleString('id-ID')}
+                        icon={Star}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Penilaian PIB"
+                        value={summary.pib_scores.toLocaleString('id-ID')}
+                        hint="Tahun ajaran aktif"
+                        icon={ClipboardList}
+                        accent="magenta"
+                    />
+                    <StatTile
+                        label="Rata-rata PIB"
+                        value={summary.avg_pib.toLocaleString('id-ID')}
+                        icon={Star}
+                        accent="violet"
+                    />
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-5">
+                    <ChartCard
+                        className="lg:col-span-2"
+                        title="Capaian target hafalan per rombel"
+                        description="Ayat target yang sudah dihafal, seluruh siswa rombel, tahun ajaran aktif."
+                    >
+                        <ProgressBars
+                            items={targetRows.map((c) => ({
+                                label: c.label,
+                                sublabel:
+                                    c.material_target > 0
+                                        ? `hadits & doa ${Math.round((c.material_done / c.material_target) * 100)}%`
+                                        : `${c.students} siswa`,
+                                value: c.quran_done,
+                                target: c.quran_target,
+                            }))}
+                            accent="teal"
+                            unit="ayat"
+                            emptyText="Belum ada target hafalan Al-Qur'an untuk rombel pada filter ini."
+                        />
+                    </ChartCard>
+                    <ChartCard
+                        className="lg:col-span-3"
+                        title={
+                            charts.granularity === 'day'
+                                ? 'Setoran per hari'
+                                : 'Setoran per bulan'
+                        }
+                        description={`${formatDate(filters.date_from)} s.d. ${formatDate(filters.date_to)}.`}
+                        series={DEPOSIT_SERIES}
+                    >
+                        <ColumnChart
+                            data={charts.timeline.map((t) => ({
+                                label: bucketLabel(t.key, charts.granularity),
+                                values: { passed: t.passed, failed: t.failed },
+                            }))}
+                            series={DEPOSIT_SERIES}
+                            money={false}
+                            ariaLabel="Setoran hafalan lulus dan belum lulus per periode"
+                        />
+                    </ChartCard>
                 </div>
 
                 {rows.data.length === 0 ? (
