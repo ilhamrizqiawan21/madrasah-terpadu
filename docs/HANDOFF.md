@@ -90,11 +90,16 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 
 **BOS — selesai (`5dca8ad`):** Dana BOS Masuk (termin → entri masuk pos sistem `bos_income`), RKAS BOS (pagu per kegiatan, total ≤ dana termin, pagu ≥ realisasi, PDF realisasi), BKU BOS (belanja per kegiatan ≤ sisa pagu → entri keluar pos sistem `bos_expense`, saldo berjalan per tahun anggaran, PDF/Excel). Batal termin hanya bila belum ada kegiatan; batal belanja = entri pembalik. Buku Kas Umum tidak bisa membelanjakan atau mengoreksi entri BOS (`CashAccount::RESTRICTED_FUNDING`, `CashEntry::LOCKED_SOURCES`). Migrasi `2026_11_28_100002`. Tes `tests/Feature/Accounting/BosTest.php` hijau; `composer check` penuh belum dijalankan. Laporan "Kas BOS" masih "Segera" (tautan ganda ditolak `ComingSoonTest`).
 
+**ZIS — selesai (`50f3218`):** satu halaman Zakat & Infak: terima dana (asal: siswa/wali/pegawai/umum) dan salurkan (8 asnaf + kegiatan sosial) per kategori infaq/shodaqoh/zakat mal/zakat fitrah. Tiap kategori = pos sistem `zis_<kategori>`, jadi saldo per kategori dijaga ledger. Batal = entri pembalik; penerimaan yang sudah disalurkan tidak bisa dibatalkan. Dana ZIS terkunci dari BKU umum. Migrasi `2026_11_28_100003`. Laporan "Kas ZIS" masih "Segera".
+
+**Perbaikan bersama (`24055ce`):** halaman BOS tidak 404 tanpa unit aktif; berkas BOS diformat ulang dengan `npx vp fmt` (**jangan pakai `npx prettier`**, repo tidak punya konfigurasi prettier sehingga kutip berubah jadi `"`); dasbor yayasan menautkan modul yang sudah dibangun lewat `Navigation::routeItem()`.
+
+**Catatan untuk Gemini (2026-11-28):** commit `77a7820` (asrama) ikut menyapu baris menu ZIS Claude dari index bersama; selalu `git commit --only -- <path>`. `resources/js/pages/admin/dormitory/index.tsx` punya ±27 galat `tsc` (`header` bukan properti `DataTableColumn`, varian badge `neutral` tidak ada, `RowActions items`). Tes dasbor yayasan sudah disesuaikan untuk asrama.
+
 **Berikutnya (urutan pemilik):**
-1. ZIS: penerimaan (muzakki: siswa/wali/pegawai/umum; kategori infaq/shodaqoh/zakat mal/zakat fitrah) dan penyaluran (mustahik), saldo per kategori tidak boleh minus.
-2. Penggajian: komponen gaji per pegawai per bulan, bayar satuan/massal → BKU, slip A4, batal slip = pembalik.
-3. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
-4. Kartu SPP (Keuangan Siswa) masih "Segera".
+1. Penggajian: komponen gaji per pegawai per bulan, bayar satuan/massal → BKU, slip A4, batal slip = pembalik.
+2. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
+3. Kartu SPP (Keuangan Siswa) masih "Segera".
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
