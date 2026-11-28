@@ -96,10 +96,15 @@ Pembagian kerja (playbook `docs/LEGACY_DUPLICATION.md`): **Claude = Keuangan Sis
 
 **Catatan untuk Gemini (2026-11-28):** commit `77a7820` (asrama) ikut menyapu baris menu ZIS Claude dari index bersama; selalu `git commit --only -- <path>`. `resources/js/pages/admin/dormitory/index.tsx` punya ±27 galat `tsc` (`header` bukan properti `DataTableColumn`, varian badge `neutral` tidak ada, `RowActions items`). Tes dasbor yayasan sudah disesuaikan untuk asrama.
 
+**Penggajian — selesai (`f0a6cc8`):** draf slip per pegawai per bulan (tombol "Buat draf semua pegawai" mengambil gaji pokok/tunjangan/tarif JP dari profil pegawai, jumlah JP dari slip bulan lalu), ubah honor & potongan, bayar satuan/massal dari satu sumber dana (semua atau tidak sama sekali, satu entri BKU per slip, pos sistem `payroll`), batal slip dibayar = entri pembalik lalu boleh draf baru, slip A4 (`pdf.payroll-slip`), rekap PDF/Excel. Izin `payroll.manage`. Migrasi `2026_11_28_100004`. Catatan: kolom `date` dibandingkan dengan `whereDate` (SQLite menyimpan `Y-m-d H:i:s`). Potongan absensi masih diisi manual (belum ditarik dari presensi pegawai Gemini).
+
+**Permintaan klien 2026-11-28:**
+- "Setiap transaksi ada slip": selesai (`2524611`). Satu **Bukti Kas Masuk/Keluar** A5 (`admin.cash-book.voucher`, nomor `BKM|BKK/YYYY/MM/id`, terbilang `App\Support\Terbilang`) dengan tombol cetak di Buku Kas Umum, Pemasukan Lain, Dana BOS Masuk, BKU BOS, dan ZIS. Kuitansi SPP, struk isi saldo, struk kantin, dan slip gaji sudah ada sebelumnya.
+- "Tukar poin sikap baik jadi jajan kantin": **sudah ada** di Kesiswaan > Reward & Voucher (poin kebaikan → penawaran reward → disetujui → `CanteenVoucher` bernominal + masa berlaku → dipotong di Kasir Kantin). Menunggu konfirmasi klien apakah alurnya sudah sesuai atau perlu penukaran langsung di kasir tanpa persetujuan BK.
+
 **Berikutnya (urutan pemilik):**
-1. Penggajian: komponen gaji per pegawai per bulan, bayar satuan/massal → BKU, slip A4, batal slip = pembalik.
-2. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
-3. Kartu SPP (Keuangan Siswa) masih "Segera".
+1. Posting otomatis pembayaran SPP & isi saldo ke Buku Kas Umum.
+2. Kartu SPP (Keuangan Siswa) masih "Segera".
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
