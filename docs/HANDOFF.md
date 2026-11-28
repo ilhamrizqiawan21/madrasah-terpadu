@@ -143,6 +143,13 @@ Menunggu arahan grup menu berikutnya dari pemilik (urutan sidebar setelah Akadem
 
 ## Langkah berikutnya
 
+0. **Sesi berikutnya (arahan pemilik 2026-11-29): grafik & warna aksen untuk menu non-keuangan** (ADR-032, komponen sudah ada: `StatTile`, `PageHeader icon/accent`, `ChartCard`, `ColumnChart`, `LineChart`, `ProgressBars`):
+    - Laporan Absensi Siswa: garis tren % hadir harian + komposisi hadir/izin/sakit/alpa per rombel.
+    - Laporan Poin BK: kolom poin kebaikan vs pelanggaran per bulan + 5 pelanggaran terbanyak.
+    - Laporan Mutabaah Ibadah: garis tingkat kepatuhan harian.
+    - Laporan Hafalan & PIB: capaian target hafalan per rombel.
+    - CBT > Hasil Ujian: sebaran nilai per ujian (grup Gemini; koordinasikan).
+    - Ganti kartu ringkasan buatan tangan di halaman non-keuangan dengan `StatTile` + ikon modul di judul (warna grup baru perlu ditetapkan, catat di ADR-032).
 1. **Poles UI (fase terpisah, arahan pemilik 2026-11-28)**: antislop + cek 360/768 px untuk halaman pembayaran, antrean Pembayaran online, dan form isi saldo. Fungsi sudah dicek di desktop dengan DB SQLite terpisah (MariaDB lokal tidak disentuh).
 2. **T-708 uji sandbox**: pemilik mengisi `MIDTRANS_SERVER_KEY`/`MIDTRANS_CLIENT_KEY` sandbox di `.env` + tunnel (`cloudflared tunnel --url http://localhost:8000`), `APP_URL` = URL tunnel (header `X-Override-Notification` memakai `APP_URL`). Verifikasi khusus: header override berlaku untuk Snap (PAYMENTS §2a).
 3. `composer check:mysql` dengan user DB khusus (tes grup `mysql` baru: `PaymentOrderTest`, `MidtransWebhookTest`).
