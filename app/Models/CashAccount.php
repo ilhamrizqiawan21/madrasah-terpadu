@@ -28,6 +28,13 @@ class CashAccount extends Model
 
     public const string OUT = 'out';
 
+    public const string SYSTEM_BOS_INCOME = 'bos_income';
+
+    public const string SYSTEM_BOS_EXPENSE = 'bos_expense';
+
+    /** Sumber dana terikat: hanya boleh dibelanjakan lewat menunya sendiri (mis. BOS lewat BKU BOS). */
+    public const array RESTRICTED_FUNDING = [self::SYSTEM_BOS_INCOME];
+
     /**
      * @return array<string, string>
      */

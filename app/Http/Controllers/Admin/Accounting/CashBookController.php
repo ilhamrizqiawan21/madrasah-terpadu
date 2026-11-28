@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -88,10 +89,10 @@ class CashBookController extends Controller
             'periodOptions' => PeriodRange::options(),
             'unitOptions' => CashAccountController::unitOptions(),
             'boxOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashEntry::BOXES), CashEntry::BOXES),
-            'expenseAccounts' => $accounts->where('direction', CashAccount::OUT)->values()->map(fn (CashAccount $a): array => [
+            'expenseAccounts' => $accounts->where('direction', CashAccount::OUT)->whereNull('system_key')->values()->map(fn (CashAccount $a): array => [
                 'id' => $a->id, 'name' => $a->label(), 'allowed' => $a->allowedFundingAccounts->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
             ])->all(),
-            'fundingAccounts' => $accounts->where('direction', CashAccount::IN)->values()->map(fn (CashAccount $a): array => [
+            'fundingAccounts' => $accounts->where('direction', CashAccount::IN)->whereNotIn('system_key', CashAccount::RESTRICTED_FUNDING)->values()->map(fn (CashAccount $a): array => [
                 'id' => $a->id, 'name' => $a->label(), 'balance' => $balances[$a->id] ?? 0,
             ])->all(),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
@@ -102,8 +103,8 @@ class CashBookController extends Controller
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
-            'cash_account_id' => ['required', 'integer', Rule::exists('cash_accounts', 'id')->where('direction', CashAccount::OUT)],
-            'funding_account_id' => ['required', 'integer'],
+            'cash_account_id' => ['required', 'integer', Rule::exists('cash_accounts', 'id')->where('direction', CashAccount::OUT)->whereNull('system_key')],
+            'funding_account_id' => ['required', 'integer', Rule::notIn(CashAccount::query()->whereIn('system_key', CashAccount::RESTRICTED_FUNDING)->pluck('id')->all())],
             'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'counterparty' => ['nullable', 'string', 'max:120'],
@@ -128,6 +129,9 @@ class CashBookController extends Controller
     public function reverse(Request $request, CashEntry $entry): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']], [], ['reason' => 'alasan koreksi']);
+        if (isset(CashEntry::LOCKED_SOURCES[(string) $entry->source_type])) {
+            throw ValidationException::withMessages(['reason' => 'Entri ini dibatalkan dari menu '.CashEntry::LOCKED_SOURCES[(string) $entry->source_type].'.']);
+        }
         $this->ledger->reverse($entry, (string) $data['reason'], CashAccountController::actor($request));
 
         return CashAccountController::done('Entri dikoreksi dengan entri pembalik. Riwayat aslinya tetap tercatat.');
@@ -275,7 +279,7 @@ class CashBookController extends Controller
             'is_reversal' => $e->reverses_entry_id !== null,
             'reversal_reason' => $e->reversal_reason,
             'reversed_reason' => $reversed[$e->id] ?? null,
-            'can_reverse' => $e->reverses_entry_id === null && ! isset($reversed[$e->id]),
+            'can_reverse' => $e->reverses_entry_id === null && ! isset($reversed[$e->id]) && ! isset(CashEntry::LOCKED_SOURCES[(string) $e->source_type]),
             'recorder' => $e->relationLoaded('recorder') ? $e->recorder->name : null,
         ];
     }

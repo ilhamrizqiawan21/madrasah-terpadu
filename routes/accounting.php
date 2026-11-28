@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
@@ -30,6 +31,24 @@ Route::prefix('akuntansi')
             Route::post('buku-kas/{entry}/koreksi', 'reverse')->whereNumber('entry')->name('cash-book.reverse');
             Route::get('buku-kas/pdf', 'exportPdf')->name('cash-book.pdf');
             Route::get('buku-kas/excel', 'exportExcel')->name('cash-book.excel');
+        });
+
+        Route::controller(BosController::class)->prefix('bos')->group(function (): void {
+            Route::get('dana-masuk', 'tranches')->name('bos-tranches.index');
+            Route::post('dana-masuk', 'storeTranche')->name('bos-tranches.store');
+            Route::post('dana-masuk/{tranche}/batal', 'cancelTranche')->whereNumber('tranche')->name('bos-tranches.cancel');
+
+            Route::get('rkas', 'rkas')->name('bos-rkas.index');
+            Route::post('rkas', 'storeActivity')->name('bos-rkas.store');
+            Route::put('rkas/{activity}', 'updateActivity')->whereNumber('activity')->name('bos-rkas.update');
+            Route::delete('rkas/{activity}', 'destroyActivity')->whereNumber('activity')->name('bos-rkas.destroy');
+            Route::get('rkas/pdf', 'rkasPdf')->name('bos-rkas.pdf');
+
+            Route::get('bku', 'bku')->name('bos-bku.index');
+            Route::post('bku', 'storeExpense')->name('bos-bku.store');
+            Route::post('bku/{expense}/batal', 'cancelExpense')->whereNumber('expense')->name('bos-bku.cancel');
+            Route::get('bku/pdf', 'bkuPdf')->name('bos-bku.pdf');
+            Route::get('bku/excel', 'bkuExcel')->name('bos-bku.excel');
         });
 
         Route::controller(ExternalIncomeController::class)->group(function (): void {
