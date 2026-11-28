@@ -214,7 +214,7 @@ final class Navigation
                 'icon' => 'calendar-check',
                 'items' => [
                     self::soon('Jam Absensi', 'pengaturan-absen', Permission::UnitsManage->value, 'Jam masuk, terlambat, alpa, dan pulang. Saat ini diatur per unit di Pengaturan > Unit Sekolah.'),
-                    self::soon('Denda & Potongan', 'denda-potongan', Permission::UsersManage->value, 'Aturan potongan karena keterlambatan atau ketidakhadiran pegawai.'),
+                    ['label' => 'Denda & Potongan', 'route' => 'admin.staff-penalties.index', 'permission' => Permission::UsersManage->value],
                     ['label' => 'Izin Siswa', 'route' => 'admin.attendance.leaves.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     ['label' => 'Izin & Cuti Pegawai', 'route' => 'admin.staff-leaves.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Kehadiran Siswa', 'route' => 'admin.attendance.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],

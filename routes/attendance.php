@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
 use App\Http\Controllers\Admin\SchoolCalendarController;
+use App\Http\Controllers\Admin\StaffAttendancePenaltyController;
 use App\Http\Controllers\Admin\SubjectAttendanceController;
 use Illuminate\Support\Facades\Route;
 
@@ -81,4 +82,15 @@ Route::prefix('absensi/per-mapel')
         Route::post('/', 'store')
             ->middleware('permission:'.Permission::AttendanceManage->value)
             ->name('store');
+    });
+
+Route::prefix('absensi/denda-potongan')
+    ->name('staff-penalties.')
+    ->middleware('permission:'.Permission::UsersManage->value)
+    ->controller(StaffAttendancePenaltyController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{penalty}', 'update')->whereNumber('penalty')->name('update');
+        Route::delete('{penalty}', 'destroy')->whereNumber('penalty')->name('destroy');
     });

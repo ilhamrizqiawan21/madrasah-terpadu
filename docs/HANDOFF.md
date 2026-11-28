@@ -23,7 +23,7 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
-2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **Absensi > Absensi per Mapel** selesai. Sebelumnya: **Buku Tamu** (`6dce2bf`), **Kamar Asrama** (`T-1606`, `77a7820`), **Jadwal Pelajaran** (`T-1602`, `05f45bd`), **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
+2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **Absensi > Denda & Potongan** selesai. Sebelumnya: **Absensi per Mapel** (`c1fe320`), **Buku Tamu** (`6dce2bf`), **Kamar Asrama** (`T-1606`, `77a7820`), **Jadwal Pelajaran** (`T-1602`, `05f45bd`), **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
 ## Keadaan sekarang
 
@@ -70,8 +70,9 @@ Pemilik memandu menu demi menu; nama menu dibuat ramah. Yang disamakan **alur**,
     - **Jadwal Pelajaran (`T-1602`, `05f45bd`)**: admin sudah ada sebelumnya (`LessonPeriod`, `LessonSchedule`); ditambahkan kartu **"Jadwal pelajaran hari ini"** di beranda wali (`GuardianHomeSummaryService`, `GuardianHomeResource`, `guardian/home.tsx`) saat `Feature::LessonSchedule` aktif.
     - **Kamar Asrama (`T-1606`, `77a7820`)**: migrasi `000033`, `DormitoryRoom`, `DormitoryPlacement`, `DormitoryService` (kunci kamar, cek gender & kapasitas), `Admin\DormitoryController`, `routes/dormitory.php`, `admin/dormitory/index.tsx`, `DormitoryTest.php`. Kunci `dormitory` tetap bawaan nonaktif.
     - **Absensi > Buku Tamu (`6dce2bf`)**: migrasi `000034`, `GuestBookEntry`, `GuestBookService`, `Admin\GuestBookController`, rute `absensi/buku-tamu` di `routes/attendance.php`, `admin/attendance/guest-book.tsx`, `GuestBookTest.php`.
-    - **Absensi > Absensi per Mapel**: migrasi `000035`, `SubjectAttendance`, `SubjectAttendanceService`, `Admin\SubjectAttendanceController`, rute `absensi/per-mapel` di `routes/attendance.php`, `admin/attendance/subject.tsx`, `SubjectAttendanceTest.php`.
-    - **Langkah berikutnya**: sisa **Absensi** (`Denda & Potongan`, `Mesin Sidik Jari`), lalu sisa **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`).
+    - **Absensi > Absensi per Mapel (`c1fe320`)**: migrasi `000035`, `SubjectAttendance`, `SubjectAttendanceService`, `Admin\SubjectAttendanceController`, rute `absensi/per-mapel` di `routes/attendance.php`, `admin/attendance/subject.tsx`, `SubjectAttendanceTest.php`.
+    - **Absensi > Denda & Potongan**: migrasi `000036`, `StaffAttendancePenalty`, `StaffAttendancePenaltyService`, `Admin\StaffAttendancePenaltyController`, rute `absensi/denda-potongan` di `routes/attendance.php`, `admin/attendance/penalties.tsx` (`MasterCrudPage`), `StaffAttendancePenaltyTest.php`.
+    - **Langkah berikutnya**: **Absensi > Mesin Sidik Jari**, lalu sisa **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`).
 
 ## Keuangan, Kantin, Akuntansi & Kas — milik Claude (2026-11-28)
 
