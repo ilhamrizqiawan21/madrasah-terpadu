@@ -1,44 +1,44 @@
-import { Head, useForm } from "@inertiajs/react";
-import { Ban, PlusCircle } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
-import BosController from "@/actions/App/Http/Controllers/Admin/Accounting/BosController";
+import { Head, useForm } from '@inertiajs/react';
+import { Ban, PlusCircle } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useState } from 'react';
+import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
 import type {
     BosScopeProps,
     BoxOption,
-} from "@/components/accounting/bos-scope";
+} from '@/components/accounting/bos-scope';
 import {
     BosScope,
     SummaryTile,
     digits,
-} from "@/components/accounting/bos-scope";
-import type { DataTableColumn } from "@/components/app/data-table";
-import { DataTable } from "@/components/app/data-table";
-import { DateInput } from "@/components/app/date-input";
-import { DateText } from "@/components/app/date-text";
-import { FormDialog } from "@/components/app/form-dialog";
-import { MoneyText } from "@/components/app/money-text";
-import { PageHeader } from "@/components/app/page-header";
-import { StatusBadge } from "@/components/app/status-badge";
-import InputError from "@/components/input-error";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/accounting/bos-scope';
+import type { DataTableColumn } from '@/components/app/data-table';
+import { DataTable } from '@/components/app/data-table';
+import { DateInput } from '@/components/app/date-input';
+import { DateText } from '@/components/app/date-text';
+import { FormDialog } from '@/components/app/form-dialog';
+import { MoneyText } from '@/components/app/money-text';
+import { PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import StaffLayout from "@/layouts/staff-layout";
+} from '@/components/ui/select';
+import StaffLayout from '@/layouts/staff-layout';
 
 type Row = {
     id: number;
     name: string;
     received_date: string;
     amount: number;
-    cash_box: "cash" | "bank";
+    cash_box: 'cash' | 'bank';
     reference_no: string | null;
     notes: string | null;
     budgeted: number;
@@ -64,13 +64,13 @@ export default function BosTranches(props: Props) {
         fiscal_year: String(filters.year),
         name: `Tahap ${rows.filter((r) => !r.cancelled).length + 1}`,
         received_date: today,
-        amount: "",
-        cash_box: "bank",
-        reference_no: "",
-        notes: "",
+        amount: '',
+        cash_box: 'bank',
+        reference_no: '',
+        notes: '',
     };
     const form = useForm(blank);
-    const cancelForm = useForm({ reason: "" });
+    const cancelForm = useForm({ reason: '' });
 
     const submit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -91,8 +91,8 @@ export default function BosTranches(props: Props) {
 
     const columns: DataTableColumn<Row>[] = [
         {
-            key: "name",
-            label: "Termin",
+            key: 'name',
+            label: 'Termin',
             render: (r) => (
                 <div>
                     <div className="font-medium">{r.name}</div>
@@ -109,43 +109,43 @@ export default function BosTranches(props: Props) {
             ),
         },
         {
-            key: "box",
-            label: "Rekening",
-            className: "hidden @3xl:table-cell",
-            render: (r) => (r.cash_box === "bank" ? "Bank unit" : "Kas tunai"),
+            key: 'box',
+            label: 'Rekening',
+            className: 'hidden @3xl:table-cell',
+            render: (r) => (r.cash_box === 'bank' ? 'Bank unit' : 'Kas tunai'),
         },
         {
-            key: "amount",
-            label: "Dana cair",
-            align: "right",
+            key: 'amount',
+            label: 'Dana cair',
+            align: 'right',
             render: (r) => (
                 <MoneyText
                     amount={r.amount}
                     className={
                         r.cancelled
-                            ? "text-muted-foreground line-through"
-                            : "font-semibold"
+                            ? 'text-muted-foreground line-through'
+                            : 'font-semibold'
                     }
                 />
             ),
         },
         {
-            key: "budgeted",
-            label: "Sudah dianggarkan (RKAS)",
-            align: "right",
-            className: "hidden @2xl:table-cell",
+            key: 'budgeted',
+            label: 'Sudah dianggarkan (RKAS)',
+            align: 'right',
+            className: 'hidden @2xl:table-cell',
             render: (r) => <MoneyText amount={r.budgeted} />,
         },
         {
-            key: "spent",
-            label: "Realisasi",
-            align: "right",
+            key: 'spent',
+            label: 'Realisasi',
+            align: 'right',
             render: (r) => <MoneyText amount={r.spent} />,
         },
         {
-            key: "actions",
-            label: "Aksi",
-            align: "center",
+            key: 'actions',
+            label: 'Aksi',
+            align: 'center',
             render: (r) =>
                 r.can_cancel ? (
                     <Button
@@ -181,9 +181,9 @@ export default function BosTranches(props: Props) {
     return (
         <StaffLayout
             breadcrumbs={[
-                { title: "Akuntansi & Kas", href: "#" },
+                { title: 'Akuntansi & Kas', href: '#' },
                 {
-                    title: "Dana BOS Masuk",
+                    title: 'Dana BOS Masuk',
                     href: BosController.tranches.url(),
                 },
             ]}
@@ -217,7 +217,7 @@ export default function BosTranches(props: Props) {
                         amount={summary.received - summary.budgeted}
                         tone={
                             summary.received - summary.budgeted > 0
-                                ? "text-warning"
+                                ? 'text-warning'
                                 : undefined
                         }
                     />
@@ -229,7 +229,7 @@ export default function BosTranches(props: Props) {
                     data={rows}
                     rowKey={(r) => r.id}
                     empty={{
-                        title: "Belum ada dana BOS masuk",
+                        title: 'Belum ada dana BOS masuk',
                         description: `Belum ada termin tercatat untuk tahun anggaran ${filters.year}.`,
                         action: addButton,
                     }}
@@ -251,7 +251,7 @@ export default function BosTranches(props: Props) {
                             id="bt-name"
                             value={form.data.name}
                             onChange={(e) =>
-                                form.setData("name", e.target.value)
+                                form.setData('name', e.target.value)
                             }
                             maxLength={60}
                             required
@@ -266,9 +266,9 @@ export default function BosTranches(props: Props) {
                             value={form.data.fiscal_year}
                             onChange={(e) =>
                                 form.setData(
-                                    "fiscal_year",
+                                    'fiscal_year',
                                     e.target.value
-                                        .replace(/\D/g, "")
+                                        .replace(/\D/g, '')
                                         .slice(0, 4),
                                 )
                             }
@@ -284,7 +284,7 @@ export default function BosTranches(props: Props) {
                             inputMode="numeric"
                             value={form.data.amount}
                             onChange={(e) =>
-                                form.setData("amount", digits(e.target.value))
+                                form.setData('amount', digits(e.target.value))
                             }
                             className="tabular-nums"
                             required
@@ -297,7 +297,7 @@ export default function BosTranches(props: Props) {
                             id="bt-date"
                             value={form.data.received_date}
                             onChange={(e) =>
-                                form.setData("received_date", e.target.value)
+                                form.setData('received_date', e.target.value)
                             }
                             required
                         />
@@ -307,7 +307,7 @@ export default function BosTranches(props: Props) {
                         <Label htmlFor="bt-box">Rekening penampung</Label>
                         <Select
                             value={form.data.cash_box}
-                            onValueChange={(v) => form.setData("cash_box", v)}
+                            onValueChange={(v) => form.setData('cash_box', v)}
                         >
                             <SelectTrigger id="bt-box">
                                 <SelectValue />
@@ -329,7 +329,7 @@ export default function BosTranches(props: Props) {
                             id="bt-ref"
                             value={form.data.reference_no}
                             onChange={(e) =>
-                                form.setData("reference_no", e.target.value)
+                                form.setData('reference_no', e.target.value)
                             }
                             maxLength={50}
                         />
@@ -340,7 +340,7 @@ export default function BosTranches(props: Props) {
                             id="bt-notes"
                             value={form.data.notes}
                             onChange={(e) =>
-                                form.setData("notes", e.target.value)
+                                form.setData('notes', e.target.value)
                             }
                             maxLength={255}
                         />
@@ -352,7 +352,7 @@ export default function BosTranches(props: Props) {
             <FormDialog
                 open={cancelling !== null}
                 onOpenChange={(o) => !o && setCancelling(null)}
-                title={`Batalkan ${cancelling?.name ?? "termin"}`}
+                title={`Batalkan ${cancelling?.name ?? 'termin'}`}
                 description="Dibuat entri pembalik di Buku Kas Umum bertanggal hari ini. Hanya bisa selama termin belum punya kegiatan RKAS."
                 onSubmit={submitCancel}
                 processing={cancelForm.processing}
@@ -364,7 +364,7 @@ export default function BosTranches(props: Props) {
                         id="bt-reason"
                         value={cancelForm.data.reason}
                         onChange={(e) =>
-                            cancelForm.setData("reason", e.target.value)
+                            cancelForm.setData('reason', e.target.value)
                         }
                         required
                     />

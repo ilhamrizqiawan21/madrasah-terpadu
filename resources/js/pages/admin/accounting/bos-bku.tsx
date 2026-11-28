@@ -1,40 +1,40 @@
-import { Head, useForm } from "@inertiajs/react";
-import { Ban, PlusCircle } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
-import BosController from "@/actions/App/Http/Controllers/Admin/Accounting/BosController";
+import { Head, useForm } from '@inertiajs/react';
+import { Ban, PlusCircle } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useState } from 'react';
+import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
 import type {
     BosScopeProps,
     BoxOption,
-} from "@/components/accounting/bos-scope";
+} from '@/components/accounting/bos-scope';
 import {
     BosScope,
     SummaryTile,
     digits,
-} from "@/components/accounting/bos-scope";
-import type { DataTableColumn } from "@/components/app/data-table";
-import { DataTable } from "@/components/app/data-table";
-import { DateInput } from "@/components/app/date-input";
-import { DateText } from "@/components/app/date-text";
-import { ExportButtons } from "@/components/app/export-buttons";
-import { FormDialog } from "@/components/app/form-dialog";
-import { MoneyText } from "@/components/app/money-text";
-import { PageHeader } from "@/components/app/page-header";
-import { StatusBadge } from "@/components/app/status-badge";
-import InputError from "@/components/input-error";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/accounting/bos-scope';
+import type { DataTableColumn } from '@/components/app/data-table';
+import { DataTable } from '@/components/app/data-table';
+import { DateInput } from '@/components/app/date-input';
+import { DateText } from '@/components/app/date-text';
+import { ExportButtons } from '@/components/app/export-buttons';
+import { FormDialog } from '@/components/app/form-dialog';
+import { MoneyText } from '@/components/app/money-text';
+import { PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import StaffLayout from "@/layouts/staff-layout";
-import { formatRupiah } from "@/lib/format";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/select';
+import StaffLayout from '@/layouts/staff-layout';
+import { formatRupiah } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 type Row = {
     id: number;
@@ -42,8 +42,8 @@ type Row = {
     reference_no: string | null;
     description: string;
     counterparty: string | null;
-    cash_box: "cash" | "bank";
-    direction: "in" | "out";
+    cash_box: 'cash' | 'bank';
+    direction: 'in' | 'out';
     amount: number;
     running: number;
     is_reversal: boolean;
@@ -72,16 +72,16 @@ export default function BosBku(props: Props) {
     const [open, setOpen] = useState(false);
     const [cancelling, setCancelling] = useState<Row | null>(null);
     const blank = {
-        bos_activity_id: "",
+        bos_activity_id: '',
         spent_date: today,
-        amount: "",
-        cash_box: "bank",
-        reference_no: "",
-        vendor: "",
-        description: "",
+        amount: '',
+        cash_box: 'bank',
+        reference_no: '',
+        vendor: '',
+        description: '',
     };
     const form = useForm(blank);
-    const cancelForm = useForm({ reason: "" });
+    const cancelForm = useForm({ reason: '' });
     const selected = activities.find(
         (a) => String(a.id) === form.data.bos_activity_id,
     );
@@ -112,13 +112,13 @@ export default function BosBku(props: Props) {
     };
 
     const struck = (r: Row) =>
-        r.reversed_reason !== null && "text-muted-foreground line-through";
+        r.reversed_reason !== null && 'text-muted-foreground line-through';
 
     const columns: DataTableColumn<Row>[] = [
         {
-            key: "date",
-            label: "Tanggal",
-            className: "whitespace-nowrap",
+            key: 'date',
+            label: 'Tanggal',
+            className: 'whitespace-nowrap',
             render: (r) => (
                 <div>
                     <DateText value={r.entry_date} />
@@ -131,8 +131,8 @@ export default function BosBku(props: Props) {
             ),
         },
         {
-            key: "desc",
-            label: "Uraian",
+            key: 'desc',
+            label: 'Uraian',
             render: (r) => (
                 <div className="max-w-96 space-y-0.5">
                     <div className={cn(struck(r))}>{r.description}</div>
@@ -155,39 +155,39 @@ export default function BosBku(props: Props) {
             ),
         },
         {
-            key: "in",
-            label: "Penerimaan",
-            align: "right",
+            key: 'in',
+            label: 'Penerimaan',
+            align: 'right',
             render: (r) =>
-                r.direction === "in" ? (
+                r.direction === 'in' ? (
                     <MoneyText
                         amount={r.amount}
-                        className={cn("text-success", struck(r))}
+                        className={cn('text-success', struck(r))}
                     />
                 ) : null,
         },
         {
-            key: "out",
-            label: "Pengeluaran",
-            align: "right",
+            key: 'out',
+            label: 'Pengeluaran',
+            align: 'right',
             render: (r) =>
-                r.direction === "out" ? (
+                r.direction === 'out' ? (
                     <MoneyText amount={r.amount} className={cn(struck(r))} />
                 ) : null,
         },
         {
-            key: "running",
-            label: "Saldo",
-            align: "right",
-            className: "hidden @2xl:table-cell",
+            key: 'running',
+            label: 'Saldo',
+            align: 'right',
+            className: 'hidden @2xl:table-cell',
             render: (r) => (
                 <MoneyText amount={r.running} className="font-medium" />
             ),
         },
         {
-            key: "actions",
-            label: "Aksi",
-            align: "center",
+            key: 'actions',
+            label: 'Aksi',
+            align: 'center',
             render: (r) =>
                 r.expense_id ? (
                     <Button
@@ -224,8 +224,8 @@ export default function BosBku(props: Props) {
     return (
         <StaffLayout
             breadcrumbs={[
-                { title: "Akuntansi & Kas", href: "#" },
-                { title: "BKU BOS", href: BosController.bku.url() },
+                { title: 'Akuntansi & Kas', href: '#' },
+                { title: 'BKU BOS', href: BosController.bku.url() },
             ]}
         >
             <Head title="BKU BOS" />
@@ -272,10 +272,10 @@ export default function BosBku(props: Props) {
                     data={rows}
                     rowKey={(r) => r.id}
                     empty={{
-                        title: "Belum ada transaksi BOS",
+                        title: 'Belum ada transaksi BOS',
                         description:
                             activities.length === 0
-                                ? "Catat dana BOS masuk, lalu susun kegiatan di RKAS BOS sebelum mencatat belanja."
+                                ? 'Catat dana BOS masuk, lalu susun kegiatan di RKAS BOS sebelum mencatat belanja.'
                                 : `Belum ada transaksi pada tahun anggaran ${filters.year}.`,
                         action: addButton,
                     }}
@@ -296,7 +296,7 @@ export default function BosBku(props: Props) {
                         <Select
                             value={form.data.bos_activity_id || undefined}
                             onValueChange={(v) =>
-                                form.setData("bos_activity_id", v)
+                                form.setData('bos_activity_id', v)
                             }
                         >
                             <SelectTrigger id="bb-activity">
@@ -324,7 +324,7 @@ export default function BosBku(props: Props) {
                             inputMode="numeric"
                             value={form.data.amount}
                             onChange={(e) =>
-                                form.setData("amount", digits(e.target.value))
+                                form.setData('amount', digits(e.target.value))
                             }
                             className="tabular-nums"
                             required
@@ -337,7 +337,7 @@ export default function BosBku(props: Props) {
                             id="bb-date"
                             value={form.data.spent_date}
                             onChange={(e) =>
-                                form.setData("spent_date", e.target.value)
+                                form.setData('spent_date', e.target.value)
                             }
                             required
                         />
@@ -347,7 +347,7 @@ export default function BosBku(props: Props) {
                         <Label htmlFor="bb-box">Dibayar dari</Label>
                         <Select
                             value={form.data.cash_box}
-                            onValueChange={(v) => form.setData("cash_box", v)}
+                            onValueChange={(v) => form.setData('cash_box', v)}
                         >
                             <SelectTrigger id="bb-box">
                                 <SelectValue />
@@ -367,7 +367,7 @@ export default function BosBku(props: Props) {
                             id="bb-ref"
                             value={form.data.reference_no}
                             onChange={(e) =>
-                                form.setData("reference_no", e.target.value)
+                                form.setData('reference_no', e.target.value)
                             }
                             maxLength={50}
                         />
@@ -378,7 +378,7 @@ export default function BosBku(props: Props) {
                             id="bb-vendor"
                             value={form.data.vendor}
                             onChange={(e) =>
-                                form.setData("vendor", e.target.value)
+                                form.setData('vendor', e.target.value)
                             }
                             maxLength={120}
                         />
@@ -389,7 +389,7 @@ export default function BosBku(props: Props) {
                             id="bb-desc"
                             value={form.data.description}
                             onChange={(e) =>
-                                form.setData("description", e.target.value)
+                                form.setData('description', e.target.value)
                             }
                             maxLength={200}
                             required
@@ -414,7 +414,7 @@ export default function BosBku(props: Props) {
                         id="bb-reason"
                         value={cancelForm.data.reason}
                         onChange={(e) =>
-                            cancelForm.setData("reason", e.target.value)
+                            cancelForm.setData('reason', e.target.value)
                         }
                         required
                     />

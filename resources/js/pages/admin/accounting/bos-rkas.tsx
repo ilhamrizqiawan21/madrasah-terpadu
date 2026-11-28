@@ -1,35 +1,35 @@
-import { Head, router, useForm } from "@inertiajs/react";
-import { Pencil, PlusCircle, Trash2 } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
-import BosController from "@/actions/App/Http/Controllers/Admin/Accounting/BosController";
-import type { BosScopeProps } from "@/components/accounting/bos-scope";
+import { Head, router, useForm } from '@inertiajs/react';
+import { Pencil, PlusCircle, Trash2 } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useState } from 'react';
+import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
+import type { BosScopeProps } from '@/components/accounting/bos-scope';
 import {
     BosScope,
     SummaryTile,
     digits,
-} from "@/components/accounting/bos-scope";
-import { ConfirmDialog } from "@/components/app/confirm-dialog";
-import type { DataTableColumn } from "@/components/app/data-table";
-import { DataTable } from "@/components/app/data-table";
-import { ExportButtons } from "@/components/app/export-buttons";
-import { FormDialog } from "@/components/app/form-dialog";
-import { MoneyText } from "@/components/app/money-text";
-import { PageHeader } from "@/components/app/page-header";
-import InputError from "@/components/input-error";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/accounting/bos-scope';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import type { DataTableColumn } from '@/components/app/data-table';
+import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
+import { FormDialog } from '@/components/app/form-dialog';
+import { MoneyText } from '@/components/app/money-text';
+import { PageHeader } from '@/components/app/page-header';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import StaffLayout from "@/layouts/staff-layout";
-import { cn } from "@/lib/utils";
-import { formatRupiah } from "@/lib/format";
+} from '@/components/ui/select';
+import StaffLayout from '@/layouts/staff-layout';
+import { cn } from '@/lib/utils';
+import { formatRupiah } from '@/lib/format';
 
 type Row = {
     id: number;
@@ -51,19 +51,19 @@ type Props = BosScopeProps & {
     trancheId: number | null;
 };
 
-const ALL = "semua";
+const ALL = 'semua';
 
 export default function BosRkas(props: Props) {
     const { rows, tranches, trancheId, filters } = props;
-    const [editing, setEditing] = useState<Row | "new" | null>(null);
+    const [editing, setEditing] = useState<Row | 'new' | null>(null);
     const [deleting, setDeleting] = useState<Row | null>(null);
     const [busy, setBusy] = useState(false);
     const form = useForm({
-        bos_tranche_id: "",
-        code: "",
-        name: "",
-        budget: "",
-        notes: "",
+        bos_tranche_id: '',
+        code: '',
+        name: '',
+        budget: '',
+        notes: '',
     });
 
     const scopeQuery = {
@@ -84,27 +84,27 @@ export default function BosRkas(props: Props) {
             ? null
             : selectedTranche.amount -
               selectedTranche.budgeted +
-              (editing !== null && editing !== "new" ? editing.budget : 0);
+              (editing !== null && editing !== 'new' ? editing.budget : 0);
 
-    const openForm = (row: Row | "new") => {
+    const openForm = (row: Row | 'new') => {
         form.clearErrors();
         form.setData(
-            row === "new"
+            row === 'new'
                 ? {
                       bos_tranche_id: String(
-                          trancheId ?? tranches[0]?.id ?? "",
+                          trancheId ?? tranches[0]?.id ?? '',
                       ),
-                      code: "",
-                      name: "",
-                      budget: "",
-                      notes: "",
+                      code: '',
+                      name: '',
+                      budget: '',
+                      notes: '',
                   }
                 : {
                       bos_tranche_id: String(row.tranche_id),
-                      code: row.code ?? "",
+                      code: row.code ?? '',
                       name: row.name,
                       budget: String(row.budget),
-                      notes: row.notes ?? "",
+                      notes: row.notes ?? '',
                   },
         );
         setEditing(row);
@@ -116,7 +116,7 @@ export default function BosRkas(props: Props) {
             preserveScroll: true,
             onSuccess: () => setEditing(null),
         };
-        if (editing === "new") {
+        if (editing === 'new') {
             form.post(BosController.storeActivity.url(), opts);
         } else if (editing) {
             form.put(BosController.updateActivity.url(editing.id), opts);
@@ -125,8 +125,8 @@ export default function BosRkas(props: Props) {
 
     const columns: DataTableColumn<Row>[] = [
         {
-            key: "name",
-            label: "Kegiatan",
+            key: 'name',
+            label: 'Kegiatan',
             render: (r) => (
                 <div className="max-w-96">
                     <div className="font-medium">
@@ -145,15 +145,15 @@ export default function BosRkas(props: Props) {
             ),
         },
         {
-            key: "budget",
-            label: "Pagu",
-            align: "right",
+            key: 'budget',
+            label: 'Pagu',
+            align: 'right',
             render: (r) => <MoneyText amount={r.budget} />,
         },
         {
-            key: "spent",
-            label: "Realisasi",
-            align: "right",
+            key: 'spent',
+            label: 'Realisasi',
+            align: 'right',
             render: (r) => {
                 const pct = r.budget > 0 ? (r.spent / r.budget) * 100 : 0;
 
@@ -167,8 +167,8 @@ export default function BosRkas(props: Props) {
                         >
                             <div
                                 className={cn(
-                                    "h-full rounded-full",
-                                    pct >= 100 ? "bg-success" : "bg-primary",
+                                    'h-full rounded-full',
+                                    pct >= 100 ? 'bg-success' : 'bg-primary',
                                 )}
                                 style={{ width: `${Math.min(100, pct)}%` }}
                             />
@@ -178,10 +178,10 @@ export default function BosRkas(props: Props) {
             },
         },
         {
-            key: "left",
-            label: "Sisa pagu",
-            align: "right",
-            className: "hidden @2xl:table-cell",
+            key: 'left',
+            label: 'Sisa pagu',
+            align: 'right',
+            className: 'hidden @2xl:table-cell',
             render: (r) => (
                 <MoneyText
                     amount={r.budget - r.spent}
@@ -190,9 +190,9 @@ export default function BosRkas(props: Props) {
             ),
         },
         {
-            key: "actions",
-            label: "Aksi",
-            align: "center",
+            key: 'actions',
+            label: 'Aksi',
+            align: 'center',
             render: (r) => (
                 <div className="flex justify-center gap-1">
                     <Button
@@ -220,7 +220,7 @@ export default function BosRkas(props: Props) {
 
     const addButton =
         tranches.length > 0 ? (
-            <Button type="button" onClick={() => openForm("new")}>
+            <Button type="button" onClick={() => openForm('new')}>
                 <PlusCircle className="size-4" strokeWidth={1.75} />
                 Tambah kegiatan
             </Button>
@@ -229,8 +229,8 @@ export default function BosRkas(props: Props) {
     return (
         <StaffLayout
             breadcrumbs={[
-                { title: "Akuntansi & Kas", href: "#" },
-                { title: "RKAS BOS", href: BosController.rkas.url() },
+                { title: 'Akuntansi & Kas', href: '#' },
+                { title: 'RKAS BOS', href: BosController.rkas.url() },
             ]}
         >
             <Head title="RKAS BOS" />
@@ -314,12 +314,12 @@ export default function BosRkas(props: Props) {
                     empty={{
                         title:
                             tranches.length === 0
-                                ? "Belum ada dana BOS"
-                                : "Belum ada kegiatan",
+                                ? 'Belum ada dana BOS'
+                                : 'Belum ada kegiatan',
                         description:
                             tranches.length === 0
                                 ? `Catat dulu dana BOS masuk untuk tahun anggaran ${filters.year} di menu Dana BOS Masuk.`
-                                : "Tambahkan kegiatan dan pagu anggarannya.",
+                                : 'Tambahkan kegiatan dan pagu anggarannya.',
                         action: addButton,
                     }}
                 />
@@ -329,9 +329,9 @@ export default function BosRkas(props: Props) {
                 open={editing !== null}
                 onOpenChange={(o) => !o && setEditing(null)}
                 title={
-                    editing === "new"
-                        ? "Tambah kegiatan RKAS"
-                        : "Ubah kegiatan RKAS"
+                    editing === 'new'
+                        ? 'Tambah kegiatan RKAS'
+                        : 'Ubah kegiatan RKAS'
                 }
                 onSubmit={submit}
                 processing={form.processing}
@@ -343,9 +343,9 @@ export default function BosRkas(props: Props) {
                         <Select
                             value={form.data.bos_tranche_id || undefined}
                             onValueChange={(v) =>
-                                form.setData("bos_tranche_id", v)
+                                form.setData('bos_tranche_id', v)
                             }
-                            disabled={editing !== "new"}
+                            disabled={editing !== 'new'}
                         >
                             <SelectTrigger id="ra-tranche">
                                 <SelectValue placeholder="Pilih termin" />
@@ -366,7 +366,7 @@ export default function BosRkas(props: Props) {
                             id="ra-code"
                             value={form.data.code}
                             onChange={(e) =>
-                                form.setData("code", e.target.value)
+                                form.setData('code', e.target.value)
                             }
                             maxLength={30}
                         />
@@ -377,7 +377,7 @@ export default function BosRkas(props: Props) {
                             id="ra-name"
                             value={form.data.name}
                             onChange={(e) =>
-                                form.setData("name", e.target.value)
+                                form.setData('name', e.target.value)
                             }
                             maxLength={150}
                             required
@@ -391,7 +391,7 @@ export default function BosRkas(props: Props) {
                             inputMode="numeric"
                             value={form.data.budget}
                             onChange={(e) =>
-                                form.setData("budget", digits(e.target.value))
+                                form.setData('budget', digits(e.target.value))
                             }
                             className="tabular-nums"
                             required
@@ -409,7 +409,7 @@ export default function BosRkas(props: Props) {
                             id="ra-notes"
                             value={form.data.notes}
                             onChange={(e) =>
-                                form.setData("notes", e.target.value)
+                                form.setData('notes', e.target.value)
                             }
                             maxLength={255}
                         />
@@ -421,7 +421,7 @@ export default function BosRkas(props: Props) {
                 open={deleting !== null}
                 onOpenChange={(o) => !o && setDeleting(null)}
                 title="Hapus kegiatan"
-                description={`Kegiatan "${deleting?.name ?? ""}" dan pagunya dihapus dari RKAS. Kegiatan yang sudah punya belanja tidak bisa dihapus.`}
+                description={`Kegiatan "${deleting?.name ?? ''}" dan pagunya dihapus dari RKAS. Kegiatan yang sudah punya belanja tidak bisa dihapus.`}
                 confirmLabel="Hapus kegiatan"
                 loading={busy}
                 onConfirm={() =>

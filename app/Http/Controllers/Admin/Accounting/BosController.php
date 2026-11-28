@@ -275,6 +275,9 @@ class BosController extends Controller
      */
     private function ledgerRows(int $unitId, int $year): array
     {
+        if ($unitId === 0) {
+            return [0, []];
+        }
         $fundingId = $this->bos->incomeAccount($unitId)->id;
         $start = CarbonImmutable::create($year, 1, 1)->toDateString();
         $end = CarbonImmutable::create($year + 1, 1, 1)->toDateString();
@@ -387,11 +390,11 @@ class BosController extends Controller
     private function scope(Request $request): array
     {
         $units = Unit::query()->where('is_active', true)->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
-        abort_if($units === [], 404, 'Belum ada unit aktif.');
         $unit = $request->integer('unit');
         $year = $request->integer('year') ?: CarbonImmutable::now(AppTimezone::name())->year;
 
-        return [in_array($unit, $units, true) ? $unit : $units[0], max(2000, min(2100, $year))];
+        // Tanpa unit aktif: unit 0 → halaman tampil kosong, tanpa membuat pos sistem.
+        return [in_array($unit, $units, true) ? $unit : ($units[0] ?? 0), max(2000, min(2100, $year))];
     }
 
     /**
@@ -407,7 +410,7 @@ class BosController extends Controller
             'filters' => ['unit' => $unitId, 'year' => $year],
             'unitOptions' => CashAccountController::unitOptions(),
             'yearOptions' => $years,
-            'balance' => $this->ledger->fundingBalance($this->bos->incomeAccount($unitId)->id),
+            'balance' => $unitId === 0 ? 0 : $this->ledger->fundingBalance($this->bos->incomeAccount($unitId)->id),
         ];
     }
 

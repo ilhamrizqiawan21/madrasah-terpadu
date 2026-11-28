@@ -24,7 +24,7 @@ beforeEach(function (): void {
 
     $this->admin = User::factory()->create();
     $this->admin->assignRole(RoleEnum::Admin->value);
-    app(FeatureFlags::class)->update([Feature::Billing->value => true, Feature::Wallet->value => true], $this->admin);
+    app(FeatureFlags::class)->update([Feature::Billing->value => true, Feature::Wallet->value => true, Feature::CashBook->value => true, Feature::Dormitory->value => true], $this->admin);
 
     $this->mi = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqamah']);
     $this->ra = Unit::factory()->create(['code' => 'RA', 'name' => 'RA Darul Istiqamah']);

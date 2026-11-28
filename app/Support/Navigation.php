@@ -87,6 +87,24 @@ final class Navigation
     }
 
     /**
+     * Item menu yang sudah dibangun, dicari dari nama rutenya (izin dan kunci fitur untuk tautan di luar sidebar).
+     *
+     * @return array{permission: string, feature: Feature|null}|null
+     */
+    public static function routeItem(string $route): ?array
+    {
+        foreach (self::catalog() as $group) {
+            foreach ($group['items'] as $item) {
+                if (($item['route'] ?? null) === $route) {
+                    return ['permission' => $item['permission'], 'feature' => $item['feature'] ?? null];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Data halaman "sedang disiapkan" untuk satu item `soon`, atau null bila tidak dikenal.
      *
      * @return array{label: string, group: string, permission: string, feature: ?Feature, description: string, plan: string}|null

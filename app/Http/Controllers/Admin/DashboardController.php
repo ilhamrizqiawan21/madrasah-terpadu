@@ -141,16 +141,18 @@ class DashboardController extends Controller
     private function pendingModules(User $user): array
     {
         $modules = [
-            ['cash_out', 'Kas keluar', 'Operasional, gaji, dan belanja per unit', 'buku-kas'],
-            ['bos', 'Dana BOS & RKAS', 'Saldo kas BOS, termin, dan SPJ', 'bos-rkas'],
-            ['zis', 'Kas ZIS', 'Zakat, infak, dan penyalurannya', 'zis'],
+            ['cash_out', 'Kas keluar', 'Operasional, gaji, dan belanja per unit', 'admin.cash-book.index'],
+            ['bos', 'Dana BOS & RKAS', 'Saldo kas BOS, termin, dan SPJ', 'admin.bos-rkas.index'],
+            ['zis', 'Kas ZIS', 'Zakat, infak, dan penyalurannya', 'admin.zis.index'],
             ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'ppdb-pendaftar'],
-            ['dormitory', 'Hunian asrama', 'Keterisian kamar asrama', 'asrama'],
+            ['dormitory', 'Hunian asrama', 'Keterisian kamar asrama', 'admin.dormitory.index'],
             ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'inventaris'],
         ];
 
         return array_map(function (array $m) use ($user): array {
-            $item = Navigation::soonItem($m[3]);
+            // Modul yang sudah dibangun ditautkan ke halamannya sendiri; yang belum ke halaman "Segera".
+            $built = str_starts_with($m[3], 'admin.');
+            $item = $built ? Navigation::routeItem($m[3]) : Navigation::soonItem($m[3]);
             $allowed = $item !== null
                 && $user->canAny(explode('|', $item['permission']))
                 && ($item['feature'] === null || $this->features->enabled($item['feature']));
@@ -159,7 +161,7 @@ class DashboardController extends Controller
                 'key' => $m[0],
                 'label' => $m[1],
                 'detail' => $m[2],
-                'href' => $allowed ? route('admin.soon', ['module' => $m[3]], absolute: false) : null,
+                'href' => ! $allowed ? null : ($built ? route($m[3], absolute: false) : route('admin.soon', ['module' => $m[3]], absolute: false)),
             ];
         }, $modules);
     }

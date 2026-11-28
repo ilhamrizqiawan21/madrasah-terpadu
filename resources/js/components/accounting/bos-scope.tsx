@@ -1,12 +1,12 @@
-import { router } from "@inertiajs/react";
-import { MoneyText } from "@/components/app/money-text";
+import { router } from '@inertiajs/react';
+import { MoneyText } from '@/components/app/money-text';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
+} from '@/components/ui/select';
 
 export type BosScopeProps = {
     filters: { unit: number; year: number };
@@ -43,7 +43,7 @@ export function BosScope({
         <div className="flex flex-wrap items-center gap-2">
             <Select
                 value={String(scope.filters.unit)}
-                onValueChange={(v) => visit({ unit: v, tranche: "" })}
+                onValueChange={(v) => visit({ unit: v, tranche: '' })}
             >
                 <SelectTrigger className="w-full @lg:w-56" aria-label="Unit">
                     <SelectValue />
@@ -58,7 +58,7 @@ export function BosScope({
             </Select>
             <Select
                 value={String(scope.filters.year)}
-                onValueChange={(v) => visit({ year: v, tranche: "" })}
+                onValueChange={(v) => visit({ year: v, tranche: '' })}
             >
                 <SelectTrigger
                     className="w-full @lg:w-52"
@@ -75,7 +75,7 @@ export function BosScope({
                 </SelectContent>
             </Select>
             <p className="text-sm text-muted-foreground @lg:ml-auto">
-                Saldo Dana BOS saat ini{" "}
+                Saldo Dana BOS saat ini{' '}
                 <MoneyText
                     amount={scope.balance}
                     className="font-semibold text-foreground"
@@ -101,7 +101,7 @@ export function SummaryTile({
             <p className="text-xs text-muted-foreground">{label}</p>
             <MoneyText
                 amount={amount}
-                className={`mt-1 block text-xl font-semibold ${tone ?? ""}`}
+                className={`mt-1 block text-xl font-semibold ${tone ?? ''}`}
             />
             {hint && (
                 <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
@@ -110,4 +110,4 @@ export function SummaryTile({
     );
 }
 
-export const digits = (v: string) => v.replace(/\D/g, "").slice(0, 11);
+export const digits = (v: string) => v.replace(/\D/g, '').slice(0, 11);
