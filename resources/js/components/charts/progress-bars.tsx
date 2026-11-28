@@ -20,11 +20,14 @@ export function ProgressBars({
     accent = 'teal',
     limit = 8,
     emptyText = 'Belum ada data.',
+    unit,
 }: {
     items: ProgressItem[];
     accent?: Accent;
     limit?: number;
     emptyText?: string;
+    /** Satuan angka biasa (mis. "kali"); tanpa satuan, nilai ditulis sebagai rupiah. */
+    unit?: string;
 }) {
     if (items.length === 0) {
         return <p className="text-sm text-muted-foreground">{emptyText}</p>;
@@ -50,10 +53,17 @@ export function ProgressBars({
                                 )}
                             </span>
                             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                <MoneyText
-                                    amount={item.value}
-                                    className="font-medium text-foreground"
-                                />
+                                {unit ? (
+                                    <span className="font-medium text-foreground">
+                                        {item.value.toLocaleString('id-ID')}{' '}
+                                        {unit}
+                                    </span>
+                                ) : (
+                                    <MoneyText
+                                        amount={item.value}
+                                        className="font-medium text-foreground"
+                                    />
+                                )}
                                 {item.target !== undefined && (
                                     <> · {Math.round(pct)}%</>
                                 )}

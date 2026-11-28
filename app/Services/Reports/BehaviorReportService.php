@@ -13,6 +13,7 @@ use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
 use App\Models\RewardRedemption;
 use App\Models\Student;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 class BehaviorReportService
@@ -249,6 +250,71 @@ class BehaviorReportService
         return [
             'headers' => ['NIS', 'Siswa', 'Unit', 'Reward', 'Biaya Poin', 'Nominal Voucher', 'Status', 'Kode Voucher'],
             'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Data grafik periode: poin kebaikan (prestasi + kebaikan) vs pelanggaran per hari (periode
+     * ≤ 31 hari) atau per bulan, dan aturan pelanggaran yang paling sering dicatat.
+     *
+     * @return array{
+     *     granularity: 'day'|'month',
+     *     timeline: list<array{key: string, positive: int, violation: int}>,
+     *     top_violations: list<array{name: string, count: int, points: int}>
+     * }
+     */
+    public function charts(?int $unitId, ?int $classroomId, string $dateFrom, string $dateTo): array
+    {
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $studentFilter = $this->studentScope($unitId, $classroomId, $activeYearId);
+
+        $from = CarbonImmutable::parse($dateFrom);
+        $to = CarbonImmutable::parse($dateTo);
+        if ($to->lessThan($from)) {
+            return ['granularity' => 'day', 'timeline' => [], 'top_violations' => []];
+        }
+        $daily = $from->diffInDays($to) < 31;
+
+        $items = BehaviorRecord::query()
+            ->with('pointRule:id,name')
+            ->where('status', BehaviorRecordStatus::Active->value)
+            ->whereBetween('occurred_on', [$dateFrom, $dateTo.' 23:59:59'])
+            ->whereHas('student', $studentFilter)
+            ->get(['id', 'point_rule_id', 'category', 'points', 'occurred_on']);
+
+        // Semua ember periode tetap muncul walau kosong, agar sumbu waktu tidak melompat.
+        $timeline = [];
+        $cursor = $daily ? $from : $from->startOfMonth();
+        while ($cursor->lessThanOrEqualTo($to)) {
+            $key = $daily ? $cursor->toDateString() : $cursor->format('Y-m');
+            $timeline[$key] = ['key' => $key, 'positive' => 0, 'violation' => 0];
+            $cursor = $daily ? $cursor->addDay() : $cursor->addMonth();
+        }
+
+        $violations = [];
+        foreach ($items as $item) {
+            $key = $daily ? $item->occurred_on->toDateString() : $item->occurred_on->format('Y-m');
+            if (! isset($timeline[$key])) {
+                continue;
+            }
+            if ($item->category === PointCategory::Violation) {
+                $timeline[$key]['violation'] += abs($item->points);
+                $name = $item->pointRule->name;
+                $violations[$name] ??= ['name' => $name, 'count' => 0, 'points' => 0];
+                $violations[$name]['count']++;
+                $violations[$name]['points'] += abs($item->points);
+            } else {
+                $timeline[$key]['positive'] += abs($item->points);
+            }
+        }
+
+        $top = array_values($violations);
+        usort($top, fn (array $a, array $b): int => [$b['count'], $b['points']] <=> [$a['count'], $a['points']]);
+
+        return [
+            'granularity' => $daily ? 'day' : 'month',
+            'timeline' => array_values($timeline),
+            'top_violations' => array_slice($top, 0, 5),
         ];
     }
 

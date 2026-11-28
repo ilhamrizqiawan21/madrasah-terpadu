@@ -1,13 +1,26 @@
 import { Head, router } from '@inertiajs/react';
+import {
+    Gift,
+    MessageSquareWarning,
+    NotebookPen,
+    ShieldCheck,
+    ThumbsUp,
+    TriangleAlert,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import BehaviorReportController from '@/actions/App/Http/Controllers/Admin/BehaviorReportController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
+import type { Series } from '@/components/charts/chart-card';
+import { ChartCard } from '@/components/charts/chart-card';
+import { ColumnChart } from '@/components/charts/column-chart';
+import { ProgressBars } from '@/components/charts/progress-bars';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -16,8 +29,25 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatDate } from '@/lib/format';
 
 type ReportRow = Record<string, string | number>;
+
+const POINT_SERIES: Series[] = [
+    { key: 'positive', label: 'Kebaikan', accent: 'teal' },
+    { key: 'violation', label: 'Pelanggaran', accent: 'orange' },
+];
+
+function bucketLabel(key: string, granularity: 'day' | 'month'): string {
+    if (granularity === 'day') {
+        return String(Number(key.slice(8, 10)));
+    }
+
+    return new Date(`${key}-01T00:00:00`).toLocaleDateString('id-ID', {
+        month: 'short',
+        year: '2-digit',
+    });
+}
 
 type Props = {
     filters: {
@@ -33,6 +63,11 @@ type Props = {
         violation_points: number;
         open_followups: number;
         vouchers: number;
+    };
+    charts: {
+        granularity: 'day' | 'month';
+        timeline: { key: string; positive: number; violation: number }[];
+        top_violations: { name: string; count: number; points: number }[];
     };
     rows: {
         data: ReportRow[];
@@ -52,6 +87,7 @@ type Props = {
 export default function BehaviorReportPage({
     filters,
     summary,
+    charts,
     rows,
     units,
     classrooms,
@@ -87,6 +123,8 @@ export default function BehaviorReportPage({
             <Head title="Laporan BK" />
             <div className="space-y-6">
                 <PageHeader
+                    icon={ShieldCheck}
+                    accent="violet"
                     title="Laporan BK"
                     description="Catatan perilaku per periode, siswa poin tertinggi, tindak lanjut terbuka, dan reward."
                     actions={
@@ -183,63 +221,103 @@ export default function BehaviorReportPage({
                         </SelectContent>
                     </Select>
 
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_from}
-                        onChange={(e) => visit({ date_from: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_from: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Dari tanggal"
                     />
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_to}
-                        onChange={(e) => visit({ date_to: e.target.value })}
+                        onChange={(e) => {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                                visit({ date_to: e.target.value });
+                            }
+                        }}
                         className="w-[160px]"
                         aria-label="Sampai tanggal"
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Catatan aktif
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.records}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Poin kebaikan
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.positive_points}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Poin pelanggaran
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.violation_points}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Tindak lanjut terbuka
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.open_followups}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Penukaran reward
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.vouchers}
-                        </div>
-                    </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <StatTile
+                        label="Catatan aktif"
+                        value={summary.records.toLocaleString('id-ID')}
+                        icon={NotebookPen}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Poin kebaikan"
+                        value={summary.positive_points.toLocaleString('id-ID')}
+                        hint="Prestasi + kebaikan"
+                        icon={ThumbsUp}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Poin pelanggaran"
+                        value={summary.violation_points.toLocaleString('id-ID')}
+                        icon={TriangleAlert}
+                        accent="orange"
+                    />
+                    <StatTile
+                        label="Tindak lanjut terbuka"
+                        value={summary.open_followups.toLocaleString('id-ID')}
+                        hint="Semua waktu"
+                        icon={MessageSquareWarning}
+                        accent="magenta"
+                    />
+                    <StatTile
+                        label="Penukaran reward"
+                        value={summary.vouchers.toLocaleString('id-ID')}
+                        icon={Gift}
+                        accent="violet"
+                    />
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-5">
+                    <ChartCard
+                        className="lg:col-span-3"
+                        title={
+                            charts.granularity === 'day'
+                                ? 'Poin per hari'
+                                : 'Poin per bulan'
+                        }
+                        description={`${formatDate(filters.date_from)} s.d. ${formatDate(filters.date_to)}.`}
+                        series={POINT_SERIES}
+                    >
+                        <ColumnChart
+                            data={charts.timeline.map((t) => ({
+                                label: bucketLabel(t.key, charts.granularity),
+                                values: {
+                                    positive: t.positive,
+                                    violation: t.violation,
+                                },
+                            }))}
+                            series={POINT_SERIES}
+                            money={false}
+                            ariaLabel="Poin kebaikan dan pelanggaran per periode"
+                        />
+                    </ChartCard>
+                    <ChartCard
+                        className="lg:col-span-2"
+                        title="Pelanggaran terbanyak"
+                        description="5 aturan yang paling sering dicatat pada periode ini."
+                    >
+                        <ProgressBars
+                            items={charts.top_violations.map((v) => ({
+                                label: v.name,
+                                sublabel: `${v.points.toLocaleString('id-ID')} poin`,
+                                value: v.count,
+                            }))}
+                            accent="orange"
+                            unit="kali"
+                            emptyText="Tidak ada pelanggaran pada periode ini."
+                        />
+                    </ChartCard>
                 </div>
 
                 {rows.data.length === 0 ? (

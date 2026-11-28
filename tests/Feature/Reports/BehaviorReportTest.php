@@ -105,6 +105,11 @@ it('authorizes reports.view and matches behavior report counts across modes and 
             ->where('summary.violation_points', 15)
             ->where('summary.open_followups', 1)
             ->has('rows.data', 2)
+            ->where('charts.granularity', 'day')
+            ->has('charts.timeline', 30)
+            ->has('charts.top_violations', 1)
+            ->where('charts.top_violations.0.count', 1)
+            ->where('charts.top_violations.0.points', 15)
         );
 
     $this->actingAs($admin)

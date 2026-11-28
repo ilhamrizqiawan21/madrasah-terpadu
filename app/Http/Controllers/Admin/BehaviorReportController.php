@@ -55,6 +55,12 @@ class BehaviorReportController extends Controller
         return Inertia::render('admin/reports/behavior', [
             'filters' => $filters,
             'summary' => $data['summary'],
+            'charts' => $this->reports->charts(
+                $filters['unit_id'],
+                $filters['classroom_id'],
+                $filters['date_from'],
+                $filters['date_to'],
+            ),
             'rows' => [
                 'data' => $sliced,
                 'meta' => [
