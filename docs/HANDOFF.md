@@ -23,7 +23,7 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
-2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **Jadwal Pelajaran (`T-1602`)** selesai (ditambah kartu "Jadwal pelajaran hari ini" di beranda wali saat `lesson_schedule` aktif). Sebelumnya: **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
+2026-11-28 · Gemini — Duplikasi alur aplikasi lama: **Kamar Asrama (`T-1606`)** selesai (di balik kunci `dormitory` bawaan nonaktif). Sebelumnya: **Jadwal Pelajaran** (`T-1602`, `05f45bd`), **Tugas & PR** (`T-1603`), **E-Rapor** (`T-1604`), **Presensi & Izin Pegawai** (`T-1601`), grup **Pengguna**, dan **Akademik** selesai. Fase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
 ## Keadaan sekarang
 
@@ -67,8 +67,9 @@ Pemilik memandu menu demi menu; nama menu dibuat ramah. Yang disamakan **alur**,
 - PPDB dilewati atas arahan pemilik. `app/Services/Quran/MemorizationProgressService.php` punya perubahan Pint yang belum di-commit (bukan dari tugas ini).
 - **Sesi Gemini 2026-11-28 (lanjutan):**
   - **E-Learning > Tugas & PR (`T-1603`)**, **E-Learning > E-Rapor (`T-1604`)**, **Absensi > Presensi & Izin Pegawai (`T-1601`)**: sudah di-commit & push (`b7ba3d4`). Catatan: integrasi kartu gerbang pegawai (`GateScanController`) belum dihubungkan.
-  - **Jadwal Pelajaran (`T-1602`)**: admin sudah ada sebelumnya (`LessonPeriod`, `LessonSchedule`); ditambahkan kartu **"Jadwal pelajaran hari ini"** di beranda wali (`GuardianHomeSummaryService`, `GuardianHomeResource`, `guardian/home.tsx`) saat `Feature::LessonSchedule` aktif.
-  - **Langkah berikutnya**: sisa menu **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`) & **Absensi** (`Denda & Potongan`, `Mesin Sidik Jari`, `Absensi per Mapel`, `Buku Tamu`), atau **Kesiswaan & Asrama** (`T-1606` Kamar Asrama).
+  - **Jadwal Pelajaran (`T-1602`, `05f45bd`)**: admin sudah ada sebelumnya (`LessonPeriod`, `LessonSchedule`); ditambahkan kartu **"Jadwal pelajaran hari ini"** di beranda wali (`GuardianHomeSummaryService`, `GuardianHomeResource`, `guardian/home.tsx`) saat `Feature::LessonSchedule` aktif.
+  - **Kamar Asrama (`T-1606`)**: migrasi `000033`, `DormitoryRoom`, `DormitoryPlacement`, `DormitoryService` (kunci kamar, cek gender & kapasitas), `Admin\DormitoryController`, `routes/dormitory.php`, `admin/dormitory/index.tsx`, `DormitoryTest.php`. Kunci `dormitory` tetap bawaan nonaktif.
+  - **Langkah berikutnya**: sisa menu **E-Learning** (`Bank Soal`, `Pantau Ujian`, `Hasil Ujian`), sisa **Absensi** (`Denda & Potongan`, `Mesin Sidik Jari`, `Absensi per Mapel`, `Buku Tamu`), atau **Kesiswaan & Asrama** (`Daftar Surat`, `Izin Pulang Asrama`).
 
 ## Keuangan, Kantin, Akuntansi & Kas — milik Claude (2026-11-28)
 

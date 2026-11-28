@@ -71,6 +71,7 @@ Route::middleware(['auth:web'])->group(function (): void {
             require __DIR__.'/billing.php';
             require __DIR__.'/elearning.php';
             require __DIR__.'/staff-attendance.php';
+            require __DIR__.'/dormitory.php';
             require __DIR__.'/wallet.php';
         });
 
