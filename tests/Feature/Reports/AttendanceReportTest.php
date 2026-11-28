@@ -75,6 +75,10 @@ it('authorizes reports.view and matches daily, monthly, student counts plus PDF 
             ->where('summary.present', 1)
             ->where('summary.late', 1)
             ->has('rows.data', 2)
+            ->where('charts.trend.0.date', '2026-11-27')
+            ->where('charts.trend.0.value', 100)
+            ->where('charts.classrooms.0.present', 1)
+            ->where('charts.classrooms.0.late', 1)
         );
 
     // Monthly mode

@@ -144,7 +144,7 @@ Menunggu arahan grup menu berikutnya dari pemilik (urutan sidebar setelah Akadem
 ## Langkah berikutnya
 
 0. **Sesi berikutnya (arahan pemilik 2026-11-29): grafik & warna aksen untuk menu non-keuangan** (ADR-032, komponen sudah ada: `StatTile`, `PageHeader icon/accent`, `ChartCard`, `ColumnChart`, `LineChart`, `ProgressBars`):
-    - Laporan Absensi Siswa: garis tren % hadir harian + komposisi hadir/izin/sakit/alpa per rombel.
+    - ~~Laporan Absensi Siswa~~ selesai: `StatTile` per status, tren % hadir harian (`LineChart format="percent"`), komposisi per rombel (`StackedBars` baru), input tanggal kini `DateInput`. Data dari `AttendanceReportService::charts()`. Dicek di browser lokal; tes ditambah asersi tapi belum dijalankan.
     - Laporan Poin BK: kolom poin kebaikan vs pelanggaran per bulan + 5 pelanggaran terbanyak.
     - Laporan Mutabaah Ibadah: garis tingkat kepatuhan harian.
     - Laporan Hafalan & PIB: capaian target hafalan per rombel.

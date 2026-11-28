@@ -1,10 +1,25 @@
 import { Head, router } from '@inertiajs/react';
+import {
+    CalendarCheck,
+    CircleCheck,
+    CircleX,
+    Clock,
+    FileText,
+    Thermometer,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import AttendanceReportController from '@/actions/App/Http/Controllers/Admin/AttendanceReportController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
+import type { Series } from '@/components/charts/chart-card';
+import { ChartCard } from '@/components/charts/chart-card';
+import type { LinePoint } from '@/components/charts/line-chart';
+import { LineChart } from '@/components/charts/line-chart';
+import { StackedBars } from '@/components/charts/stacked-bars';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -15,6 +30,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatDate } from '@/lib/format';
 
 type ReportRow = Record<string, string | number>;
 
@@ -45,9 +61,23 @@ type Props = {
             to: number | null;
         };
     };
+    charts: {
+        trend: LinePoint[];
+        classrooms: ({ label: string } & Record<StatusKey, number>)[];
+    };
     units: { id: number; code: string; name: string }[];
     classrooms: { id: number; label: string }[];
 };
+
+type StatusKey = 'present' | 'late' | 'sick' | 'excused' | 'absent';
+
+const STATUS_SERIES: (Series & { key: StatusKey })[] = [
+    { key: 'present', label: 'Hadir', accent: 'teal' },
+    { key: 'late', label: 'Terlambat', accent: 'amber' },
+    { key: 'sick', label: 'Sakit', accent: 'blue' },
+    { key: 'excused', label: 'Izin', accent: 'violet' },
+    { key: 'absent', label: 'Alpa', accent: 'orange' },
+];
 
 function statusVariant(code: string) {
     switch (code) {
@@ -68,6 +98,7 @@ function statusVariant(code: string) {
 export default function AttendanceReportPage({
     filters,
     summary,
+    charts,
     rows,
     units,
     classrooms,
@@ -90,6 +121,18 @@ export default function AttendanceReportPage({
         );
     }
 
+    const recorded =
+        summary.present +
+        summary.late +
+        summary.sick +
+        summary.excused +
+        summary.absent;
+    const share = (n: number) =>
+        recorded > 0 ? `${Math.round((n / recorded) * 100)}% tercatat` : '—';
+    const monthLabel = new Date(
+        `${filters.mode === 'daily' ? filters.date.slice(0, 7) : filters.month}-01T00:00:00`,
+    ).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
     const exportQuery = {
         mode: filters.mode,
         unit_id: filters.unit_id ?? undefined,
@@ -103,6 +146,8 @@ export default function AttendanceReportPage({
             <Head title="Laporan presensi" />
             <div className="space-y-6">
                 <PageHeader
+                    icon={CalendarCheck}
+                    accent="violet"
                     title="Laporan presensi"
                     description="Rekap presensi harian, bulanan per rombel, dan per siswa."
                     actions={
@@ -193,10 +238,15 @@ export default function AttendanceReportPage({
                     </Select>
 
                     {filters.mode === 'daily' ? (
-                        <Input
-                            type="date"
+                        <DateInput
                             value={filters.date}
-                            onChange={(e) => visit({ date: e.target.value })}
+                            onChange={(e) => {
+                                if (
+                                    /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)
+                                ) {
+                                    visit({ date: e.target.value });
+                                }
+                            }}
                             className="w-[165px]"
                             aria-label="Tanggal"
                         />
@@ -211,47 +261,83 @@ export default function AttendanceReportPage({
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Hadir
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.present}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Terlambat
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.late}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Sakit
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.sick}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Izin
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.excused}
-                        </div>
-                    </div>
-                    <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
-                        <div className="text-xs text-muted-foreground">
-                            Alpa
-                        </div>
-                        <div className="text-xl font-semibold tabular-nums">
-                            {summary.absent}
-                        </div>
-                    </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <StatTile
+                        label="Hadir"
+                        value={summary.present.toLocaleString('id-ID')}
+                        hint={share(summary.present)}
+                        icon={CircleCheck}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Terlambat"
+                        value={summary.late.toLocaleString('id-ID')}
+                        hint={share(summary.late)}
+                        icon={Clock}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Sakit"
+                        value={summary.sick.toLocaleString('id-ID')}
+                        hint={share(summary.sick)}
+                        icon={Thermometer}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Izin"
+                        value={summary.excused.toLocaleString('id-ID')}
+                        hint={share(summary.excused)}
+                        icon={FileText}
+                        accent="violet"
+                    />
+                    <StatTile
+                        label="Alpa"
+                        value={summary.absent.toLocaleString('id-ID')}
+                        hint={share(summary.absent)}
+                        icon={CircleX}
+                        accent="orange"
+                    />
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-5">
+                    <ChartCard
+                        className="lg:col-span-3"
+                        title="Tren kehadiran harian"
+                        description={`% hadir (termasuk terlambat) per hari sekolah, ${monthLabel}.`}
+                    >
+                        <LineChart
+                            points={charts.trend}
+                            accent="teal"
+                            format="percent"
+                            valueLabel="Hadir"
+                            ariaLabel={`Tren persentase kehadiran harian ${monthLabel}`}
+                        />
+                    </ChartCard>
+                    <ChartCard
+                        className="lg:col-span-2"
+                        title="Komposisi per rombel"
+                        description={
+                            filters.mode === 'daily'
+                                ? `Tanggal ${formatDate(filters.date)}; angka kanan = % hadir.`
+                                : `${monthLabel}; angka kanan = % hadir.`
+                        }
+                        series={STATUS_SERIES}
+                    >
+                        <StackedBars
+                            data={charts.classrooms.map((c) => ({
+                                label: c.label,
+                                values: {
+                                    present: c.present,
+                                    late: c.late,
+                                    sick: c.sick,
+                                    excused: c.excused,
+                                    absent: c.absent,
+                                },
+                            }))}
+                            series={STATUS_SERIES}
+                            leadKeys={['present', 'late']}
+                        />
+                    </ChartCard>
                 </div>
 
                 {rows.data.length === 0 ? (

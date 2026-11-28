@@ -230,6 +230,77 @@ class AttendanceReportService
     }
 
     /**
+     * Data grafik: tren % hadir per hari sekolah dalam sebulan (bulan dari tanggal pada mode harian)
+     * dan komposisi status per rombel pada periode laporan (tanggal itu, atau sebulan).
+     *
+     * @return array{
+     *     trend: list<array{date: string, value: int, recorded: int}>,
+     *     classrooms: list<array{label: string, present: int, late: int, sick: int, excused: int, absent: int}>
+     * }
+     */
+    public function charts(string $mode, ?int $unitId, ?int $classroomId, string $date, string $month): array
+    {
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $enrollments = $this->enrolledStudents($unitId, $classroomId, $activeYearId);
+        $classroomOf = $enrollments->pluck('classroom_id', 'student_id');
+
+        if ($classroomOf->isEmpty()) {
+            return ['trend' => [], 'classrooms' => []];
+        }
+
+        [$start, $end] = $this->monthRange($mode === 'daily' ? substr($date, 0, 7) : $month);
+
+        $days = AttendanceDay::query()
+            ->whereIn('student_id', $classroomOf->keys()->all())
+            ->whereBetween('school_date', [$start, $end.' 23:59:59'])
+            ->get(['student_id', 'school_date', 'status']);
+
+        $statuses = ['present' => 0, 'late' => 0, 'sick' => 0, 'excused' => 0, 'absent' => 0];
+        $perDay = [];
+        $perClassroom = [];
+
+        foreach ($days as $day) {
+            $key = $day->school_date->toDateString();
+            $perDay[$key] ??= ['attended' => 0, 'recorded' => 0];
+            $perDay[$key]['recorded']++;
+            if (in_array($day->status, [AttendanceStatus::Present, AttendanceStatus::Late], true)) {
+                $perDay[$key]['attended']++;
+            }
+
+            if ($mode !== 'daily' || $key === $date) {
+                $cid = (int) $classroomOf->get($day->student_id);
+                $perClassroom[$cid] ??= $statuses;
+                $perClassroom[$cid][$day->status->value]++;
+            }
+        }
+
+        ksort($perDay);
+        $trend = [];
+        foreach ($perDay as $key => $counts) {
+            $trend[] = [
+                'date' => $key,
+                'value' => (int) round($counts['attended'] / $counts['recorded'] * 100),
+                'recorded' => $counts['recorded'],
+            ];
+        }
+
+        $classrooms = [];
+        $seen = [];
+        foreach ($enrollments as $enrollment) {
+            $id = $enrollment->classroom_id;
+            if (isset($seen[$id]) || ! isset($perClassroom[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $classrooms[] = ['label' => ($enrollment->classroom->unit->code ?? '-').' · '.$enrollment->classroom->name] + $perClassroom[$id];
+        }
+
+        usort($classrooms, fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+
+        return ['trend' => $trend, 'classrooms' => $classrooms];
+    }
+
+    /**
      * @return Collection<int, Enrollment>
      */
     private function enrolledStudents(?int $unitId, ?int $classroomId, ?int $activeYearId): Collection

@@ -55,6 +55,13 @@ class AttendanceReportController extends Controller
         return Inertia::render('admin/reports/attendance', [
             'filters' => $filters,
             'summary' => $data['summary'],
+            'charts' => $this->reports->charts(
+                $filters['mode'],
+                $filters['unit_id'],
+                $filters['classroom_id'],
+                $filters['date'],
+                $filters['month'],
+            ),
             'rows' => [
                 'data' => $sliced,
                 'meta' => [

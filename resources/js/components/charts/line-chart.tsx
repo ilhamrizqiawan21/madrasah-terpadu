@@ -24,12 +24,15 @@ export function LineChart({
     height = 200,
     ariaLabel,
     valueLabel = 'Saldo',
+    format = 'money',
 }: {
     points: LinePoint[];
     accent?: Accent;
     height?: number;
     ariaLabel: string;
     valueLabel?: string;
+    /** `percent`: sumbu tetap 0–100% (mis. tingkat kehadiran). */
+    format?: 'money' | 'percent';
 }) {
     const ref = useRef<SVGSVGElement>(null);
     const [active, setActive] = useState<number | null>(null);
@@ -45,7 +48,10 @@ export function LineChart({
     const pad = { l: 48, r: 12, t: 10, b: 22 };
     const values = points.map((p) => p.value);
     const minV = Math.min(0, ...values);
-    const ticks = niceTicks(Math.max(...values, 0) - minV);
+    const percent = format === 'percent';
+    const ticks = niceTicks(percent ? 100 : Math.max(...values, 0) - minV);
+    const fmtAxis = (v: number) => (percent ? `${v}%` : compactRupiah(v));
+    const fmtValue = (v: number) => (percent ? `${v}%` : formatRupiah(v));
     const span = ticks[ticks.length - 1] || 1;
     const x = (i: number) =>
         pad.l + (i / (points.length - 1)) * (W - pad.l - pad.r);
@@ -98,7 +104,7 @@ export function LineChart({
                             fontSize={10}
                             fill="var(--muted-foreground)"
                         >
-                            {compactRupiah(t + minV)}
+                            {fmtAxis(t + minV)}
                         </text>
                     </g>
                 ))}
@@ -165,7 +171,7 @@ export function LineChart({
                         {formatDate(points[active].date)}
                     </p>
                     <p className="font-semibold text-foreground tabular-nums">
-                        {valueLabel} {formatRupiah(points[active].value)}
+                        {valueLabel} {fmtValue(points[active].value)}
                     </p>
                 </div>
             )}
