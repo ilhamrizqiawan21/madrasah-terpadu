@@ -15,6 +15,7 @@ import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -58,6 +59,8 @@ type OfferRow = {
     voucher_valid_days: number;
     stock: number | null;
     is_active: boolean;
+    redeem_at_canteen: boolean;
+    min_balance: number;
 };
 
 type StudentOption = { id: number; label: string };
@@ -80,6 +83,8 @@ type OfferForm = {
     voucher_amount: string;
     voucher_valid_days: string;
     stock: string;
+    redeem_at_canteen: boolean;
+    min_balance: string;
 };
 
 const ALL_UNITS = 'semua';
@@ -126,6 +131,8 @@ export default function RewardsIndex({
         voucher_amount: '10000',
         voucher_valid_days: '14',
         stock: '',
+        redeem_at_canteen: false,
+        min_balance: '0',
     });
 
     const requestForm = useForm<{
@@ -167,6 +174,8 @@ export default function RewardsIndex({
             voucher_amount: '10000',
             voucher_valid_days: '14',
             stock: '',
+            redeem_at_canteen: false,
+            min_balance: '0',
         });
         offerForm.clearErrors();
         setOfferOpen(true);
@@ -181,6 +190,8 @@ export default function RewardsIndex({
             voucher_amount: String(row.voucher_amount),
             voucher_valid_days: String(row.voucher_valid_days),
             stock: row.stock !== null ? String(row.stock) : '',
+            redeem_at_canteen: row.redeem_at_canteen,
+            min_balance: String(row.min_balance),
         });
         offerForm.clearErrors();
         setOfferOpen(true);
@@ -201,6 +212,8 @@ export default function RewardsIndex({
                 offerForm.data.stock !== ''
                     ? Number(offerForm.data.stock)
                     : null,
+            redeem_at_canteen: offerForm.data.redeem_at_canteen,
+            min_balance: Number(offerForm.data.min_balance || 0),
         };
 
         if (editingOffer) {
@@ -446,6 +459,22 @@ export default function RewardsIndex({
                     {row.voucher_valid_days} hari
                 </span>
             ),
+        },
+        {
+            key: 'canteen',
+            label: 'Tukar di kantin',
+            render: (row) =>
+                row.redeem_at_canteen ? (
+                    <StatusBadge variant="success">
+                        Ya
+                        {row.min_balance > 0 &&
+                            ` · min ${row.min_balance} poin`}
+                    </StatusBadge>
+                ) : (
+                    <span className="text-xs text-muted-foreground">
+                        Lewat BK
+                    </span>
+                ),
         },
         {
             key: 'stock',
@@ -756,6 +785,55 @@ export default function RewardsIndex({
                             />
                             <InputError message={offerForm.errors.stock} />
                         </div>
+                    </div>
+
+                    <div className="space-y-3 rounded-lg border border-border p-3">
+                        <label className="flex items-start gap-2 text-sm">
+                            <Checkbox
+                                checked={offerForm.data.redeem_at_canteen}
+                                onCheckedChange={(v) =>
+                                    offerForm.setData(
+                                        'redeem_at_canteen',
+                                        v === true,
+                                    )
+                                }
+                                className="mt-0.5"
+                            />
+                            <span>
+                                <span className="font-medium">
+                                    Bisa ditukar langsung di kasir kantin
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                    Tanpa persetujuan BK. Poin dipotong dan
+                                    voucher langsung dipakai untuk jajan.
+                                </span>
+                            </span>
+                        </label>
+                        {offerForm.data.redeem_at_canteen && (
+                            <div className="space-y-2">
+                                <Label htmlFor="offer-min-balance">
+                                    Minimal saldo poin agar layak ditukar
+                                </Label>
+                                <Input
+                                    id="offer-min-balance"
+                                    type="number"
+                                    min={0}
+                                    value={offerForm.data.min_balance}
+                                    onChange={(e) =>
+                                        offerForm.setData(
+                                            'min_balance',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Isi 0 bila cukup sebesar biaya poin.
+                                </p>
+                                <InputError
+                                    message={offerForm.errors.min_balance}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
             </FormDialog>

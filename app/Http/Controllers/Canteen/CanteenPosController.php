@@ -14,15 +14,18 @@ use App\Http\Requests\Canteen\LookupStudentCardRequest;
 use App\Http\Requests\Canteen\ReverseCanteenTransactionRequest;
 use App\Models\CanteenProduct;
 use App\Models\CanteenTransaction;
+use App\Models\RewardOffer;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Behavior\RewardRedemptionService;
 use App\Services\Wallet\CanteenPosService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -99,6 +102,28 @@ class CanteenPosController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * Tukar poin kebaikan langsung di kasir (tanpa persetujuan BK) lalu kembalikan ringkasan siswa terbaru.
+     */
+    public function redeemPoints(Request $request, RewardRedemptionService $rewards): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $data = $request->validate([
+            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'reward_offer_id' => ['required', 'integer', 'exists:reward_offers,id'],
+        ]);
+        $student = Student::query()->findOrFail((int) $data['student_id']);
+
+        try {
+            $rewards->redeemAtCanteen($user, $student, RewardOffer::query()->findOrFail((int) $data['reward_offer_id']));
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first()], 422);
+        }
+
+        return response()->json($this->pos->summaryFor($student->fresh() ?? $student));
     }
 
     public function purchase(CanteenPurchaseRequest $request): JsonResponse

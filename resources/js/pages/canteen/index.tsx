@@ -59,6 +59,17 @@ type ScannedStudent = {
         is_frozen: boolean;
     };
     vouchers: { total_remaining: number; count: number };
+    points: {
+        balance: number;
+        offers: {
+            id: number;
+            name: string;
+            cost_points: number;
+            voucher_amount: number;
+            eligible: boolean;
+            note: string | null;
+        }[];
+    } | null;
 };
 
 type TransactionRow = {
@@ -292,6 +303,33 @@ export default function CanteenPosIndex({
         } finally {
             setScanning(false);
             setToken('');
+        }
+    };
+
+    const [redeeming, setRedeeming] = useState<number | null>(null);
+    const [redeemError, setRedeemError] = useState<string | null>(null);
+
+    // Tukar poin kebaikan langsung di kasir; voucher yang terbit ikut memotong total belanja.
+    const handleRedeem = async (offerId: number) => {
+        if (!scanned || redeeming !== null) {
+            return;
+        }
+        setRedeeming(offerId);
+        setRedeemError(null);
+        try {
+            const { ok, data } = await postJson<ScannedStudent>(
+                CanteenPosController.redeemPoints.url(),
+                { student_id: scanned.student.id, reward_offer_id: offerId },
+            );
+            if (!ok) {
+                setRedeemError(data.message ?? 'Penukaran gagal.');
+                return;
+            }
+            setScanned(data);
+        } catch {
+            setRedeemError('Gagal terhubung ke server.');
+        } finally {
+            setRedeeming(null);
         }
     };
 
@@ -917,6 +955,67 @@ export default function CanteenPosIndex({
                                     </dd>
                                 </div>
                             </dl>
+                            {scanned.points &&
+                                scanned.points.offers.length > 0 && (
+                                    <section
+                                        aria-label="Tukar poin kebaikan"
+                                        className="space-y-2 rounded-lg border border-border p-3"
+                                    >
+                                        <p className="text-sm">
+                                            Poin kebaikan{' '}
+                                            <span className="font-semibold tabular-nums">
+                                                {scanned.points.balance}
+                                            </span>
+                                        </p>
+                                        <ul className="space-y-1.5">
+                                            {scanned.points.offers.map((o) => (
+                                                <li
+                                                    key={o.id}
+                                                    className="flex items-center justify-between gap-2 text-sm"
+                                                >
+                                                    <span>
+                                                        {o.name}
+                                                        <span className="block text-xs text-muted-foreground">
+                                                            {o.cost_points} poin
+                                                            →{' '}
+                                                            <MoneyText
+                                                                amount={
+                                                                    o.voucher_amount
+                                                                }
+                                                            />
+                                                            {o.note &&
+                                                                ` · ${o.note}`}
+                                                        </span>
+                                                    </span>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={
+                                                            !o.eligible ||
+                                                            redeeming !== null
+                                                        }
+                                                        onClick={() =>
+                                                            handleRedeem(o.id)
+                                                        }
+                                                    >
+                                                        {redeeming === o.id
+                                                            ? 'Menukar…'
+                                                            : 'Tukar'}
+                                                    </Button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        {redeemError && (
+                                            <p
+                                                role="alert"
+                                                className="text-xs text-destructive"
+                                            >
+                                                {redeemError}
+                                            </p>
+                                        )}
+                                    </section>
+                                )}
                             <dl className="space-y-1.5 text-sm">
                                 <div className="flex justify-between">
                                     <dt className="text-muted-foreground">

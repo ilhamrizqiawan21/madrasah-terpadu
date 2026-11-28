@@ -80,7 +80,7 @@ class RewardOfferService
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{unit_id: int|null, name: string, cost_points: int, voucher_amount: int, voucher_valid_days: int, stock: int|null, is_active: bool}
+     * @return array{unit_id: int|null, name: string, cost_points: int, voucher_amount: int, voucher_valid_days: int, stock: int|null, is_active: bool, redeem_at_canteen: bool, min_balance: int}
      */
     private function validateAndNormalize(array $data): array
     {
@@ -109,6 +109,8 @@ class RewardOfferService
             'voucher_valid_days' => $validDays,
             'stock' => $stock,
             'is_active' => (bool) ($data['is_active'] ?? true),
+            'redeem_at_canteen' => (bool) ($data['redeem_at_canteen'] ?? false),
+            'min_balance' => max(0, (int) ($data['min_balance'] ?? 0)),
         ];
     }
 }

@@ -108,6 +108,7 @@ Route::middleware(['auth:web'])->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('scan', 'lookup')->middleware('throttle:120,1')->name('lookup');
             Route::post('transaksi', 'purchase')->middleware('throttle:120,1')->name('purchase');
+            Route::post('tukar-poin', 'redeemPoints')->middleware('throttle:60,1')->name('redeem-points');
             Route::post('transaksi/{transaction}/balik', 'reverse')->name('reverse');
         });
 });

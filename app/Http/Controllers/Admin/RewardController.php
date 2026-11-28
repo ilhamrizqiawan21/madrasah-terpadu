@@ -83,6 +83,8 @@ class RewardController extends Controller
                 'voucher_valid_days' => $o->voucher_valid_days,
                 'stock' => $o->stock,
                 'is_active' => $o->is_active,
+                'redeem_at_canteen' => $o->redeem_at_canteen,
+                'min_balance' => $o->min_balance,
             ])
             ->all();
 
@@ -130,6 +132,8 @@ class RewardController extends Controller
             'voucher_amount' => ['required', 'integer', 'min:1000', 'max:1000000'],
             'voucher_valid_days' => ['required', 'integer', 'min:1', 'max:365'],
             'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'redeem_at_canteen' => ['boolean'],
+            'min_balance' => ['nullable', 'integer', 'min:0', 'max:5000'],
         ]);
 
         /** @var User $actor */
@@ -150,6 +154,8 @@ class RewardController extends Controller
             'voucher_amount' => ['required', 'integer', 'min:1000', 'max:1000000'],
             'voucher_valid_days' => ['required', 'integer', 'min:1', 'max:365'],
             'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'redeem_at_canteen' => ['boolean'],
+            'min_balance' => ['nullable', 'integer', 'min:0', 'max:5000'],
         ]);
 
         /** @var User $actor */

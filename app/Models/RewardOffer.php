@@ -26,12 +26,16 @@ class RewardOffer extends Model
         'voucher_valid_days',
         'stock',
         'is_active',
+        'redeem_at_canteen',
+        'min_balance',
     ];
 
     protected function casts(): array
     {
         return [
             'cost_points' => 'integer',
+            'redeem_at_canteen' => 'boolean',
+            'min_balance' => 'integer',
             'voucher_amount' => 'integer',
             'voucher_valid_days' => 'integer',
             'stock' => 'integer',

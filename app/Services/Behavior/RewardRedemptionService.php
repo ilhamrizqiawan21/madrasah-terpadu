@@ -89,6 +89,33 @@ class RewardRedemptionService
         });
     }
 
+    /**
+     * Penukaran langsung di kasir kantin (arahan klien 2026-11-28): tanpa persetujuan BK, hanya untuk
+     * penawaran yang ditandai admin/BK "bisa ditukar di kasir" dan bila saldo poin mencapai batas layak.
+     * Poin dipotong dan voucher terbit dalam satu transaksi; voucher langsung dipakai di belanja berikutnya.
+     */
+    public function redeemAtCanteen(User $cashier, Student $student, RewardOffer $offer): RewardRedemption
+    {
+        if (! $offer->redeem_at_canteen) {
+            throw ValidationException::withMessages(['reward_offer_id' => 'Penawaran ini tidak bisa ditukar di kasir kantin.']);
+        }
+
+        return DB::transaction(function () use ($cashier, $student, $offer): RewardRedemption {
+            $year = AcademicYear::query()->where('is_active', true)->first();
+            $balance = $year === null ? 0 : $this->ledger->balanceFor($student->id, $year->id, PointAccount::Merit);
+            $needed = max($offer->cost_points, $offer->min_balance);
+            if ($balance < $needed) {
+                throw ValidationException::withMessages([
+                    'reward_offer_id' => "Poin kebaikan belum layak ditukar: {$balance} dari minimal {$needed} poin.",
+                ]);
+            }
+
+            $redemption = $this->request($cashier, $student, $offer, $year);
+
+            return $this->approve($cashier, $redemption, 'Ditukar langsung di kasir kantin');
+        });
+    }
+
     public function approve(User $actor, RewardRedemption $redemption, ?string $note = null): RewardRedemption
     {
         return DB::transaction(function () use ($actor, $redemption, $note): RewardRedemption {

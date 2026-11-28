@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Services\Wallet;
 
 use App\Enums\CanteenTransactionStatus;
+use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Enums\PointAccount;
 use App\Enums\StudentStatus;
 use App\Exceptions\Wallet\FrozenWalletException;
 use App\Models\AcademicYear;
 use App\Models\CanteenProduct;
 use App\Models\CanteenTransaction;
 use App\Models\CanteenVoucher;
+use App\Models\RewardOffer;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\VoucherRedemption;
@@ -19,6 +22,8 @@ use App\Models\WalletEntry;
 use App\Notifications\CanteenPurchaseMadeNotification;
 use App\Services\Attendance\StudentCardService;
 use App\Services\Audit\AuditLogger;
+use App\Services\Behavior\PointLedgerService;
+use App\Services\Features\FeatureFlags;
 use App\Services\Notifications\GuardianNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,6 +43,8 @@ final class CanteenPosService
         private readonly WalletService $walletService,
         private readonly GuardianNotifier $notifier,
         private readonly AuditLogger $audit,
+        private readonly PointLedgerService $points,
+        private readonly FeatureFlags $features,
     ) {}
 
     /**
@@ -58,6 +65,17 @@ final class CanteenPosService
         if ($student->status !== StudentStatus::Active) {
             return null;
         }
+
+        return $this->summaryFor($student);
+    }
+
+    /**
+     * Ringkasan siswa untuk layar kasir (dipakai ulang setelah tukar poin).
+     *
+     * @return array<string, mixed>
+     */
+    public function summaryFor(Student $student): array
+    {
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
         $student->load([
@@ -104,6 +122,37 @@ final class CanteenPosService
                 'total_remaining' => $voucherTotal,
                 'count' => $voucherCount,
             ],
+            'points' => $this->pointsFor($student, $activeYearId),
+        ];
+    }
+
+    /**
+     * Poin kebaikan dan penawaran yang bisa ditukar langsung di kasir (diatur admin/BK di Reward & Voucher).
+     *
+     * @return array{balance: int, offers: list<array{id: int, name: string, cost_points: int, voucher_amount: int, eligible: bool, note: string|null}>}|null
+     */
+    private function pointsFor(Student $student, mixed $activeYearId): ?array
+    {
+        if ($activeYearId === null || ! $this->features->enabled(Feature::Rewards)) {
+            return null;
+        }
+        $balance = $this->points->balanceFor($student->id, (int) $activeYearId, PointAccount::Merit);
+        $offers = RewardOffer::query()->where('is_active', true)->where('redeem_at_canteen', true)
+            ->where(fn ($q) => $q->whereNull('unit_id')->orWhere('unit_id', $student->unit_id))
+            ->orderBy('cost_points')->get();
+
+        return [
+            'balance' => $balance,
+            'offers' => $offers->map(function (RewardOffer $o) use ($balance): array {
+                $needed = max($o->cost_points, $o->min_balance);
+                $note = match (true) {
+                    $o->stock !== null && $o->stock <= 0 => 'Stok habis',
+                    $balance < $needed => "Minimal {$needed} poin",
+                    default => null,
+                };
+
+                return ['id' => $o->id, 'name' => $o->name, 'cost_points' => $o->cost_points, 'voucher_amount' => $o->voucher_amount, 'eligible' => $note === null, 'note' => $note];
+            })->values()->all(),
         ];
     }
 

@@ -310,6 +310,18 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Akibat:** ADR-022 tidak lagi menunda akuntansi, payroll, BOS, dan ZIS. Kerangka `cash_categories` di SCHEMA (T-1605) digantikan `cash_accounts` + `cash_entries` versi lengkap.
 
+## ADR-031 — Tukar poin kebaikan langsung di kasir kantin (Diterima, 2026-11-28; permintaan klien)
+
+**Konteks:** penukaran poin kebaikan (ADR-006, Reward & Voucher) selama ini lewat pengajuan yang disetujui BK. Klien meminta poin bisa ditukar dengan jajan di kantin **tanpa persetujuan BK**, dengan jumlah poin yang layak diatur admin dan BK.
+
+**Keputusan:**
+
+1. Aturan tetap di **penawaran reward** (Kesiswaan > Reward & Voucher, izin `rewards.approve` = admin & BK). Dua kolom baru: `redeem_at_canteen` (boleh ditukar di kasir) dan `min_balance` (minimal saldo poin agar layak; 0 = cukup biaya poin).
+2. Di Kasir Kantin, setelah kartu ditempel, tampil saldo poin dan penawaran kantin untuk unit siswa beserta kelayakannya. Tombol **Tukar** = pengajuan + persetujuan otomatis dalam satu transaksi (`RewardRedemptionService::redeemAtCanteen`, pemutus = kasir, catatan "Ditukar langsung di kasir kantin"): poin dipotong lewat ledger poin, voucher kantin terbit, wali diberi tahu seperti biasa.
+3. Voucher dipakai otomatis oleh alur belanja yang sudah ada (voucher dulu, lalu saldo); koreksi belanja mengembalikan voucher. Penawaran tanpa tanda kantin tetap lewat persetujuan BK.
+
+**Akibat:** migrasi `2026_11_28_100006`; rute `canteen.redeem-points`. Penukaran tidak bisa dibatalkan kasir (sama seperti persetujuan BK); voucher yang tidak terpakai hangus sesuai masa berlakunya.
+
 ## Usulan terbuka (menunggu klien, lihat PRD §8)
 
 - **U-01** Rumus nilai sikap (PRD §4.11). **Ditutup oleh ADR-029** (2026-11-27). Sisa untuk klien: cocokkan nama dimensi & label skala kokurikuler dengan panduan KMA 1503, dan kirim contoh format impor RDM.
