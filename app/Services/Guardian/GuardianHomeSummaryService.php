@@ -25,6 +25,7 @@ use App\Models\ExamPeriod;
 use App\Models\ExamResult;
 use App\Models\Invoice;
 use App\Models\LeaveRequest;
+use App\Models\LessonSchedule;
 use App\Models\PointEntry;
 use App\Models\SchoolHoliday;
 use App\Models\Student;
@@ -51,6 +52,7 @@ use Illuminate\Support\Facades\Route;
  *     behavior: ?array{merit: int, violation: int, latest: ?array{title: string, category: string, category_label: string, points: int, occurred_on: string}, href: ?string},
  *     exams: ?array{upcoming: list<array{id: int, title: string, subject: string, status: string, opens_at: string, closes_at: string}>, latest_result: ?array{title: string, subject: string, score: int, computed_at: string}, href: string},
  *     exam_eligibility: ?array{period_name: string, delivery_label: string, starts_on: string, total_amount: int, invoices: list<array{id: int, description: string, remaining: int, due_date: string}>, href: string},
+ *     lesson_schedule: ?list<array{period: string, starts_at: string, ends_at: string, subject: string, teacher: string, room: ?string}>,
  *     cards: list<array{key: string, priority: int, title: string, summary: string, tone: string, href: ?string}>
  * }
  */
@@ -136,6 +138,9 @@ final class GuardianHomeSummaryService
                 : null,
             'exam_eligibility' => $this->features->enabled(Feature::ExamEligibility)
                 ? $this->examEligibility($student)
+                : null,
+            'lesson_schedule' => $this->features->enabled(Feature::LessonSchedule) && $enrollment !== null
+                ? $this->lessonScheduleToday($enrollment->classroom_id, $now)
                 : null,
             'cards' => $todayRecord !== null ? [$this->attendanceCard($student, $todayRecord)] : [],
         ];
@@ -477,5 +482,36 @@ final class GuardianHomeSummaryService
         }
 
         return null;
+    }
+
+    /**
+     * @return ?list<array{period: string, starts_at: string, ends_at: string, subject: string, teacher: string, room: ?string}>
+     */
+    private function lessonScheduleToday(int $classroomId, CarbonImmutable $now): ?array
+    {
+        if ($now->dayOfWeekIso > 6) {
+            return null;
+        }
+
+        $items = LessonSchedule::query()
+            ->with(['period', 'subject', 'teacher', 'room'])
+            ->where('classroom_id', $classroomId)
+            ->where('weekday', $now->dayOfWeekIso)
+            ->get()
+            ->sortBy(fn (LessonSchedule $item): int => $item->period->sort_order)
+            ->values();
+
+        if ($items->isEmpty()) {
+            return null;
+        }
+
+        return array_values($items->map(fn (LessonSchedule $item): array => [
+            'period' => $item->period->name,
+            'starts_at' => substr($item->period->starts_at, 0, 5),
+            'ends_at' => substr($item->period->ends_at, 0, 5),
+            'subject' => $item->subject->name,
+            'teacher' => $item->teacher->name,
+            'room' => $item->room?->name,
+        ])->all());
     }
 }

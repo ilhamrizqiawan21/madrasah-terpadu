@@ -106,6 +106,16 @@ type Home = {
         }[];
         href: string;
     } | null;
+    lesson_schedule:
+        | {
+              period: string;
+              starts_at: string;
+              ends_at: string;
+              subject: string;
+              teacher: string;
+              room: string | null;
+          }[]
+        | null;
 };
 
 type Props = { home: Home | null };
@@ -223,14 +233,23 @@ export default function GuardianHome({ home }: Props) {
         );
     }
 
-    const { student, today, week, leave, behavior, exams, exam_eligibility } =
-        home;
+    const {
+        student,
+        today,
+        week,
+        leave,
+        behavior,
+        exams,
+        exam_eligibility,
+        lesson_schedule,
+    } = home;
     const hasAnything =
         today !== null ||
         leave !== null ||
         behavior !== null ||
         exams !== null ||
-        exam_eligibility !== null;
+        exam_eligibility !== null ||
+        lesson_schedule !== null;
 
     return (
         <GuardianLayout>
@@ -362,6 +381,10 @@ export default function GuardianHome({ home }: Props) {
 
                 {exams && <ExamsCard exams={exams} />}
 
+                {lesson_schedule && (
+                    <LessonScheduleCard items={lesson_schedule} />
+                )}
+
                 {behavior && <BehaviorCard behavior={behavior} />}
 
                 {!hasAnything && (
@@ -372,6 +395,38 @@ export default function GuardianHome({ home }: Props) {
                 )}
             </div>
         </GuardianLayout>
+    );
+}
+
+function LessonScheduleCard({
+    items,
+}: {
+    items: NonNullable<Home['lesson_schedule']>;
+}) {
+    return (
+        <Card title="Jadwal pelajaran hari ini">
+            <ul className="divide-y divide-border">
+                {items.map((item, idx) => (
+                    <li
+                        key={`${item.period}-${idx}`}
+                        className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    >
+                        <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">
+                                {item.subject}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                                {item.teacher}
+                                {item.room ? ` · ${item.room}` : ''}
+                            </p>
+                        </div>
+                        <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                            {item.starts_at}–{item.ends_at}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </Card>
     );
 }
 
