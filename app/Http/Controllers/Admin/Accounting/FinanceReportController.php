@@ -11,8 +11,10 @@ use App\Models\BosTranche;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\PayrollSlip;
+use App\Models\StaffAttendance;
 use App\Models\Unit;
 use App\Models\ZisTransaction;
+use App\Services\Accounting\BosSpjQuery;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
 use App\Support\PeriodRange;
@@ -33,9 +35,16 @@ class FinanceReportController extends Controller
 
     // ── Kas BOS ──────────────────────────────────────────────────────────
 
-    public function bos(Request $request): mixed
+    public function bos(Request $request, BosSpjQuery $spjQuery): mixed
     {
         $year = $this->year($request);
+        [$spjPeriod, $spjFrom, $spjTo, $spjLabel] = $this->spjPeriod($request, $year);
+        $spjSearch = trim($request->string('search')->toString());
+        $spj = $spjQuery->rows(['year' => $year, 'from' => $spjFrom, 'to' => $spjTo, 'search' => $spjSearch]);
+        if ($request->string('export')->toString() === 'spj') {
+            return $this->exports->toPdfResponse("spj-k7-bos-{$year}.pdf", 'SPJ Belanja Dana BOS (Format K7)', "Semua unit · {$spjLabel}",
+                BosSpjQuery::EXPORT_HEADERS, $spjQuery->exportRows($spj));
+        }
         $units = $this->units();
         $start = CarbonImmutable::create($year, 1, 1)->toDateString();
         $end = CarbonImmutable::create($year + 1, 1, 1)->toDateString();
@@ -85,6 +94,9 @@ class FinanceReportController extends Controller
         return Inertia::render('admin/reports/finance-bos', [
             'rows' => $rows,
             'year' => $year,
+            'spj' => $spj,
+            'spjFilters' => ['period' => $spjPeriod, 'search' => $spjSearch],
+            'spjPeriodOptions' => $this->spjPeriodOptions(),
             'yearOptions' => $this->yearOptions(BosTranche::query()->distinct()->pluck('fiscal_year')),
         ]);
     }
@@ -124,7 +136,36 @@ class FinanceReportController extends Controller
             ->map(fn (Collection $g, string $type): array => ['label' => ZisTransaction::DONOR_TYPES[$type] ?? $type, 'count' => $g->count(), 'amount' => (int) $g->sum('amount')])
             ->sortByDesc('amount')->values()->all();
 
+        $category = $request->string('category')->toString();
+        $category = isset(ZisTransaction::CATEGORIES[$category]) ? $category : null;
+        $search = trim($request->string('search')->toString());
+        $mutations = ZisTransaction::query()->whereNull('cancelled_at')
+            ->when($unitId !== null, fn ($q) => $q->where('unit_id', $unitId))
+            ->when($category !== null, fn ($q) => $q->where('category', $category))
+            ->when($start !== null, fn ($q) => $q->where('transaction_date', '>=', $start))
+            ->when($end !== null, fn ($q) => $q->where('transaction_date', '<', $end))
+            ->when($search !== '', fn ($q) => $q->where(fn ($i) => $i->whereLike('party_name', "%{$search}%")->orWhereLike('notes', "%{$search}%")))
+            ->orderBy('transaction_date')->orderBy('id')->limit(2000)->get()
+            ->map(fn (ZisTransaction $t): array => [
+                'id' => $t->id, 'date' => $t->transaction_date->toDateString(), 'kind' => $t->kind,
+                'category' => ZisTransaction::CATEGORIES[$t->category] ?? $t->category, 'party' => $t->party_name,
+                'party_type' => ($t->kind === ZisTransaction::RECEIPT ? ZisTransaction::DONOR_TYPES : ZisTransaction::RECIPIENT_TYPES)[$t->party_type] ?? $t->party_type,
+                'notes' => $t->notes, 'amount' => $t->amount,
+            ])->values()->all();
+
         $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
+        if ($request->string('export')->toString() === 'mutasi') {
+            $table = [];
+            $no = 0;
+            foreach ($mutations as $m) {
+                $in = $m['kind'] === ZisTransaction::RECEIPT;
+                $table[] = [(string) ++$no, CarbonImmutable::parse($m['date'])->format('d/m/Y'), $in ? $m['party'].' ('.$m['party_type'].')' : '', $m['category'],
+                    $in ? $m['amount'] : null, $in ? '' : $m['party'].' ('.$m['party_type'].')', (string) $m['notes'], $in ? null : $m['amount']];
+            }
+
+            return $this->exports->toPdfResponse('mutasi-zis.pdf', 'Mutasi Kas ZIS', "{$unitName} · {$range->label}",
+                ['No', 'Tanggal', 'Muzakki / donatur', 'Kategori', 'Masuk (Rp)', 'Mustahik penerima', 'Uraian / keperluan', 'Bantuan (Rp)'], $table);
+        }
         if ($format = $this->exportFormat($request)) {
             $table = array_map(fn (array $c): array => [$c['label'], $c['opening'], $c['in'], $c['out'], $c['closing']], $categories);
             $table[] = ['JUMLAH', array_sum(array_column($categories, 'opening')), array_sum(array_column($categories, 'in')), array_sum(array_column($categories, 'out')), array_sum(array_column($categories, 'closing'))];
@@ -141,7 +182,9 @@ class FinanceReportController extends Controller
             'categories' => $categories,
             'recipients' => $recipients,
             'donors' => $donors,
-            'filters' => [...$range->toFilters(), 'unit' => $unitId],
+            'mutations' => $mutations,
+            'categoryOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(ZisTransaction::CATEGORIES), ZisTransaction::CATEGORIES),
+            'filters' => [...$range->toFilters(), 'unit' => $unitId, 'category' => $category, 'search' => $search],
             'periodLabel' => $range->label,
             'periodOptions' => PeriodRange::options(),
             'unitOptions' => CashAccountController::unitOptions(),
@@ -177,7 +220,37 @@ class FinanceReportController extends Controller
             'net' => $g->sum(fn (PayrollSlip $s): int => $s->net()),
         ])->sortBy('name')->values()->all();
 
+        // Tampilan satu bulan (seperti laporan kinerja & payroll aplikasi lama): per slip + jumlah terlambat.
+        $month = $request->integer('month');
+        $month = $month >= 1 && $month <= 12 ? $month : null;
+        $monthSlips = [];
+        if ($month !== null) {
+            $inMonth = $slips->filter(fn (PayrollSlip $s): bool => $s->period->month === $month)->sortBy(fn (PayrollSlip $s): string => $s->staff->user->name);
+            $late = StaffAttendance::query()->where('status', 'late')
+                ->whereIn('user_id', $inMonth->map(fn (PayrollSlip $s): int => $s->staff->user_id)->all())
+                ->whereYear('work_date', (string) $year)->whereMonth('work_date', (string) $month)
+                ->groupBy('user_id')->selectRaw('user_id, COUNT(*) AS c')->pluck('c', 'user_id');
+            $monthSlips = array_values($inMonth->map(fn (PayrollSlip $s): array => [
+                'id' => $s->id, 'name' => $s->staff->user->name, 'position' => $s->staff->position,
+                'base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'teaching_pay' => $s->teachingPay(), 'bonus' => $s->bonus,
+                'late' => (int) ($late[$s->staff->user_id] ?? 0), 'deductions' => $s->deductions(), 'net' => $s->net(),
+                'status' => $s->status, 'paid_date' => $s->paid_date?->toDateString(),
+            ])->all());
+        }
+
         $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
+        if ($month !== null && $this->exportFormat($request) !== null) {
+            $label = CarbonImmutable::create($year, $month, 1)->translatedFormat('F Y');
+            $table = [];
+            $no = 0;
+            foreach ($monthSlips as $r) {
+                $table[] = [(string) ++$no, $r['name'], (string) $r['position'], $r['base_salary'], $r['allowance'], $r['teaching_pay'] + $r['bonus'], $r['late'], $r['deductions'], $r['net'], $r['status'] === PayrollSlip::PAID ? 'Dibayar' : 'Draf'];
+            }
+            $table[] = ['', 'JUMLAH', '', array_sum(array_column($monthSlips, 'base_salary')), array_sum(array_column($monthSlips, 'allowance')), null, null, array_sum(array_column($monthSlips, 'deductions')), array_sum(array_column($monthSlips, 'net')), ''];
+
+            return $this->export((string) $this->exportFormat($request), sprintf('payroll-%d-%02d', $year, $month), 'Laporan Kinerja & Payroll Gaji', "{$unitName} · {$label}",
+                ['No', 'Pegawai', 'Jabatan', 'Gaji pokok (Rp)', 'Tunjangan (Rp)', 'Honor & bonus (Rp)', 'Terlambat (hari)', 'Potongan (Rp)', 'Gaji bersih / THP (Rp)', 'Status kas'], $table);
+        }
         if ($format = $this->exportFormat($request)) {
             $table = array_values(array_map(fn (array $s): array => [$s['name'], (string) $s['position'], $s['months'], $s['teaching_hours'], $s['gross'], $s['deductions'], $s['net']], $staff));
             $table[] = ['JUMLAH', '', null, array_sum(array_column($staff, 'teaching_hours')), array_sum(array_column($staff, 'gross')), array_sum(array_column($staff, 'deductions')), array_sum(array_column($staff, 'net'))];
@@ -189,13 +262,52 @@ class FinanceReportController extends Controller
         return Inertia::render('admin/reports/finance-payroll', [
             'months' => $months,
             'staff' => $staff,
-            'filters' => ['year' => $year, 'unit' => $unitId],
+            'monthSlips' => $monthSlips,
+            'filters' => ['year' => $year, 'unit' => $unitId, 'month' => $month],
             'yearOptions' => $this->yearOptions(PayrollSlip::query()->selectRaw('period')->pluck('period')->map(fn ($p) => CarbonImmutable::parse($p)->year)->unique()),
             'unitOptions' => CashAccountController::unitOptions(),
         ]);
     }
 
     // ── Bantuan ──────────────────────────────────────────────────────────
+
+    /**
+     * Periode SPJ K7: setahun, triwulan (q1–q4), atau bulan (m01–m12) dalam tahun anggaran.
+     *
+     * @return array{0: string, 1: string|null, 2: string|null, 3: string}
+     */
+    private function spjPeriod(Request $request, int $year): array
+    {
+        $p = $request->string('spj_period')->toString();
+        if (preg_match('/^q([1-4])$/', $p, $m) === 1) {
+            $start = CarbonImmutable::create($year, ((int) $m[1] - 1) * 3 + 1, 1);
+
+            return [$p, $start->toDateString(), $start->addMonths(3)->toDateString(), "Triwulan {$m[1]} {$year}"];
+        }
+        if (preg_match('/^m(0[1-9]|1[0-2])$/', $p, $m) === 1) {
+            $start = CarbonImmutable::create($year, (int) $m[1], 1);
+
+            return [$p, $start->toDateString(), $start->addMonth()->toDateString(), $start->translatedFormat('F Y')];
+        }
+
+        return ['year', null, null, "Tahun anggaran {$year}"];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function spjPeriodOptions(): array
+    {
+        $out = [['value' => 'year', 'label' => 'Setahun penuh']];
+        for ($q = 1; $q <= 4; $q++) {
+            $out[] = ['value' => "q{$q}", 'label' => "Triwulan {$q}"];
+        }
+        for ($m = 1; $m <= 12; $m++) {
+            $out[] = ['value' => sprintf('m%02d', $m), 'label' => CarbonImmutable::create(2000, $m, 1)->translatedFormat('F')];
+        }
+
+        return $out;
+    }
 
     private function year(Request $request): int
     {

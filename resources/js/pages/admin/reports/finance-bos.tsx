@@ -1,5 +1,7 @@
 import { Head, router } from '@inertiajs/react';
+import { FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
 import { SummaryTile } from '@/components/accounting/bos-scope';
 import { DateText } from '@/components/app/date-text';
@@ -7,6 +9,8 @@ import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -33,10 +37,52 @@ type Row = {
     absorption: number | null;
     tranches: Tranche[];
 };
-type Props = { rows: Row[]; year: number; yearOptions: number[] };
+type Spj = {
+    id: number;
+    date: string;
+    receipt: string | null;
+    unit: string;
+    activity: string;
+    vendor: string | null;
+    description: string;
+    amount: number;
+};
+type Props = {
+    rows: Row[];
+    year: number;
+    yearOptions: number[];
+    spj: Spj[];
+    spjFilters: { period: string; search: string };
+    spjPeriodOptions: { value: string; label: string }[];
+};
 
-export default function FinanceBosReport({ rows, year, yearOptions }: Props) {
+export default function FinanceBosReport({
+    rows,
+    year,
+    yearOptions,
+    spj,
+    spjFilters,
+    spjPeriodOptions,
+}: Props) {
     const url = FinanceReportController.bos.url();
+    const [search, setSearch] = useState(spjFilters.search);
+    const visitSpj = (changes: Record<string, string>) =>
+        router.get(
+            url,
+            {
+                year: String(year),
+                spj_period: spjFilters.period,
+                search,
+                ...changes,
+            },
+            { preserveScroll: true, preserveState: true, replace: true },
+        );
+    const spjQuery = new URLSearchParams({
+        year: String(year),
+        spj_period: spjFilters.period,
+        search: spjFilters.search,
+        export: 'spj',
+    }).toString();
     const sum = (k: 'opening' | 'in' | 'out' | 'closing' | 'budget') =>
         rows.reduce((s, r) => s + r[k], 0);
 
@@ -175,6 +221,115 @@ export default function FinanceBosReport({ rows, year, yearOptions }: Props) {
                         </section>
                     ))
                 )}
+
+                <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-semibold">
+                            Rincian belanja (SPJ K7)
+                        </h2>
+                        <Button variant="outline" size="sm" asChild>
+                            <a
+                                href={`${url}?${spjQuery}`}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <FileText
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Cetak format SPJ K7
+                            </a>
+                        </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <Select
+                            value={spjFilters.period}
+                            onValueChange={(v) => visitSpj({ spj_period: v })}
+                        >
+                            <SelectTrigger
+                                className="w-full @lg:w-44"
+                                aria-label="Periode SPJ"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {spjPeriodOptions.map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>
+                                        {o.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                visitSpj({});
+                            }}
+                            className="w-full @lg:w-72"
+                        >
+                            <Input
+                                type="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari kuitansi, rekanan, uraian"
+                                aria-label="Cari kuitansi, rekanan, atau uraian"
+                            />
+                        </form>
+                    </div>
+                    {spj.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            Belum ada belanja BOS pada periode ini.
+                        </p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-muted/50 text-xs text-muted-foreground">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left font-medium">
+                                            Tanggal & kuitansi
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-medium">
+                                            Mata anggaran (RKAS)
+                                        </th>
+                                        <th className="px-3 py-2 text-left font-medium">
+                                            Rekanan & uraian
+                                        </th>
+                                        <th className="px-3 py-2 text-right font-medium">
+                                            Pengeluaran
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {spj.map((r) => (
+                                        <tr key={r.id}>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                                <DateText value={r.date} />
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {r.receipt ?? '—'}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {r.activity}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {r.unit}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {r.vendor ?? '—'}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {r.description}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2 text-right">
+                                                <MoneyText amount={r.amount} />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
             </div>
         </StaffLayout>
     );

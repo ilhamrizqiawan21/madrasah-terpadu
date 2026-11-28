@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $unit_id
  * @property int $fiscal_year
+ * @property string $fund_type
  * @property string $name
  * @property CarbonImmutable $received_date
  * @property int $amount
@@ -31,11 +32,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, BosActivity> $activities
  */
 #[Fillable([
-    'unit_id', 'fiscal_year', 'name', 'received_date', 'amount', 'cash_box', 'reference_no', 'notes',
+    'unit_id', 'fiscal_year', 'fund_type', 'name', 'received_date', 'amount', 'cash_box', 'reference_no', 'notes',
     'cash_entry_id', 'cancelled_at', 'cancel_reason', 'recorded_by',
 ])]
 class BosTranche extends Model
 {
+    public const array FUND_TYPES = ['reguler' => 'BOS Reguler', 'kinerja' => 'BOS Kinerja', 'afirmasi' => 'BOS Afirmasi', 'bpopp' => 'BPOPP (BOS Provinsi / Daerah)'];
+
     /**
      * @return array<string, string>
      */
@@ -67,6 +70,8 @@ class BosTranche extends Model
 
     public function label(): string
     {
-        return "{$this->name} {$this->fiscal_year}";
+        $type = $this->fund_type === 'reguler' ? '' : ' ('.(self::FUND_TYPES[$this->fund_type] ?? $this->fund_type).')';
+
+        return "{$this->name} {$this->fiscal_year}{$type}";
     }
 }

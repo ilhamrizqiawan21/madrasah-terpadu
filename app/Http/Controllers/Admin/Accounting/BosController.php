@@ -11,6 +11,7 @@ use App\Models\BosTranche;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Services\Accounting\BosService;
+use App\Services\Accounting\BosSpjQuery;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
@@ -50,7 +51,7 @@ class BosController extends Controller
 
         return Inertia::render('admin/accounting/bos-tranches', [
             'rows' => $tranches->map(fn (BosTranche $t): array => [
-                'id' => $t->id, 'name' => $t->name, 'received_date' => $t->received_date->toDateString(),
+                'id' => $t->id, 'name' => $t->name, 'fund_type' => BosTranche::FUND_TYPES[$t->fund_type] ?? $t->fund_type, 'received_date' => $t->received_date->toDateString(),
                 'amount' => $t->amount, 'cash_box' => $t->cash_box, 'reference_no' => $t->reference_no, 'notes' => $t->notes,
                 'cash_entry_id' => $t->cash_entry_id,
                 'budgeted' => $budgets[$t->id] ?? 0, 'spent' => $spent[$t->id] ?? 0,
@@ -64,8 +65,39 @@ class BosController extends Controller
             ],
             ...$this->scopeProps($unitId, $year),
             'boxOptions' => self::boxOptions(),
+            'fundTypeOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(BosTranche::FUND_TYPES), BosTranche::FUND_TYPES),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
+    }
+
+    public function tranchesPdf(Request $request): HttpResponse
+    {
+        [$unitId, $year] = $this->scope($request);
+        $tranches = $this->tranchesOf($unitId, $year)->get();
+        $budgets = $this->budgetByTranche($tranches);
+        $spent = $this->spentByTranche($tranches);
+        $rows = [];
+        $no = 0;
+        foreach ($tranches as $t) {
+            $rows[] = [
+                (string) ++$no, $t->received_date->format('d/m/Y'), BosTranche::FUND_TYPES[$t->fund_type] ?? $t->fund_type, $t->name,
+                $t->amount, $budgets[$t->id] ?? 0, $t->amount - ($budgets[$t->id] ?? 0), $spent[$t->id] ?? 0,
+                $t->cancelled_at !== null ? 'Dibatalkan: '.$t->cancel_reason : '',
+            ];
+        }
+
+        return $this->exports->toPdfResponse("termin-bos-{$year}.pdf", 'Daftar Pencairan Dana BOS', $this->unitName($unitId)." · Tahun anggaran {$year}",
+            ['No', 'Tgl cair', 'Sumber dana', 'Termin', 'Dana cair (Rp)', 'Dialokasikan RKAS (Rp)', 'Sisa pagu bebas (Rp)', 'Realisasi (Rp)', 'Keterangan'], $rows);
+    }
+
+    public function spjPdf(Request $request, BosSpjQuery $spj): HttpResponse
+    {
+        [$unitId, $year] = $this->scope($request);
+        $activity = $request->integer('activity') ?: null;
+        $rows = $spj->rows(['year' => $year, 'unit' => $unitId, 'activity' => $activity]);
+
+        return $this->exports->toPdfResponse("spj-k7-bos-{$year}.pdf", 'SPJ Belanja Dana BOS (Format K7)', $this->unitName($unitId)." · Tahun anggaran {$year}",
+            BosSpjQuery::EXPORT_HEADERS, $spj->exportRows($rows));
     }
 
     public function storeTranche(Request $request): RedirectResponse
@@ -73,6 +105,7 @@ class BosController extends Controller
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
             'fiscal_year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'fund_type' => ['required', Rule::in(array_keys(BosTranche::FUND_TYPES))],
             'name' => ['required', 'string', 'max:60'],
             'received_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
@@ -80,12 +113,12 @@ class BosController extends Controller
             'reference_no' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:255'],
         ], [], [
-            'unit_id' => 'unit', 'fiscal_year' => 'tahun anggaran', 'name' => 'nama termin', 'received_date' => 'tanggal cair',
+            'unit_id' => 'unit', 'fiscal_year' => 'tahun anggaran', 'fund_type' => 'jenis dana', 'name' => 'nama termin', 'received_date' => 'tanggal cair',
             'amount' => 'nominal', 'cash_box' => 'rekening', 'reference_no' => 'no. bukti', 'notes' => 'keterangan',
         ]);
 
         $tranche = $this->bos->receiveTranche([
-            'unit_id' => (int) $data['unit_id'], 'fiscal_year' => (int) $data['fiscal_year'], 'name' => (string) $data['name'],
+            'unit_id' => (int) $data['unit_id'], 'fiscal_year' => (int) $data['fiscal_year'], 'fund_type' => (string) $data['fund_type'], 'name' => (string) $data['name'],
             'received_date' => (string) $data['received_date'], 'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'],
             'reference_no' => $data['reference_no'] ?? null, 'notes' => $data['notes'] ?? null,
         ], CashAccountController::actor($request));

@@ -154,6 +154,7 @@ export default function CashierIndex({
         });
     }
 
+    const [cashGiven, setCashGiven] = useState('');
     const totalSelected = useMemo(
         () =>
             Object.values(selectedMap).reduce(
@@ -187,6 +188,7 @@ export default function CashierIndex({
             preserveScroll: true,
             onSuccess: () => {
                 setSelectedMap({});
+                setCashGiven('');
                 form.setData('reference', '');
             },
         });
@@ -431,6 +433,69 @@ export default function CashierIndex({
                                         />
                                     </div>
                                 </div>
+
+                                {form.data.method === 'cash' &&
+                                    totalSelected > 0 && (
+                                        <div className="grid grid-cols-1 items-end gap-4 rounded-md bg-muted/40 p-3 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="cashier-given">
+                                                    Uang tunai diterima (Rp)
+                                                </Label>
+                                                <Input
+                                                    id="cashier-given"
+                                                    inputMode="numeric"
+                                                    value={cashGiven}
+                                                    onChange={(e) =>
+                                                        setCashGiven(
+                                                            e.target.value
+                                                                .replace(
+                                                                    /\D/g,
+                                                                    '',
+                                                                )
+                                                                .slice(0, 11),
+                                                        )
+                                                    }
+                                                    placeholder="Opsional, untuk hitung kembalian"
+                                                    className="tabular-nums"
+                                                />
+                                            </div>
+                                            {cashGiven !== '' && (
+                                                <p
+                                                    className="text-sm"
+                                                    aria-live="polite"
+                                                >
+                                                    {Number(cashGiven) >=
+                                                    totalSelected ? (
+                                                        <>
+                                                            Kembalian{' '}
+                                                            <MoneyText
+                                                                amount={
+                                                                    Number(
+                                                                        cashGiven,
+                                                                    ) -
+                                                                    totalSelected
+                                                                }
+                                                                className="text-lg font-semibold text-primary"
+                                                            />
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-destructive">
+                                                            Kurang{' '}
+                                                            <MoneyText
+                                                                amount={
+                                                                    totalSelected -
+                                                                    Number(
+                                                                        cashGiven,
+                                                                    )
+                                                                }
+                                                                className="font-semibold"
+                                                            />
+                                                        </span>
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
 
                                 <div className="flex justify-end">
                                     <Button

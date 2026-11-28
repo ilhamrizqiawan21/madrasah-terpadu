@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin\Accounting;
+
+use App\Enums\InvoiceStatus;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\CashAccount;
+use App\Models\CashEntry;
+use App\Models\Classroom;
+use App\Models\Enrollment;
+use App\Models\FeeType;
+use App\Models\Invoice;
+use App\Models\Unit;
+use App\Services\Reports\ReportExportService;
+use App\Support\AppTimezone;
+use App\Support\Money;
+use App\Support\PeriodRange;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+/**
+ * Laporan > Proyeksi Pemasukan, Tunggakan (piutang), dan Arus Kas. Hanya baca; `?export=pdf|excel`.
+ */
+class BillingReportController extends Controller
+{
+    private const array OPEN = [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value];
+
+    public function __construct(private readonly ReportExportService $exports) {}
+
+    // ── Tunggakan / piutang ──────────────────────────────────────────────
+
+    public function arrears(Request $request): mixed
+    {
+        $f = $this->billingFilters($request);
+        $dueUntil = $request->string('due_until')->toString();
+        $dueUntil = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueUntil) === 1 ? $dueUntil : CarbonImmutable::now(AppTimezone::name())->toDateString();
+
+        $invoices = $this->invoiceQuery($f)->whereIn('status', self::OPEN)->whereDate('due_date', '<=', $dueUntil)
+            ->with(['student:id,nis,name,unit_id', 'student.unit:id,code', 'feeType:id,name'])
+            ->orderBy('due_date')->orderBy('id')->limit(5000)->get();
+        $classes = $this->classesFor($invoices->pluck('student_id')->unique()->all());
+
+        $rows = array_values($invoices->map(fn (Invoice $i): array => [
+            'id' => $i->id, 'student_id' => $i->student_id, 'nis' => $i->student->nis, 'name' => $i->student->name,
+            'classroom' => $classes[$i->student_id] ?? '-', 'unit' => $i->student->unit->code, 'description' => $i->description,
+            'fee_type' => $i->feeType->name, 'due_date' => $i->due_date->toDateString(), 'remaining' => $i->remaining(),
+        ])->all());
+        $total = array_sum(array_column($rows, 'remaining'));
+
+        if ($format = $this->exportFormat($request)) {
+            $table = [];
+            foreach ($rows as $n => $r) {
+                $table[] = [(string) ($n + 1), $r['nis'], $r['name'], $r['classroom'], $r['unit'], $r['description'], CarbonImmutable::parse($r['due_date'])->format('d/m/Y'), $r['remaining']];
+            }
+            $table[] = ['', '', 'JUMLAH', '', '', '', '', $total];
+
+            return $this->export($format, 'rekap-piutang', 'Rekap Piutang & Tunggakan', 'Jatuh tempo s.d. '.CarbonImmutable::parse($dueUntil)->format('d/m/Y').' · '.count($rows).' tagihan · '.Money::format($total),
+                ['No', 'NIS', 'Nama siswa', 'Rombel', 'Unit', 'Uraian tagihan', 'Jatuh tempo', 'Sisa piutang (Rp)'], $table);
+        }
+
+        return Inertia::render('admin/reports/arrears', [
+            'rows' => $rows,
+            'summary' => ['count' => count($rows), 'students' => count(array_unique(array_column($rows, 'student_id'))), 'total' => $total],
+            'filters' => [...$this->filterProps($f), 'due_until' => $dueUntil],
+            ...$this->billingOptions($f['unit']),
+        ]);
+    }
+
+    // ── Proyeksi pemasukan ───────────────────────────────────────────────
+
+    public function projection(Request $request): mixed
+    {
+        $f = $this->billingFilters($request);
+        $range = PeriodRange::fromRequest($request, 'this_month');
+        $withArrears = $request->boolean('with_arrears');
+        $start = $range->start?->toDateString();
+        $end = $range->end?->addDay()->toDateString();
+
+        $current = $this->invoiceQuery($f)->where('status', '!=', InvoiceStatus::Cancelled->value)
+            ->when($start !== null, fn (Builder $q) => $q->where('due_date', '>=', $start))
+            ->when($end !== null, fn (Builder $q) => $q->where('due_date', '<', $end))
+            ->with('feeType:id,name,category')->get();
+        $arrears = ! $withArrears || $start === null ? collect() : $this->invoiceQuery($f)->whereIn('status', self::OPEN)
+            ->where('due_date', '<', $start)->with('feeType:id,name,category')->get();
+
+        $byFee = [];
+        foreach ([['current', $current], ['arrears', $arrears]] as [$kind, $list]) {
+            foreach ($list as $i) {
+                $key = $i->fee_type_id;
+                $byFee[$key] ??= ['fee_type' => $i->feeType->name, 'category' => $i->feeType->category, 'students' => [], 'arrears' => 0, 'current' => 0, 'paid' => 0];
+                $byFee[$key]['students'][$i->student_id] = true;
+                $billed = max(0, $i->amount - $i->adjustment_total);
+                if ($kind === 'current') {
+                    $byFee[$key]['current'] += $billed;
+                    $byFee[$key]['paid'] += $i->paid_total;
+                } else {
+                    // Tunggakan lalu dihitung sebesar sisanya; yang sudah dibayar sebelum periode bukan target periode ini.
+                    $byFee[$key]['arrears'] += $i->remaining();
+                }
+            }
+        }
+        $rows = array_values(array_map(function (array $r): array {
+            $target = $r['arrears'] + $r['current'];
+
+            return [
+                'fee_type' => $r['fee_type'], 'category' => $r['category'], 'students' => count($r['students']),
+                'arrears' => $r['arrears'], 'current' => $r['current'], 'target' => $target, 'paid' => $r['paid'],
+                'remaining' => max(0, $target - $r['paid']), 'achievement' => $target > 0 ? (int) round($r['paid'] / $target * 100) : null,
+            ];
+        }, $byFee));
+        usort($rows, fn (array $a, array $b): int => $b['target'] <=> $a['target']);
+
+        if ($format = $this->exportFormat($request)) {
+            $table = array_map(fn (array $r): array => [$r['fee_type'], $r['students'], $r['arrears'], $r['current'], $r['target'], $r['paid'], $r['remaining'], $r['achievement'] === null ? '-' : $r['achievement'].'%'], $rows);
+            $sum = fn (string $k): int => array_sum(array_column($rows, $k));
+            $table[] = ['JUMLAH', null, $sum('arrears'), $sum('current'), $sum('target'), $sum('paid'), $sum('remaining'), $sum('target') > 0 ? round($sum('paid') / $sum('target') * 100).'%' : '-'];
+
+            return $this->export($format, 'potensi-pemasukan', 'Potensi & Realisasi Pemasukan', $range->label.($withArrears ? ' · termasuk tunggakan lalu' : ' · murni tagihan periode ini'),
+                ['Pos biaya', 'Siswa', 'Tunggakan lalu (Rp)', 'Tagihan berjalan (Rp)', 'Total target (Rp)', 'Realisasi (Rp)', 'Sisa piutang (Rp)', 'Capaian'], $table);
+        }
+
+        return Inertia::render('admin/reports/projection', [
+            'rows' => $rows,
+            'filters' => [...$range->toFilters(), ...$this->filterProps($f), 'with_arrears' => $withArrears],
+            'periodLabel' => $range->label,
+            'periodOptions' => PeriodRange::options(),
+            ...$this->billingOptions($f['unit']),
+        ]);
+    }
+
+    // ── Arus kas ─────────────────────────────────────────────────────────
+
+    public function cashflow(Request $request): mixed
+    {
+        $range = PeriodRange::fromRequest($request, 'this_month');
+        $unitId = $request->integer('unit') ?: null;
+        $start = $range->start?->toDateString();
+        $end = $range->end?->addDay()->toDateString();
+        $scoped = fn () => CashEntry::query()->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId));
+
+        $opening = $start === null ? 0 : (int) $scoped()->where('entry_date', '<', $start)
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v")->value('v');
+        $period = $scoped()->when($start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $start))
+            ->when($end !== null, fn (Builder $q) => $q->where('entry_date', '<', $end))
+            ->groupBy('cash_account_id', 'direction')->selectRaw('cash_account_id, direction, SUM(amount) AS total')->get();
+        $accounts = CashAccount::query()->whereIn('id', $period->pluck('cash_account_id')->unique())->with('unit:id,code')->get()->keyBy('id');
+
+        // Per pos: pendapatan = masuk − koreksinya; pengeluaran = keluar − koreksinya.
+        $net = [];
+        foreach ($period as $row) {
+            $id = (int) $row->getAttribute('cash_account_id');
+            $sign = $row->getAttribute('direction') === CashAccount::IN ? 1 : -1;
+            $net[$id] = ($net[$id] ?? 0) + $sign * (int) $row->getAttribute('total');
+        }
+        $inflows = $outflows = [];
+        foreach ($net as $id => $value) {
+            $a = $accounts[$id];
+            $label = $a->label().($unitId === null ? ' ('.$a->unit->code.')' : '');
+            if ($a->direction === CashAccount::IN) {
+                $inflows[] = ['account' => $label, 'amount' => $value];
+            } else {
+                $outflows[] = ['account' => $label, 'amount' => -$value];
+            }
+        }
+        usort($inflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
+        usort($outflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
+        $in = array_sum(array_column($inflows, 'amount'));
+        $out = array_sum(array_column($outflows, 'amount'));
+        $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
+
+        if ($format = $this->exportFormat($request)) {
+            $table = [['I. ARUS KAS MASUK', null]];
+            foreach ($inflows as $r) {
+                $table[] = ['   '.$r['account'], $r['amount']];
+            }
+            $table[] = ['Total penerimaan kas', $in];
+            $table[] = ['II. ARUS KAS KELUAR', null];
+            foreach ($outflows as $r) {
+                $table[] = ['   '.$r['account'], $r['amount']];
+            }
+            $table[] = ['Total pengeluaran kas', $out];
+            $table[] = ['Kenaikan / (penurunan) bersih kas', $in - $out];
+            $table[] = ['Saldo kas awal periode', $opening];
+            $table[] = ['SALDO AKHIR KAS', $opening + $in - $out];
+
+            return $this->export($format, 'arus-kas', 'Laporan Arus Kas', "{$unitName} · {$range->label}", ['Uraian', 'Jumlah (Rp)'], $table);
+        }
+
+        return Inertia::render('admin/reports/cashflow', [
+            'inflows' => $inflows, 'outflows' => $outflows,
+            'summary' => ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out],
+            'filters' => [...$range->toFilters(), 'unit' => $unitId],
+            'periodLabel' => $range->label,
+            'periodOptions' => PeriodRange::options(),
+            'unitOptions' => CashAccountController::unitOptions(),
+        ]);
+    }
+
+    // ── Bantuan ──────────────────────────────────────────────────────────
+
+    /**
+     * @return array{unit: int|null, classroom: int|null, fee_type: int|null, search: string}
+     */
+    private function billingFilters(Request $request): array
+    {
+        return [
+            'unit' => $request->integer('unit') ?: null,
+            'classroom' => $request->integer('classroom') ?: null,
+            'fee_type' => $request->integer('fee_type') ?: null,
+            'search' => trim($request->string('search')->toString()),
+        ];
+    }
+
+    /**
+     * @param  array{unit: int|null, classroom: int|null, fee_type: int|null, search: string}  $f
+     * @return array<string, mixed>
+     */
+    private function filterProps(array $f): array
+    {
+        return $f;
+    }
+
+    /**
+     * @param  array{unit: int|null, classroom: int|null, fee_type: int|null, search: string}  $f
+     * @return Builder<Invoice>
+     */
+    private function invoiceQuery(array $f): Builder
+    {
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id');
+
+        return Invoice::query()
+            ->when($f['fee_type'] !== null, fn (Builder $q) => $q->where('fee_type_id', $f['fee_type']))
+            ->when($f['unit'] !== null, fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->where('unit_id', $f['unit'])))
+            ->when($f['classroom'] !== null, fn (Builder $q) => $q->whereIn('student_id',
+                Enrollment::query()->select('student_id')->where('classroom_id', $f['classroom'])->when($yearId !== null, fn (Builder $e) => $e->where('academic_year_id', $yearId))))
+            ->when($f['search'] !== '', fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereLike('description', "%{$f['search']}%")
+                ->orWhereHas('student', fn (Builder $s) => $s->whereLike('name', "%{$f['search']}%")->orWhereLike('nis', "%{$f['search']}%"))));
+    }
+
+    /**
+     * @param  list<int>  $studentIds
+     * @return array<int, string>
+     */
+    private function classesFor(array $studentIds): array
+    {
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id');
+        if ($yearId === null || $studentIds === []) {
+            return [];
+        }
+
+        return Enrollment::query()->with('classroom:id,name')->where('academic_year_id', $yearId)->whereIn('student_id', $studentIds)->get()
+            ->mapWithKeys(fn (Enrollment $e): array => [$e->student_id => $e->classroom->name])->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function billingOptions(?int $unitId): array
+    {
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id');
+
+        return [
+            'unitOptions' => CashAccountController::unitOptions(),
+            'classroomOptions' => $yearId === null ? [] : Classroom::query()->where('academic_year_id', $yearId)
+                ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'label' => $c->name])->values()->all(),
+            'feeTypeOptions' => FeeType::query()->when($unitId !== null, fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereNull('unit_id')->orWhere('unit_id', $unitId)))
+                ->orderBy('name')->get(['id', 'name'])->map(fn (FeeType $t): array => ['value' => (string) $t->id, 'label' => $t->name])->values()->all(),
+        ];
+    }
+
+    private function exportFormat(Request $request): ?string
+    {
+        $f = $request->string('export')->toString();
+
+        return in_array($f, ['pdf', 'excel'], true) ? $f : null;
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @param  list<list<string|int|float|null>>  $rows
+     */
+    private function export(string $format, string $file, string $title, string $subtitle, array $headers, array $rows): HttpResponse
+    {
+        return $format === 'pdf'
+            ? $this->exports->toPdfResponse("{$file}.pdf", $title, $subtitle, $headers, $rows)
+            : $this->exports->toXlsxResponse("{$file}.xlsx", $headers, $rows);
+    }
+}

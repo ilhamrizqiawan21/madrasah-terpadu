@@ -28,7 +28,7 @@ beforeEach(function (): void {
 function bosTranche(object $t, int $amount, string $name = 'Tahap 1')
 {
     return $t->actingAs($t->treasurer)->post(route('admin.bos-tranches.store'), [
-        'unit_id' => $t->unit->id, 'fiscal_year' => $t->year, 'name' => $name,
+        'unit_id' => $t->unit->id, 'fiscal_year' => $t->year, 'fund_type' => 'reguler', 'name' => $name,
         'received_date' => $t->today, 'amount' => $amount, 'cash_box' => 'bank',
     ]);
 }

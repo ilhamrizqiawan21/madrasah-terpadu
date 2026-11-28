@@ -619,6 +619,10 @@ export default function CashBook(props: Props) {
                                 ))}
                             </SelectContent>
                         </Select>
+                        <p className="text-xs text-muted-foreground">
+                            Belanja Dana BOS dicatat di BKU BOS, penyaluran ZIS
+                            di menu ZIS, dan gaji di Penggajian.
+                        </p>
                         <InputError
                             message={expense.errors.funding_account_id}
                         />

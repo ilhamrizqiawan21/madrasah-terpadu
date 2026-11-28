@@ -17,6 +17,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
@@ -37,6 +38,7 @@ import StaffLayout from '@/layouts/staff-layout';
 type Row = {
     id: number;
     name: string;
+    fund_type: string;
     received_date: string;
     amount: number;
     cash_box: 'cash' | 'bank';
@@ -54,17 +56,22 @@ type Props = BosScopeProps & {
     rows: Row[];
     summary: { received: number; budgeted: number; spent: number };
     boxOptions: BoxOption[];
+    fundTypeOptions: BoxOption[];
     today: string;
 };
 
 export default function BosTranches(props: Props) {
-    const { rows, summary, boxOptions, today, filters } = props;
+    const { rows, summary, boxOptions, fundTypeOptions, today, filters } =
+        props;
     const [open, setOpen] = useState(false);
     const [cancelling, setCancelling] = useState<Row | null>(null);
     const blank = {
         unit_id: String(filters.unit),
         fiscal_year: String(filters.year),
-        name: `Tahap ${rows.filter((r) => !r.cancelled).length + 1}`,
+        fund_type: 'reguler',
+        name: rows.some((r) => !r.cancelled)
+            ? 'Tahap II (Jul–Des)'
+            : 'Tahap I (Jan–Jun)',
         received_date: today,
         amount: '',
         cash_box: 'bank',
@@ -97,7 +104,12 @@ export default function BosTranches(props: Props) {
             label: 'Termin',
             render: (r) => (
                 <div>
-                    <div className="font-medium">{r.name}</div>
+                    <div className="font-medium">
+                        {r.name}
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                            {r.fund_type}
+                        </span>
+                    </div>
                     <div className="text-xs text-muted-foreground">
                         <DateText value={r.received_date} />
                         {r.reference_no && ` · Bukti ${r.reference_no}`}
@@ -199,7 +211,14 @@ export default function BosTranches(props: Props) {
                 <PageHeader
                     title="Dana BOS Masuk"
                     description="Catat setiap pencairan Dana BOS per termin. Dana langsung tercatat di Buku Kas Umum dan menjadi batas anggaran RKAS termin itu."
-                    actions={addButton}
+                    actions={
+                        <>
+                            <ExportButtons
+                                pdfHref={`${BosController.tranchesPdf.url()}?unit=${filters.unit}&year=${filters.year}`}
+                            />
+                            {addButton}
+                        </>
+                    }
                 />
 
                 <BosScope url={BosController.tranches.url()} scope={props} />
@@ -251,8 +270,27 @@ export default function BosTranches(props: Props) {
                 submitLabel="Simpan dana masuk"
             >
                 <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="bt-type">Jenis dana BOS</Label>
+                        <Select
+                            value={form.data.fund_type}
+                            onValueChange={(v) => form.setData('fund_type', v)}
+                        >
+                            <SelectTrigger id="bt-type">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {fundTypeOptions.map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>
+                                        {o.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={form.errors.fund_type} />
+                    </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="bt-name">Nama termin</Label>
+                        <Label htmlFor="bt-name">Tahap / termin</Label>
                         <Input
                             id="bt-name"
                             value={form.data.name}

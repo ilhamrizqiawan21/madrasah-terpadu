@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Ban, PlusCircle } from 'lucide-react';
+import { Ban, FileText, PlusCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
@@ -240,6 +240,19 @@ export default function BosBku(props: Props) {
                     description="Buku kas Dana BOS: penerimaan termin dan belanja per kegiatan RKAS dengan saldo berjalan. Setiap belanja juga tercatat di Buku Kas Umum."
                     actions={
                         <>
+                            <Button variant="outline" asChild>
+                                <a
+                                    href={`${BosController.spjPdf.url()}?${query}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <FileText
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Cetak SPJ K7
+                                </a>
+                            </Button>
                             <ExportButtons
                                 pdfHref={`${BosController.bkuPdf.url()}?${query}`}
                                 excelHref={`${BosController.bkuExcel.url()}?${query}`}

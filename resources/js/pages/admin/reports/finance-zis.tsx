@@ -1,10 +1,15 @@
 import { Head, router } from '@inertiajs/react';
+import { FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
+import { DateText } from '@/components/app/date-text';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import { PeriodFilter } from '@/components/app/period-filter';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -29,11 +34,25 @@ type Filters = {
     from: string | null;
     to: string | null;
     unit: number | null;
+    category: string | null;
+    search: string;
+};
+type Mutation = {
+    id: number;
+    date: string;
+    kind: 'receipt' | 'distribution';
+    category: string;
+    party: string;
+    party_type: string;
+    notes: string | null;
+    amount: number;
 };
 type Props = {
     categories: Category[];
     recipients: Group[];
     donors: Group[];
+    mutations: Mutation[];
+    categoryOptions: Option[];
     filters: Filters;
     periodLabel: string;
     periodOptions: Option[];
@@ -47,12 +66,15 @@ export default function FinanceZisReport(props: Props) {
         categories,
         recipients,
         donors,
+        mutations,
+        categoryOptions,
         filters,
         periodLabel,
         periodOptions,
         unitOptions,
     } = props;
     const url = FinanceReportController.zis.url();
+    const [search, setSearch] = useState(filters.search);
     const params = (changes: Partial<Record<string, string | null>>) =>
         Object.fromEntries(
             Object.entries({
@@ -60,6 +82,8 @@ export default function FinanceZisReport(props: Props) {
                 from: filters.from,
                 to: filters.to,
                 unit: filters.unit === null ? null : String(filters.unit),
+                category: filters.category,
+                search,
                 ...changes,
             }).filter(([, v]) => v !== null && v !== ''),
         ) as Record<string, string>;
@@ -224,6 +248,103 @@ export default function FinanceZisReport(props: Props) {
                     {groupList('Penerimaan per asal dana', donors)}
                     {groupList('Penyaluran per golongan penerima', recipients)}
                 </div>
+
+                <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-semibold">Mutasi ZIS</h2>
+                        <Button variant="outline" size="sm" asChild>
+                            <a
+                                href={`${url}?${qs}&export=mutasi`}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <FileText
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Cetak mutasi ZIS
+                            </a>
+                        </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <Select
+                            value={filters.category ?? ALL}
+                            onValueChange={(v) =>
+                                visit({ category: v === ALL ? null : v })
+                            }
+                        >
+                            <SelectTrigger
+                                className="w-full @lg:w-48"
+                                aria-label="Kategori ZIS"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL}>
+                                    Semua kategori
+                                </SelectItem>
+                                {categoryOptions.map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>
+                                        {o.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                visit({});
+                            }}
+                            className="w-full @lg:w-72"
+                        >
+                            <Input
+                                type="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari muzakki / mustahik"
+                                aria-label="Cari muzakki atau mustahik"
+                            />
+                        </form>
+                    </div>
+                    {mutations.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            Belum ada mutasi pada periode ini.
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-border text-sm">
+                            {mutations.map((m) => (
+                                <li
+                                    key={m.id}
+                                    className="flex flex-wrap items-center gap-3 py-2"
+                                >
+                                    <span className="w-24 text-muted-foreground">
+                                        <DateText value={m.date} />
+                                    </span>
+                                    <span className="min-w-48 flex-1">
+                                        {m.party}
+                                        <span className="block text-xs text-muted-foreground">
+                                            {m.party_type} · {m.category}
+                                            {m.notes && ` · ${m.notes}`}
+                                        </span>
+                                    </span>
+                                    <MoneyText
+                                        amount={m.amount}
+                                        className={
+                                            m.kind === 'receipt'
+                                                ? 'font-semibold text-success'
+                                                : 'font-semibold'
+                                        }
+                                    />
+                                    <span className="w-20 text-right text-xs text-muted-foreground">
+                                        {m.kind === 'receipt'
+                                            ? 'Diterima'
+                                            : 'Disalurkan'}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
             </div>
         </StaffLayout>
     );

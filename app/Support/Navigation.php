@@ -343,10 +343,10 @@ final class Navigation
                 'label' => 'Laporan',
                 'icon' => 'chart-column',
                 'items' => [
-                    self::soon('Proyeksi Pemasukan', 'potensi-pemasukan', $finance, 'Proyeksi pemasukan dari tagihan yang terbit.', null, Feature::Billing),
-                    self::soon('Tunggakan', 'laporan-keuangan', $finance, 'Piutang per jenis tagihan dan rombel beserta tunggakan teratas.', 'T-1302, rilis peralihan uang', Feature::Billing),
+                    ['label' => 'Proyeksi Pemasukan', 'route' => 'admin.reports.finance.projection', 'permission' => $finance, 'feature' => Feature::Billing],
+                    ['label' => 'Tunggakan', 'route' => 'admin.reports.finance.arrears', 'permission' => $finance, 'feature' => Feature::Billing],
                     ['label' => 'Kas BOS', 'route' => 'admin.reports.finance.bos', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
-                    self::soon('Arus Kas', 'neraca-cashflow', $finance, 'Arus kas masuk dan keluar.'),
+                    ['label' => 'Arus Kas', 'route' => 'admin.reports.finance.cashflow', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Kas ZIS', 'route' => 'admin.reports.finance.zis', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Rekap Penggajian', 'route' => 'admin.reports.finance.payroll', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Transaksi Kantin', 'route' => 'admin.reports.canteen.index', 'permission' => $reports, 'feature' => Feature::Wallet],

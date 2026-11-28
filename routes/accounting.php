@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\Accounting\BillingReportController;
 use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
@@ -41,6 +42,7 @@ Route::prefix('akuntansi')
             Route::get('dana-masuk', 'tranches')->name('bos-tranches.index');
             Route::post('dana-masuk', 'storeTranche')->name('bos-tranches.store');
             Route::post('dana-masuk/{tranche}/batal', 'cancelTranche')->whereNumber('tranche')->name('bos-tranches.cancel');
+            Route::get('dana-masuk/pdf', 'tranchesPdf')->name('bos-tranches.pdf');
 
             Route::get('rkas', 'rkas')->name('bos-rkas.index');
             Route::post('rkas', 'storeActivity')->name('bos-rkas.store');
@@ -53,6 +55,7 @@ Route::prefix('akuntansi')
             Route::post('bku/{expense}/batal', 'cancelExpense')->whereNumber('expense')->name('bos-bku.cancel');
             Route::get('bku/pdf', 'bkuPdf')->name('bos-bku.pdf');
             Route::get('bku/excel', 'bkuExcel')->name('bos-bku.excel');
+            Route::get('bku/spj-k7', 'spjPdf')->name('bos-bku.spj');
         });
 
         Route::controller(ZisController::class)->group(function (): void {
@@ -97,4 +100,14 @@ Route::prefix('laporan')->controller(FinanceReportController::class)->group(func
     Route::get('rekap-penggajian', 'payroll')
         ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
         ->name('reports.finance.payroll');
+});
+
+Route::prefix('laporan')->controller(BillingReportController::class)->group(function (): void {
+    Route::middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])->group(function (): void {
+        Route::get('tunggakan', 'arrears')->name('reports.finance.arrears');
+        Route::get('potensi-pemasukan', 'projection')->name('reports.finance.projection');
+    });
+    Route::get('arus-kas', 'cashflow')
+        ->middleware(['permission:'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])
+        ->name('reports.finance.cashflow');
 });

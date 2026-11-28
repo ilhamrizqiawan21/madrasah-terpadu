@@ -41,7 +41,7 @@ final class BosService
     }
 
     /**
-     * @param  array{unit_id: int, fiscal_year: int, name: string, received_date: string, amount: int, cash_box: string, reference_no?: string|null, notes?: string|null}  $data
+     * @param  array{unit_id: int, fiscal_year: int, fund_type?: string, name: string, received_date: string, amount: int, cash_box: string, reference_no?: string|null, notes?: string|null}  $data
      */
     public function receiveTranche(array $data, User $actor): BosTranche
     {
@@ -52,12 +52,12 @@ final class BosService
                 'cash_account_id' => $this->incomeAccount($data['unit_id'])->id,
                 'amount' => $data['amount'], 'cash_box' => $data['cash_box'],
                 'reference_no' => $data['reference_no'] ?? null, 'counterparty' => 'Dana BOS',
-                'description' => mb_substr("Pencairan Dana BOS {$name} {$data['fiscal_year']}", 0, 255),
+                'description' => mb_substr('Pencairan '.(BosTranche::FUND_TYPES[$data['fund_type'] ?? 'reguler'] ?? 'Dana BOS')." {$name} {$data['fiscal_year']}", 0, 255),
                 'source_type' => self::SOURCE_TRANCHE,
             ], $actor);
 
             $tranche = BosTranche::query()->create([
-                'unit_id' => $data['unit_id'], 'fiscal_year' => $data['fiscal_year'], 'name' => $name,
+                'unit_id' => $data['unit_id'], 'fiscal_year' => $data['fiscal_year'], 'fund_type' => $data['fund_type'] ?? 'reguler', 'name' => $name,
                 'received_date' => $entry->entry_date->toDateString(), 'amount' => $entry->amount, 'cash_box' => $entry->cash_box,
                 'reference_no' => $entry->reference_no, 'notes' => self::clean($data['notes'] ?? null),
                 'cash_entry_id' => $entry->id, 'recorded_by' => $actor->id,

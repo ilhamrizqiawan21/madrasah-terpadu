@@ -57,6 +57,7 @@ class ZisTransaction extends Model
 
     /** Penerima (mustahik): delapan asnaf, plus kegiatan sosial untuk infaq/shodaqoh. */
     public const array RECIPIENT_TYPES = [
+        'student_aid' => 'Bantuan siswa dhuafa/yatim',
         'fakir' => 'Fakir',
         'miskin' => 'Miskin',
         'amil' => 'Amil',
