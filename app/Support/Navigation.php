@@ -244,7 +244,7 @@ final class Navigation
                     ['label' => 'Hafalan Doa', 'route' => 'admin.quran.index', 'query' => ['kind' => 'prayer'], 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran],
                     ['label' => 'Mutabaah Harian', 'route' => 'admin.habits.verify.index', 'permission' => Permission::HabitsVerify->value, 'feature' => Feature::Habits],
                     ['label' => 'Kamar Asrama', 'route' => 'admin.dormitory.index', 'permission' => Permission::StudentsManage->value, 'feature' => Feature::Dormitory],
-                    self::soon('Izin Pulang Asrama', 'boarding-pass', Permission::StudentsManage->value, 'Perizinan pulang santri asrama.'),
+                    ['label' => 'Izin Pulang Asrama', 'route' => 'admin.boarding-passes.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Keterlambatan', 'route' => 'admin.behavior.late.index', 'permission' => Permission::BehaviorRecord->value, 'feature' => Feature::Behavior],
                     ['label' => 'Tindak Lanjut BK', 'route' => 'admin.behavior.discipline.index', 'permission' => Permission::ThresholdsManage->value, 'feature' => Feature::Behavior],
                     ['label' => 'Reward & Voucher', 'route' => 'admin.behavior.rewards.index', 'permission' => Permission::RewardsApprove->value, 'feature' => Feature::Rewards],
