@@ -320,8 +320,8 @@ final class Navigation
                 'label' => 'Pengaduan',
                 'icon' => 'life-buoy',
                 'items' => [
-                    self::soon('Buat Pengaduan', 'pengaduan-baru', $staff, 'Membuat tiket pengaduan atau permintaan bantuan.'),
-                    self::soon('Tanggapi Pengaduan', 'respon-pengaduan', $settings, 'Menanggapi dan menutup tiket pengaduan.'),
+                    ['label' => 'Buat Pengaduan', 'route' => 'admin.helpdesk.create', 'permission' => $staff],
+                    ['label' => 'Tanggapi Pengaduan', 'route' => 'admin.helpdesk.index', 'permission' => $settings],
                 ],
             ],
             [
