@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Dashboard\FoundationDashboardService;
 use App\Services\Dashboard\StaffDashboardService;
 use App\Services\Features\FeatureFlags;
+use App\Services\Users\MeetingInvitations;
 use App\Support\Navigation;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +36,7 @@ class DashboardController extends Controller
         private readonly StaffDashboardService $dashboard,
         private readonly FeatureFlags $features,
         private readonly FoundationDashboardService $foundation,
+        private readonly MeetingInvitations $meetings,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -78,6 +80,7 @@ class DashboardController extends Controller
             ],
             'attendance' => $attendanceOn ? $this->dashboard->attendanceToday($user, $unit, $yearId) : null,
             'leaves' => $attendanceOn ? $this->dashboard->pendingLeaves($user, $unit, $yearId) : null,
+            'meetings' => $this->meetings->for($user),
             'exams' => $cbtOn ? $this->dashboard->exams($user) : null,
             'dataGaps' => $canManageStudents ? $this->dashboard->dataGaps($unit, $yearId) : null,
             'queue' => $isAdmin ? $this->dashboard->queueHealth() : null,
@@ -146,7 +149,7 @@ class DashboardController extends Controller
             ['zis', 'Kas ZIS', 'Zakat, infak, dan penyalurannya', 'admin.zis.index'],
             ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'ppdb-pendaftar'],
             ['dormitory', 'Hunian asrama', 'Keterisian kamar asrama', 'admin.dormitory.index'],
-            ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'inventaris'],
+            ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'admin.inventory.index'],
         ];
 
         return array_map(function (array $m) use ($user): array {

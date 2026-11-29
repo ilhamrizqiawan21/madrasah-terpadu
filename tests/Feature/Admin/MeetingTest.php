@@ -66,3 +66,29 @@ test('validasi agenda rapat', function (): void {
         'title' => '', 'held_on' => '01-12-2026', 'audience' => 'semua',
     ])->assertSessionHasErrors(['title', 'held_on', 'audience']);
 });
+
+test('undangan rapat tampil di beranda pegawai sesuai sasaran dan unit', function (): void {
+    $this->travelTo(now('Asia/Makassar')->setDate(2026, 12, 1)->setTime(8, 0));
+    $other = Unit::factory()->create(['code' => 'RA']);
+
+    $teacher = User::factory()->create();
+    $teacher->assignRole('guru');
+    $teacher->staffProfile()->create(['unit_id' => $this->unit->id, 'assignment_type' => 'guru']);
+
+    Meeting::query()->create(['title' => 'Rapat guru MI', 'held_on' => '2026-12-03', 'audience' => 'teachers', 'unit_id' => $this->unit->id, 'minutes' => null]);
+    Meeting::query()->create(['title' => 'Rapat semua', 'held_on' => '2026-11-28', 'audience' => 'all_staff', 'minutes' => 'Notulen singkat']);
+    Meeting::query()->create(['title' => 'Rapat musyrif', 'held_on' => '2026-12-03', 'audience' => 'musyrif']);
+    Meeting::query()->create(['title' => 'Rapat guru RA', 'held_on' => '2026-12-03', 'audience' => 'teachers', 'unit_id' => $other->id]);
+    Meeting::query()->create(['title' => 'Rapat lama', 'held_on' => '2026-11-01', 'audience' => 'all_staff']);
+
+    $this->actingAs($teacher)->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->has('meetings', 2)
+            ->where('meetings.0.title', 'Rapat semua')
+            ->where('meetings.0.upcoming', false)
+            ->where('meetings.0.minutes', 'Notulen singkat')
+            ->where('meetings.1.title', 'Rapat guru MI')
+            ->where('meetings.1.upcoming', true));
+
+    $this->actingAs($this->admin)->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->has('meetings', 4));
+});

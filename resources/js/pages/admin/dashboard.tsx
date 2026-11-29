@@ -74,6 +74,16 @@ type Leaves = {
     }[];
 };
 
+type Meeting = {
+    id: number;
+    title: string;
+    held_on: string;
+    audience: string;
+    unit: string | null;
+    minutes: string | null;
+    upcoming: boolean;
+};
+
 type Exams = {
     today: {
         id: number;
@@ -191,6 +201,7 @@ type Props = {
     };
     attendance: Attendance | null;
     leaves: Leaves | null;
+    meetings: Meeting[];
     exams: Exams | null;
     dataGaps: {
         students_without_classroom: number;
@@ -284,6 +295,7 @@ export default function AdminDashboard({
     summary,
     attendance,
     leaves,
+    meetings,
     exams,
     dataGaps,
     queue,
@@ -322,6 +334,7 @@ export default function AdminDashboard({
     ].filter((item) => item !== false);
 
     const hasSide =
+        meetings.length > 0 ||
         leaves !== null ||
         dataGaps !== null ||
         queue !== null ||
@@ -461,6 +474,9 @@ export default function AdminDashboard({
 
                         {hasSide && (
                             <div className="space-y-6">
+                                {meetings.length > 0 && (
+                                    <MeetingsPanel meetings={meetings} />
+                                )}
                                 {leaves && (
                                     <LeavesPanel
                                         leaves={leaves}
@@ -936,6 +952,52 @@ function ClassroomBreakdown({
                 })}
             </ul>
         </div>
+    );
+}
+
+function MeetingsPanel({ meetings }: { meetings: Meeting[] }) {
+    const upcoming = meetings.filter((m) => m.upcoming).length;
+
+    return (
+        <DashboardPanel
+            title="Undangan rapat"
+            meta={upcoming > 0 ? `${upcoming} rapat mendatang` : undefined}
+            bodyClassName="p-0 sm:p-0"
+        >
+            <ul className="divide-y divide-border">
+                {meetings.map((meeting) => (
+                    <li key={meeting.id} className="px-4 py-3 sm:px-5">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium">
+                                    {meeting.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {formatLongDate(meeting.held_on)} ·{' '}
+                                    {meeting.audience}
+                                    {meeting.unit && ` · ${meeting.unit}`}
+                                </p>
+                            </div>
+                            {!meeting.upcoming && (
+                                <StatusBadge variant="muted">
+                                    Selesai
+                                </StatusBadge>
+                            )}
+                        </div>
+                        {meeting.minutes && (
+                            <details className="mt-2">
+                                <summary className="cursor-pointer text-xs font-medium text-primary">
+                                    Baca notulen
+                                </summary>
+                                <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+                                    {meeting.minutes}
+                                </p>
+                            </details>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </DashboardPanel>
     );
 }
 
