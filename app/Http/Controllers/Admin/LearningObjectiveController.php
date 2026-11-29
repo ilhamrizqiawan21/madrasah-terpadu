@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\GradeLevel;
 use App\Models\LearningObjective;
 use App\Models\Subject;
+use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LearningObjectiveService;
@@ -32,8 +35,11 @@ class LearningObjectiveController extends Controller
         $grade = trim($request->string('grade')->toString());
         $search = trim($request->string('search')->toString());
 
+        $allowed = $this->allowedSubjectIds($this->actor($request));
+
         $paginator = LearningObjective::query()
             ->with('subject:id,unit_id,name,code')
+            ->when($allowed !== null, fn (Builder $q) => $q->whereIn('subject_id', $allowed))
             ->when($unitId !== null, fn (Builder $q) => $q->whereHas('subject', fn (Builder $s) => $s->where('unit_id', $unitId)))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($grade !== '', fn (Builder $q) => $q->where('grade', $grade))
@@ -42,6 +48,7 @@ class LearningObjectiveController extends Controller
             ->paginate(25)->withQueryString();
 
         $subjects = Subject::query()->with('unit:id,code')->where('is_active', true)
+            ->when($allowed !== null, fn (Builder $q) => $q->whereIn('id', $allowed))
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->orderBy('unit_id')->orderBy('name')->get(['id', 'unit_id', 'name']);
 
@@ -76,6 +83,7 @@ class LearningObjectiveController extends Controller
 
     public function update(Request $request, LearningObjective $objective): RedirectResponse
     {
+        $this->authorizeSubject($request, $objective->subject_id);
         $this->service->save($objective, $this->data($request, $objective), $this->actor($request));
 
         return $this->done('Tujuan pembelajaran diperbarui.');
@@ -83,6 +91,7 @@ class LearningObjectiveController extends Controller
 
     public function destroy(Request $request, LearningObjective $objective): RedirectResponse
     {
+        $this->authorizeSubject($request, $objective->subject_id);
         $this->service->delete($objective, $this->actor($request));
 
         return $this->done('Tujuan pembelajaran dihapus.');
@@ -93,6 +102,7 @@ class LearningObjectiveController extends Controller
      */
     private function data(Request $request, ?LearningObjective $objective): array
     {
+        $this->authorizeSubject($request, $request->integer('subject_id'));
         $data = $request->validate([
             'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')],
             'grade' => ['required', 'string', 'max:20'],
@@ -116,6 +126,32 @@ class LearningObjectiveController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();
+    }
+
+    /**
+     * Guru (tanpa izin kelola kelas) hanya mengelola TP mapel yang ia ampu di tahun ajaran aktif.
+     *
+     * @return list<int>|null
+     */
+    private function allowedSubjectIds(User $user): ?array
+    {
+        if ($user->can(Permission::ClassroomsManage->value)) {
+            return null;
+        }
+
+        return TeachingAssignment::query()
+            ->where('user_id', $user->id)
+            ->whereIn('academic_year_id', AcademicYear::query()->where('is_active', true)->select('id'))
+            ->distinct()
+            ->pluck('subject_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    private function authorizeSubject(Request $request, int $subjectId): void
+    {
+        $allowed = $this->allowedSubjectIds($this->actor($request));
+        abort_unless($allowed === null || in_array($subjectId, $allowed, true), 403, 'Anda hanya dapat mengelola TP mapel yang Anda ampu.');
     }
 
     private function actor(Request $request): User

@@ -25,6 +25,7 @@ use App\Models\ExamQuestion;
 use App\Models\ExamQuestionOption;
 use App\Models\ExamResult;
 use App\Models\ExamSession;
+use App\Models\Extracurricular;
 use App\Models\HabitItem;
 use App\Models\HabitLog;
 use App\Models\HelpdeskTicket;
@@ -101,6 +102,12 @@ class TeacherMenusDemoSeeder extends Seeder
         $this->seedMemorization($teacher, $classroom, $students, $year, $now);
         $this->seedHabits($teacher, $students, $now);
         $this->seedLateArrivals($students, $now);
+
+        // Pembina satu ekskul (menu Anggota & Nilai Ekskul hanya untuk pembina).
+        Extracurricular::query()
+            ->where('unit_id', $classroom->unit_id)
+            ->where('name', 'Tahfidz')
+            ->update(['coach_type' => 'internal', 'coach_user_id' => $teacher->id, 'coach_name' => null]);
 
         HelpdeskTicket::query()->firstOrCreate(
             ['ticket_code' => 'HD-DEMO-GURU-1'],

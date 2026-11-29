@@ -74,7 +74,13 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::post('/', 'store')->name('extracurriculars.store');
         Route::put('{extracurricular}', 'update')->whereNumber('extracurricular')->name('extracurriculars.update');
         Route::delete('{extracurricular}', 'destroy')->whereNumber('extracurricular')->name('extracurriculars.destroy');
+    });
 
+// Anggota, presensi & nilai ekskul. Guru: hanya ekskul yang ia bina (dicek di controller).
+Route::middleware('permission:'.Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value)
+    ->prefix('akademik/ekskul')
+    ->controller(ExtracurricularController::class)
+    ->group(function (): void {
         Route::get('anggota', 'members')->name('extracurriculars.members');
         Route::post('{extracurricular}/anggota', 'enroll')->whereNumber('extracurricular')->name('extracurriculars.enroll');
         Route::post('{extracurricular}/presensi', 'attendance')->whereNumber('extracurricular')->name('extracurriculars.attendance');
@@ -82,8 +88,8 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::delete('anggota/{member}', 'removeMember')->whereNumber('member')->name('extracurriculars.remove-member');
     });
 
-// Tujuan Pembelajaran (TP) per mapel dan tingkat kelas.
-Route::middleware('permission:'.Permission::ClassroomsManage->value)
+// Tujuan Pembelajaran (TP) per mapel dan tingkat kelas. Guru: hanya mapel yang ia ampu (dicek di controller).
+Route::middleware('permission:'.Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value)
     ->prefix('akademik/tujuan-pembelajaran')
     ->controller(LearningObjectiveController::class)
     ->group(function (): void {

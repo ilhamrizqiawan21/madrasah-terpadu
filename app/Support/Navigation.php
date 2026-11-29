@@ -6,6 +6,8 @@ namespace App\Support;
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Models\Classroom;
+use App\Models\Extracurricular;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
 
@@ -25,6 +27,8 @@ use App\Services\Features\FeatureFlags;
  *     feature?: Feature,
  *     soon?: string,
  *     hide_for?: string,
+ *     coach_only?: bool,
+ *     homeroom_only?: bool,
  *     description?: string,
  *     plan?: string,
  * }
@@ -63,6 +67,20 @@ final class Navigation
 
                 // Item versi pribadi (mis. Jadwal Mengajar Saya) disembunyikan bagi yang memegang versi kelolanya.
                 if (isset($item['hide_for']) && $user->can($item['hide_for'])) {
+                    continue;
+                }
+
+                // Menu khusus pembina ekskul: guru tanpa izin kelola kelas hanya melihatnya bila ia membina ekskul.
+                if (($item['coach_only'] ?? false)
+                    && ! $user->can(Permission::ClassroomsManage->value)
+                    && ! Extracurricular::query()->where('coach_user_id', $user->id)->exists()) {
+                    continue;
+                }
+
+                // Laporan untuk wali kelas: tanpa izin laporan, tampil hanya bila ia wali kelas.
+                if (($item['homeroom_only'] ?? false)
+                    && ! $user->can(Permission::ReportsView->value)
+                    && ! Classroom::query()->where('homeroom_teacher_id', $user->id)->exists()) {
                     continue;
                 }
 
@@ -191,13 +209,13 @@ final class Navigation
                     ['label' => 'Kelas & Wali Kelas', 'route' => 'admin.classrooms.index', 'permission' => Permission::ClassroomsManage->value],
                     ['label' => 'Ekstrakurikuler', 'route' => 'admin.extracurriculars.index', 'permission' => Permission::ClassroomsManage->value],
                     ['label' => 'Mata Pelajaran', 'route' => 'admin.cbt.subjects.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
-                    ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value],
+                    ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value],
                     ['label' => 'Jadwal Pelajaran', 'route' => 'admin.lesson-schedules.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
                     ['label' => 'Jadwal Mengajar Saya', 'route' => 'admin.lesson-schedules.mine', 'permission' => Permission::CbtTeach->value, 'feature' => Feature::LessonSchedule, 'hide_for' => Permission::ClassroomsManage->value],
                     ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],
-                    ['label' => 'Anggota & Nilai Ekskul', 'route' => 'admin.extracurriculars.members', 'permission' => Permission::ClassroomsManage->value],
+                    ['label' => 'Anggota & Nilai Ekskul', 'route' => 'admin.extracurriculars.members', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value, 'coach_only' => true],
                     ['label' => 'Peminjaman Ruangan', 'route' => 'admin.room-bookings.index', 'permission' => Permission::RoomsBook->value],
                 ],
             ],
@@ -359,7 +377,7 @@ final class Navigation
                     ['label' => 'Transaksi Kantin', 'route' => 'admin.reports.canteen.index', 'permission' => $reports, 'feature' => Feature::Wallet],
                     ['label' => 'Penjualan Koperasi & Seragam', 'route' => 'admin.reports.cooperative.index', 'permission' => $reports.'|'.Permission::CooperativeManage->value, 'feature' => Feature::Billing],
                     ['label' => 'Leger Nilai', 'route' => 'admin.reports.ledger.index', 'permission' => $reports],
-                    ['label' => 'Absensi Siswa', 'route' => 'admin.reports.index', 'permission' => $reports, 'feature' => Feature::Attendance],
+                    ['label' => 'Absensi Siswa', 'route' => 'admin.reports.index', 'permission' => $reports.'|'.Permission::AttendanceView->value, 'feature' => Feature::Attendance, 'homeroom_only' => true],
                     ['label' => 'Rekap Absensi Pegawai', 'route' => 'admin.reports.staff-attendance.index', 'permission' => $reports],
                     ['label' => 'Izin & Sakit Siswa', 'route' => 'admin.reports.student-leaves.index', 'permission' => $reports, 'feature' => Feature::Attendance],
                     ['label' => 'Mutabaah Ibadah', 'route' => 'admin.reports.habits.index', 'permission' => $reports, 'feature' => Feature::Habits],
