@@ -166,14 +166,16 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Kesiswaan ✔: BK massal + foto bukti sudah ada; Izin Pulang Asrama → PDF surat izin A5 + kode IZN (HMAC) yang bisa dicari (`2082ee5`). Lainnya cocok.
 - Fasilitas ✔: peminjaman buku scan barcode/ISBN + saran denda otomatis `LIBRARY_FINE_PER_DAY` (bawaan Rp 2.000, `8684239`); rute antar-jemput daftar massal dengan cek kapasitas & unit (`99f7007`).
 - Pengaduan, Website, Laporan, Pengaturan: sudah setara.
-- **Berikutnya:** PPDB (4 menu + laporan Konversi & Demografi, lihat `docs/legacy/requirements.md`). **Menunggu pemilik:** keputusan E-Rapor (rapor dibuat di aplikasi vs unggah PDF RDM).
-- Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100004`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
+- PPDB ✔ (`6f91aad`, ADR-034, migrasi `100005`): Pengaturan gelombang, Data Pendaftar (form 6 bagian + foto kamera), Hasil Seleksi (nilai, kuota, konversi massal → siswa + akun wali), Kasir PPDB (posting Buku Kas pos `ppdb_fee`, kuitansi A5, batal = entri pembalik), laporan Konversi & Demografi (PDF/Excel). Sidebar tidak punya item "Segera" lagi.
+- **E-Rapor ditunda pemilik (2026-11-29)** sampai klien mengirim contoh format rapor.
+- Belum dicek di browser: semua halaman PPDB dan fitur audit hari ini (tes fitur lulus).
+- Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100005`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
 - Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
 - Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
 
 ## Sedang dikerjakan
 
-Audit paritas menu selesai kecuali PPDB; menunggu arahan pemilik (PPDB + keputusan E-Rapor).
+Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
 
 ## Langkah berikutnya
 
