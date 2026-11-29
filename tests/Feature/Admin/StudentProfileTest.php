@@ -106,3 +106,18 @@ test('buku induk siswa bisa diekspor PDF dan Excel sesuai saringan', function ()
     $this->actingAs($admin)->get(route('admin.students.index', ['unit_id' => $unit->id, 'export' => 'excel']))
         ->assertOk()->assertDownload('buku-induk-siswa-mi.xlsx');
 });
+
+test('guru hanya melihat data siswa: tidak bisa menambah atau mengubah', function (): void {
+    $unit = Unit::factory()->create(['code' => 'MI']);
+    $teacher = User::factory()->create();
+    $teacher->assignRole(RoleEnum::Teacher->value);
+
+    $this->actingAs($teacher)->get(route('admin.students.index', ['unit_id' => $unit->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canManage', false));
+
+    $this->actingAs($teacher)->post(route('admin.students.store'), [
+        'unit_id' => $unit->id, 'nis' => 'X-1', 'name' => 'Coba', 'gender' => 'L', 'status' => 'active',
+    ])->assertForbidden();
+    expect(Student::query()->where('nis', 'X-1')->exists())->toBeFalse();
+});
