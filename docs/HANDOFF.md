@@ -208,7 +208,7 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 
 ## Audit peran Guru BK (2026-11-29, disetujui pemilik)
 
-- Menu BK: 12 menu tak relevan disembunyikan (`not_for` Counselor), Penilaian Karakter (lihat) ditambah. Menu baru **Catatan Konseling** (`admin.counseling.*`, tab Konseling & Surat panggilan, ekspor) + tab **BK & Konseling** di profil siswa. Rahasia: `counseling.manage` (BK), `counseling.view` (kepala); wali kelas TIDAK (asumsi, pemilik belum menjawab — tinggal tambah izin bila perlu).
+- Menu BK: 12 menu tak relevan disembunyikan (`not_for` Counselor), Penilaian Karakter (lihat) ditambah. Menu baru **Catatan Konseling** (`admin.counseling.*`, tab Konseling & Surat panggilan, ekspor) + tab **BK & Konseling** di profil siswa. Rahasia: `counseling.manage` (BK), `counseling.view` (kepala); wali kelas boleh LIHAT siswa rombel perwaliannya (keputusan pemilik).
 - Surat panggilan orang tua: PDF `pdf/guardian-summons`, nomor `001/BK/<unit>/<tahun>`.
 - Catatan seeder izin: peran lama hanya menerima izin BARU; perubahan izin lama butuh migrasi data (`2026_11_29_100009`). Demo: `CounselingDemoSeeder`.
 
