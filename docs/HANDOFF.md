@@ -163,13 +163,17 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Akademik ✔: Mapel dapat kategori nasional/muatan lokal + saringan (`f228549`, migrasi `2026_11_29_100002`), rekap ekskul PDF/Excel (`75a8deb`); lainnya cocok.
 - E-Learning ✔: Tugas & PR → pengumpulan jawaban oleh wali + nilai 0–100 & catatan guru (`ff6de0f`, migrasi `100003`); Bank Soal → impor Word .docx (`3e628be`); Jadwal/Pantau/Hasil CBT sudah lebih lengkap dari lama. **E-Rapor menunggu keputusan pemilik**: lama membuat rapor di aplikasi (nilai+TP, P5, ekskul, ketidakhadiran), baru = unggah PDF dari RDM (DECISIONS U-12 g).
 - Absensi ✔: jam absensi per hari (`860817d`, dipakai scan gerbang, alpa otomatis, beranda), potongan absensi otomatis di draf gaji + jenis izin/sakit di Denda & Potongan (`5d85670`), foto wajah tamu dari kamera (`da40eef`, migrasi `100004`, komponen `CameraCapture`). Lainnya cocok.
-- **Berikutnya:** Kesiswaan (BK input massal + foto bukti, kartu ringkasan setoran, QR boarding pass), Fasilitas (scan barcode & denda perpustakaan, rute bus massal), lalu PPDB.
+- Kesiswaan ✔: BK massal + foto bukti sudah ada; Izin Pulang Asrama → PDF surat izin A5 + kode IZN (HMAC) yang bisa dicari (`2082ee5`). Lainnya cocok.
+- Fasilitas ✔: peminjaman buku scan barcode/ISBN + saran denda otomatis `LIBRARY_FINE_PER_DAY` (bawaan Rp 2.000, `8684239`); rute antar-jemput daftar massal dengan cek kapasitas & unit (`99f7007`).
+- Pengaduan, Website, Laporan, Pengaturan: sudah setara.
+- **Berikutnya:** PPDB (4 menu + laporan Konversi & Demografi, lihat `docs/legacy/requirements.md`). **Menunggu pemilik:** keputusan E-Rapor (rapor dibuat di aplikasi vs unggah PDF RDM).
+- Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100004`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
 - Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
 - Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
 
 ## Sedang dikerjakan
 
-Audit paritas menu (lihat bagian di atas): lanjut Kesiswaan.
+Audit paritas menu selesai kecuali PPDB; menunggu arahan pemilik (PPDB + keputusan E-Rapor).
 
 ## Langkah berikutnya
 
