@@ -90,6 +90,13 @@ body {
     color: white;
 }
 
+/* Di atas foto: sorotan tetap transparan agar teks putih tidak hilang di latar terang. */
+.site-header[data-immersive='true']:not([data-scrolled='true'])
+    .btn-outline-header:hover {
+    background: rgb(255 255 255 / 0.16);
+    border-color: white;
+}
+
 .site-header[data-immersive='true']:not([data-scrolled='true'])
     .nav-link:hover {
     background: rgb(255 255 255 / 0.12);
