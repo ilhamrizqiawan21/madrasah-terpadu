@@ -18,7 +18,8 @@ Route::prefix('pengaduan')
             Route::post('buat', 'store')->name('store');
         });
 
-        Route::middleware('permission:'.Permission::SettingsManage->value)->group(function (): void {
+        // Admin: semua unit; kepala unit: unitnya sendiri (dibatasi di controller).
+        Route::middleware('permission:'.Permission::SettingsManage->value.'|'.Permission::HelpdeskRespond->value)->group(function (): void {
             Route::get('tanggapi', 'index')->name('index');
             Route::post('{ticket}/tanggapi', 'respond')->whereNumber('ticket')->name('respond');
         });

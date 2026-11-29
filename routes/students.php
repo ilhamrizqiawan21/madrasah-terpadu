@@ -71,12 +71,16 @@ Route::prefix('siswa/impor')
 /*
 | Kenaikan kelas massal & mutasi siswa (T-212).
 */
+// Kepala unit meninjau halaman kenaikan kelas (hanya lihat); proses oleh pengelola data siswa.
+Route::get('siswa/kenaikan-kelas', [StudentPromotionController::class, 'index'])
+    ->middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::StudentsReview->value)
+    ->name('students.promotions.index');
+
 Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
     Route::prefix('siswa/kenaikan-kelas')
         ->name('students.promotions.')
         ->controller(StudentPromotionController::class)
         ->group(function (): void {
-            Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
         });
 

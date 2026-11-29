@@ -45,6 +45,7 @@ type Props = {
     sourceClassroomOptions: ClassroomOption[];
     targetClassroomOptions: ClassroomOption[];
     candidates: Candidate[];
+    canManage: boolean;
 };
 
 type Mode = 'promote' | 'graduate';
@@ -56,6 +57,7 @@ export default function StudentPromotions({
     sourceClassroomOptions,
     targetClassroomOptions,
     candidates,
+    canManage,
 }: Props) {
     const [mode, setMode] = useState<Mode>('promote');
     const [selectedIds, setSelectedIds] = useState<number[]>(() =>
@@ -445,16 +447,23 @@ export default function StudentPromotions({
                                 </span>
                             </div>
                             <InputError message={form.errors.student_ids} />
-                            <Button
-                                type="button"
-                                className="w-full"
-                                disabled={!canSubmit || form.processing}
-                                onClick={() => setConfirming(true)}
-                            >
-                                {mode === 'graduate'
-                                    ? `Luluskan ${selectedIds.length} siswa`
-                                    : `Naikkan ${selectedIds.length} siswa`}
-                            </Button>
+                            {canManage ? (
+                                <Button
+                                    type="button"
+                                    className="w-full"
+                                    disabled={!canSubmit || form.processing}
+                                    onClick={() => setConfirming(true)}
+                                >
+                                    {mode === 'graduate'
+                                        ? `Luluskan ${selectedIds.length} siswa`
+                                        : `Naikkan ${selectedIds.length} siswa`}
+                                </Button>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    Mode tinjau: proses kenaikan kelas
+                                    dijalankan oleh admin.
+                                </p>
+                            )}
                         </div>
                     </aside>
 

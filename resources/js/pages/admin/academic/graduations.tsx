@@ -37,6 +37,7 @@ type Props = {
     filters: { search: string; unit: number | null; classroom: number | null };
     unitOptions: Option[];
     classroomOptions: Option[];
+    canManage: boolean;
 };
 
 const ALL = 'semua';
@@ -47,6 +48,7 @@ export default function Graduations({
     filters,
     unitOptions,
     classroomOptions,
+    canManage,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
@@ -147,7 +149,7 @@ export default function Graduations({
                             </Link>
                         </Button>
                     )}
-                    {r.status !== 'passed' && (
+                    {canManage && r.status !== 'passed' && (
                         <Button
                             size="sm"
                             variant="outline"
@@ -158,7 +160,7 @@ export default function Graduations({
                             Tetapkan lulus
                         </Button>
                     )}
-                    {r.status !== 'failed' && (
+                    {canManage && r.status !== 'failed' && (
                         <Button
                             size="sm"
                             variant="outline"

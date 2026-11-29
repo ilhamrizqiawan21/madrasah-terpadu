@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -66,6 +67,7 @@ class GraduationController extends Controller
 
         return Inertia::render('admin/academic/graduations', [
             'yearLabel' => $year?->label(),
+            'canManage' => $request->user()?->can(Permission::StudentsManage->value) ?? false,
             'rows' => [
                 'data' => array_values(array_map(function (Enrollment $e) use ($graduations, $averages): array {
                     $g = $graduations->get($e->student_id);

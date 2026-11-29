@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StudentPromotionRequest;
@@ -90,6 +91,7 @@ class StudentPromotionController extends Controller
         }
 
         return Inertia::render('admin/students/promotions', [
+            'canManage' => $request->user()?->can(Permission::StudentsManage->value) ?? false,
             'filters' => [
                 'unit_id' => $unitId,
                 'source_year_id' => $sourceYearId,

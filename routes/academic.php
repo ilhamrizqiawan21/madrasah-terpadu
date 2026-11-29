@@ -99,14 +99,15 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value.'|'.Permissi
         Route::delete('{objective}', 'destroy')->whereNumber('objective')->name('learning-objectives.destroy');
     });
 
-// Kelulusan & SKL.
-Route::middleware('permission:'.Permission::StudentsManage->value)
-    ->prefix('akademik/kelulusan')
+// Kelulusan & SKL. Kepala unit meninjau (hanya lihat); penetapan oleh pengelola data siswa.
+Route::prefix('akademik/kelulusan')
     ->controller(GraduationController::class)
     ->group(function (): void {
-        Route::get('/', 'index')->name('graduations.index');
-        Route::put('{student}', 'decide')->whereNumber('student')->name('graduations.decide');
-        Route::get('{student}/skl', 'letter')->whereNumber('student')->name('graduations.letter');
+        Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::StudentsReview->value)->group(function (): void {
+            Route::get('/', 'index')->name('graduations.index');
+            Route::get('{student}/skl', 'letter')->whereNumber('student')->name('graduations.letter');
+        });
+        Route::put('{student}', 'decide')->middleware('permission:'.Permission::StudentsManage->value)->whereNumber('student')->name('graduations.decide');
     });
 
 // Supervisi Modul Ajar (RPP): guru mengunggah, kepala unit meninjau.

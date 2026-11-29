@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Dashboard;
 
 use App\Domain\Attendance\AttendanceClassifier;
+use App\Enums\CharacterReviewStatus;
 use App\Enums\ExamResultStatus;
 use App\Enums\ExamStatus;
 use App\Enums\Feature;
@@ -18,6 +19,7 @@ use App\Enums\TransferProofStatus;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\AuditLog;
+use App\Models\CharacterReview;
 use App\Models\Classroom;
 use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
@@ -25,12 +27,15 @@ use App\Models\Exam;
 use App\Models\ExamResult;
 use App\Models\ExamSession;
 use App\Models\HabitLog;
+use App\Models\HelpdeskTicket;
 use App\Models\Invoice;
 use App\Models\LeaveRequest;
 use App\Models\Payment;
 use App\Models\RewardRedemption;
 use App\Models\SchoolHoliday;
+use App\Models\StaffLeaveRequest;
 use App\Models\Student;
+use App\Models\TeachingModule;
 use App\Models\TransferProof;
 use App\Models\Unit;
 use App\Models\User;
@@ -557,6 +562,50 @@ final class StaffDashboardService
                         ->whereHas('student', $inUnit)
                         ->count(),
                     'href' => route('admin.behavior.rewards.index', absolute: false),
+                ];
+            }
+
+            // Persetujuan manajerial (kepala unit & admin).
+            if ($user->can(Permission::TeachingModulesReview->value)) {
+                $items[] = [
+                    'key' => 'teaching_modules',
+                    'label' => 'modul ajar menunggu supervisi',
+                    'count' => TeachingModule::query()->where('status', 'pending')->where($inUnit)->count(),
+                    'href' => route('admin.teaching-modules.index', ['status' => 'pending'], absolute: false),
+                ];
+            }
+
+            if ($user->hasAnyRole([Role::Admin->value, Role::UnitHead->value])) {
+                $items[] = [
+                    'key' => 'staff_leaves',
+                    'label' => 'izin pegawai menunggu keputusan',
+                    'count' => StaffLeaveRequest::query()
+                        ->where('status', 'pending')
+                        ->when($unit !== null, fn (Builder $q) => $q->whereHas('user.staffProfile', fn (Builder $p) => $p->where('unit_id', $unit->id)))
+                        ->count(),
+                    'href' => route('admin.staff-leaves.index', ['status' => 'pending'], absolute: false),
+                ];
+            }
+
+            if ($user->can(Permission::AttitudeApprove->value)) {
+                $items[] = [
+                    'key' => 'character_reviews',
+                    'label' => 'penilaian karakter menunggu persetujuan',
+                    'count' => CharacterReview::query()
+                        ->where('status', CharacterReviewStatus::Submitted->value)
+                        ->when($yearId !== null, fn (Builder $q) => $q->where('academic_year_id', $yearId))
+                        ->whereHas('classroom', $inUnit)
+                        ->count(),
+                    'href' => route('admin.character.index', absolute: false),
+                ];
+            }
+
+            if ($user->can(Permission::HelpdeskRespond->value) || $user->can(Permission::SettingsManage->value)) {
+                $items[] = [
+                    'key' => 'helpdesk',
+                    'label' => 'pengaduan belum ditanggapi',
+                    'count' => HelpdeskTicket::query()->where('status', 'open')->where($inUnit)->count(),
+                    'href' => route('admin.helpdesk.index', ['status' => 'open'], absolute: false),
                 ];
             }
 
