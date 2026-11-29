@@ -155,9 +155,19 @@ Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke 
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
+## Audit paritas semua menu vs salinan HTML aplikasi lama (Claude, mulai 2026-11-29)
+
+Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemini selesai). Rujukan: folder lokal `amaljayaberkah(aplikasiasli)/` (di-.gitignore, berisi data pribadi) → syarat minimal per menu di `docs/legacy/requirements.md`. Aturan: minimal setara, boleh lebih baik; menu yang sudah cocok dilewati. **PPDB dikerjakan paling akhir.** Urutan mengikuti sidebar.
+
+- Pengguna ✔: Hak Akses (Lihat/Kelola = keputusan pemilik, cocok), Guru & Staf (cocok), Rapat → undangan + notulen tampil di beranda pegawai sesuai sasaran (`898310b`, pengganti siaran WA), Siswa → ekspor buku induk PDF/Excel, tab Tagihan, panel Keluarga & Saudara di profil (`d8816c7`), Orang Tua/Mutasi/Alumni cocok.
+- Akademik ✔: Mapel dapat kategori nasional/muatan lokal + saringan (`f228549`, migrasi `2026_11_29_100002`), rekap ekskul PDF/Excel (`75a8deb`); lainnya cocok.
+- E-Learning: Tugas & PR → pengumpulan jawaban oleh wali + nilai 0–100 & catatan guru (`ff6de0f`, migrasi `100003`). **Berikutnya:** Bank Soal (impor Word), Jadwal/Pantau/Hasil Ujian, E-Rapor (P5, radar), lalu Absensi, Kesiswaan, Fasilitas, PPDB.
+- Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
+- Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
+
 ## Sedang dikerjakan
 
-Menunggu arahan grup menu berikutnya dari pemilik (urutan sidebar setelah Akademik: E-Learning).
+Audit paritas menu (lihat bagian di atas): lanjut E-Learning › Bank Soal.
 
 ## Langkah berikutnya
 
