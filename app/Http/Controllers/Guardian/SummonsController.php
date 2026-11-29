@@ -69,7 +69,11 @@ class SummonsController extends Controller
         ], inline: true, pageNumbers: false);
     }
 
-    /** Untuk beranda: surat panggilan yang pertemuannya belum lewat. */
+    /**
+     * Untuk beranda: surat panggilan yang pertemuannya belum lewat.
+     *
+     * @return array{subject: string, meeting_at: string, place: string, href: string}|null
+     */
     public static function upcoming(Student $student): ?array
     {
         $s = GuardianSummons::query()

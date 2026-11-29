@@ -278,6 +278,8 @@ final class Navigation
                     ['label' => 'Mutabaah Harian', 'route' => 'admin.habits.verify.index', 'permission' => Permission::HabitsVerify->value, 'feature' => Feature::Habits],
                     ['label' => 'Kamar Asrama', 'route' => 'admin.dormitory.index', 'permission' => Permission::StudentsManage->value, 'feature' => Feature::Dormitory],
                     ['label' => 'Izin Pulang Asrama', 'route' => 'admin.boarding-passes.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Prestasi Siswa', 'route' => 'admin.behavior.achievements.index', 'permission' => Permission::BehaviorView->value, 'feature' => Feature::Behavior],
+                    ['label' => 'Kebersihan Kelas', 'route' => 'admin.behavior.cleanliness.index', 'permission' => Permission::BehaviorRecord->value, 'feature' => Feature::Behavior],
                     ['label' => 'Keterlambatan', 'route' => 'admin.behavior.late.index', 'permission' => Permission::BehaviorRecord->value, 'feature' => Feature::Behavior],
                     ['label' => 'Catatan Konseling', 'route' => 'admin.counseling.index', 'permission' => Permission::CounselingManage->value.'|'.Permission::CounselingView->value.'|'.Permission::CbtTeach->value, 'feature' => Feature::Behavior, 'homeroom_only' => true],
                     ['label' => 'Tindak Lanjut BK', 'route' => 'admin.behavior.discipline.index', 'permission' => Permission::ThresholdsManage->value, 'feature' => Feature::Behavior],

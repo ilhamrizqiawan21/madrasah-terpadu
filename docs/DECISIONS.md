@@ -468,3 +468,10 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 3. Varian tombol `ghost` = teks warna utama + latar `primary/10` saat disorot. Ikon utilitas topbar tetap netral lewat kelas sendiri.
 
 Menggantikan butir latar hangat di ADR-027.
+
+## ADR-036 — Prestasi berpoin dan kebersihan kelas (Diterima, 2026-11-29; arahan pemilik, diadaptasi dari SIPESAN)
+
+1. **Prestasi siswa** punya catatan sendiri (`student_achievements`): judul, tingkat (sekolah/kecamatan/kabupaten/provinsi/nasional), peringkat (juara 1/2/3/peserta-harapan), penyelenggara, tanggal, foto sertifikat. Setiap prestasi otomatis menerbitkan poin kategori *prestasi* lewat aturan poin `PRS-{TINGKAT}-{PERINGKAT}` (20 aturan, bisa diubah di Aturan Poin). Hapus prestasi = batalkan catatan poinnya.
+2. **Kebersihan kelas** dinilai per kelas per tanggal (`class_cleanliness_scores`): lantai, sampah, rak, penataan masing-masing 0–25, total 0–100. Peringkat bulanan menampilkan rata-rata per kelas.
+3. **Reward/punishment kelompok**: petugas menekan "Beri poin" pada kelas terbersih (aturan `KBR-KELAS-TOP`, kebaikan) atau terkotor (`KBR-KELAS-LOW`, pelanggaran) untuk satu bulan; semua siswa kelas itu mendapat catatan. Sekali per kelas per bulan per jenis (`class_cleanliness_awards`).
+4. Aturan poin khas madrasah dari SIPESAN ditambahkan: `PL-ALAT-SHOLAT`, `PL-JUZ-AMMA`.

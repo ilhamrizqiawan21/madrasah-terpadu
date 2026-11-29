@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\AchievementController;
 use App\Http\Controllers\Admin\BehaviorRecordController;
+use App\Http\Controllers\Admin\CleanlinessController;
 use App\Http\Controllers\Admin\CounselingController;
 use App\Http\Controllers\Admin\DisciplineController;
 use App\Http\Controllers\Admin\LateBehaviorController;
@@ -32,6 +34,21 @@ Route::prefix('perilaku')
                     ->whereNumber('behaviorRecord')
                     ->middleware('permission:'.Permission::BehaviorView->value)
                     ->name('evidence');
+            });
+
+        Route::controller(AchievementController::class)->prefix('prestasi')->name('achievements.')->group(function (): void {
+            Route::get('/', 'index')->middleware('permission:'.Permission::BehaviorView->value)->name('index');
+            Route::post('/', 'store')->middleware('permission:'.Permission::BehaviorRecord->value)->name('store');
+            Route::delete('{achievement}', 'destroy')->whereNumber('achievement')
+                ->middleware('permission:'.Permission::BehaviorRecord->value)->name('destroy');
+        });
+
+        Route::controller(CleanlinessController::class)->prefix('kebersihan-kelas')->name('cleanliness.')
+            ->middleware('permission:'.Permission::BehaviorRecord->value)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::post('{classroom}/poin', 'award')->whereNumber('classroom')->name('award');
             });
 
         Route::get('keterlambatan', [LateBehaviorController::class, 'index'])
