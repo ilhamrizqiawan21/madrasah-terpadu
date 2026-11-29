@@ -1,10 +1,25 @@
 import { Link, router } from '@inertiajs/react';
-import { ArrowRight, MessageCircle } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import {
+    ArrowDownToLine,
+    ArrowRight,
+    ArrowUpFromLine,
+    BedDouble,
+    HandCoins,
+    Landmark,
+    MessageCircle,
+    Package,
+    ReceiptText,
+    Scale,
+    UserPlus,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import DashboardController from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import WalletController from '@/actions/App/Http/Controllers/Admin/WalletController';
+import type { Accent } from '@/components/app/accent';
+import { accentClass } from '@/components/app/accent';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
 import { ColumnChart } from '@/components/charts/column-chart';
@@ -140,11 +155,12 @@ const MONTHS = [
     'Des',
 ];
 
+// Komposisi kas masuk tidak memakai oranye (chart-2): oranye berarti kas keluar di grafik dan kartu.
 const SEGMENT_COLORS = [
     'bg-chart-1',
     'bg-chart-3',
-    'bg-chart-2',
     'bg-chart-4',
+    'bg-chart-6',
     'bg-chart-5',
 ];
 
@@ -173,6 +189,8 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
+                    icon={ArrowDownToLine}
+                    accent="teal"
                     label="Kas masuk"
                     value={<MoneyText amount={ledger.in.total} />}
                     rows={nonZero([
@@ -184,6 +202,8 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     ])}
                 />
                 <KpiCard
+                    icon={ArrowUpFromLine}
+                    accent="orange"
                     label="Kas keluar"
                     value={<MoneyText amount={ledger.out.total} />}
                     rows={nonZero([
@@ -205,6 +225,9 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     }
                 />
                 <KpiCard
+                    icon={Scale}
+                    accent="blue"
+                    tone={ledger.surplus < 0 ? 'text-destructive' : undefined}
                     label={
                         ledger.surplus >= 0
                             ? 'Surplus kas periode'
@@ -230,6 +253,8 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                 />
                 {data.receivables ? (
                     <KpiCard
+                        icon={ReceiptText}
+                        accent="amber"
                         label="Total piutang siswa"
                         value={<MoneyText amount={data.receivables.total} />}
                         rows={[
@@ -264,6 +289,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     <ModuleCard
                         title="Total piutang siswa"
                         href={null}
+                        icon={ReceiptText}
                         value="—"
                         valueLabel="Modul tagihan belum dinyalakan di Kunci Fitur."
                     />
@@ -273,6 +299,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <ModuleCard
                     title={`Dana BOS ${stats.bos.year}`}
+                    icon={Landmark}
                     href={href('bos')}
                     value={formatRupiah(stats.bos.balance)}
                     valueLabel="Saldo kas BOS"
@@ -283,6 +310,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                 />
                 <ModuleCard
                     title="Kas ZIS"
+                    icon={HandCoins}
                     href={href('zis')}
                     value={formatRupiah(stats.zis.balance)}
                     valueLabel="Saldo belum disalurkan"
@@ -293,6 +321,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                 />
                 <ModuleCard
                     title={`PPDB ${stats.ppdb.year ?? ''}`.trim()}
+                    icon={UserPlus}
                     href={href('ppdb')}
                     value={`${numberFormatter.format(stats.ppdb.applicants)} pendaftar`}
                     valueLabel={`Kuota ${numberFormatter.format(stats.ppdb.quota)} kursi`}
@@ -313,6 +342,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                 />
                 <ModuleCard
                     title="Hunian asrama"
+                    icon={BedDouble}
                     href={href('dormitory')}
                     value={`${numberFormatter.format(stats.dormitory.occupied)} / ${numberFormatter.format(stats.dormitory.capacity)}`}
                     valueLabel="Santri menghuni / kapasitas ranjang"
@@ -433,6 +463,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                 </Panel>
                 <ModuleCard
                     title="Aset & perpustakaan"
+                    icon={Package}
                     href={href('assets')}
                     value={`${numberFormatter.format(stats.assets.total)} aset`}
                     valueLabel={`${numberFormatter.format(stats.assets.damaged)} perlu servis atau rusak`}
@@ -655,18 +686,37 @@ function KpiCard({
     value,
     rows,
     footer,
+    icon: Icon,
+    accent,
+    tone,
 }: {
     label: string;
     value: ReactNode;
     rows: [string, number][];
     footer?: ReactNode;
+    icon: LucideIcon;
+    /** Warna arus uang, sama dengan seri grafik (masuk teal, keluar oranye, dst.). */
+    accent: Accent;
+    /** Warna status nilai (mis. defisit). */
+    tone?: string;
 }) {
     return (
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-            <div>
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-2xl font-semibold">{value}</p>
+            <div className="flex items-center gap-2.5">
+                <span
+                    className={cn(
+                        'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                        accentClass[accent].chip,
+                    )}
+                    aria-hidden
+                >
+                    <Icon className="size-4" strokeWidth={1.75} />
+                </span>
+                <p className="text-sm text-muted-foreground">{label}</p>
             </div>
+            <p className={cn('text-2xl font-semibold tabular-nums', tone)}>
+                {value}
+            </p>
             <dl className="space-y-1 text-xs">
                 {rows.map(([name, amount]) => (
                     <div key={name} className="flex justify-between gap-2">
@@ -688,6 +738,7 @@ function KpiCard({
 
 function ModuleCard({
     title,
+    icon: Icon,
     href,
     value,
     valueLabel,
@@ -695,6 +746,7 @@ function ModuleCard({
     progress = null,
 }: {
     title: string;
+    icon: LucideIcon;
     href: string | null;
     value: string;
     valueLabel: string;
@@ -703,8 +755,14 @@ function ModuleCard({
 }) {
     const body = (
         <>
-            <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-semibold">{title}</p>
+            <div className="flex items-center gap-2.5">
+                <span
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                    aria-hidden
+                >
+                    <Icon className="size-4" strokeWidth={1.75} />
+                </span>
+                <p className="flex-1 text-sm font-semibold">{title}</p>
                 {href && (
                     <ArrowRight className="size-4 text-muted-foreground" />
                 )}
@@ -942,20 +1000,20 @@ function UnitComparison({ units }: { units: YayasanDashboardData['units'] }) {
                     <Bar
                         value={unit.students}
                         max={maxStudents}
-                        color="bg-chart-1"
+                        color="bg-chart-6"
                         label="Siswa aktif"
                     />
                     <Bar
                         value={unit.cash_in}
                         max={maxCash}
-                        color="bg-chart-2"
+                        color="bg-chart-1"
                         label="Penerimaan tagihan"
                     />
                 </li>
             ))}
             <li className="flex gap-4 pt-1 text-xs text-muted-foreground">
-                <Legend color="bg-chart-1" label="Siswa aktif" />
-                <Legend color="bg-chart-2" label="Penerimaan tagihan" />
+                <Legend color="bg-chart-6" label="Siswa aktif" />
+                <Legend color="bg-chart-1" label="Penerimaan tagihan" />
             </li>
         </ul>
     );
