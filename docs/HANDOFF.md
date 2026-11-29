@@ -182,6 +182,7 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - B ✔ Buku Tamu & Mesin Sidik Jari → izin baru `front_desk.manage` (admin, petugas gerbang; petugas gerbang kini area staf). C ✔ Kalender: ubah → `calendar.manage` (admin), guru lihat saja (`168e1d4`). Deploy: `RolesAndPermissionsSeeder`.
 - D1 ✔ "Jadwal Mengajar Saya" (`037ee49`, rute `admin.lesson-schedules.mine`, item nav `hide_for` classrooms.manage). **D berikutnya (disetujui):** (2) Tujuan Pembelajaran — mapel yang ia ampu; (3) Anggota & Nilai Ekskul — hanya pembina; (4) Laporan Absensi Siswa — rombel perwaliannya. Lalu cek cakupan data menu guru lain (hanya kelas/ujian miliknya).
 - Akun demo per peran: berkas lokal `.demo-accounts.local.md` (di-.gitignore).
+- Dummy menu guru: `php artisan db:seed --class=TeacherMenusDemoSeeder` (`96595ee`, env `DEMO_TEACHER`, bawaan `pratinjau.guru`, rombel = perwaliannya). Sudah dijalankan di MariaDB lokal; 27 halaman menu guru 200 + berisi. **Cakupan data yang perlu dicek berikutnya** (guru melihat data di luar kelas/miliknya): Tugas & PR (7 tugas, 7 rombel), Buku Saku BK (72 siswa, 7 rombel), Setoran Tahfidz/Hadits/Doa (24 siswa), PIB (7 rombel), Kehadiran Siswa & Absensi per Mapel (5 rombel), Izin & Cuti Pegawai (3 baris, milik guru 2), Jadwal Ujian (3 ujian, milik guru 2).
 
 ## Sedang dikerjakan
 
