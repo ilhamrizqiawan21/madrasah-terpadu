@@ -207,19 +207,19 @@ export default function FinanceBosReport({
                             <table className="w-full text-sm">
                                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-4 py-2 text-left font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Termin
                                         </th>
-                                        <th className="px-4 py-2 text-right font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Dana cair
                                         </th>
-                                        <th className="px-4 py-2 text-right font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Pagu RKAS
                                         </th>
-                                        <th className="px-4 py-2 text-right font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Realisasi
                                         </th>
-                                        <th className="px-4 py-2 text-right font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Sisa dana
                                         </th>
                                     </tr>
@@ -235,16 +235,16 @@ export default function FinanceBosReport({
                                                     />
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText amount={t.amount} />
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText amount={t.budget} />
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText amount={t.spent} />
                                             </td>
-                                            <td className="px-4 py-2 text-right font-medium">
+                                            <td className="px-4 py-2 text-center font-medium">
                                                 <MoneyText
                                                     amount={t.amount - t.spent}
                                                 />
@@ -320,16 +320,16 @@ export default function FinanceBosReport({
                             <table className="w-full text-sm">
                                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Tanggal & kuitansi
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Mata anggaran (RKAS)
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Rekanan & uraian
                                         </th>
-                                        <th className="px-3 py-2 text-right font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Pengeluaran
                                         </th>
                                     </tr>
@@ -355,7 +355,7 @@ export default function FinanceBosReport({
                                                     {r.description}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2 text-right">
+                                            <td className="px-3 py-2 text-center">
                                                 <MoneyText amount={r.amount} />
                                             </td>
                                         </tr>

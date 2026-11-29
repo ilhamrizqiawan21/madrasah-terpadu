@@ -180,7 +180,7 @@ export default function StaffLeavesIndex({
                 ) : (
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="w-full text-sm">
-                            <thead className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+                            <thead className="border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-3">Pegawai</th>
                                     <th className="px-4 py-3">Jenis</th>
@@ -190,7 +190,7 @@ export default function StaffLeavesIndex({
                                     <th className="px-4 py-3">Alasan</th>
                                     <th className="px-4 py-3">Status</th>
                                     {canDecide && (
-                                        <th className="px-4 py-3 text-right">
+                                        <th className="px-4 py-3 text-center">
                                             Aksi
                                         </th>
                                     )}
@@ -232,7 +232,7 @@ export default function StaffLeavesIndex({
                                             </Badge>
                                         </td>
                                         {canDecide && (
-                                            <td className="px-4 py-3 text-right">
+                                            <td className="px-4 py-3 text-center">
                                                 {leave.status === 'pending' ? (
                                                     <div className="flex justify-end gap-1.5">
                                                         <Button

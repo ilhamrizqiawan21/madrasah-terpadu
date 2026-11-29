@@ -328,7 +328,7 @@ export default function BehaviorReportPage({
                 ) : (
                     <div className="space-y-4">
                         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-center text-sm">
                                 <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                                     {filters.mode === 'top_points' ? (
                                         <tr>
@@ -338,13 +338,13 @@ export default function BehaviorReportPage({
                                             <th className="px-4 py-2.5">
                                                 Rombel
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Pelanggaran
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Kebaikan
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Catatan
                                             </th>
                                         </tr>
@@ -362,7 +362,7 @@ export default function BehaviorReportPage({
                                             <th className="px-4 py-2.5">
                                                 Tindakan
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Ambang
                                             </th>
                                         </tr>
@@ -374,10 +374,10 @@ export default function BehaviorReportPage({
                                             <th className="px-4 py-2.5">
                                                 Reward
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Poin
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Voucher
                                             </th>
                                             <th className="px-4 py-2.5">
@@ -401,7 +401,7 @@ export default function BehaviorReportPage({
                                             <th className="px-4 py-2.5">
                                                 Aturan
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Poin
                                             </th>
                                             <th className="px-4 py-2.5">
@@ -426,13 +426,13 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5 text-muted-foreground">
                                                     {r.classroom_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.violation}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.positive}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.record_count}
                                                 </td>
                                             </tr>
@@ -456,7 +456,7 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5">
                                                     {r.action_title}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.threshold_points}
                                                 </td>
                                             </tr>
@@ -474,10 +474,10 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5">
                                                     {r.offer_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.cost_points}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right">
+                                                <td className="px-4 py-2.5 text-center">
                                                     <MoneyText
                                                         amount={Number(
                                                             r.voucher_amount,
@@ -522,7 +522,7 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5">
                                                     {r.rule_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.points}
                                                 </td>
                                                 <td className="px-4 py-2.5 text-muted-foreground">

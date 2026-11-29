@@ -59,9 +59,10 @@ const STICKY_HEAD_BG = 'bg-[color-mix(in_oklab,var(--primary)_4%,var(--card))]';
 const STICKY_CELL_BG =
     'bg-card group-hover:bg-[color-mix(in_oklab,var(--primary)_3%,var(--card))]';
 
+/** Arahan pemilik 2026-11-29: semua kolom rata tengah agar seragam; `align` hanya menambah angka tabular. */
 const alignClasses: Record<'left' | 'right' | 'center', string> = {
-    left: 'text-left',
-    right: 'text-right tabular-nums',
+    left: 'text-center',
+    right: 'text-center tabular-nums',
     center: 'text-center',
 };
 

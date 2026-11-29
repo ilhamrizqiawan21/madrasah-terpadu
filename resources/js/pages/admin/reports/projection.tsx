@@ -164,7 +164,7 @@ export default function ProjectionReport(props: Props) {
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-xs text-muted-foreground">
                                 <tr>
-                                    <th className="px-4 py-2 text-left font-medium">
+                                    <th className="px-4 py-2 text-center font-medium">
                                         Pos biaya
                                     </th>
                                     <th className={th}>Siswa</th>
@@ -182,25 +182,25 @@ export default function ProjectionReport(props: Props) {
                                         <td className="px-4 py-2 font-medium">
                                             {r.fee_type}
                                         </td>
-                                        <td className="px-4 py-2 text-right tabular-nums">
+                                        <td className="px-4 py-2 text-center tabular-nums">
                                             {r.students}
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-center">
                                             <MoneyText amount={r.arrears} />
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-center">
                                             <MoneyText amount={r.current} />
                                         </td>
-                                        <td className="px-4 py-2 text-right font-medium">
+                                        <td className="px-4 py-2 text-center font-medium">
                                             <MoneyText amount={r.target} />
                                         </td>
-                                        <td className="px-4 py-2 text-right text-success">
+                                        <td className="px-4 py-2 text-center text-success">
                                             <MoneyText amount={r.paid} />
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-center">
                                             <MoneyText amount={r.remaining} />
                                         </td>
-                                        <td className="px-4 py-2 text-right tabular-nums">
+                                        <td className="px-4 py-2 text-center tabular-nums">
                                             {r.achievement === null
                                                 ? '—'
                                                 : `${r.achievement}%`}

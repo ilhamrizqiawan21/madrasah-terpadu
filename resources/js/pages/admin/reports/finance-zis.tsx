@@ -217,19 +217,19 @@ export default function FinanceZisReport(props: Props) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-xs text-muted-foreground">
                             <tr>
-                                <th className="px-4 py-2 text-left font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Kategori · {periodLabel}
                                 </th>
-                                <th className="px-4 py-2 text-right font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Saldo awal
                                 </th>
-                                <th className="px-4 py-2 text-right font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Diterima
                                 </th>
-                                <th className="px-4 py-2 text-right font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Disalurkan
                                 </th>
-                                <th className="px-4 py-2 text-right font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Saldo akhir
                                 </th>
                             </tr>
@@ -240,32 +240,32 @@ export default function FinanceZisReport(props: Props) {
                                     <td className="px-4 py-2 font-medium">
                                         {c.label}
                                     </td>
-                                    <td className="px-4 py-2 text-right">
+                                    <td className="px-4 py-2 text-center">
                                         <MoneyText amount={c.opening} />
                                     </td>
-                                    <td className="px-4 py-2 text-right text-success">
+                                    <td className="px-4 py-2 text-center text-success">
                                         <MoneyText amount={c.in} />
                                     </td>
-                                    <td className="px-4 py-2 text-right">
+                                    <td className="px-4 py-2 text-center">
                                         <MoneyText amount={c.out} />
                                     </td>
-                                    <td className="px-4 py-2 text-right font-semibold">
+                                    <td className="px-4 py-2 text-center font-semibold">
                                         <MoneyText amount={c.closing} />
                                     </td>
                                 </tr>
                             ))}
                             <tr className="bg-muted/30 font-semibold">
                                 <td className="px-4 py-2">Jumlah</td>
-                                <td className="px-4 py-2 text-right">
+                                <td className="px-4 py-2 text-center">
                                     <MoneyText amount={total('opening')} />
                                 </td>
-                                <td className="px-4 py-2 text-right">
+                                <td className="px-4 py-2 text-center">
                                     <MoneyText amount={total('in')} />
                                 </td>
-                                <td className="px-4 py-2 text-right">
+                                <td className="px-4 py-2 text-center">
                                     <MoneyText amount={total('out')} />
                                 </td>
-                                <td className="px-4 py-2 text-right">
+                                <td className="px-4 py-2 text-center">
                                     <MoneyText amount={total('closing')} />
                                 </td>
                             </tr>

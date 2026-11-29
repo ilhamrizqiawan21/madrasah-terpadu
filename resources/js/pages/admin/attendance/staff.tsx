@@ -171,14 +171,14 @@ export default function StaffAttendanceIndex({ rows, filters }: Props) {
                 ) : (
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="w-full text-sm">
-                            <thead className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+                            <thead className="border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-3">Pegawai</th>
                                     <th className="px-4 py-3">Status</th>
                                     <th className="px-4 py-3">Masuk</th>
                                     <th className="px-4 py-3">Pulang</th>
                                     <th className="px-4 py-3">Catatan</th>
-                                    <th className="px-4 py-3 text-right">
+                                    <th className="px-4 py-3 text-center">
                                         Aksi
                                     </th>
                                 </tr>
@@ -221,7 +221,7 @@ export default function StaffAttendanceIndex({ rows, filters }: Props) {
                                         <td className="px-4 py-3 text-xs text-muted-foreground">
                                             {row.attendance?.note ?? '—'}
                                         </td>
-                                        <td className="px-4 py-3 text-right">
+                                        <td className="px-4 py-3 text-center">
                                             <Button
                                                 size="sm"
                                                 variant="outline"

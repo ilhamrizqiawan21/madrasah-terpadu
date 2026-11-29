@@ -731,22 +731,22 @@ export default function BillingIssuePage({
                                     <table className="w-full text-sm">
                                         <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                             <tr>
-                                                <th className="px-3 py-2.5 text-left font-medium">
+                                                <th className="px-3 py-2.5 text-center font-medium">
                                                     Siswa
                                                 </th>
-                                                <th className="px-3 py-2.5 text-left font-medium">
+                                                <th className="px-3 py-2.5 text-center font-medium">
                                                     Rombel
                                                 </th>
-                                                <th className="px-3 py-2.5 text-left font-medium">
+                                                <th className="px-3 py-2.5 text-center font-medium">
                                                     Periode
                                                 </th>
-                                                <th className="px-3 py-2.5 text-left font-medium">
+                                                <th className="px-3 py-2.5 text-center font-medium">
                                                     Jatuh tempo
                                                 </th>
                                                 <th className="px-3 py-2.5 text-center font-medium">
                                                     Status
                                                 </th>
-                                                <th className="px-3 py-2.5 text-right font-medium">
+                                                <th className="px-3 py-2.5 text-center font-medium">
                                                     Nominal (Rp)
                                                 </th>
                                             </tr>
@@ -791,7 +791,7 @@ export default function BillingIssuePage({
                                                             {item.state_label}
                                                         </StatusBadge>
                                                     </td>
-                                                    <td className="px-3 py-2 text-right">
+                                                    <td className="px-3 py-2 text-center">
                                                         {item.state ===
                                                         'will_create' ? (
                                                             <Input
@@ -824,7 +824,7 @@ export default function BillingIssuePage({
                                                                         }),
                                                                     )
                                                                 }
-                                                                className="ml-auto w-36 text-right tabular-nums"
+                                                                className="ml-auto w-36 text-center tabular-nums"
                                                             />
                                                         ) : (
                                                             <MoneyText
@@ -885,22 +885,22 @@ export default function BillingIssuePage({
                             <table className="w-full text-sm">
                                 <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Jenis tagihan
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Sasaran
                                         </th>
-                                        <th className="px-3 py-2 text-right font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Jumlah
                                         </th>
-                                        <th className="px-3 py-2 text-right font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Total nominal
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Petugas
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Waktu
                                         </th>
                                     </tr>
@@ -920,10 +920,10 @@ export default function BillingIssuePage({
                                             <td className="px-3 py-2 text-muted-foreground">
                                                 {run.target_type_label}
                                             </td>
-                                            <td className="px-3 py-2 text-right tabular-nums">
+                                            <td className="px-3 py-2 text-center tabular-nums">
                                                 {run.invoice_count}
                                             </td>
-                                            <td className="px-3 py-2 text-right">
+                                            <td className="px-3 py-2 text-center">
                                                 <MoneyText
                                                     amount={run.total_amount}
                                                 />

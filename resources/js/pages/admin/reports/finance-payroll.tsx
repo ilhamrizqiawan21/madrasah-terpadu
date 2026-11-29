@@ -244,7 +244,7 @@ export default function FinancePayrollReport(props: Props) {
                             <table className="w-full text-sm">
                                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-4 py-2 text-left font-medium">
+                                        <th className="px-4 py-2 text-center font-medium">
                                             Pegawai
                                         </th>
                                         <th className={th}>Gaji pokok</th>
@@ -269,25 +269,25 @@ export default function FinancePayrollReport(props: Props) {
                                                     {s.position ?? '—'}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText
                                                     amount={s.base_salary}
                                                 />
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText
                                                     amount={s.allowance}
                                                 />
                                             </td>
-                                            <td className="px-4 py-2 text-right tabular-nums">
+                                            <td className="px-4 py-2 text-center tabular-nums">
                                                 {s.late} hari
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-center">
                                                 <MoneyText
                                                     amount={s.deductions}
                                                 />
                                             </td>
-                                            <td className="px-4 py-2 text-right font-semibold">
+                                            <td className="px-4 py-2 text-center font-semibold">
                                                 <MoneyText amount={s.net} />
                                             </td>
                                             <td className="px-4 py-2 text-center">
@@ -333,7 +333,7 @@ export default function FinancePayrollReport(props: Props) {
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-xs text-muted-foreground">
                             <tr>
-                                <th className="px-4 py-2 text-left font-medium">
+                                <th className="px-4 py-2 text-center font-medium">
                                     Bulan
                                 </th>
                                 <th className={th}>Slip</th>
@@ -354,19 +354,19 @@ export default function FinancePayrollReport(props: Props) {
                                     }
                                 >
                                     <td className="px-4 py-2">{m.month}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums">
+                                    <td className="px-4 py-2 text-center tabular-nums">
                                         {m.count}
                                     </td>
-                                    <td className="px-4 py-2 text-right">
+                                    <td className="px-4 py-2 text-center">
                                         <MoneyText amount={m.gross} />
                                     </td>
-                                    <td className="px-4 py-2 text-right">
+                                    <td className="px-4 py-2 text-center">
                                         <MoneyText amount={m.deductions} />
                                     </td>
-                                    <td className="px-4 py-2 text-right font-medium">
+                                    <td className="px-4 py-2 text-center font-medium">
                                         <MoneyText amount={m.net} />
                                     </td>
-                                    <td className="px-4 py-2 text-right">
+                                    <td className="px-4 py-2 text-center">
                                         <MoneyText amount={m.paid} />
                                     </td>
                                 </tr>
@@ -387,7 +387,7 @@ export default function FinancePayrollReport(props: Props) {
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-xs text-muted-foreground">
                                 <tr>
-                                    <th className="px-4 py-2 text-left font-medium">
+                                    <th className="px-4 py-2 text-center font-medium">
                                         Pegawai
                                     </th>
                                     <th className={th}>Bulan</th>
@@ -406,19 +406,19 @@ export default function FinancePayrollReport(props: Props) {
                                                 {s.position ?? '—'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-2 text-right tabular-nums">
+                                        <td className="px-4 py-2 text-center tabular-nums">
                                             {s.months}
                                         </td>
-                                        <td className="px-4 py-2 text-right tabular-nums">
+                                        <td className="px-4 py-2 text-center tabular-nums">
                                             {s.teaching_hours}
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-center">
                                             <MoneyText amount={s.gross} />
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-center">
                                             <MoneyText amount={s.deductions} />
                                         </td>
-                                        <td className="px-4 py-2 text-right font-semibold">
+                                        <td className="px-4 py-2 text-center font-semibold">
                                             <MoneyText amount={s.net} />
                                         </td>
                                     </tr>

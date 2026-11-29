@@ -249,22 +249,22 @@ export default function AdminWalletsIndex({
                             <table className="w-full text-sm">
                                 <thead className="text-xs text-muted-foreground">
                                     <tr className="border-b border-border">
-                                        <th className="py-2 text-left font-medium">
+                                        <th className="py-2 text-center font-medium">
                                             Siswa
                                         </th>
-                                        <th className="px-2 py-2 text-right font-medium">
+                                        <th className="px-2 py-2 text-center font-medium">
                                             Nominal
                                         </th>
-                                        <th className="px-2 py-2 text-right font-medium">
+                                        <th className="px-2 py-2 text-center font-medium">
                                             Saldo akhir
                                         </th>
-                                        <th className="px-2 py-2 text-left font-medium">
+                                        <th className="px-2 py-2 text-center font-medium">
                                             Petugas
                                         </th>
-                                        <th className="px-2 py-2 text-left font-medium">
+                                        <th className="px-2 py-2 text-center font-medium">
                                             Waktu
                                         </th>
-                                        <th className="py-2 text-right font-medium">
+                                        <th className="py-2 text-center font-medium">
                                             Kuitansi
                                         </th>
                                     </tr>
@@ -280,12 +280,12 @@ export default function AdminWalletsIndex({
                                                     {row.student_nis}
                                                 </div>
                                             </td>
-                                            <td className="px-2 py-2 text-right font-medium text-primary">
+                                            <td className="px-2 py-2 text-center font-medium text-primary">
                                                 <MoneyText
                                                     amount={row.amount}
                                                 />
                                             </td>
-                                            <td className="px-2 py-2 text-right">
+                                            <td className="px-2 py-2 text-center">
                                                 <MoneyText
                                                     amount={row.balance_after}
                                                 />
@@ -299,7 +299,7 @@ export default function AdminWalletsIndex({
                                                 />{' '}
                                                 {formatTime(row.created_at)}
                                             </td>
-                                            <td className="py-2 text-right">
+                                            <td className="py-2 text-center">
                                                 <Button
                                                     size="sm"
                                                     variant="ghost"

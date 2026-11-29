@@ -268,7 +268,7 @@ export default function ExtracurricularMembers(props: Props) {
                             <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
                                 <table className="w-full text-sm">
                                     <thead>
-                                        <tr className="border-b border-border bg-primary/[0.04] text-left text-xs text-muted-foreground">
+                                        <tr className="border-b border-border bg-primary/[0.04] text-center text-xs text-muted-foreground">
                                             <th className="px-3 py-2 font-medium">
                                                 Siswa
                                             </th>

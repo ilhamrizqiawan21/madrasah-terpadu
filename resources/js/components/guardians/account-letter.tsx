@@ -90,7 +90,7 @@ export function GuardianAccountLetter({
             <table className="mt-4 w-full border-collapse border border-black">
                 <tbody>
                     <tr>
-                        <th className="w-1/3 border border-black px-3 py-2 text-left font-normal">
+                        <th className="w-1/3 border border-black px-3 py-2 text-center font-normal">
                             Alamat aplikasi
                         </th>
                         <td className="border border-black px-3 py-2 font-mono break-all">
@@ -98,7 +98,7 @@ export function GuardianAccountLetter({
                         </td>
                     </tr>
                     <tr>
-                        <th className="border border-black px-3 py-2 text-left font-normal">
+                        <th className="border border-black px-3 py-2 text-center font-normal">
                             Username
                         </th>
                         <td className="border border-black px-3 py-2 font-mono text-[13pt]">
@@ -106,7 +106,7 @@ export function GuardianAccountLetter({
                         </td>
                     </tr>
                     <tr>
-                        <th className="border border-black px-3 py-2 text-left font-normal">
+                        <th className="border border-black px-3 py-2 text-center font-normal">
                             Kata sandi
                         </th>
                         <td className="border border-black px-3 py-2 font-mono text-[13pt] tracking-wider">

@@ -147,7 +147,7 @@ export default function RolePermissions({
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="border-b border-border bg-muted/50 text-left text-xs text-muted-foreground">
+                                <tr className="border-b border-border bg-muted/50 text-center text-xs text-muted-foreground">
                                     <th className="px-4 py-2 font-medium">
                                         Fitur
                                     </th>
@@ -169,7 +169,7 @@ export default function RolePermissions({
                                         <tr className="border-b border-border bg-muted/20">
                                             <th
                                                 colSpan={3}
-                                                className="px-4 py-2 text-left"
+                                                className="px-4 py-2 text-center"
                                             >
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <span className="font-semibold">

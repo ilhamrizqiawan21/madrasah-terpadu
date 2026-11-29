@@ -225,19 +225,19 @@ export default function OpeningBalancesPage() {
                             <table className="w-full text-sm">
                                 <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Baris
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             NIS &amp; Siswa
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Deskripsi
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Jatuh tempo
                                         </th>
-                                        <th className="px-3 py-2 text-right font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Nominal
                                         </th>
                                         <th className="px-3 py-2 text-center font-medium">
@@ -270,7 +270,7 @@ export default function OpeningBalancesPage() {
                                             <td className="px-3 py-2">
                                                 <DateText value={r.due_date} />
                                             </td>
-                                            <td className="px-3 py-2 text-right">
+                                            <td className="px-3 py-2 text-center">
                                                 <MoneyText amount={r.amount} />
                                             </td>
                                             <td className="px-3 py-2 text-center">

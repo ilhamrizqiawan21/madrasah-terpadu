@@ -287,7 +287,7 @@ export default function ReportCardsIndex({
                 ) : (
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="w-full text-sm">
-                            <thead className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+                            <thead className="border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-3">Siswa</th>
                                     <th className="px-4 py-3">Rombel</th>
@@ -297,7 +297,7 @@ export default function ReportCardsIndex({
                                     <th className="px-4 py-3">
                                         Terbit ke Wali
                                     </th>
-                                    <th className="px-4 py-3 text-right">
+                                    <th className="px-4 py-3 text-center">
                                         Aksi
                                     </th>
                                 </tr>
@@ -359,7 +359,7 @@ export default function ReportCardsIndex({
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 text-right">
+                                            <td className="px-4 py-3 text-center">
                                                 <div className="flex justify-end gap-1.5">
                                                     {card && (
                                                         <Button
