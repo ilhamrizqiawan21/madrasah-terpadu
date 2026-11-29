@@ -190,7 +190,7 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Fokus laporan + persetujuan (commit "feat(principal)"). Menu harian guru/bendahara disembunyikan lewat `not_for` di Navigation (alat tetap bisa dibuka via URL, hanya-lihat). Laporan Kantin & Koperasi tetap untuk kepala (keputusan pemilik).
 - Izin baru: `helpdesk.respond` (Tanggapi Pengaduan unitnya, unit dari `staff_profiles.unit_id`), `students.review` (Kenaikan Kelas & Kelulusan hanya lihat; prop `canManage`). `rooms.book` dicabut dari kepala. Deploy: `RolesAndPermissionsSeeder`.
 - Lonceng: modul ajar pending, izin pegawai pending, penilaian karakter diajukan, pengaduan terbuka.
-- **Terbuka (keputusan pemilik):** persetujuan kenaikan/kelulusan oleh **wali kelas**, kepala hanya meninjau. Belum dibangun; perlu Usulan di DECISIONS.md dulu (alur baru).
+- **Terbuka (keputusan pemilik):** persetujuan kenaikan/kelulusan oleh **wali kelas**, kepala hanya meninjau. Usulan ditulis: **DECISIONS U-15**, menunggu jawaban pemilik a–c sebelum dibangun. Pemilik akan meninjau menu kepala di browser.
 
 ## Sedang dikerjakan
 

@@ -419,6 +419,30 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Dampak bila dipilih opsi 2:** perubahan kecil tanpa migrasi; PAYMENTS §3 dan TODO T-702 diperbarui.
 
+### U-15 — Kenaikan kelas & kelulusan diputuskan wali kelas (Usulan, 2026-11-29; arahan pemilik)
+
+**Arahan pemilik.** Kenaikan kelas dan kelulusan **disetujui wali kelas**, bukan kepala sekolah. Kepala hanya meninjau (sudah diterapkan: izin `students.review`, halaman hanya-lihat).
+
+**Keadaan sekarang.** Admin memilih rombel asal → mencentang siswa → menjalankan `StudentPromotionService::execute` (naik/lulus massal). Kelulusan per siswa ditetapkan admin di Kelulusan & SKL (`GraduationService::decide`). Wali kelas tidak terlibat.
+
+**Alur yang diusulkan.**
+
+1. **Wali kelas memutuskan** di menu baru *Keputusan Kenaikan Kelas* (hanya rombel perwaliannya, tahun ajaran aktif). Per siswa: **Naik** / **Tinggal kelas**; untuk tingkat akhir unit: **Lulus** / **Tidak lulus**. Catatan wajib untuk Tinggal kelas / Tidak lulus. Bawaan semua "Naik/Lulus" agar cepat.
+2. Wali menekan **Ajukan** → keputusan rombel terkunci (status *diajukan*). Admin bisa **membuka kembali** dengan alasan (tercatat di jejak audit).
+3. **Admin menjalankan**: halaman Kenaikan Kelas hanya bisa memproses rombel yang sudah *diajukan*, dan siswa otomatis tercentang sesuai keputusan wali (Tinggal kelas tidak ikut). Kelulusan & SKL mengambil status dari keputusan wali; SKL hanya untuk yang *Lulus*.
+4. **Kepala meninjau**: rekap per rombel — sudah diajukan / belum, jumlah naik, tinggal kelas, lulus, tidak lulus, beserta catatan wali.
+5. Lonceng wali kelas: "keputusan kenaikan kelas belum diajukan" saat periode kenaikan dibuka.
+
+**Data.** Tabel baru `promotion_decisions` (student_id, classroom_id, academic_year_id, decision `promote|retain|graduate|not_graduate`, note, decided_by, decided_at; unik per siswa+tahun) dan kolom status pengajuan per rombel (`promotion_submitted_at`, `promotion_submitted_by` di `classrooms`, atau tabel kecil `promotion_submissions`). Tingkat akhir ditentukan dari `grade_levels` urutan terakhir per unit.
+
+**Perlu keputusan pemilik.**
+
+- a. Bolehkah **admin mengubah** keputusan wali? Rekomendasi: **tidak langsung**; admin hanya membuka kembali, wali yang mengubah.
+- b. Perlu **periode/batas waktu** pengisian (dibuka admin), atau menu selalu tersedia di semester genap? Rekomendasi: dibuka admin per tahun ajaran (tombol "Buka keputusan kenaikan").
+- c. Kepala cukup **meninjau** tanpa tanda tangan/persetujuan akhir? (Arahan pemilik: ya, hanya meninjau.)
+
+**Dampak.** 1 migrasi, 1 service, 1 halaman wali kelas, perubahan halaman Kenaikan Kelas & Kelulusan, rekap kepala, tes fitur. Perkiraan ±1 hari kerja. Izin: memakai peran wali kelas (rombel `homeroom_teacher_id`) — tanpa izin baru.
+
 ## ADR-034 — PPDB di aplikasi (Diterima, 2026-11-29; arahan pemilik)
 
 **Konteks:** PPDB sebelumnya dilewati. Pemilik meminta semua menu minimal setara aplikasi lama (Pengaturan, Data Pendaftar, Hasil Seleksi, Kasir PPDB, laporan Konversi & Demografi).
