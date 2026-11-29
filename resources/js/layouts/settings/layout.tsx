@@ -44,9 +44,12 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                 size="sm"
                                 variant="ghost"
                                 asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
+                                className={cn(
+                                    'w-full justify-start',
+                                    isCurrentOrParentUrl(item.href)
+                                        ? 'bg-primary/10 text-primary shadow-[inset_3px_0_0_var(--primary)]'
+                                        : 'text-foreground/80 hover:bg-primary/5',
+                                )}
                             >
                                 <Link href={item.href}>
                                     {item.icon && (

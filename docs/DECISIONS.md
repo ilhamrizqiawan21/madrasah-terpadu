@@ -432,3 +432,15 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 5. Penulis tunggal `App\Services\Ppdb\PpdbService`; izin memakai `students.manage` (kasir juga `payments.receive`), laporan `reports.view`.
 
 **Belum:** pendaftaran mandiri oleh calon wali dari situs publik, unggah berkas persyaratan, dan pembayaran PPDB online.
+
+## ADR-035 — Warna netral mengikuti warna utama; tombol ringan berwarna (Diterima, 2026-11-29; arahan pemilik)
+
+**Konteks:** ADR-027 mengunci latar krem hangat (`oklch(0.96 0.006 85)`) yang cocok untuk hijau. Setelah warna utama diganti (mis. indigo) di Pengaturan › Tampilan, krem bertabrakan dengan biru dan terasa kusam. Menu samping Pengaturan dan tombol varian `ghost` tampil sebagai teks polos tanpa tanda bisa diklik.
+
+**Keputusan:**
+
+1. `--background`, `--foreground`, `--secondary`, `--muted`, `--muted-foreground`, `--accent`, `--border`, `--input` diturunkan dari `--primary` dengan `color-mix(in oklch, var(--primary) N%, oklch(L 0 none))`. Hue `none` wajib agar rona diambil dari warna utama (dengan `0` rona ikut diinterpolasi ke merah muda). Kartu dan popover tetap putih. Kontras terukur dengan indigo: teks 15,15:1, teks redup 6,65:1 terhadap latar.
+2. Menu bagian Pengaturan dan menu akun: item aktif = latar `primary/10`, teks warna utama, garis 3 px di kiri (penanda halaman aktif); item lain berubah warna saat disorot.
+3. Varian tombol `ghost` = teks warna utama + latar `primary/10` saat disorot. Ikon utilitas topbar tetap netral lewat kelas sendiri.
+
+Menggantikan butir latar hangat di ADR-027.

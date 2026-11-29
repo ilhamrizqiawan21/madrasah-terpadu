@@ -112,30 +112,43 @@
 }
 
 :root {
-    --background: oklch(0.96 0.006 85);
-    --foreground: oklch(0.22 0.02 160);
+    /*
+     * Netral diturunkan dari --primary (ADR-035): latar, permukaan redup, dan garis tepi memakai rona
+     * warna utama dengan kroma sangat rendah, jadi selalu serasi saat warna diganti di Tampilan
+     * (hijau → hangat, indigo → abu kebiruan). Kartu tetap putih agar terpisah dari latar.
+     */
+    --background: color-mix(in oklch, var(--primary) 4%, oklch(0.985 0 none));
+    --foreground: color-mix(in oklch, var(--primary) 14%, oklch(0.2 0 none));
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.22 0.02 160);
+    --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.22 0.02 160);
+    --popover-foreground: var(--foreground);
     --primary: oklch(0.42 0.08 165);
-    --primary-foreground: oklch(0.98 0.005 85);
-    --secondary: oklch(0.955 0.006 85);
-    --secondary-foreground: oklch(0.22 0.02 160);
-    --muted: oklch(0.955 0.006 85);
-    --muted-foreground: oklch(0.48 0.015 160);
-    --accent: oklch(0.955 0.006 85);
-    --accent-foreground: oklch(0.22 0.02 160);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: color-mix(in oklch, var(--primary) 7%, oklch(0.97 0 none));
+    --secondary-foreground: var(--foreground);
+    --muted: color-mix(in oklch, var(--primary) 6%, oklch(0.965 0 none));
+    --muted-foreground: color-mix(
+        in oklch,
+        var(--primary) 14%,
+        oklch(0.46 0 none)
+    );
+    --accent: color-mix(in oklch, var(--primary) 9%, oklch(0.97 0 none));
+    --accent-foreground: color-mix(
+        in oklch,
+        var(--primary) 60%,
+        oklch(0.25 0 none)
+    );
     --accent-attention: oklch(0.75 0.14 75);
     --accent-attention-foreground: oklch(0.22 0.02 160);
     --success: oklch(0.55 0.12 150);
-    --success-foreground: oklch(0.98 0.005 85);
+    --success-foreground: oklch(0.985 0 0);
     --warning: oklch(0.68 0.14 70);
     --warning-foreground: oklch(0.22 0.02 160);
     --destructive: oklch(0.55 0.19 27);
-    --destructive-foreground: oklch(0.98 0.005 85);
-    --border: oklch(0.9 0.008 85);
-    --input: oklch(0.9 0.008 85);
+    --destructive-foreground: oklch(0.985 0 0);
+    --border: color-mix(in oklch, var(--primary) 10%, oklch(0.9 0 none));
+    --input: color-mix(in oklch, var(--primary) 12%, oklch(0.87 0 none));
     --ring: var(--primary);
     /* Palet kategori grafik, urutan tetap (tervalidasi CVD & kontras 3:1 di permukaan putih, dataviz). */
     --chart-1: #0f8a73;

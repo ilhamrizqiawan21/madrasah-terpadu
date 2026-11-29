@@ -23,7 +23,8 @@ const buttonVariants = cva(
           "border border-primary/20 bg-primary/10 text-primary shadow-xs hover:bg-primary/15",
         secondary:
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        // Aksi ringan (mis. Kuitansi, Batal): teks warna utama agar tetap terbaca sebagai tombol.
+        ghost: "text-primary hover:bg-primary/10 hover:text-primary",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

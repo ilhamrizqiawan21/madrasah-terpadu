@@ -73,8 +73,8 @@ export function SettingsShell({
                                             className={cn(
                                                 'block rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                                 active
-                                                    ? 'bg-muted font-medium text-foreground'
-                                                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                                                    ? 'bg-primary/10 font-medium text-primary shadow-[inset_3px_0_0_var(--primary)]'
+                                                    : 'text-foreground/80 hover:bg-primary/5 hover:text-primary',
                                             )}
                                         >
                                             {item.label}
