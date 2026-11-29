@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $note
  * @property CarbonImmutable|null $submitted_at
  * @property int|null $submitted_by
+ * @property int|null $late_behavior_record_id
  * @property int|null $score
  * @property string|null $feedback
  * @property CarbonImmutable|null $graded_at

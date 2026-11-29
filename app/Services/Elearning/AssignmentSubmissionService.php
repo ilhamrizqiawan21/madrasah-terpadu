@@ -10,7 +10,11 @@ use App\Models\AssignmentSubmission;
 use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\User;
+use App\Enums\Feature;
+use App\Models\PointRule;
 use App\Services\Audit\AuditLogger;
+use App\Services\Behavior\BehaviorRecordService;
+use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
@@ -23,7 +27,13 @@ use Illuminate\Validation\ValidationException;
  */
 final class AssignmentSubmissionService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public const LATE_RULE_CODE = 'TGS-TELAT';
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly BehaviorRecordService $behavior,
+        private readonly FeatureFlags $features,
+    ) {}
 
     public function isEnrolled(Assignment $assignment, Student $student): bool
     {
@@ -82,8 +92,48 @@ final class AssignmentSubmissionService
 
             $this->audit->record('assignment.submitted', $submission, null, ['assignment_id' => $assignment->id, 'student_id' => $student->id], $actor->id);
 
+            $this->penalizeIfLate($assignment, $student, $submission);
+
             return $submission;
         });
+    }
+
+    /**
+     * Kiriman lewat tenggat memotong poin perilaku sekali per tugas (aturan TGS-TELAT).
+     * Mengganti jawaban tidak memotong lagi. Dicatat atas nama guru pemberi tugas.
+     */
+    private function penalizeIfLate(Assignment $assignment, Student $student, AssignmentSubmission $submission): void
+    {
+        if ($submission->late_behavior_record_id !== null
+            || $submission->submitted_at === null
+            || $submission->submitted_at->lte($assignment->due_at)
+            || ! $this->features->enabled(Feature::Behavior)) {
+            return;
+        }
+
+        $rule = PointRule::query()
+            ->where('code', self::LATE_RULE_CODE)
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('unit_id')->orWhere('unit_id', $student->unit_id))
+            ->orderByRaw('unit_id is null')
+            ->first();
+
+        if ($rule === null) {
+            return;
+        }
+
+        $assignment->loadMissing('teacher', 'subject');
+        $record = $this->behavior->recordMany(
+            actor: $assignment->teacher,
+            studentIds: [$student->id],
+            rule: $rule,
+            occurredOn: $submission->submitted_at->setTimezone(AppTimezone::name())->toDateString(),
+            note: 'Tugas "'.$assignment->title.'" ('.$assignment->subject->name.') dikumpulkan lewat tenggat.',
+        )->first();
+
+        if ($record !== null) {
+            $submission->forceFill(['late_behavior_record_id' => $record->id])->save();
+        }
     }
 
     /**

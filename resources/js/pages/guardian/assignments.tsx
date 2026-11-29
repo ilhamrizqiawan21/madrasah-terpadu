@@ -168,7 +168,7 @@ function SubmissionBox({
             {sub?.submitted_at && (
                 <p className="text-xs text-muted-foreground">
                     Terkirim {formatDateTime(sub.submitted_at)}
-                    {sub.late && ' (lewat tenggat)'}
+                    {sub.late && ' (terlambat, poin pelanggaran dicatat)'}
                     {sub.file_name && ` · ${sub.file_name}`}. Menunggu nilai
                     guru.
                 </p>
@@ -184,6 +184,17 @@ function SubmissionBox({
                 </Button>
             ) : (
                 <form onSubmit={send} className="space-y-2" noValidate>
+                    {!sub?.submitted_at &&
+                        new Date(item.due_at).getTime() < Date.now() && (
+                            <p
+                                role="alert"
+                                className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive"
+                            >
+                                Tenggat sudah lewat. Tugas tetap diterima,
+                                tetapi dicatat terlambat dan poin pelanggaran
+                                anak bertambah.
+                            </p>
+                        )}
                     <Input
                         type="file"
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
