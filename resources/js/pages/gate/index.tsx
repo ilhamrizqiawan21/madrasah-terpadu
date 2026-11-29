@@ -2,6 +2,9 @@ import { Head } from '@inertiajs/react';
 import {
     Camera,
     CameraOff,
+    CircleAlert,
+    CircleCheck,
+    CircleX,
     Award,
     BookOpen,
     Clock,
@@ -215,6 +218,18 @@ function greetingFor(outcome: ScanOutcomeResponse): {
                 title: `Sampai jumpa, ${short}!`,
                 body: 'Terima kasih sudah belajar hari ini. Hati-hati di jalan.',
                 speech: `Hati-hati di jalan, ${full}. Sampai jumpa besok.`,
+            };
+        case 'holiday':
+            return {
+                title: `${short}, hari ini libur`,
+                body: 'Kartu terbaca, tetapi presensi tidak dicatat karena hari ini hari libur sekolah.',
+                speech: `${full}, hari ini libur. Presensi tidak dicatat.`,
+            };
+        case 'outside_hours':
+            return {
+                title: `${short}, di luar jam presensi`,
+                body: 'Kartu terbaca, tetapi presensi tidak dicatat karena di luar jam masuk atau pulang.',
+                speech: `${full}, di luar jam presensi.`,
             };
         case 'duplicate':
             return {
@@ -899,6 +914,16 @@ export default function GateIndex({
                     )}
                 </section>
             </div>
+
+            {lastOutcome && greeting && (
+                <ScanResultPopup
+                    key={outcomeKey}
+                    outcome={lastOutcome}
+                    title={greeting.title}
+                    body={greeting.body}
+                    onClose={() => setLastOutcome(null)}
+                />
+            )}
         </KioskLayout>
     );
 }
@@ -923,5 +948,114 @@ function QuoteBubble({
                 “{text}”
             </blockquote>
         </figure>
+    );
+}
+
+const POPUP_STYLES: Record<
+    Tone,
+    { box: string; icon: typeof CircleCheck; label: string; bar: string }
+> = {
+    success: {
+        box: 'border-emerald-500 bg-emerald-50 text-emerald-950',
+        icon: CircleCheck,
+        label: 'PRESENSI BERHASIL',
+        bar: 'bg-emerald-500',
+    },
+    warning: {
+        box: 'border-amber-500 bg-amber-50 text-amber-950',
+        icon: CircleCheck,
+        label: 'TERCATAT · TERLAMBAT',
+        bar: 'bg-amber-500',
+    },
+    neutral: {
+        box: 'border-sky-500 bg-sky-50 text-sky-950',
+        icon: CircleAlert,
+        label: 'TIDAK DICATAT',
+        bar: 'bg-sky-500',
+    },
+    error: {
+        box: 'border-red-500 bg-red-50 text-red-950',
+        icon: CircleX,
+        label: 'SCAN GAGAL',
+        bar: 'bg-red-500',
+    },
+};
+
+/** Pop-up hasil scan di tengah layar: terlihat di posisi gulir mana pun (termasuk saat memakai kamera). */
+function ScanResultPopup({
+    outcome,
+    title,
+    body,
+    onClose,
+}: {
+    outcome: ScanOutcomeResponse;
+    title: string;
+    body: string;
+    onClose: () => void;
+}) {
+    const tone = toneOf(outcome.code);
+    const style =
+        outcome.code === 'duplicate'
+            ? { ...POPUP_STYLES.neutral, label: 'SUDAH TERCATAT' }
+            : POPUP_STYLES[tone];
+    const Icon = style.icon;
+    const student = outcome.student;
+
+    return (
+        <div
+            className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 motion-safe:animate-in motion-safe:fade-in"
+            onClick={onClose}
+            role="presentation"
+        >
+            <div
+                role="alertdialog"
+                aria-live="assertive"
+                aria-label={style.label}
+                className={cn(
+                    'relative w-full max-w-lg overflow-hidden rounded-3xl border-4 p-6 text-center shadow-2xl motion-safe:animate-in motion-safe:zoom-in-95 sm:p-8',
+                    style.box,
+                )}
+            >
+                <Icon className="mx-auto size-20" aria-hidden="true" />
+                <p className="mt-3 text-sm font-bold tracking-widest">
+                    {style.label}
+                </p>
+                {student && (
+                    <div className="mt-4 flex items-center justify-center gap-3">
+                        {student.photo_url ? (
+                            <img
+                                src={student.photo_url}
+                                alt=""
+                                className="size-16 rounded-2xl object-cover ring-2 ring-white"
+                            />
+                        ) : null}
+                        <div className="text-left">
+                            <p className="text-xl font-bold">{student.name}</p>
+                            <p className="text-sm opacity-80">
+                                {student.classroom} · {student.unit} · NIS{' '}
+                                {student.nis}
+                            </p>
+                        </div>
+                    </div>
+                )}
+                <p className="mt-4 text-lg font-semibold">{title}</p>
+                {body && <p className="mt-1 text-base opacity-90">{body}</p>}
+                {outcome.time_label !== '-' && (
+                    <p className="mt-3 text-3xl font-bold tabular-nums">
+                        {outcome.time_label}
+                    </p>
+                )}
+                <span
+                    className={cn(
+                        'absolute inset-x-0 bottom-0 h-1.5 origin-left',
+                        style.bar,
+                    )}
+                    style={{
+                        animation: `gate-popup-timer ${GREETING_MS}ms linear forwards`,
+                    }}
+                />
+                <style>{`@keyframes gate-popup-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
+            </div>
+        </div>
     );
 }
