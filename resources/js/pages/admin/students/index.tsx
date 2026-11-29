@@ -734,37 +734,39 @@ export default function StudentsIndex({
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`${active ? 'Nonaktifkan' : 'Aktifkan'} ${student.name}`}
-                                    onClick={() => setStatusTarget(student)}
-                                    className={
-                                        active
-                                            ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
-                                            : undefined
-                                    }
-                                >
-                                    {active ? (
-                                        <PowerOff
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                    ) : (
-                                        <Power
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                    )}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                {active ? 'Nonaktifkan' : 'Aktifkan'}
-                            </TooltipContent>
-                        </Tooltip>
+                        {canManage && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`${active ? 'Nonaktifkan' : 'Aktifkan'} ${student.name}`}
+                                        onClick={() => setStatusTarget(student)}
+                                        className={
+                                            active
+                                                ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
+                                                : undefined
+                                        }
+                                    >
+                                        {active ? (
+                                            <PowerOff
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        ) : (
+                                            <Power
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    {active ? 'Nonaktifkan' : 'Aktifkan'}
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
                     </RowActions>
                 );
             },
