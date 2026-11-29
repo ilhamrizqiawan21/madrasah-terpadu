@@ -218,6 +218,9 @@ final class FoundationDashboardService
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', 'topup')
+            // Isi saldo tunai yang sudah dibatalkan tidak dihitung (sama dengan Buku Kas).
+            ->whereNotIn('wallet_entries.id', fn (QueryBuilder $q) => $q->from('wallet_entries as c')
+                ->select('c.reference_id')->where('c.type', 'reversal')->where('c.idempotency_key', 'like', 'topup-cancel:%')->whereNotNull('c.reference_id'))
             ->when($start !== null, fn (QueryBuilder $q) => $q->where('wallet_entries.created_at', '>=', $this->db($start)))
             ->where('wallet_entries.created_at', '<=', $this->db($end))
             ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id));
