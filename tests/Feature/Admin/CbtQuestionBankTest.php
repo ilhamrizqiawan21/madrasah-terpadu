@@ -215,3 +215,38 @@ test('impor soal dari excel memasukkan soal yang valid', function (): void {
             ->component('admin/cbt/questions/index')
             ->has('questions', 2));
 });
+
+test('impor soal dari word membaca pilihan ganda, essay, teks arab, dan menolak kunci tidak cocok', function (): void {
+    $unit = Unit::factory()->create();
+    $subject = Subject::factory()->for($unit)->create();
+    $admin = qBankAdmin();
+    $exam = Exam::factory()->for($subject)->create(['created_by' => $admin->id]);
+
+    $paragraphs = [
+        'Kerjakan dengan teliti.',
+        '1. Berapa 2 + 2?', 'A. 3', 'B. 4', 'C. 5', 'D. 6', 'Kunci: B',
+        '2) Jelaskan arti sholat.', 'Tulis minimal dua kalimat.',
+        '3. مَا اسْمُكَ؟', 'A. أَنَا', 'B. هُوَ', 'Kunci: A',
+        '4. Soal tanpa kunci', 'A. satu', 'B. dua',
+    ];
+    $body = implode('', array_map(fn (string $t): string => '<w:p><w:r><w:t>'.htmlspecialchars($t).'</w:t></w:r></w:p>', $paragraphs));
+    $path = sys_get_temp_dir().'/cbt_questions_test.docx';
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body.'</w:body></w:document>');
+    $zip->close();
+
+    $uploaded = new UploadedFile($path, 'soal.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
+    $this->actingAs($admin)->post(route('admin.cbt.questions.import', $exam), ['file' => $uploaded])->assertRedirect();
+    @unlink($path);
+
+    $questions = $exam->questions()->with('options')->orderBy('id')->get();
+    expect($questions)->toHaveCount(3)
+        ->and($questions[0]->type->value)->toBe('mcq')
+        ->and($questions[0]->options)->toHaveCount(4)
+        ->and($questions[0]->answer_key)->toBe(['correct' => 'B'])
+        ->and($questions[1]->type->value)->toBe('essay_paper')
+        ->and($questions[1]->body)->toContain('dua kalimat')
+        ->and($questions[2]->is_rtl)->toBeTrue();
+});
