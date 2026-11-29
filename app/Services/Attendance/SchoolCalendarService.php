@@ -69,6 +69,35 @@ final class SchoolCalendarService
     }
 
     /**
+     * Keterangan libur untuk layar gerbang ("Hari Minggu", "Libur: Maulid Nabi"), null bila hari sekolah.
+     */
+    public function holidayLabel(Unit $unit, CarbonImmutable|string $date): ?string
+    {
+        $carbon = $date instanceof CarbonImmutable
+            ? $date->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE)
+            : CarbonImmutable::parse($date, AttendanceClassifier::BUSINESS_TIMEZONE);
+
+        $title = SchoolHoliday::query()
+            ->whereDate('holiday_date', $carbon->toDateString())
+            ->where('is_day_off', true)
+            ->where(function (Builder $query) use ($unit): void {
+                $query->whereNull('unit_id')
+                    ->orWhere('unit_id', $unit->id);
+            })
+            ->value('title');
+
+        if (is_string($title) && $title !== '') {
+            return 'Libur: '.$title;
+        }
+
+        if (in_array($carbon->dayOfWeekIso, $this->weekendDaysForUnit($unit), true)) {
+            return 'Hari '.[1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'][$carbon->dayOfWeekIso];
+        }
+
+        return null;
+    }
+
+    /**
      * @param  array{unit_id: int|null, holiday_date: string, title: string, is_day_off: bool}  $data
      */
     public function createHoliday(array $data, User $actor): SchoolHoliday

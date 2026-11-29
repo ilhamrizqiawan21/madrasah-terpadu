@@ -73,7 +73,7 @@
             vertical-align: top;
         }
         td.qr-col {
-            width: 22mm;
+            width: 26mm;
             text-align: right;
             vertical-align: top;
         }
@@ -114,10 +114,9 @@
             color: #292524;
         }
         .qr-img {
-            width: 21mm;
-            height: 21mm;
+            width: 25mm;
+            height: 25mm;
             border: 0.25mm solid #e7e5e4;
-            padding: 0.8mm;
             background: #ffffff;
         }
         .unit-badge {

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\StudentCardKind;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Student;
+use App\Models\StudentCard;
 use App\Models\Unit;
 use App\Support\AppTimezone;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,7 +51,7 @@ class AttendanceCardController extends Controller
         $paginator = Student::query()
             ->with([
                 'unit:id,code,name',
-                'activeCard:id,student_id,kind,issued_at',
+                'activeCards:id,student_id,kind,issued_at',
                 'enrollments' => fn ($q) => $activeYear
                     ? $q->where('academic_year_id', $activeYear->id)->with('classroom:id,name')
                     : $q->limit(0),
@@ -61,10 +63,10 @@ class AttendanceCardController extends Controller
                     ->where('academic_year_id', $activeYear->id)
                     ->where('classroom_id', $classroomId));
             })
-            ->when($cardStatus === 'rfid', fn (Builder $q) => $q->whereHas('activeCard', fn (Builder $cq) => $cq->where('kind', 'rfid')))
-            ->when($cardStatus === 'qr', fn (Builder $q) => $q->whereHas('activeCard', fn (Builder $cq) => $cq->where('kind', 'qr')))
-            ->when($cardStatus === 'active', fn (Builder $q) => $q->whereHas('activeCard'))
-            ->when($cardStatus === 'none', fn (Builder $q) => $q->whereDoesntHave('activeCard'))
+            ->when($cardStatus === 'rfid', fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', 'rfid')))
+            ->when($cardStatus === 'qr', fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', 'qr')))
+            ->when($cardStatus === 'active', fn (Builder $q) => $q->whereHas('activeCards'))
+            ->when($cardStatus === 'none', fn (Builder $q) => $q->whereDoesntHave('activeCards'))
             ->when($search !== '', function (Builder $q) use ($search): void {
                 $q->where(function (Builder $sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")
@@ -81,7 +83,8 @@ class AttendanceCardController extends Controller
 
         $rows = array_values(array_map(function (Student $s) use ($tz): array {
             $enrollment = $s->enrollments->first();
-            $card = $s->activeCard;
+            $qr = $s->activeCards->first(fn (StudentCard $c): bool => $c->kind === StudentCardKind::Qr);
+            $rfid = $s->activeCards->first(fn (StudentCard $c): bool => $c->kind === StudentCardKind::Rfid);
 
             return [
                 'id' => $s->id,
@@ -91,9 +94,9 @@ class AttendanceCardController extends Controller
                 'unit_id' => $s->unit_id,
                 'unit' => $s->unit->code,
                 'classroom_name' => $enrollment?->classroom->name,
-                'card_kind' => $card?->kind->value,
-                'card_kind_label' => $card?->kind->label(),
-                'card_issued_at' => $card?->issued_at->setTimezone($tz)->format('d/m/Y'),
+                // ADR-038: QR dan RFID bisa aktif bersamaan.
+                'qr_issued_at' => $qr?->issued_at->setTimezone($tz)->format('d/m/Y'),
+                'rfid_issued_at' => $rfid?->issued_at->setTimezone($tz)->format('d/m/Y'),
             ];
         }, $paginator->items()));
 

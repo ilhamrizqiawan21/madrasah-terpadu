@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import {
+    CalendarOff,
     Camera,
     CameraOff,
     CircleAlert,
@@ -62,6 +63,16 @@ type ScanOutcomeResponse = {
         classroom: string;
         photo_url: string | null;
     } | null;
+    linkable_uid?: string | null;
+};
+
+type LinkCandidate = {
+    id: number;
+    name: string;
+    nis: string;
+    unit: string;
+    classroom: string;
+    has_rfid: boolean;
 };
 
 type TodayStats = { on_time: number; late: number; check_out: number };
@@ -73,6 +84,8 @@ type Props = {
     recentScans: RecentScan[];
     todayStats: TodayStats;
     logoUrl: string | null;
+    holidays: { unit: string; label: string }[];
+    canLinkCards: boolean;
 };
 
 const TIMEZONE = 'Asia/Makassar';
@@ -109,6 +122,9 @@ function toneOf(code: string): Tone {
         case 'outside_hours':
         case 'holiday':
             return 'neutral';
+        case 'revoked_card':
+        case 'unregistered_card':
+            return 'error';
         default:
             return 'error';
     }
@@ -194,6 +210,16 @@ function greetingFor(outcome: ScanOutcomeResponse): {
     const student = outcome.student;
 
     if (!student) {
+        if (outcome.code === 'unregistered_card') {
+            return {
+                title: 'Kartu belum terdaftar',
+                body: outcome.linkable_uid
+                    ? `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa di bawah.`
+                    : 'Kartu ini belum terhubung ke siswa mana pun. Hubungi admin untuk mendaftarkannya.',
+                speech: 'Kartu belum terdaftar.',
+            };
+        }
+
         return { title: outcome.message, body: '', speech: null };
     }
 
@@ -222,8 +248,14 @@ function greetingFor(outcome: ScanOutcomeResponse): {
         case 'holiday':
             return {
                 title: `${short}, hari ini libur`,
-                body: 'Kartu terbaca, tetapi presensi tidak dicatat karena hari ini hari libur sekolah.',
+                body: outcome.message,
                 speech: `${full}, hari ini libur. Presensi tidak dicatat.`,
+            };
+        case 'revoked_card':
+            return {
+                title: `Kartu lama milik ${short}`,
+                body: outcome.message,
+                speech: `Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.`,
             };
         case 'outside_hours':
             return {
@@ -303,6 +335,8 @@ export default function GateIndex({
     recentScans: initialRecentScans,
     todayStats,
     logoUrl,
+    holidays,
+    canLinkCards,
 }: Props) {
     const now = useNow();
     const [tokenInput, setTokenInput] = useState('');
@@ -334,8 +368,11 @@ export default function GateIndex({
 
     voiceOnRef.current = voiceOn;
 
+    // Saat pop-up "hubungkan kartu" terbuka, kolom scanner tidak boleh merebut fokus.
+    const linkingRef = useRef(false);
+
     const focusInput = useCallback((): void => {
-        if (!cameraOpen) {
+        if (!cameraOpen && !linkingRef.current) {
             inputRef.current?.focus({ preventScroll: true });
         }
     }, [cameraOpen]);
@@ -356,7 +393,7 @@ export default function GateIndex({
 
     // Layar sambutan kembali ke posisi menunggu setelah beberapa detik.
     useEffect(() => {
-        if (lastOutcome === null) {
+        if (lastOutcome === null || lastOutcome.linkable_uid) {
             return;
         }
 
@@ -559,6 +596,30 @@ export default function GateIndex({
             fullWidth
         >
             <Head title="Scan Presensi Gerbang" />
+
+            {holidays.length > 0 && (
+                <div
+                    role="status"
+                    className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-3 text-amber-950 shadow-sm"
+                >
+                    <CalendarOff
+                        className="size-7 shrink-0 text-amber-600"
+                        aria-hidden="true"
+                    />
+                    <div>
+                        <p className="text-base font-bold">
+                            Hari ini libur sekolah
+                        </p>
+                        <p className="text-sm">
+                            {holidays
+                                .map((h) => `${h.unit}: ${h.label}`)
+                                .join(' · ')}
+                            . Kartu tetap terbaca, tetapi presensi tidak
+                            dicatat.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {/* Panggung bergambar */}
             <section className="relative flex min-h-[calc(100svh-7rem)] flex-col overflow-hidden rounded-3xl border border-[#c9a85a]/40 shadow-md">
@@ -853,9 +914,15 @@ export default function GateIndex({
                                 playsInline
                                 className="aspect-video w-full rounded-xl bg-black object-cover"
                             />
-                            {cameraError && (
+                            {cameraError ? (
                                 <p className="text-sm text-destructive">
                                     {cameraError}
+                                </p>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    Kamera aktif. Dekatkan QR kartu 10–20 cm
+                                    dan tahan sebentar sampai terdengar bunyi
+                                    dan muncul pemberitahuan.
                                 </p>
                             )}
                         </div>
@@ -921,7 +988,15 @@ export default function GateIndex({
                     outcome={lastOutcome}
                     title={greeting.title}
                     body={greeting.body}
-                    onClose={() => setLastOutcome(null)}
+                    canLink={canLinkCards}
+                    onLinkingChange={(on) => {
+                        linkingRef.current = on;
+                    }}
+                    onClose={() => {
+                        linkingRef.current = false;
+                        setLastOutcome(null);
+                        window.setTimeout(focusInput, 50);
+                    }}
                 />
             )}
         </KioskLayout>
@@ -986,25 +1061,41 @@ function ScanResultPopup({
     outcome,
     title,
     body,
+    canLink,
+    onLinkingChange,
     onClose,
 }: {
     outcome: ScanOutcomeResponse;
     title: string;
     body: string;
+    canLink: boolean;
+    onLinkingChange: (on: boolean) => void;
     onClose: () => void;
 }) {
     const tone = toneOf(outcome.code);
     const style =
         outcome.code === 'duplicate'
             ? { ...POPUP_STYLES.neutral, label: 'SUDAH TERCATAT' }
-            : POPUP_STYLES[tone];
+            : outcome.code === 'holiday'
+              ? {
+                    box: 'border-amber-500 bg-amber-50 text-amber-950',
+                    icon: CalendarOff,
+                    label: 'HARI LIBUR · KARTU TERBACA',
+                    bar: 'bg-amber-500',
+                }
+              : outcome.code === 'revoked_card'
+                ? { ...POPUP_STYLES.error, label: 'KARTU SUDAH TIDAK BERLAKU' }
+                : outcome.code === 'unregistered_card'
+                  ? { ...POPUP_STYLES.error, label: 'KARTU BELUM TERDAFTAR' }
+                  : POPUP_STYLES[tone];
+    const linkable = canLink && Boolean(outcome.linkable_uid);
     const Icon = style.icon;
     const student = outcome.student;
 
     return (
         <div
             className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 motion-safe:animate-in motion-safe:fade-in"
-            onClick={onClose}
+            onClick={linkable ? undefined : onClose}
             role="presentation"
         >
             <div
@@ -1040,21 +1131,191 @@ function ScanResultPopup({
                 )}
                 <p className="mt-4 text-lg font-semibold">{title}</p>
                 {body && <p className="mt-1 text-base opacity-90">{body}</p>}
-                {outcome.time_label !== '-' && (
+                {outcome.time_label !== '-' && !linkable && (
                     <p className="mt-3 text-3xl font-bold tabular-nums">
                         {outcome.time_label}
                     </p>
                 )}
-                <span
-                    className={cn(
-                        'absolute inset-x-0 bottom-0 h-1.5 origin-left',
-                        style.bar,
-                    )}
-                    style={{
-                        animation: `gate-popup-timer ${GREETING_MS}ms linear forwards`,
-                    }}
-                />
+                {linkable && outcome.linkable_uid ? (
+                    <LinkRfidPanel
+                        uid={outcome.linkable_uid}
+                        onLinkingChange={onLinkingChange}
+                        onClose={onClose}
+                    />
+                ) : (
+                    <span
+                        className={cn(
+                            'absolute inset-x-0 bottom-0 h-1.5 origin-left',
+                            style.bar,
+                        )}
+                        style={{
+                            animation: `gate-popup-timer ${GREETING_MS}ms linear forwards`,
+                        }}
+                    />
+                )}
                 <style>{`@keyframes gate-popup-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * ADR-038: kartu RFID yang belum terdaftar dihubungkan langsung dari gerbang
+ * (cari nama/NIS, pilih siswa). Kartu QR siswa tetap aktif.
+ */
+function LinkRfidPanel({
+    uid,
+    onLinkingChange,
+    onClose,
+}: {
+    uid: string;
+    onLinkingChange: (on: boolean) => void;
+    onClose: () => void;
+}) {
+    const [query, setQuery] = useState('');
+    const [results, setResults] = useState<LinkCandidate[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [saving, setSaving] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [done, setDone] = useState<string | null>(null);
+
+    useEffect(() => {
+        onLinkingChange(true);
+
+        return () => onLinkingChange(false);
+    }, [onLinkingChange]);
+
+    useEffect(() => {
+        const term = query.trim();
+
+        if (term.length < 2) {
+            setResults([]);
+
+            return;
+        }
+
+        const controller = new AbortController();
+        const id = window.setTimeout(() => {
+            setSearching(true);
+            fetch(
+                `${GateController.searchStudents.url()}?q=${encodeURIComponent(term)}`,
+                {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                },
+            )
+                .then((r) => (r.ok ? r.json() : { data: [] }))
+                .then((json: { data: LinkCandidate[] }) =>
+                    setResults(json.data),
+                )
+                .catch(() => undefined)
+                .finally(() => setSearching(false));
+        }, 250);
+
+        return () => {
+            window.clearTimeout(id);
+            controller.abort();
+        };
+    }, [query]);
+
+    const link = async (candidate: LinkCandidate): Promise<void> => {
+        setSaving(candidate.id);
+        setError(null);
+
+        try {
+            const response = await fetch(GateController.linkRfid.url(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': readXsrfToken(),
+                },
+                body: JSON.stringify({ student_id: candidate.id, uid }),
+            });
+            const json = (await response.json()) as { message?: string };
+
+            if (!response.ok) {
+                setError(json.message ?? 'Gagal menghubungkan kartu.');
+
+                return;
+            }
+
+            setDone(json.message ?? 'Kartu terhubung.');
+            playScanTone('success');
+            window.setTimeout(onClose, 2500);
+        } catch {
+            setError('Koneksi terputus. Coba lagi.');
+        } finally {
+            setSaving(null);
+        }
+    };
+
+    if (done) {
+        return (
+            <p className="mt-5 rounded-xl bg-emerald-100 p-4 text-base font-semibold text-emerald-900">
+                {done}
+            </p>
+        );
+    }
+
+    return (
+        <div className="mt-5 space-y-3 text-left">
+            <label
+                htmlFor="gate-link-search"
+                className="block text-sm font-semibold"
+            >
+                Hubungkan kartu ini ke siswa
+            </label>
+            <Input
+                id="gate-link-search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ketik nama atau NIS siswa…"
+                autoComplete="off"
+                className="h-11 bg-white text-base text-foreground"
+            />
+            {error && (
+                <p className="text-sm font-medium text-red-700">{error}</p>
+            )}
+            <ul className="max-h-56 space-y-1 overflow-y-auto">
+                {results.map((c) => (
+                    <li key={c.id}>
+                        <button
+                            type="button"
+                            disabled={saving !== null}
+                            onClick={() => void link(c)}
+                            className="flex w-full items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-left text-foreground shadow-xs hover:bg-muted disabled:opacity-60"
+                        >
+                            <span>
+                                <span className="block font-semibold">
+                                    {c.name}
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                    {c.classroom} · {c.unit} · NIS {c.nis}
+                                    {c.has_rfid
+                                        ? ' · RFID lama akan diganti'
+                                        : ''}
+                                </span>
+                            </span>
+                            <span className="text-sm font-semibold text-primary">
+                                {saving === c.id ? 'Menyimpan…' : 'Pilih'}
+                            </span>
+                        </button>
+                    </li>
+                ))}
+                {query.trim().length >= 2 &&
+                    !searching &&
+                    results.length === 0 && (
+                        <li className="px-1 text-sm opacity-80">
+                            Siswa tidak ditemukan.
+                        </li>
+                    )}
+            </ul>
+            <div className="flex justify-end">
+                <Button type="button" variant="outline" onClick={onClose}>
+                    Batal
+                </Button>
             </div>
         </div>
     );

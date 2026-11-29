@@ -6,21 +6,29 @@ namespace App\Http\Controllers\Gate;
 
 use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\GateScanResult;
+use App\Enums\Permission;
 use App\Enums\Role;
+use App\Enums\StudentCardKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gate\GateScanRequest;
+use App\Http\Requests\Gate\LinkGateRfidRequest;
 use App\Models\AcademicYear;
 use App\Models\GateScan;
 use App\Models\Student;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\GateScanService;
+use App\Services\Attendance\SchoolCalendarService;
+use App\Services\Attendance\StudentCardService;
 use App\Services\Settings\SettingsRepository;
 use App\Services\Students\StudentService;
 use App\Support\Branding;
 use Carbon\CarbonImmutable;
+use DomainException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,6 +39,8 @@ class GateController extends Controller
     public function __construct(
         private readonly GateScanService $gateScan,
         private readonly SettingsRepository $settings,
+        private readonly SchoolCalendarService $calendar,
+        private readonly StudentCardService $cards,
     ) {}
 
     public function index(Request $request): Response
@@ -73,7 +83,18 @@ class GateController extends Controller
 
         $identity = $this->settings->identity();
 
+        // Spanduk "hari ini libur" sejak halaman dibuka (per unit aktif).
+        $holidays = Unit::query()->where('is_active', true)->orderBy('id')->get()
+            ->map(fn (Unit $unit): ?array => ($label = $this->calendar->holidayLabel($unit, $today)) !== null
+                ? ['unit' => $unit->code, 'label' => $label]
+                : null)
+            ->filter()
+            ->values()
+            ->all();
+
         return Inertia::render('gate/index', [
+            'holidays' => $holidays,
+            'canLinkCards' => $user->can(Permission::StudentsManage->value),
             'schoolName' => $identity['app_name'] ?: $identity['foundation_name'],
             'operatorName' => $user->name,
             'hasAdminAccess' => $user->hasAnyRole(array_map(fn (Role $r): string => $r->value, Role::adminArea())),
@@ -114,15 +135,21 @@ class GateController extends Controller
                 'nis' => $student->nis,
                 'unit' => $student->unit->code,
                 'classroom' => $student->enrollments->first()?->classroom->name ?? '-',
-                'photo_url' => $this->photoUrl($student),
+                // Foto hanya bisa dibuka untuk siswa yang sudah scan hari ini; kartu dicabut tidak menulis scan.
+                'photo_url' => $outcome->scan !== null ? $this->photoUrl($student) : null,
             ];
         }
 
         $tone = match ($outcome->result) {
             GateScanResult::OnTime, GateScanResult::CheckOut => 'success',
-            GateScanResult::Late => 'warning',
+            GateScanResult::Late, GateScanResult::Holiday, GateScanResult::Duplicate => 'warning',
             default => 'error',
         };
+
+        // ADR-038: kartu RFID belum terdaftar bisa langsung dihubungkan oleh petugas yang berizin.
+        $linkableUid = $outcome->code === 'unregistered_card' && $this->actor($request)->can(Permission::StudentsManage->value)
+            ? StudentCardService::rfidUidFromScan($request->string('token')->toString())
+            : null;
 
         return response()->json([
             'accepted' => $outcome->accepted,
@@ -132,7 +159,62 @@ class GateController extends Controller
             'time_label' => $outcome->timeLabel ?? CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE)->format('H.i'),
             'scan_id' => $outcome->scan?->id,
             'student' => $studentData,
+            'linkable_uid' => $linkableUid,
         ]);
+    }
+
+    /** Pencarian siswa untuk menghubungkan kartu RFID dari layar gerbang (izin students.manage). */
+    public function searchStudents(Request $request): JsonResponse
+    {
+        $term = trim($request->string('q')->toString());
+
+        if (mb_strlen($term) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+
+        $rows = Student::query()
+            ->with([
+                'unit:id,code',
+                'activeCards:id,student_id,kind',
+                'enrollments' => fn (HasMany $q) => $activeYearId !== null
+                    ? $q->where('academic_year_id', $activeYearId)->with('classroom:id,name')
+                    : $q->whereRaw('1 = 0'),
+            ])
+            ->where('status', 'active')
+            ->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('nis', 'like', "%{$term}%"))
+            ->orderBy('name')
+            ->limit(10)
+            ->get()
+            ->map(fn (Student $s): array => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'nis' => $s->nis,
+                'unit' => $s->unit->code,
+                'classroom' => $s->enrollments->first()?->classroom->name ?? '-',
+                'has_rfid' => $s->activeCards->contains(fn ($c) => $c->kind === StudentCardKind::Rfid),
+            ])
+            ->values()
+            ->all();
+
+        return response()->json(['data' => $rows]);
+    }
+
+    /** Menghubungkan kartu RFID yang baru ditempel ke siswa; kartu QR siswa tetap aktif. */
+    public function linkRfid(LinkGateRfidRequest $request): JsonResponse
+    {
+        /** @var Student $student */
+        $student = Student::query()->findOrFail($request->integer('student_id'));
+        Gate::authorize('update', $student);
+
+        try {
+            $this->cards->registerRfid($student, $request->string('uid')->toString(), $this->actor($request));
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => "Kartu RFID terhubung ke {$student->name}. Silakan tempel kartu sekali lagi untuk presensi."]);
     }
 
     /**

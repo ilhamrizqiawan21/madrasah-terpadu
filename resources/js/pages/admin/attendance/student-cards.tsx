@@ -5,9 +5,10 @@ import { useState } from 'react';
 import AttendanceCardController from '@/actions/App/Http/Controllers/Admin/AttendanceCardController';
 import StudentCardController from '@/actions/App/Http/Controllers/Admin/StudentCardController';
 import type { DataTableColumn } from '@/components/app/data-table';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { DataTable } from '@/components/app/data-table';
 import { PageHeader } from '@/components/app/page-header';
-import { StatusBadge } from '@/components/app/status-badge';
+import { StudentCardBadges } from '@/components/app/student-card-badges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -29,9 +30,8 @@ type StudentCardRow = {
     unit_id: number;
     unit: string;
     classroom_name: string | null;
-    card_kind: 'qr' | 'rfid' | null;
-    card_kind_label: string | null;
-    card_issued_at: string | null;
+    qr_issued_at: string | null;
+    rfid_issued_at: string | null;
 };
 
 type Props = {
@@ -96,14 +96,27 @@ export default function StudentCardsIndex({
         );
     };
 
-    const issueQr = (student: StudentCardRow): void => {
+    const [replaceTarget, setReplaceTarget] = useState<StudentCardRow | null>(
+        null,
+    );
+
+    // ADR-038: QR baru hanya bila kartu hilang; cetak ulang biasa memakai QR yang sama.
+    const confirmReplace = (): void => {
+        if (!replaceTarget) {
+            return;
+        }
+
+        const student = replaceTarget;
         router.post(
             StudentCardController.issueQr.url(student.id),
             {},
             {
                 preserveScroll: true,
                 onStart: () => setIssuingId(student.id),
-                onFinish: () => setIssuingId(null),
+                onFinish: () => {
+                    setIssuingId(null);
+                    setReplaceTarget(null);
+                },
             },
         );
     };
@@ -143,18 +156,12 @@ export default function StudentCardsIndex({
             key: 'card',
             label: 'Kartu Aktif',
             align: 'center',
-            render: (row) =>
-                row.card_kind === 'rfid' ? (
-                    <StatusBadge variant="success">
-                        RFID ({row.card_issued_at})
-                    </StatusBadge>
-                ) : row.card_kind === 'qr' ? (
-                    <StatusBadge variant="default">
-                        QR ({row.card_issued_at})
-                    </StatusBadge>
-                ) : (
-                    <StatusBadge variant="muted">Belum ada</StatusBadge>
-                ),
+            render: (row) => (
+                <StudentCardBadges
+                    qrIssuedAt={row.qr_issued_at}
+                    rfidIssuedAt={row.rfid_issued_at}
+                />
+            ),
         },
         {
             key: 'actions',
@@ -162,16 +169,16 @@ export default function StudentCardsIndex({
             align: 'right',
             render: (row) => (
                 <div className="flex items-center justify-end gap-2">
-                    {!row.card_kind && (
+                    {row.qr_issued_at && (
                         <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={issuingId === row.id}
-                            onClick={() => issueQr(row)}
+                            onClick={() => setReplaceTarget(row)}
                         >
                             <QrCode className="size-4" strokeWidth={1.75} />
-                            Terbitkan QR
+                            Kartu hilang
                         </Button>
                     )}
                     <form
@@ -205,7 +212,7 @@ export default function StudentCardsIndex({
             <div className="space-y-6">
                 <PageHeader
                     title="Cetak Kartu Siswa"
-                    description="Terbitkan kartu QR dan cetak kartu pelajar/presensi per siswa atau satu rombel sekaligus (PDF)."
+                    description="Cetak kartu pelajar/presensi per siswa atau satu rombel (PDF). Cetak ulang memakai QR yang sama, jadi kartu lama tetap berlaku. Pakai tombol Kartu hilang hanya bila kartu hilang atau rusak."
                 />
 
                 {classrooms.length > 0 && (
@@ -346,6 +353,24 @@ export default function StudentCardsIndex({
                     }}
                 />
             </div>
+            <ConfirmDialog
+                open={replaceTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setReplaceTarget(null);
+                    }
+                }}
+                title={
+                    replaceTarget
+                        ? `Ganti kartu QR ${replaceTarget.name}?`
+                        : 'Ganti kartu QR?'
+                }
+                description="QR baru akan dibuat dan kartu QR lama langsung tidak berlaku. Setelah ini, cetak ulang kartunya. Kartu RFID (bila ada) tetap aktif."
+                confirmLabel="Ganti kartu"
+                variant="destructive"
+                loading={issuingId !== null}
+                onConfirm={confirmReplace}
+            />
         </StaffLayout>
     );
 }

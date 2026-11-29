@@ -139,10 +139,12 @@ class Student extends Model implements AuthenticatableContract
     }
 
     /**
-     * @return HasOne<StudentCard, $this>
+     * Kartu aktif (bisa satu QR dan satu RFID sekaligus, ADR-038).
+     *
+     * @return HasMany<StudentCard, $this>
      */
-    public function activeCard(): HasOne
+    public function activeCards(): HasMany
     {
-        return $this->hasOne(StudentCard::class)->whereNull('revoked_at');
+        return $this->hasMany(StudentCard::class)->whereNull('revoked_at');
     }
 }

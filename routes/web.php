@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Feature;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Http\Controllers\Admin\ComingSoonController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -110,6 +111,11 @@ Route::middleware(['auth:web'])->group(function (): void {
             Route::post('scan', 'scan')
                 ->middleware('throttle:300,1')
                 ->name('scan');
+            // ADR-038: hubungkan kartu RFID belum terdaftar langsung dari gerbang.
+            Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
+                Route::get('cari-siswa', 'searchStudents')->middleware('throttle:60,1')->name('students.search');
+                Route::post('hubungkan-kartu', 'linkRfid')->middleware('throttle:30,1')->name('cards.link');
+            });
         });
 
     Route::prefix('kantin')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\StudentCardKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RegisterRfidCardRequest;
 use App\Models\Classroom;
@@ -34,7 +35,7 @@ class StudentCardController extends Controller
         Inertia::flash([
             'toast' => [
                 'type' => 'success',
-                'message' => "Kartu QR {$student->name} diterbitkan.",
+                'message' => "Kartu QR baru {$student->name} diterbitkan. Kartu QR lama tidak berlaku lagi; cetak ulang kartunya.",
             ],
             'issuedCardToken' => [
                 'student_id' => $student->id,
@@ -72,12 +73,14 @@ class StudentCardController extends Controller
     {
         Gate::authorize('update', $student);
 
-        $revokedCount = $this->service->revokeActive($student, $this->actor($request));
+        $kind = StudentCardKind::tryFrom($request->string('kind')->toString());
+        $revokedCount = $this->service->revokeActive($student, $this->actor($request), $kind);
+        $what = $kind?->label() ?? 'Kartu aktif';
 
         Inertia::flash('toast', [
             'type' => $revokedCount > 0 ? 'success' : 'info',
             'message' => $revokedCount > 0
-                ? "Kartu aktif {$student->name} dicabut."
+                ? "{$what} {$student->name} dicabut."
                 : "{$student->name} tidak memiliki kartu aktif.",
         ]);
 

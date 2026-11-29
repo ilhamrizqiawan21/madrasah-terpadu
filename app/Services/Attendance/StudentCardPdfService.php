@@ -88,7 +88,8 @@ final class StudentCardPdfService
 
         $writer = new Writer(
             new ImageRenderer(
-                new RendererStyle(160, 0),
+                // Margin 3 modul putih (zona tenang) agar kamera HP/laptop mudah membaca QR cetak.
+                new RendererStyle(320, 3),
                 new SvgImageBackEnd,
             ),
         );
@@ -96,8 +97,8 @@ final class StudentCardPdfService
         $cards = [];
 
         foreach ($students as $student) {
-            $issued = $this->cards->issueQr($student, $actor);
-            $qrSvg = $writer->writeString($issued['token']);
+            // ADR-038: cetak ulang memakai QR yang sama; kartu cetakan lama tetap berlaku.
+            $qrSvg = $writer->writeString($this->cards->qrTokenForPrint($student, $actor));
 
             $cards[] = [
                 'name' => $student->name,

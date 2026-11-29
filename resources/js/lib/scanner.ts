@@ -82,8 +82,13 @@ export async function startQrCameraScanner(
 
     if (nativeDetector && navigator.mediaDevices?.getUserMedia) {
         try {
+            // Resolusi lebih tinggi agar QR kecil di kartu cetak tetap terbaca.
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment' },
+                video: {
+                    facingMode: 'environment',
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                },
                 audio: false,
             });
             video.srcObject = stream;
@@ -143,6 +148,24 @@ export async function startQrCameraScanner(
         {
             preferredCamera: 'environment',
             highlightScanRegion: true,
+            maxScansPerSecond: 12,
+            // Area pindai lebih besar dan resolusi dekode lebih tinggi dari bawaan (400 px)
+            // supaya QR kartu cetak yang kecil tetap terbaca dari jarak 10–25 cm.
+            calculateScanRegion: (v) => {
+                const size = Math.round(
+                    Math.min(v.videoWidth, v.videoHeight) * 0.9,
+                );
+                const target = Math.min(size, 800);
+
+                return {
+                    x: Math.round((v.videoWidth - size) / 2),
+                    y: Math.round((v.videoHeight - size) / 2),
+                    width: size,
+                    height: size,
+                    downScaledWidth: target,
+                    downScaledHeight: target,
+                };
+            },
         },
     );
 

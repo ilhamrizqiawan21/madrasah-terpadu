@@ -7,6 +7,7 @@ namespace App\Services\Attendance;
 use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\AttendanceDecider;
 use App\Enums\AttendanceStatus;
+use App\Enums\GateScanResult;
 use App\Enums\StudentStatus;
 use App\Models\AttendanceDay;
 use App\Models\GateScan;
@@ -47,10 +48,25 @@ final class GateScanService
         $card = $this->cards->findActiveByRawToken($rawToken);
 
         if ($card === null) {
+            // ADR-038: bedakan kartu lama yang sudah diganti/dicabut dari kartu yang belum terdaftar,
+            // supaya petugas tahu langkahnya (pakai kartu terbaru vs. daftarkan kartu).
+            $revoked = $this->cards->findRevokedByRawToken($rawToken);
+
+            if ($revoked !== null) {
+                $owner = Student::query()->with('unit')->find($revoked->student_id);
+
+                return new GateScanOutcome(
+                    accepted: false,
+                    code: 'revoked_card',
+                    message: 'Kartu ini sudah tidak berlaku (sudah diganti atau dicabut). Gunakan kartu terbaru.',
+                    student: $owner,
+                );
+            }
+
             return new GateScanOutcome(
                 accepted: false,
-                code: 'invalid_card',
-                message: 'Kartu tidak dikenali atau sudah dicabut.',
+                code: 'unregistered_card',
+                message: 'Kartu belum terdaftar untuk siswa mana pun.',
             );
         }
 
@@ -159,10 +175,15 @@ final class GateScanService
                 }
             }
 
+            // Hari libur: kartu tetap dikenali dan dicatat di log, tetapi tidak menjadi presensi.
+            $message = $classification->result === GateScanResult::Holiday
+                ? 'Hari ini libur ('.($this->calendar->holidayLabel($student->unit, $schoolDate) ?? 'kalender sekolah').'). Kartu terbaca, presensi tidak dicatat.'
+                : $classification->result->label();
+
             return new GateScanOutcome(
                 accepted: $classification->shouldUpdateAttendanceDay,
                 code: $classification->result->value,
-                message: $classification->result->label(),
+                message: $message,
                 student: $student,
                 scan: $scan,
                 attendanceDay: $day,

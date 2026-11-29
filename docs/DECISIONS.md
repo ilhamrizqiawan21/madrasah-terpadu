@@ -490,3 +490,19 @@ Menggantikan butir latar hangat di ADR-027.
 6. Penulis tunggal `JournalService` dan `LedgerAccountService`; izin `cash_book.manage`, kunci fitur `cash_book`. Semua laporan punya ekspor PDF/Excel (`?export=`).
 
 **Belum:** penyusutan aset, tutup buku tahunan, penjualan kantin/koperasi sebagai pendapatan (mengikuti Buku Kas: uangnya tercatat sebagai titipan saldo atau saat tagihan dibayar).
+
+## ADR-038 — Penyederhanaan kartu presensi siswa (Diterima, 2026-11-29; disetujui pemilik setelah keluhan "alur terlalu ribet")
+
+**Konteks:** saat ini satu siswa hanya boleh punya satu kartu aktif. Setiap cetak kartu menerbitkan token QR baru (`StudentCardPdfService` → `issueQr`), sehingga kartu cetakan sebelumnya langsung tidak berlaku. Mendaftarkan RFID juga mencabut QR, dan sebaliknya. RFID hanya bisa didaftarkan dari menu terpisah (Kartu RFID). Akibatnya petugas sering memegang kartu yang sudah mati tanpa tahu sebabnya (kasus Aisyah, 2026-11-29).
+
+**Usulan:**
+
+1. **Cetak ulang tidak mengganti QR.** Token disimpan juga dalam bentuk terenkripsi (`encrypted` cast, APP_KEY) di samping hash, sehingga cetak ulang memakai token yang sama. Token baru hanya dibuat lewat tombol eksplisit **"Kartu hilang — ganti kartu"**, dengan konfirmasi.
+2. **QR dan RFID boleh aktif bersamaan:** maksimal satu kartu aktif per jenis. Mendaftarkan RFID tidak mencabut QR.
+3. **Daftar RFID langsung di gerbang:** bila kartu RFID tak dikenal ditempel dan petugas punya izin `students.manage`, pop-up menawarkan "Hubungkan kartu ini ke siswa…" (cari nama/NIS), lalu kartu langsung aktif. Petugas tanpa izin hanya melihat "Kartu belum terdaftar, hubungi admin".
+4. **Pesan penolakan lebih spesifik:** bedakan "kartu sudah diganti (cetakan lama)" dari "kartu belum terdaftar" (cari juga di kartu yang dicabut).
+5. **Migrasi:** kartu QR aktif saat ini tidak bisa dibaca ulang tokennya (hanya hash), jadi kartu yang sudah tercetak tetap berlaku. Kolom terenkripsi terisi saat kartu berikutnya dicetak (sekali ganti), dan sesudah itu stabil.
+
+**Dampak keamanan:** token yang bisa dibaca ulang hanya dengan APP_KEY. Risikonya setara dengan kartu fisik yang difoto. Penggantian tetap tersedia bila kartu bocor atau hilang.
+
+**Pelaksanaan (2026-11-29):** kolom `student_cards.token_encrypted` (migrasi `2026_11_29_100014`); `StudentCardService::qrTokenForPrint` (dipakai PDF), `issueQr` = ganti kartu (hanya mencabut QR), `registerRfid` hanya mencabut RFID, `revokeActive(?kind)`, `findRevokedByRawToken`, `rfidUidFromScan`. Kode penolakan gerbang: `revoked_card` (beserta pemilik kartu) dan `unregistered_card` (beserta `linkable_uid` bila petugas punya `students.manage`). Rute `gate.students.search` dan `gate.cards.link`. Relasi `Student::activeCard` diganti `activeCards`. Hari libur: kartu tetap dikenali, scan dicatat di log, pesan menyebut liburnya ("Hari Minggu" / "Libur: <judul>"), dan layar gerbang menampilkan spanduk libur (`SchoolCalendarService::holidayLabel`). QR cetak diperbesar 25 mm dengan zona tenang 3 modul; pembaca kamera memakai resolusi 1280×720 dan area dekode lebih besar.

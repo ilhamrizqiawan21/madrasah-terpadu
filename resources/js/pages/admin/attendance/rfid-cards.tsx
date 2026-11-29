@@ -9,7 +9,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
-import { StatusBadge } from '@/components/app/status-badge';
+import { StudentCardBadges } from '@/components/app/student-card-badges';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,9 +33,8 @@ type StudentCardRow = {
     unit_id: number;
     unit: string;
     classroom_name: string | null;
-    card_kind: 'qr' | 'rfid' | null;
-    card_kind_label: string | null;
-    card_issued_at: string | null;
+    qr_issued_at: string | null;
+    rfid_issued_at: string | null;
 };
 
 type Props = {
@@ -125,6 +124,7 @@ export default function RfidCardsIndex({
         }
 
         router.delete(StudentCardController.revoke.url(revokeTarget.id), {
+            data: { kind: 'rfid' },
             preserveScroll: true,
             onStart: () => setRevoking(true),
             onFinish: () => {
@@ -169,18 +169,12 @@ export default function RfidCardsIndex({
             key: 'card',
             label: 'Status Kartu',
             align: 'center',
-            render: (row) =>
-                row.card_kind === 'rfid' ? (
-                    <StatusBadge variant="success">
-                        RFID ({row.card_issued_at})
-                    </StatusBadge>
-                ) : row.card_kind === 'qr' ? (
-                    <StatusBadge variant="default">
-                        QR ({row.card_issued_at})
-                    </StatusBadge>
-                ) : (
-                    <StatusBadge variant="muted">Belum ada</StatusBadge>
-                ),
+            render: (row) => (
+                <StudentCardBadges
+                    qrIssuedAt={row.qr_issued_at}
+                    rfidIssuedAt={row.rfid_issued_at}
+                />
+            ),
         },
         {
             key: 'actions',
@@ -191,15 +185,15 @@ export default function RfidCardsIndex({
                     <Button
                         type="button"
                         size="sm"
-                        variant={row.card_kind ? 'outline' : 'default'}
+                        variant={row.rfid_issued_at ? 'outline' : 'default'}
                         onClick={() => openRegister(row)}
                     >
                         <CreditCard className="size-4" strokeWidth={1.75} />
-                        {row.card_kind === 'rfid'
+                        {row.rfid_issued_at
                             ? 'Ganti RFID'
                             : 'Aktifkan RFID'}
                     </Button>
-                    {row.card_kind && (
+                    {row.rfid_issued_at && (
                         <Button
                             type="button"
                             size="sm"
@@ -231,7 +225,7 @@ export default function RfidCardsIndex({
             <div className="space-y-6">
                 <PageHeader
                     title="Kartu RFID"
-                    description="Daftarkan atau ganti UID kartu RFID siswa untuk presensi gerbang dan transaksi kantin."
+                    description="Daftarkan atau ganti UID kartu RFID siswa. Bisa juga langsung dari layar Scan Kartu: tempel kartu yang belum terdaftar, lalu pilih siswanya."
                 />
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -366,7 +360,7 @@ export default function RfidCardsIndex({
                         ? `Aktifkan Kartu RFID · ${registerTarget.name}`
                         : 'Aktifkan Kartu RFID'
                 }
-                description="Tempelkan kartu RFID pada pembaca atau ketik UID kartu. Kartu lama (jika ada) akan otomatis dinonaktifkan."
+                description="Tempelkan kartu RFID pada pembaca atau ketik UID kartu. RFID lama (jika ada) dinonaktifkan; kartu QR siswa tetap aktif."
                 submitLabel="Simpan kartu"
                 onSubmit={submitRegister}
                 processing={form.processing}
@@ -395,11 +389,11 @@ export default function RfidCardsIndex({
                 }}
                 title={
                     revokeTarget
-                        ? `Cabut kartu aktif ${revokeTarget.name}?`
-                        : 'Cabut kartu?'
+                        ? `Cabut kartu RFID ${revokeTarget.name}?`
+                        : 'Cabut kartu RFID?'
                 }
-                description="Kartu yang dicabut tidak lagi dapat digunakan untuk scan gerbang maupun transaksi kantin."
-                confirmLabel="Cabut kartu"
+                description="Kartu RFID yang dicabut tidak lagi dapat dipakai untuk scan gerbang maupun kantin. Kartu QR siswa tetap aktif."
+                confirmLabel="Cabut RFID"
                 variant="destructive"
                 loading={revoking}
                 onConfirm={confirmRevoke}

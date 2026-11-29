@@ -94,7 +94,7 @@ test('scan masuk tepat waktu, scan duplikat, dan scan pulang mencatat gate_scans
         ->and(AttendanceDay::query()->where('student_id', $student->id)->count())->toBe(1);
 });
 
-test('kartu dicabut atau token tidak dikenal ditolak tanpa menulis gate_scans', function (): void {
+test('kartu dicabut atau token tidak dikenal ditolak tanpa menulis gate_scans, dengan pesan yang berbeda', function (): void {
     $officer = createGateOfficer();
     [$student, $token] = createStudentWithCardAndGuardian();
 
@@ -102,8 +102,30 @@ test('kartu dicabut atau token tidak dikenal ditolak tanpa menulis gate_scans', 
 
     $outcome = app(GateScanService::class)->scan($token, $officer);
     expect($outcome->accepted)->toBeFalse()
-        ->and($outcome->code)->toBe('invalid_card')
+        ->and($outcome->code)->toBe('revoked_card')
+        ->and($outcome->student?->id)->toBe($student->id)
         ->and(GateScan::query()->count())->toBe(0);
+
+    $unknown = app(GateScanService::class)->scan('A1B2C3D4', $officer);
+    expect($unknown->code)->toBe('unregistered_card')
+        ->and($unknown->student)->toBeNull()
+        ->and(GateScan::query()->count())->toBe(0);
+});
+
+test('hari libur: kartu tetap dikenali, scan tercatat di log, presensi tidak dicatat, pesan menyebut liburnya', function (): void {
+    Notification::fake();
+    $officer = createGateOfficer();
+    [$student, $token] = createStudentWithCardAndGuardian();
+
+    // 2026-11-29 = Minggu (akhir pekan bawaan).
+    $outcome = app(GateScanService::class)->scan($token, $officer, null, CarbonImmutable::parse('2026-11-29 07:00:00', 'Asia/Makassar'));
+
+    expect($outcome->accepted)->toBeFalse()
+        ->and($outcome->code)->toBe(GateScanResult::Holiday->value)
+        ->and($outcome->student?->id)->toBe($student->id)
+        ->and($outcome->message)->toContain('Hari Minggu')
+        ->and(GateScan::query()->where('student_id', $student->id)->count())->toBe(1)
+        ->and(AttendanceDay::query()->where('student_id', $student->id)->count())->toBe(0);
 });
 
 test('scan ganda berturut-turut untuk siswa dan tanggal yang sama hanya menghasilkan satu attendance_days', function (): void {

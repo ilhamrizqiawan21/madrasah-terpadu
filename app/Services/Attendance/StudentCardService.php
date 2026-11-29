@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\DB;
  * Pengelolaan kartu QR & RFID siswa (T-501, ADR-008, ADR-022).
  *
  * Token QR = 32 byte acak (64 hex); UID RFID dinormalisasi (huruf besar tanpa pemisah).
- * Database hanya menyimpan hash SHA-256. Paling banyak satu kartu aktif per siswa.
+ * Scan dicocokkan lewat hash SHA-256. ADR-038: paling banyak satu kartu aktif PER JENIS
+ * (QR dan RFID boleh aktif bersamaan); token QR disimpan juga terenkripsi sehingga cetak
+ * ulang memakai QR yang sama. QR baru hanya lewat `issueQr` (tombol "kartu hilang").
  */
 final class StudentCardService
 {
@@ -42,15 +44,16 @@ final class StudentCardService
         $rawToken = bin2hex(random_bytes(32));
         $hash = self::hashToken($rawToken);
 
-        $card = DB::transaction(function () use ($student, $actor, $hash): StudentCard {
+        $card = DB::transaction(function () use ($student, $actor, $hash, $rawToken): StudentCard {
             Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $revokedCount = $this->revokeActiveCards($student);
+            $revokedCount = $this->revokeActiveCards($student, StudentCardKind::Qr);
 
             $card = StudentCard::query()->create([
                 'student_id' => $student->id,
                 'kind' => StudentCardKind::Qr,
                 'token_hash' => $hash,
+                'token_encrypted' => $rawToken,
                 'issued_at' => now(),
                 'revoked_at' => null,
                 'issued_by' => $actor->id,
@@ -77,6 +80,27 @@ final class StudentCardService
     }
 
     /**
+     * Token QR untuk dicetak: memakai kartu QR aktif bila tokennya tersimpan, sehingga kartu
+     * cetakan sebelumnya tetap berlaku. QR baru hanya dibuat bila belum ada (atau kartu lama
+     * terbit sebelum ADR-038 dan tokennya tidak tersimpan: sekali ganti, sesudahnya stabil).
+     */
+    public function qrTokenForPrint(Student $student, User $actor): string
+    {
+        $active = StudentCard::query()
+            ->where('student_id', $student->id)
+            ->where('kind', StudentCardKind::Qr->value)
+            ->active()
+            ->latest('id')
+            ->first();
+
+        if ($active !== null && $active->token_encrypted !== null && $active->token_encrypted !== '') {
+            return $active->token_encrypted;
+        }
+
+        return $this->issueQr($student, $actor)['token'];
+    }
+
+    /**
      * Mendaftarkan kartu RFID lama dengan UID yang dinormalisasi dan di-hash SHA-256.
      */
     public function registerRfid(Student $student, string $rawUid, User $actor): StudentCard
@@ -100,7 +124,7 @@ final class StudentCardService
                 throw new DomainException('UID kartu RFID sudah terdaftar pada kartu lain.');
             }
 
-            $revokedCount = $this->revokeActiveCards($student);
+            $revokedCount = $this->revokeActiveCards($student, StudentCardKind::Rfid);
 
             $card = StudentCard::query()->create([
                 'student_id' => $student->id,
@@ -126,18 +150,19 @@ final class StudentCardService
         });
     }
 
-    public function revokeActive(Student $student, User $actor): int
+    /** Mencabut kartu aktif; tanpa `$kind` semua kartu aktif siswa dicabut. */
+    public function revokeActive(Student $student, User $actor, ?StudentCardKind $kind = null): int
     {
-        return DB::transaction(function () use ($student, $actor): int {
+        return DB::transaction(function () use ($student, $actor, $kind): int {
             Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $revokedCount = $this->revokeActiveCards($student);
+            $revokedCount = $this->revokeActiveCards($student, $kind);
 
             if ($revokedCount > 0) {
                 $this->auditLogger->record(
                     action: 'student_card_revoked',
                     subject: $student,
-                    after: ['revoked_count' => $revokedCount],
+                    after: ['revoked_count' => $revokedCount, 'kind' => $kind?->value],
                     userId: $actor->id,
                 );
             }
@@ -181,11 +206,66 @@ final class StudentCardService
             ->first();
     }
 
-    private function revokeActiveCards(Student $student): int
+    /**
+     * Kartu yang sudah dicabut/diganti untuk input scan ini (untuk pesan penolakan yang jelas).
+     */
+    public function findRevokedByRawToken(string $rawInput): ?StudentCard
+    {
+        $hashes = $this->candidateHashes($rawInput);
+
+        if ($hashes === []) {
+            return null;
+        }
+
+        return StudentCard::query()
+            ->whereNotNull('revoked_at')
+            ->whereIn('token_hash', $hashes)
+            ->latest('revoked_at')
+            ->first();
+    }
+
+    /**
+     * UID RFID yang bisa didaftarkan dari input scan, atau null bila input bukan UID RFID
+     * (mis. token QR 64 hex, atau panjang di luar 4–32 karakter).
+     */
+    public static function rfidUidFromScan(string $rawInput): ?string
+    {
+        $trimmed = trim($rawInput);
+
+        if (preg_match('/^[0-9a-f]{64}$/', $trimmed) === 1) {
+            return null;
+        }
+
+        $normalized = self::normalizeRfidUid($trimmed);
+
+        return strlen($normalized) >= 4 && strlen($normalized) <= 32 ? $normalized : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function candidateHashes(string $rawInput): array
+    {
+        $trimmed = trim($rawInput);
+
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $normalized = self::normalizeRfidUid($trimmed);
+
+        return array_values(array_unique(array_filter([
+            self::hashToken($trimmed),
+            $normalized !== '' ? self::hashToken($normalized) : null,
+        ])));
+    }
+
+    private function revokeActiveCards(Student $student, ?StudentCardKind $kind = null): int
     {
         return StudentCard::query()
             ->where('student_id', $student->id)
             ->whereNull('revoked_at')
+            ->when($kind !== null, fn ($q) => $q->where('kind', $kind?->value))
             ->update(['revoked_at' => now()]);
     }
 }
