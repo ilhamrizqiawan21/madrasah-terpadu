@@ -16,6 +16,7 @@ use App\Enums\Feature;
 use App\Enums\InvoiceStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Enums\PointAccount;
+use App\Http\Controllers\Guardian\ServicesController;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\BehaviorRecord;
@@ -219,7 +220,12 @@ final class GuardianHomeSummaryService
             }
         }
 
+        if (ServicesController::hasAny($student)) {
+            $out[] = ['key' => 'services', 'label' => 'Layanan', 'href' => route('guardian.students.services.index', $param)];
+        }
+
         $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda')];
+        $out[] = ['key' => 'complaints', 'label' => 'Pengaduan', 'href' => route('guardian.complaints.index')];
 
         return $out;
     }

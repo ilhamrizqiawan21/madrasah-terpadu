@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     BookOpen,
+    Bus,
     CalendarCheck,
     CalendarClock,
     CalendarOff,
@@ -14,6 +15,7 @@ import {
     HeartHandshake,
     ListChecks,
     Megaphone,
+    MessageSquareWarning,
     ShieldCheck,
     Wallet,
     X,
@@ -139,6 +141,8 @@ const shortcutIcon: Record<string, LucideIcon> = {
     wallet: Wallet,
     schedule: CalendarClock,
     agenda: Megaphone,
+    services: Bus,
+    complaints: MessageSquareWarning,
     report_cards: FileText,
     assignments: ClipboardList,
     exams: GraduationCap,
