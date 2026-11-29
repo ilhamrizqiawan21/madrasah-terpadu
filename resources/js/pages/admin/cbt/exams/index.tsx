@@ -37,6 +37,8 @@ import {
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
 
+const ADMIN_RUN = 'admin';
+
 type ExamRow = {
     id: number;
     subject_id: number;
@@ -56,6 +58,8 @@ type ExamRow = {
     status: 'draft' | 'scheduled' | 'running' | 'finished';
     status_label: string;
     subject?: { id: number; code: string; name: string };
+    teacher_id: number | null;
+    teacher?: { id: number; name: string } | null;
 };
 
 type UnitOption = { id: number; code: string; name: string };
@@ -71,9 +75,12 @@ type Props = {
     subjectOptions: SubjectOption[];
     classroomOptions: ClassroomOption[];
     deviceModeOptions: DeviceModeOption[];
+    canAssignTeacher: boolean;
+    teacherOptions: { id: number; name: string }[];
 };
 
 type ExamForm = {
+    teacher_id: string;
     subject_id: string;
     title: string;
     grade: string;
@@ -114,6 +121,8 @@ export default function CbtExamsIndex({
     subjectOptions,
     classroomOptions,
     deviceModeOptions,
+    canAssignTeacher,
+    teacherOptions,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
@@ -123,6 +132,7 @@ export default function CbtExamsIndex({
     const searchTimer = useRef<number | undefined>(undefined);
 
     const form = useForm<ExamForm>({
+        teacher_id: ADMIN_RUN,
         subject_id: '',
         title: '',
         grade: '',
@@ -194,6 +204,7 @@ export default function CbtExamsIndex({
         setEditing(null);
         form.clearErrors();
         form.setData({
+            teacher_id: ADMIN_RUN,
             subject_id: subjectOptions[0] ? String(subjectOptions[0].id) : '',
             title: '',
             grade: '',
@@ -218,6 +229,8 @@ export default function CbtExamsIndex({
         setEditing(exam);
         form.clearErrors();
         form.setData({
+            teacher_id:
+                exam.teacher_id === null ? ADMIN_RUN : String(exam.teacher_id),
             subject_id: String(exam.subject_id),
             title: exam.title,
             grade: exam.grade ?? '',
@@ -260,6 +273,8 @@ export default function CbtExamsIndex({
         event.preventDefault();
 
         form.transform((data) => ({
+            teacher_id:
+                data.teacher_id === ADMIN_RUN ? null : Number(data.teacher_id),
             subject_id: Number(data.subject_id),
             title: data.title,
             grade: data.grade || null,
@@ -317,6 +332,10 @@ export default function CbtExamsIndex({
                         {row.subject
                             ? `${row.subject.code} — ${row.subject.name}`
                             : '—'}
+                        {' · '}
+                        {row.teacher
+                            ? `Pengampu: ${row.teacher.name}`
+                            : 'Dijalankan admin'}
                     </p>
                 </div>
             ),
@@ -597,6 +616,42 @@ export default function CbtExamsIndex({
                 onSubmit={submit}
             >
                 <div className="space-y-4">
+                    {canAssignTeacher && (
+                        <div className="space-y-1.5">
+                            <Label htmlFor="exam-teacher">
+                                Pelaksana ujian
+                            </Label>
+                            <Select
+                                value={form.data.teacher_id}
+                                onValueChange={(value) =>
+                                    form.setData('teacher_id', value)
+                                }
+                            >
+                                <SelectTrigger id="exam-teacher">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ADMIN_RUN}>
+                                        Dijalankan admin (tanpa guru pengampu)
+                                    </SelectItem>
+                                    {teacherOptions.map((t) => (
+                                        <SelectItem
+                                            key={t.id}
+                                            value={String(t.id)}
+                                        >
+                                            Guru pengampu: {t.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                Guru pengampu ikut mengelola, memantau, dan
+                                menilai ujian ini. Guru hanya melihat ujian
+                                miliknya.
+                            </p>
+                            <InputError message={form.errors.teacher_id} />
+                        </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="exam-subject">Mata pelajaran</Label>

@@ -54,6 +54,19 @@ class ExamRequest extends FormRequest
     {
         return [
             'exam_period_id' => ['nullable', 'integer'],
+            // Hanya admin (cbt.manage) yang menetapkan guru pengampu; ujian buatan guru otomatis miliknya.
+            'teacher_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id'),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $classroomIds = array_values(array_map('intval', (array) $this->input('classroom_ids', [])));
+                    $teacher = User::query()->find((int) $value);
+                    if ($teacher === null || ! app(ExamService::class)->canTeachTarget($teacher, $this->integer('subject_id'), $classroomIds)) {
+                        $fail('Guru pengampu harus mengajar mapel ini di semua rombel yang dipilih (atur di Mapel & penugasan).');
+                    }
+                },
+            ],
             'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)],
             'title' => ['required', 'string', 'max:150'],
             'grade' => ['nullable', 'string', 'max:10'],
@@ -104,6 +117,7 @@ class ExamRequest extends FormRequest
     {
         return [
             'subject_id' => 'mata pelajaran',
+            'teacher_id' => 'guru pengampu',
             'title' => 'judul ujian',
             'classroom_ids' => 'rombel',
             'opens_at' => 'waktu mulai',
@@ -122,8 +136,14 @@ class ExamRequest extends FormRequest
         $validated = $this->validated();
         $tz = config('app.timezone', 'Asia/Makassar');
 
+        $user = $this->user('web');
+        $teacherId = $user instanceof User && ! $user->can(Permission::CbtManage->value)
+            ? $user->id
+            : (isset($validated['teacher_id']) ? (int) $validated['teacher_id'] : null);
+
         return [
             'exam_period_id' => $validated['exam_period_id'] ?? null,
+            'teacher_id' => $teacherId,
             'subject_id' => (int) $validated['subject_id'],
             'title' => trim((string) $validated['title']),
             'grade' => isset($validated['grade']) && $validated['grade'] !== '' ? trim((string) $validated['grade']) : null,
