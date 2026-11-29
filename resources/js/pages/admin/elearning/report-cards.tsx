@@ -383,6 +383,7 @@ export default function ReportCardsIndex({
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
+                                                                className="border-transparent bg-tint-magenta text-tint-magenta-foreground hover:bg-tint-magenta/80 hover:text-tint-magenta-foreground"
                                                                 onClick={() =>
                                                                     openUpload(
                                                                         row,
