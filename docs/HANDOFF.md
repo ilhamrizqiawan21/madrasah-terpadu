@@ -167,6 +167,8 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Fasilitas ✔: peminjaman buku scan barcode/ISBN + saran denda otomatis `LIBRARY_FINE_PER_DAY` (bawaan Rp 2.000, `8684239`); rute antar-jemput daftar massal dengan cek kapasitas & unit (`99f7007`).
 - Pengaduan, Website, Laporan, Pengaturan: sudah setara.
 - PPDB ✔ (`6f91aad`, ADR-034, migrasi `100005`): Pengaturan gelombang, Data Pendaftar (form 6 bagian + foto kamera), Hasil Seleksi (nilai, kuota, konversi massal → siswa + akun wali), Kasir PPDB (posting Buku Kas pos `ppdb_fee`, kuitansi A5, batal = entri pembalik), laporan Konversi & Demografi (PDF/Excel). Sidebar tidak punya item "Segera" lagi.
+- Dasbor Yayasan kini membaca Buku Kas & modul (`7118b3c`): kas masuk/keluar per sumber, surplus, saldo kumulatif, ketahanan kas, kartu BOS/ZIS/PPDB/asrama/aset, grafik masuk vs keluar. Lokal: `accounting:post-history` sudah dijalankan (78 transaksi).
+- **Seeder demo belum di-commit milik agen lain** (`database/seeders/SuperDemoSeeder.php`, `database/seeders/Demo/*`, dibuat 2026-11-29 ±11.10): bagian PPDB menulis status `verified`/`accepted`, yang benar `paid`/`passed` (keputusan `failed`, bukan `rejected`). Data lokal sudah diselaraskan; seedernya perlu diperbaiki pemiliknya sebelum di-commit.
 - **E-Rapor ditunda pemilik (2026-11-29)** sampai klien mengirim contoh format rapor.
 - Belum dicek di browser: semua halaman PPDB dan fitur audit hari ini (tes fitur lulus).
 - Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100005`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
