@@ -42,7 +42,7 @@ export default function StaffAttendancePenaltiesPage({
     return (
         <MasterCrudPage<PenaltyRow>
             title="Denda & Potongan"
-            description="Aturan potongan karena keterlambatan, pulang cepat, atau ketidakhadiran pegawai per unit."
+            description="Aturan potongan per unit. Saat Penggajian membuat draf, potongan dihitung otomatis dari presensi pegawai: terlambat dan pulang cepat per kejadian (ambang menit tertinggi yang terlampaui), alpa, izin, dan sakit per hari."
             group="Absensi"
             itemNoun="aturan potongan"
             rows={penalties}

@@ -25,6 +25,8 @@ class StaffAttendancePenaltyController extends Controller
         'late' => 'Terlambat',
         'absent' => 'Alpa / Tidak Hadir',
         'early_leave' => 'Pulang Cepat',
+        'leave' => 'Izin Pribadi (per hari)',
+        'sick' => 'Sakit (per hari)',
     ];
 
     public function __construct(private readonly StaffAttendancePenaltyService $service) {}

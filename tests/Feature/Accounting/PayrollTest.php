@@ -7,10 +7,14 @@ use App\Enums\Role as RoleEnum;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\PayrollSlip;
+use App\Models\StaffAttendance;
+use App\Models\StaffAttendancePenalty;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Support\AppTimezone;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -106,4 +110,34 @@ test('bayar ditolak bila saldo sumber dana kurang (semua atau tidak sama sekali)
     $teacher = User::factory()->create();
     $teacher->assignRole(RoleEnum::Teacher->value);
     $this->actingAs($teacher)->get(route('admin.payroll.index'))->assertForbidden();
+});
+
+test('draf gaji memotong absensi otomatis sesuai aturan Denda & Potongan unit', function (): void {
+    $this->unit->update(['attendance_settings' => ['check_in_opens_at' => '06:00', 'late_after' => '07:00', 'absent_after' => '09:00', 'check_out_opens_at' => '12:00']]);
+    $rule = fn (string $kind, int $min, int $amount) => StaffAttendancePenalty::query()->create(['unit_id' => $this->unit->id, 'name' => $kind.$min, 'kind' => $kind, 'min_minutes' => $min, 'amount' => $amount, 'is_active' => true]);
+    $rule('late', 10, 10_000);
+    $rule('late', 30, 25_000);
+    $rule('absent', 0, 50_000);
+    $rule('sick', 0, 0);
+
+    $month = CarbonImmutable::parse('2026-10-01', 'Asia/Makassar');
+    $at = fn (string $d, string $t) => CarbonImmutable::parse("{$d} {$t}", 'Asia/Makassar')->setTimezone(AppTimezone::name());
+    $row = fn (string $d, string $status, ?string $in = null, ?string $out = null) => StaffAttendance::query()->create([
+        'user_id' => $this->ani->user_id, 'work_date' => $d, 'status' => $status, 'source' => 'manual',
+        'check_in_at' => $in ? $at($d, $in) : null, 'check_out_at' => $out ? $at($d, $out) : null,
+    ]);
+    $row('2026-10-05', 'late', '07:05', '13:00');  // di bawah toleransi 10 menit → bebas
+    $row('2026-10-06', 'late', '07:15', '13:00');  // 15 menit → 10.000
+    $row('2026-10-07', 'late', '07:45', '13:00');  // 45 menit → 25.000
+    $row('2026-10-08', 'absent');                  // 50.000
+    $row('2026-10-09', 'sick');                    // 0
+    $row('2026-11-02', 'absent');                  // bulan lain, tidak dihitung
+
+    $this->actingAs($this->treasurer)->post(route('admin.payroll.generate'), ['unit_id' => $this->unit->id, 'month' => '2026-10'])->assertSessionHasNoErrors();
+
+    $slip = PayrollSlip::query()->where('staff_profile_id', $this->ani->id)->sole();
+    expect($slip->attendance_deduction)->toBe(85_000)
+        ->and($slip->notes)->toBe('Potongan absensi otomatis: 2× terlambat, 1× alpa.')
+        ->and(PayrollSlip::query()->where('staff_profile_id', $this->budi->id)->sole()->attendance_deduction)->toBe(0)
+        ->and($month->month)->toBe(10);
 });
