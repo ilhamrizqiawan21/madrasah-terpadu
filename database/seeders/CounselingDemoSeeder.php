@@ -54,6 +54,21 @@ class CounselingDemoSeeder extends Seeder
             );
         }
 
+        // Satu catatan untuk siswa rombel perwalian guru demo, agar akses lihat wali kelas bisa dicoba.
+        $homeroomStudent = Enrollment::query()
+            ->whereHas('classroom', fn ($q) => $q->whereHas('homeroomTeacher', fn ($t) => $t->where('username', 'pratinjau.guru')))
+            ->where('academic_year_id', $year->id)->orderBy('id')->value('student_id');
+        if ($homeroomStudent !== null) {
+            CounselingSession::query()->firstOrCreate(
+                ['student_id' => $homeroomStudent, 'problem' => 'Sering menyendiri saat istirahat dan enggan bermain bersama teman.'],
+                [
+                    'academic_year_id' => $year->id, 'counselor_id' => $counselor->id, 'session_date' => $now->subDays(2)->toDateString(),
+                    'kind' => 'individual', 'category' => 'social', 'action' => 'Konseling individu; siswa diajak bergabung kegiatan kelompok kelas.',
+                    'follow_up' => 'Wali kelas memantau interaksi saat istirahat', 'follow_up_on' => $now->addDays(7)->toDateString(), 'status' => 'open',
+                ],
+            );
+        }
+
         $followup = DisciplineFollowup::query()->where('status', 'open')->orderBy('id')->first();
         $targets = array_filter([
             [$followup?->student_id ?? $students[0], $followup?->id, 'Pembinaan kedisiplinan siswa'],

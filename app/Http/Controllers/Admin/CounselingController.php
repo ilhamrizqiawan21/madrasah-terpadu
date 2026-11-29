@@ -41,6 +41,7 @@ class CounselingController extends Controller
     public function index(Request $request): Response|SymfonyResponse
     {
         $year = AcademicYear::query()->where('is_active', true)->first();
+        $scope = $this->studentScope($this->actor($request), $year);
         $search = trim($request->string('search')->toString());
         $classroomId = $request->integer('classroom') ?: null;
         $category = $request->string('category')->toString();
@@ -49,6 +50,7 @@ class CounselingController extends Controller
 
         $query = CounselingSession::query()
             ->with(['student:id,nis,name', 'counselor:id,name'])
+            ->when($scope !== null, fn (Builder $q) => $q->whereIn('student_id', $scope))
             ->when($year !== null, fn (Builder $q) => $q->where('academic_year_id', $year->id))
             ->when($search !== '', fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->whereLike('name', "%{$search}%")->orWhereLike('nis', "%{$search}%")))
             ->when($classroomId !== null && $year !== null, fn (Builder $q) => $q->whereIn('student_id', Enrollment::query()->where('classroom_id', $classroomId)->where('academic_year_id', $year->id)->select('student_id')))
@@ -88,6 +90,7 @@ class CounselingController extends Controller
 
         $summons = GuardianSummons::query()
             ->with(['student:id,nis,name', 'issuer:id,name'])
+            ->when($scope !== null, fn (Builder $q) => $q->whereIn('student_id', $scope))
             ->when($search !== '', fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->whereLike('name', "%{$search}%")->orWhereLike('nis', "%{$search}%")))
             ->orderByDesc('meeting_at')
             ->limit(100)
@@ -95,6 +98,7 @@ class CounselingController extends Controller
 
         $openFollowups = DisciplineFollowup::query()
             ->with(['student:id,nis,name', 'threshold:id,action_name,points'])
+            ->when($scope !== null, fn (Builder $q) => $q->whereIn('student_id', $scope))
             ->where('status', 'open')
             ->orderByDesc('triggered_at')
             ->get();
@@ -217,8 +221,11 @@ class CounselingController extends Controller
         return to_route('admin.counseling.index', ['tab' => 'surat']);
     }
 
-    public function summonsPdf(GuardianSummons $summons, Letterhead $letterhead, PdfRenderer $pdf): HttpResponse
+    public function summonsPdf(Request $request, GuardianSummons $summons, Letterhead $letterhead, PdfRenderer $pdf): HttpResponse
     {
+        $scope = $this->studentScope($this->actor($request), AcademicYear::query()->where('is_active', true)->first());
+        abort_unless($scope === null || in_array($summons->student_id, $scope, true), 403);
+
         $summons->load(['student.unit', 'student.guardians', 'issuer:id,name']);
         $year = AcademicYear::query()->where('is_active', true)->first();
         $classroom = $year === null ? null : Enrollment::query()->with('classroom:id,name')
@@ -233,6 +240,23 @@ class CounselingController extends Controller
             'guardianName' => $guardian?->name,
             'meeting' => $summons->meeting_at->setTimezone('Asia/Makassar'),
         ], inline: true, pageNumbers: false);
+    }
+
+    /**
+     * Siswa yang boleh dilihat: null = semua (BK & kepala); wali kelas = siswa rombel perwaliannya.
+     *
+     * @return list<int>|null
+     */
+    private function studentScope(User $user, ?AcademicYear $year): ?array
+    {
+        if ($user->canAny([Permission::CounselingManage->value, Permission::CounselingView->value])) {
+            return null;
+        }
+        $classroomIds = $year === null ? [] : Classroom::query()->where('homeroom_teacher_id', $user->id)->where('academic_year_id', $year->id)->pluck('id')->all();
+        abort_if($classroomIds === [], 403, 'Catatan konseling hanya untuk BK, kepala, dan wali kelas.');
+
+        return Enrollment::query()->whereIn('classroom_id', $classroomIds)->where('academic_year_id', $year?->id)
+            ->pluck('student_id')->map(fn ($id): int => (int) $id)->all();
     }
 
     /**

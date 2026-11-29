@@ -110,7 +110,8 @@ Route::prefix('kesiswaan/konseling')
     ->middleware('feature:'.Feature::Behavior->value)
     ->controller(CounselingController::class)
     ->group(function (): void {
-        Route::middleware('permission:'.Permission::CounselingManage->value.'|'.Permission::CounselingView->value)->group(function (): void {
+        // Wali kelas juga boleh melihat (siswa rombel perwaliannya) — dicek di controller.
+        Route::middleware('permission:'.Permission::CounselingManage->value.'|'.Permission::CounselingView->value.'|'.Permission::CbtTeach->value)->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('surat/{summons}', 'summonsPdf')->whereNumber('summons')->name('summons.pdf');
         });

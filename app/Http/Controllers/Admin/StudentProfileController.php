@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\CounselingSession;
 use App\Models\DisciplineFollowup;
 use App\Models\GuardianSummons;
@@ -33,8 +34,10 @@ class StudentProfileController extends Controller
             'billing' => $features->enabled(Feature::Billing) && $user->can(Permission::InvoicesView->value)
                 ? $profile->billing($student)
                 : null,
-            // Riwayat BK (rahasia): hanya untuk BK dan kepala unit.
+            // Riwayat BK (rahasia): BK, kepala unit, dan wali kelas siswa ini.
             'counseling' => $user->canAny([Permission::CounselingManage->value, Permission::CounselingView->value])
+                || $student->enrollments()->whereHas('classroom', fn ($q) => $q->where('homeroom_teacher_id', $user->id))
+                    ->whereIn('academic_year_id', AcademicYear::query()->where('is_active', true)->select('id'))->exists()
                 ? [
                     'sessions' => CounselingSession::query()->with('counselor:id,name')->where('student_id', $student->id)
                         ->orderByDesc('session_date')->limit(20)->get()

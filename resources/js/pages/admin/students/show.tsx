@@ -522,7 +522,7 @@ export default function StudentShow(props: Props) {
                         {tab === 'counseling' && counseling && (
                             <Panel
                                 title="Riwayat BK & konseling"
-                                meta="Rahasia · hanya BK dan kepala"
+                                meta="Rahasia · BK, kepala, dan wali kelas"
                             >
                                 {counseling.open_followups.length > 0 && (
                                     <div className="mb-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">

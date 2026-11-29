@@ -350,7 +350,7 @@ export default function Counseling(props: Props) {
             <div className="space-y-6">
                 <PageHeader
                     title="Catatan Konseling"
-                    description="Jurnal layanan BK dan surat panggilan orang tua. Catatan bersifat rahasia: hanya BK dan kepala yang dapat melihat."
+                    description="Jurnal layanan BK dan surat panggilan orang tua. Catatan bersifat rahasia: hanya BK, kepala, dan wali kelas (siswa rombelnya) yang dapat melihat."
                     actions={
                         <>
                             {tab === 'konseling' && <ExportButtons current />}
