@@ -95,6 +95,10 @@ test('admin dapat mengelola kategori, katalog, dan peminjaman buku', function ()
         ->assertRedirect();
     $book = Book::query()->where('code', 'BK-01')->sole();
 
+    $this->actingAs($admin)->get(route('admin.book-loans.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('finePerDay', 2000)
+            ->where('books.0.codes.0', 'BK-01'));
+
     $this->actingAs($admin)
         ->post(route('admin.book-loans.store'), [
             'book_id' => $book->id,

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
+import { formatRupiah } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
 type LoanRow = {
@@ -46,9 +47,10 @@ type Option = { id: number; label: string };
 type Props = {
     loans: PaginatedResource<LoanRow>;
     units: { id: number; code: string; name: string }[];
-    books: Option[];
+    books: (Option & { codes: string[] })[];
     students: Option[];
     today: string;
+    finePerDay: number;
     defaultDue: string;
     filters: {
         unit_id: number | null;
@@ -59,12 +61,23 @@ type Props = {
 
 const ALL_VALUE = 'semua';
 
+const lateDays = (due: string, returned: string): number =>
+    Math.max(
+        0,
+        Math.round(
+            (Date.parse(`${returned}T00:00:00`) -
+                Date.parse(`${due}T00:00:00`)) /
+                86_400_000,
+        ),
+    );
+
 export default function BookLoansIndex({
     loans,
     units,
     books,
     students,
     today,
+    finePerDay,
     defaultDue,
     filters,
 }: Props) {
@@ -118,6 +131,25 @@ export default function BookLoansIndex({
                 borrowForm.reset('notes');
             },
         });
+    };
+
+    const [scan, setScan] = useState('');
+    const [scanMessage, setScanMessage] = useState<string | null>(null);
+    const applyScan = (): void => {
+        const code = scan.trim().toUpperCase();
+        if (code === '') {
+            setScanMessage(null);
+            return;
+        }
+        const found = books.find((b) => b.codes.includes(code));
+        if (found) {
+            borrowForm.setData('book_id', String(found.id));
+            setScanMessage(`Terpilih: ${found.label}`);
+        } else {
+            setScanMessage(
+                'Barcode tidak ditemukan atau stok buku sedang habis dipinjam.',
+            );
+        }
     };
 
     const submitReturn = (event: FormEvent<HTMLFormElement>): void => {
@@ -198,7 +230,9 @@ export default function BookLoansIndex({
                             returnForm.clearErrors();
                             returnForm.setData({
                                 returned_on: today,
-                                fine_amount: '0',
+                                fine_amount: String(
+                                    lateDays(row.due_on, today) * finePerDay,
+                                ),
                             });
                             setReturnTarget(row);
                         }}
@@ -231,7 +265,7 @@ export default function BookLoansIndex({
             <div className="space-y-6">
                 <PageHeader
                     title="Peminjaman Buku"
-                    description="Catat peminjaman dan pengembalian buku perpustakaan siswa."
+                    description={`Catat peminjaman dan pengembalian buku perpustakaan siswa. Denda keterlambatan ${formatRupiah(finePerDay)} per hari.`}
                     actions={
                         <Button
                             type="button"
@@ -346,6 +380,30 @@ export default function BookLoansIndex({
             >
                 <div className="space-y-4">
                     <div className="grid gap-2">
+                        <Label htmlFor="bl-scan">
+                            Scan / ketik barcode buku
+                        </Label>
+                        <Input
+                            id="bl-scan"
+                            value={scan}
+                            onChange={(e) => setScan(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    applyScan();
+                                }
+                            }}
+                            onBlur={applyScan}
+                            placeholder="Contoh: BK-FIQ-001"
+                            autoComplete="off"
+                        />
+                        {scanMessage && (
+                            <p className="text-xs text-muted-foreground">
+                                {scanMessage}
+                            </p>
+                        )}
+                    </div>
+                    <div className="grid gap-2">
                         <Label htmlFor="bl-book">Buku</Label>
                         <Select
                             value={borrowForm.data.book_id}
@@ -454,10 +512,17 @@ export default function BookLoansIndex({
                             id="bl-returned"
                             value={returnForm.data.returned_on}
                             onChange={(e) =>
-                                returnForm.setData(
-                                    'returned_on',
-                                    e.target.value,
-                                )
+                                returnForm.setData({
+                                    returned_on: e.target.value,
+                                    fine_amount: String(
+                                        returnTarget
+                                            ? lateDays(
+                                                  returnTarget.due_on,
+                                                  e.target.value,
+                                              ) * finePerDay
+                                            : 0,
+                                    ),
+                                })
                             }
                             required
                         />
@@ -480,6 +545,15 @@ export default function BookLoansIndex({
                                 )
                             }
                         />
+                        <p className="text-xs text-muted-foreground">
+                            {returnTarget &&
+                            lateDays(
+                                returnTarget.due_on,
+                                returnForm.data.returned_on,
+                            ) > 0
+                                ? `Terlambat ${lateDays(returnTarget.due_on, returnForm.data.returned_on)} hari × ${formatRupiah(finePerDay)}. Boleh diubah bila ada keringanan.`
+                                : 'Tidak terlambat.'}
+                        </p>
                         <InputError message={returnForm.errors.fine_amount} />
                     </div>
                 </div>
