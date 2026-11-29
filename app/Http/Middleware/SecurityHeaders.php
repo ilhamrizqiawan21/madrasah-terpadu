@@ -38,6 +38,9 @@ final class SecurityHeaders
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' https://app.midtrans.com https://app.sandbox.midtrans.com{$viteHttp}",
             "style-src 'self' 'unsafe-inline'{$viteHttp}",
+            // Pemindai QR kamera (qr-scanner) menjalankan dekoder di Web Worker dari blob: URL.
+            // Tanpa ini worker diblokir diam-diam: kamera menyala tetapi QR tak pernah terbaca.
+            "worker-src 'self' blob:",
             "img-src 'self' data: blob:",
             "font-src 'self' data:",
             "connect-src 'self' https://api.midtrans.com https://api.sandbox.midtrans.com{$viteHttp}{$viteWs}",

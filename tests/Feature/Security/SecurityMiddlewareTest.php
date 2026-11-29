@@ -35,5 +35,7 @@ test('respons web menyertakan header keamanan dan CSP yang sesuai', function ():
         ->toContain("default-src 'self'")
         ->toContain('https://app.midtrans.com')
         ->toContain('https://app.sandbox.midtrans.com')
+        // Dekoder QR kamera gerbang/kantin berjalan di worker dari blob: URL.
+        ->toContain("worker-src 'self' blob:")
         ->and($permissionsPolicy)->toContain('camera=()');
 });
