@@ -161,13 +161,15 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 
 - Pengguna ✔: Hak Akses (Lihat/Kelola = keputusan pemilik, cocok), Guru & Staf (cocok), Rapat → undangan + notulen tampil di beranda pegawai sesuai sasaran (`898310b`, pengganti siaran WA), Siswa → ekspor buku induk PDF/Excel, tab Tagihan, panel Keluarga & Saudara di profil (`d8816c7`), Orang Tua/Mutasi/Alumni cocok.
 - Akademik ✔: Mapel dapat kategori nasional/muatan lokal + saringan (`f228549`, migrasi `2026_11_29_100002`), rekap ekskul PDF/Excel (`75a8deb`); lainnya cocok.
-- E-Learning: Tugas & PR → pengumpulan jawaban oleh wali + nilai 0–100 & catatan guru (`ff6de0f`, migrasi `100003`). **Berikutnya:** Bank Soal (impor Word), Jadwal/Pantau/Hasil Ujian, E-Rapor (P5, radar), lalu Absensi, Kesiswaan, Fasilitas, PPDB.
+- E-Learning ✔: Tugas & PR → pengumpulan jawaban oleh wali + nilai 0–100 & catatan guru (`ff6de0f`, migrasi `100003`); Bank Soal → impor Word .docx (`3e628be`); Jadwal/Pantau/Hasil CBT sudah lebih lengkap dari lama. **E-Rapor menunggu keputusan pemilik**: lama membuat rapor di aplikasi (nilai+TP, P5, ekskul, ketidakhadiran), baru = unggah PDF dari RDM (DECISIONS U-12 g).
+- Absensi ✔: jam absensi per hari (`860817d`, dipakai scan gerbang, alpa otomatis, beranda), potongan absensi otomatis di draf gaji + jenis izin/sakit di Denda & Potongan (`5d85670`), foto wajah tamu dari kamera (`da40eef`, migrasi `100004`, komponen `CameraCapture`). Lainnya cocok.
+- **Berikutnya:** Kesiswaan (BK input massal + foto bukti, kartu ringkasan setoran, QR boarding pass), Fasilitas (scan barcode & denda perpustakaan, rute bus massal), lalu PPDB.
 - Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
 - Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
 
 ## Sedang dikerjakan
 
-Audit paritas menu (lihat bagian di atas): lanjut E-Learning › Bank Soal.
+Audit paritas menu (lihat bagian di atas): lanjut Kesiswaan.
 
 ## Langkah berikutnya
 
