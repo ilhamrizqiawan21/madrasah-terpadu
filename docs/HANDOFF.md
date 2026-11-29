@@ -38,6 +38,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Keadaan sekarang
 
+- **Portal wali dilengkapi (2026-11-29, Claude)**: Beranda punya ringkasan tagihan/saldo + kotak pintasan ke semua halaman anak (`75de469`); halaman baru Jadwal pelajaran & Agenda/Pengumuman (`a9692f6`), Layanan (antar-jemput, perpustakaan, izin pulang asrama) & Pengaduan via helpdesk (`1f1d41f`), Surat panggilan BK + pengingat di beranda (`25f…` lihat git log). Akun uji wali: `081200000001` / `password-uji-lokal`. Belum ada tes fitur untuk halaman baru ini.
+
 - **Fase 0 & 1**: semua tugas `[x]`, plus perbaikan temuan cek UI (ADR-024, commit `1cfd189`): hapus akun sendiri dihapus, passkey dimatikan, UI auth/2FA berbahasa Indonesia, tautan & logo Laravel dibuang.
 - **2FA dimatikan seluruhnya** (ADR-025 + ADR-026, commit `b17e2c7`): `REQUIRE_TWO_FACTOR` dan `TWO_FACTOR_ENABLED` bawaan `false` — tanpa tantangan kode saat login dan tanpa menu 2FA. Nyalakan keduanya sebelum produksi (DEPLOYMENT §2).
 - **Tema dikunci ke mode terang (light-only, commit `fe67ce8`)**: `HandleAppearance`, `app.blade.php`, `use-appearance.tsx`, dan `SettingsLayout` tidak lagi mengaktifkan mode gelap.
