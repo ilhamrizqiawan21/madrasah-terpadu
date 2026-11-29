@@ -35,6 +35,7 @@ use App\Models\MemorizationMaterial;
 use App\Models\MemorizationRecord;
 use App\Models\PibMaterial;
 use App\Models\PibScore;
+use App\Models\PromotionRound;
 use App\Models\ReportCard;
 use App\Models\Room;
 use App\Models\RoomBooking;
@@ -102,6 +103,12 @@ class TeacherMenusDemoSeeder extends Seeder
         $this->seedMemorization($teacher, $classroom, $students, $year, $now);
         $this->seedHabits($teacher, $students, $now);
         $this->seedLateArrivals($students, $now);
+
+        // U-15: periode keputusan kenaikan kelas dibuka agar wali kelas bisa mencoba.
+        PromotionRound::query()->firstOrCreate(
+            ['academic_year_id' => $year->id],
+            ['opened_by' => User::role('admin')->orderBy('id')->value('id') ?? $teacher->id, 'opened_at' => $now],
+        );
 
         // Pembina satu ekskul (menu Anggota & Nilai Ekskul hanya untuk pembina).
         Extracurricular::query()

@@ -11,6 +11,8 @@ use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\ExamResult;
 use App\Models\Graduation;
+use App\Models\PromotionDecision;
+use App\Models\PromotionSubmission;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
@@ -52,6 +54,12 @@ class GraduationController extends Controller
         $studentIds = array_map(fn (Enrollment $e): int => $e->student_id, $enrollments);
         $graduations = $year === null ? collect() : Graduation::query()->where('academic_year_id', $year->id)
             ->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
+        // U-15: siswa yang keputusannya sudah diajukan wali kelas tidak bisa diubah admin langsung.
+        $lockedIds = $year === null ? [] : PromotionDecision::query()
+            ->where('academic_year_id', $year->id)
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('classroom_id', PromotionSubmission::query()->whereNotNull('submitted_at')->select('classroom_id'))
+            ->pluck('student_id')->flip()->all();
         $averages = $year === null ? collect() : ExamResult::query()
             ->join('exam_sessions', 'exam_sessions.id', '=', 'exam_results.exam_session_id')
             ->whereIn('exam_sessions.student_id', $studentIds)
@@ -69,7 +77,7 @@ class GraduationController extends Controller
             'yearLabel' => $year?->label(),
             'canManage' => $request->user()?->can(Permission::StudentsManage->value) ?? false,
             'rows' => [
-                'data' => array_values(array_map(function (Enrollment $e) use ($graduations, $averages): array {
+                'data' => array_values(array_map(function (Enrollment $e) use ($graduations, $averages, $lockedIds): array {
                     $g = $graduations->get($e->student_id);
                     $avg = $averages->get($e->student_id);
 
@@ -78,6 +86,7 @@ class GraduationController extends Controller
                         'classroom' => $e->classroom->name,
                         'average' => $avg === null ? null : round((float) $avg, 2),
                         'status' => $g?->status, 'letter_number' => $g?->letter_number,
+                        'decided_by_homeroom' => isset($lockedIds[$e->student_id]),
                     ];
                 }, $enrollments)),
                 'meta' => [
@@ -98,6 +107,9 @@ class GraduationController extends Controller
         $data = $request->validate(['status' => ['required', Rule::in([Graduation::PASSED, Graduation::FAILED])]]);
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
         abort_unless(Enrollment::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)->exists(), 404);
+        $locked = PromotionDecision::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)
+            ->whereIn('classroom_id', PromotionSubmission::query()->whereNotNull('submitted_at')->select('classroom_id'))->exists();
+        abort_if($locked, 422, 'Kelulusan siswa ini sudah diputuskan wali kelas. Buka kembali pengajuan rombelnya bila perlu diubah.');
 
         $this->service->decide($student, $year, (string) $data['status'], $this->actor($request));
 

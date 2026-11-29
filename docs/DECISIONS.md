@@ -419,7 +419,7 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Dampak bila dipilih opsi 2:** perubahan kecil tanpa migrasi; PAYMENTS §3 dan TODO T-702 diperbarui.
 
-### U-15 — Kenaikan kelas & kelulusan diputuskan wali kelas (Usulan, 2026-11-29; arahan pemilik)
+### U-15 — Kenaikan kelas & kelulusan diputuskan wali kelas (Diputuskan 2026-11-29: a tidak, b dibuka admin per tahun ajaran, c kepala hanya meninjau)
 
 **Arahan pemilik.** Kenaikan kelas dan kelulusan **disetujui wali kelas**, bukan kepala sekolah. Kepala hanya meninjau (sudah diterapkan: izin `students.review`, halaman hanya-lihat).
 

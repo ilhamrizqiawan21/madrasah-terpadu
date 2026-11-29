@@ -11,8 +11,10 @@ use App\Http\Requests\Admin\StudentPromotionRequest;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Enrollment;
+use App\Models\PromotionDecision;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Students\PromotionDecisionService;
 use App\Services\Students\StudentPromotionService;
 use App\Support\SchoolContext;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +29,10 @@ use RuntimeException;
  */
 class StudentPromotionController extends Controller
 {
-    public function __construct(private readonly StudentPromotionService $service) {}
+    public function __construct(
+        private readonly StudentPromotionService $service,
+        private readonly PromotionDecisionService $decisions,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -63,6 +68,9 @@ class StudentPromotionController extends Controller
         $targetClassroomId = $request->integer('target_classroom_id') ?: $targetClassrooms->first()?->id;
 
         $candidates = [];
+        $sourceClassroom = $sourceClassroomId ? Classroom::query()->find($sourceClassroomId) : null;
+        // U-15: keputusan wali kelas (hanya bila rombel sudah diajukan).
+        $decided = $sourceClassroom !== null ? $this->decisions->submittedDecisions($sourceClassroom) : [];
 
         if ($sourceYearId && $sourceClassroomId) {
             $existingTargetStudentIds = $targetYearId
@@ -86,6 +94,7 @@ class StudentPromotionController extends Controller
                     'nis' => $student->nis,
                     'name' => $student->name,
                     'already_enrolled' => isset($existingTargetStudentIds[$student->id]),
+                    'decision' => $decided[$student->id] ?? null,
                 ];
             }
         }
@@ -118,6 +127,11 @@ class StudentPromotionController extends Controller
                 'name' => $c->name,
             ])->values(),
             'candidates' => $candidates,
+            'decisionRound' => [
+                'open' => $sourceYearId ? $this->decisions->isRoundOpen((int) $sourceYearId) : false,
+                'source_submitted' => $sourceClassroom !== null && $this->decisions->isSubmitted($sourceClassroom),
+                'summary' => $sourceYearId ? $this->decisions->summary((int) $sourceYearId, $unitId ?: null) : [],
+            ],
         ]);
     }
 
@@ -126,6 +140,18 @@ class StudentPromotionController extends Controller
         $data = $request->validated();
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
+
+        // U-15: hanya rombel yang keputusannya sudah diajukan wali kelas, dan hanya siswa yang diputuskan naik/lulus.
+        $source = Classroom::query()->findOrFail((int) $data['source_classroom_id']);
+        $decided = $this->decisions->submittedDecisions($source);
+        if ($decided === []) {
+            throw ValidationException::withMessages(['student_ids' => 'Wali kelas rombel ini belum mengajukan keputusan kenaikan kelas.']);
+        }
+        $expected = $data['mode'] === StudentPromotionService::MODE_GRADUATE ? PromotionDecision::GRADUATE : PromotionDecision::PROMOTE;
+        $blocked = array_filter(array_map('intval', $data['student_ids']), fn (int $id): bool => ($decided[$id] ?? null) !== $expected);
+        if ($blocked !== []) {
+            throw ValidationException::withMessages(['student_ids' => count($blocked).' siswa tidak diputuskan '.mb_strtolower(PromotionDecision::LABELS[$expected]).' oleh wali kelas.']);
+        }
 
         try {
             $summary = $this->service->execute(

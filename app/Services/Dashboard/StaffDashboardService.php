@@ -31,6 +31,8 @@ use App\Models\HelpdeskTicket;
 use App\Models\Invoice;
 use App\Models\LeaveRequest;
 use App\Models\Payment;
+use App\Models\PromotionRound;
+use App\Models\PromotionSubmission;
 use App\Models\RewardRedemption;
 use App\Models\SchoolHoliday;
 use App\Models\StaffLeaveRequest;
@@ -562,6 +564,20 @@ final class StaffDashboardService
                         ->whereHas('student', $inUnit)
                         ->count(),
                     'href' => route('admin.behavior.rewards.index', absolute: false),
+                ];
+            }
+
+            // U-15: wali kelas diingatkan mengajukan keputusan kenaikan kelas selama periode dibuka.
+            if ($yearId !== null && PromotionRound::query()->where('academic_year_id', $yearId)->exists()) {
+                $items[] = [
+                    'key' => 'promotion_decisions',
+                    'label' => 'rombel perwalian belum mengajukan keputusan kenaikan kelas',
+                    'count' => Classroom::query()
+                        ->where('homeroom_teacher_id', $user->id)
+                        ->where('academic_year_id', $yearId)
+                        ->whereNotIn('id', PromotionSubmission::query()->whereNotNull('submitted_at')->select('classroom_id'))
+                        ->count(),
+                    'href' => route('admin.students.promotion-decisions.index', absolute: false),
                 ];
             }
 

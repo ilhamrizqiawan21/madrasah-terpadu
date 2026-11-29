@@ -219,6 +219,7 @@ final class Navigation
                     ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value],
                     ['label' => 'Jadwal Pelajaran', 'route' => 'admin.lesson-schedules.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
                     ['label' => 'Jadwal Mengajar Saya', 'route' => 'admin.lesson-schedules.mine', 'permission' => Permission::CbtTeach->value, 'feature' => Feature::LessonSchedule, 'hide_for' => Permission::ClassroomsManage->value],
+                    ['label' => 'Keputusan Kenaikan Kelas', 'route' => 'admin.students.promotion-decisions.index', 'permission' => Permission::CbtTeach->value, 'homeroom_only' => true, 'not_for' => [Role::Admin->value, Role::UnitHead->value]],
                     ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
                     ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
                     ['label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],

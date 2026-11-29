@@ -29,6 +29,7 @@ type Row = {
     average: number | null;
     status: 'passed' | 'failed' | null;
     letter_number: string | null;
+    decided_by_homeroom: boolean;
 };
 
 type Props = {
@@ -149,29 +150,33 @@ export default function Graduations({
                             </Link>
                         </Button>
                     )}
-                    {canManage && r.status !== 'passed' && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                setTarget({ row: r, status: 'passed' })
-                            }
-                        >
-                            Tetapkan lulus
-                        </Button>
-                    )}
-                    {canManage && r.status !== 'failed' && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-destructive"
-                            onClick={() =>
-                                setTarget({ row: r, status: 'failed' })
-                            }
-                        >
-                            Tidak lulus
-                        </Button>
-                    )}
+                    {canManage &&
+                        !r.decided_by_homeroom &&
+                        r.status !== 'passed' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    setTarget({ row: r, status: 'passed' })
+                                }
+                            >
+                                Tetapkan lulus
+                            </Button>
+                        )}
+                    {canManage &&
+                        !r.decided_by_homeroom &&
+                        r.status !== 'failed' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive"
+                                onClick={() =>
+                                    setTarget({ row: r, status: 'failed' })
+                                }
+                            >
+                                Tidak lulus
+                            </Button>
+                        )}
                 </div>
             ),
         },
