@@ -55,88 +55,31 @@ export function playScanTone(tone: ScanTone): void {
     }
 }
 
-type BarcodeDetectorHit = {
-    rawValue?: string;
-};
-
-type BarcodeDetectorInstance = {
-    detect: (source: HTMLVideoElement) => Promise<BarcodeDetectorHit[]>;
-};
-
-type BarcodeDetectorConstructor = new (options?: {
-    formats?: string[];
-}) => BarcodeDetectorInstance;
-
 export type CameraScannerHandle = {
     stop: () => void;
 };
 
+/**
+ * Pemindai QR kamera memakai `qr-scanner` saja. Pustaka ini sudah memakai BarcodeDetector
+ * bawaan bila browser benar-benar mendukung `qr_code`, dan jatuh ke worker ZXing bila
+ * tidak. Sebelumnya kita memanggil BarcodeDetector sendiri: di Chrome desktop (Windows/
+ * Linux) objeknya ada tetapi `detect()` selalu gagal, galatnya ditelan per frame, dan
+ * fallback tidak pernah jalan sehingga kamera tampak aktif tetapi QR tak pernah terbaca.
+ */
 export async function startQrCameraScanner(
     video: HTMLVideoElement,
     onDetected: (value: string) => void,
     onError: (message: string) => void,
 ): Promise<CameraScannerHandle> {
-    const nativeDetector = (
-        window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
-    ).BarcodeDetector;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        onError(
+            'Kamera hanya bisa dipakai lewat HTTPS. Buka aplikasi dengan alamat https:// atau gunakan scanner barcode.',
+        );
 
-    if (nativeDetector && navigator.mediaDevices?.getUserMedia) {
-        try {
-            // Resolusi lebih tinggi agar QR kecil di kartu cetak tetap terbaca.
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: 'environment',
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 },
-                },
-                audio: false,
-            });
-            video.srcObject = stream;
-            await video.play();
-
-            const detector = new nativeDetector({ formats: ['qr_code'] });
-            let active = true;
-            let rafId = 0;
-
-            const tick = async (): Promise<void> => {
-                if (!active) {
-                    return;
-                }
-
-                if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    try {
-                        const hits = await detector.detect(video);
-                        const code = hits[0]?.rawValue?.trim();
-
-                        if (code) {
-                            onDetected(code);
-                        }
-                    } catch {
-                        // Frame gagal didekode; lanjut frame berikutnya.
-                    }
-                }
-
-                rafId = window.requestAnimationFrame(() => {
-                    void tick();
-                });
-            };
-
-            void tick();
-
-            return {
-                stop: () => {
-                    active = false;
-                    window.cancelAnimationFrame(rafId);
-                    stream.getTracks().forEach((track) => track.stop());
-                    video.srcObject = null;
-                },
-            };
-        } catch {
-            // Jatuh ke fallback qr-scanner bila BarcodeDetector atau izin gagal.
-        }
+        return { stop: () => undefined };
     }
 
-    const fallbackScanner = new QrScanner(
+    const scanner = new QrScanner(
         video,
         (result) => {
             const code = result.data?.trim();
@@ -148,14 +91,15 @@ export async function startQrCameraScanner(
         {
             preferredCamera: 'environment',
             highlightScanRegion: true,
-            maxScansPerSecond: 12,
-            // Area pindai lebih besar dan resolusi dekode lebih tinggi dari bawaan (400 px)
-            // supaya QR kartu cetak yang kecil tetap terbaca dari jarak 10–25 cm.
+            highlightCodeOutline: true,
+            maxScansPerSecond: 10,
+            // Kotak pindai persegi 75% sisi pendek video, didekode pada 600 px:
+            // cukup tajam untuk QR kartu 25 mm dari jarak 10–25 cm, tetap ringan di HP.
             calculateScanRegion: (v) => {
                 const size = Math.round(
-                    Math.min(v.videoWidth, v.videoHeight) * 0.9,
+                    Math.min(v.videoWidth, v.videoHeight) * 0.75,
                 );
-                const target = Math.min(size, 800);
+                const target = Math.min(size, 600);
 
                 return {
                     x: Math.round((v.videoWidth - size) / 2),
@@ -166,21 +110,28 @@ export async function startQrCameraScanner(
                     downScaledHeight: target,
                 };
             },
+            onDecodeError: () => {
+                // Frame tanpa QR; normal, lanjut frame berikutnya.
+            },
         },
     );
 
     try {
-        await fallbackScanner.start();
-    } catch {
+        await scanner.start();
+    } catch (error) {
+        console.warn('Kamera gerbang tidak dapat dibuka:', error);
+        scanner.destroy();
         onError(
             'Kamera tidak dapat diakses. Pastikan izin kamera diaktifkan atau gunakan scanner barcode.',
         );
+
+        return { stop: () => undefined };
     }
 
     return {
         stop: () => {
-            fallbackScanner.stop();
-            fallbackScanner.destroy();
+            scanner.stop();
+            scanner.destroy();
         },
     };
 }

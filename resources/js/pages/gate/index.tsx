@@ -361,6 +361,8 @@ export default function GateIndex({
     const videoRef = useRef<HTMLVideoElement>(null);
     const scannerRef = useRef<CameraScannerHandle | null>(null);
     const voiceOnRef = useRef(voiceOn);
+    // Seperti e-absensi: abaikan hasil kamera selama scan sebelumnya masih dikirim.
+    const busyRef = useRef(false);
     const lastCameraValueRef = useRef<{ value: string; at: number }>({
         value: '',
         at: 0,
@@ -422,6 +424,7 @@ export default function GateIndex({
                 return;
             }
 
+            busyRef.current = true;
             setSubmitting(true);
 
             try {
@@ -494,6 +497,7 @@ export default function GateIndex({
                     student: null,
                 });
             } finally {
+                busyRef.current = false;
                 setSubmitting(false);
                 setTokenInput('');
                 inputRef.current?.focus({ preventScroll: true });
@@ -514,6 +518,10 @@ export default function GateIndex({
             videoRef.current,
             (detected) => {
                 const at = Date.now();
+
+                if (busyRef.current) {
+                    return;
+                }
 
                 if (
                     lastCameraValueRef.current.value === detected &&
@@ -908,21 +916,23 @@ export default function GateIndex({
 
                     {cameraOpen && (
                         <div className="space-y-2">
-                            <video
-                                ref={videoRef}
-                                muted
-                                playsInline
-                                className="aspect-video w-full rounded-xl bg-black object-cover"
-                            />
+                            <div className="relative overflow-hidden rounded-xl bg-black">
+                                <video
+                                    ref={videoRef}
+                                    muted
+                                    playsInline
+                                    className="aspect-video w-full object-contain"
+                                />
+                            </div>
                             {cameraError ? (
                                 <p className="text-sm text-destructive">
                                     {cameraError}
                                 </p>
                             ) : (
                                 <p className="text-sm text-muted-foreground">
-                                    Kamera aktif. Dekatkan QR kartu 10–20 cm
-                                    dan tahan sebentar sampai terdengar bunyi
-                                    dan muncul pemberitahuan.
+                                    Kamera aktif. Dekatkan QR kartu 10–20 cm dan
+                                    tahan sebentar sampai terdengar bunyi dan
+                                    muncul pemberitahuan.
                                 </p>
                             )}
                         </div>
