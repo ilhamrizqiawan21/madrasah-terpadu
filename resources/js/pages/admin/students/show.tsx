@@ -59,6 +59,27 @@ type Props = {
         unit: string;
         status: string;
     }[];
+    counseling: {
+        sessions: {
+            id: number;
+            date: string;
+            kind: string;
+            category: string;
+            problem: string;
+            action: string;
+            follow_up: string | null;
+            status: 'open' | 'closed';
+            counselor: string;
+        }[];
+        summons: {
+            id: number;
+            letter_number: string;
+            subject: string;
+            meeting_at: string;
+            pdf_url: string;
+        }[];
+        open_followups: string[];
+    } | null;
     billing: {
         total: number;
         paid: number;
@@ -163,6 +184,7 @@ export default function StudentShow(props: Props) {
         family,
         siblings,
         billing,
+        counseling,
         can,
     } = props;
 
@@ -174,6 +196,7 @@ export default function StudentShow(props: Props) {
         character && { key: 'character', label: 'Karakter' },
         exams && { key: 'exams', label: 'Ujian' },
         billing && { key: 'billing', label: 'Tagihan' },
+        counseling && { key: 'counseling', label: 'BK & Konseling' },
         { key: 'enrollments', label: 'Riwayat rombel' },
     ].filter((t): t is { key: string; label: string } => Boolean(t));
 
@@ -493,6 +516,97 @@ export default function StudentShow(props: Props) {
                                         ),
                                     }))}
                                 />
+                            </Panel>
+                        )}
+
+                        {tab === 'counseling' && counseling && (
+                            <Panel
+                                title="Riwayat BK & konseling"
+                                meta="Rahasia · BK, kepala, dan wali kelas"
+                            >
+                                {counseling.open_followups.length > 0 && (
+                                    <div className="mb-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
+                                        <span className="font-medium">
+                                            Tindak lanjut poin terbuka:
+                                        </span>{' '}
+                                        {counseling.open_followups.join(', ')}
+                                    </div>
+                                )}
+                                {counseling.sessions.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                        Belum ada catatan konseling.
+                                    </p>
+                                ) : (
+                                    <ol className="space-y-3">
+                                        {counseling.sessions.map((c) => (
+                                            <li
+                                                key={c.id}
+                                                className="rounded-md border border-border p-3 text-sm"
+                                            >
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="font-medium">
+                                                        <DateText
+                                                            value={c.date}
+                                                        />{' '}
+                                                        · {c.kind} ·{' '}
+                                                        {c.category}
+                                                    </span>
+                                                    <StatusBadge
+                                                        variant={
+                                                            c.status === 'open'
+                                                                ? 'warning'
+                                                                : 'success'
+                                                        }
+                                                    >
+                                                        {c.status === 'open'
+                                                            ? 'Berlanjut'
+                                                            : 'Selesai'}
+                                                    </StatusBadge>
+                                                </div>
+                                                <p className="mt-1">
+                                                    {c.problem}
+                                                </p>
+                                                <p className="mt-1 text-muted-foreground">
+                                                    Tindakan: {c.action}
+                                                </p>
+                                                {c.follow_up && (
+                                                    <p className="text-muted-foreground">
+                                                        Lanjut: {c.follow_up}
+                                                    </p>
+                                                )}
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Konselor: {c.counselor}
+                                                </p>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                                {counseling.summons.length > 0 && (
+                                    <div className="mt-4 space-y-2">
+                                        <h3 className="text-sm font-medium">
+                                            Surat panggilan orang tua
+                                        </h3>
+                                        <ul className="space-y-1 text-sm">
+                                            {counseling.summons.map((g) => (
+                                                <li key={g.id}>
+                                                    <a
+                                                        href={g.pdf_url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="text-primary underline-offset-4 hover:underline"
+                                                    >
+                                                        {g.letter_number}
+                                                    </a>{' '}
+                                                    · {g.subject} ·{' '}
+                                                    <DateText
+                                                        value={g.meeting_at}
+                                                        mode="datetime"
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
                             </Panel>
                         )}
 
