@@ -99,7 +99,7 @@ final class AssignmentSubmissionService
     }
 
     /**
-     * Kiriman lewat tenggat memotong poin perilaku sekali per tugas (aturan TGS-TELAT).
+     * Kiriman lewat tenggat memotong poin sekali per tugas, bertingkat: ≤1 hari TGS-TELAT, 2–3 hari TGS-TELAT-2, >3 hari TGS-TELAT-3.
      * Mengganti jawaban tidak memotong lagi. Dicatat atas nama guru pemberi tugas.
      */
     private function penalizeIfLate(Assignment $assignment, Student $student, AssignmentSubmission $submission): void
@@ -111,8 +111,15 @@ final class AssignmentSubmissionService
             return;
         }
 
+        $hoursLate = $assignment->due_at->diffInHours($submission->submitted_at);
+        $code = match (true) {
+            $hoursLate <= 24 => self::LATE_RULE_CODE,
+            $hoursLate <= 72 => self::LATE_RULE_CODE.'-2',
+            default => self::LATE_RULE_CODE.'-3',
+        };
+
         $rule = PointRule::query()
-            ->where('code', self::LATE_RULE_CODE)
+            ->where('code', $code)
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('unit_id')->orWhere('unit_id', $student->unit_id))
             ->orderByRaw('unit_id is null')
@@ -128,12 +135,17 @@ final class AssignmentSubmissionService
             studentIds: [$student->id],
             rule: $rule,
             occurredOn: $submission->submitted_at->setTimezone(AppTimezone::name())->toDateString(),
-            note: 'Tugas "'.$assignment->title.'" ('.$assignment->subject->name.') dikumpulkan lewat tenggat.',
+            note: 'Tugas "'.$assignment->title.'" ('.$assignment->subject->name.') dikumpulkan terlambat '.$this->lateLabel($hoursLate).'.',
         )->first();
 
         if ($record !== null) {
             $submission->forceFill(['late_behavior_record_id' => $record->id])->save();
         }
+    }
+
+    private function lateLabel(float $hours): string
+    {
+        return $hours < 24 ? max(1, (int) ceil($hours)).' jam' : (int) ceil($hours / 24).' hari';
     }
 
     /**
