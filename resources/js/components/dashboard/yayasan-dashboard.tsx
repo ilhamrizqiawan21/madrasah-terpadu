@@ -7,6 +7,7 @@ import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceContr
 import WalletController from '@/actions/App/Http/Controllers/Admin/WalletController';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
+import { ColumnChart } from '@/components/charts/column-chart';
 import { MoneyText } from '@/components/app/money-text';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -78,6 +79,50 @@ export type YayasanDashboardData = {
         detail: string;
         href: string | null;
     }[];
+    ledger: {
+        in: {
+            total: number;
+            invoices: number;
+            wallet: number;
+            bos: number;
+            zis: number;
+            other: number;
+        };
+        out: {
+            total: number;
+            operational: number;
+            payroll: number;
+            bos: number;
+            zis: number;
+        };
+        surplus: number;
+        balance: number;
+        avg_monthly_out: number;
+        runway_months: number | null;
+        has_entries: boolean;
+    };
+    cash_trend: { month: number; in: number; out: number }[];
+    composition_extra: { label: string; amount: number }[];
+    module_stats: {
+        bos: { received: number; spent: number; balance: number; year: number };
+        zis: { received: number; distributed: number; balance: number };
+        ppdb: {
+            year: string | null;
+            applicants: number;
+            paid: number;
+            passed: number;
+            converted: number;
+            quota: number;
+        };
+        dormitory: { occupied: number; capacity: number };
+        assets: {
+            total: number;
+            damaged: number;
+            books: number;
+            on_loan: number;
+            overdue: number;
+        };
+    };
 };
 
 const MONTHS = [
@@ -117,7 +162,10 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
     const { filters } = data;
     const pending = (key: string) =>
         data.pending_modules.find((m) => m.key === key);
-    const assets = pending('assets');
+    const href = (key: string) => pending(key)?.href ?? null;
+    const { ledger, module_stats: stats } = data;
+    const nonZero = (rows: [string, number][]) =>
+        rows.filter(([, amount]) => amount !== 0);
 
     return (
         <section aria-labelledby="yayasan-title" className="space-y-4">
@@ -126,21 +174,59 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
                     label="Kas masuk"
-                    value={<MoneyText amount={data.cash_in.total} />}
-                    rows={[
-                        ['Tagihan siswa', data.cash_in.invoices],
-                        ['Isi saldo kantin', data.cash_in.topups],
-                    ]}
+                    value={<MoneyText amount={ledger.in.total} />}
+                    rows={nonZero([
+                        ['Tagihan siswa', ledger.in.invoices],
+                        ['Isi saldo kantin', ledger.in.wallet],
+                        ['Dana BOS', ledger.in.bos],
+                        ['Zakat & infak', ledger.in.zis],
+                        ['Pemasukan lain', ledger.in.other],
+                    ])}
                 />
-                <PendingKpi
+                <KpiCard
                     label="Kas keluar"
-                    module={pending('cash_out')}
-                    note="Pengeluaran operasional dan gaji belum dicatat di aplikasi ini."
+                    value={<MoneyText amount={ledger.out.total} />}
+                    rows={nonZero([
+                        ['Operasional', ledger.out.operational],
+                        ['Gaji pegawai', ledger.out.payroll],
+                        ['Belanja BOS (K-7)', ledger.out.bos],
+                        ['Penyaluran ZIS', ledger.out.zis],
+                    ])}
+                    footer={
+                        href('cash_out') && (
+                            <Link
+                                href={href('cash_out') ?? ''}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            >
+                                Buku Kas Umum
+                                <ArrowRight className="size-3" />
+                            </Link>
+                        )
+                    }
                 />
-                <PendingKpi
-                    label="Selisih kas periode"
-                    module={pending('cash_out')}
-                    note="Dihitung setelah kas keluar tercatat."
+                <KpiCard
+                    label={
+                        ledger.surplus >= 0
+                            ? 'Surplus kas periode'
+                            : 'Defisit kas periode'
+                    }
+                    value={<MoneyText amount={ledger.surplus} />}
+                    rows={[['Sisa kas riil kumulatif', ledger.balance]]}
+                    footer={
+                        <p className="text-xs text-muted-foreground">
+                            Ketahanan kas:{' '}
+                            <span className="font-semibold text-foreground tabular-nums">
+                                {ledger.runway_months === null
+                                    ? '—'
+                                    : `${numberFormatter.format(ledger.runway_months)} bulan operasional`}
+                            </span>
+                            <span className="block">
+                                Rata-rata keluar{' '}
+                                {formatRupiah(ledger.avg_monthly_out)}/bulan (3
+                                bulan terakhir)
+                            </span>
+                        </p>
+                    }
                 />
                 {data.receivables ? (
                     <KpiCard
@@ -175,34 +261,111 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                         }
                     />
                 ) : (
-                    <PendingKpi
-                        label="Total piutang siswa"
-                        module={null}
-                        note="Modul tagihan belum dinyalakan di Kunci Fitur."
+                    <ModuleCard
+                        title="Total piutang siswa"
+                        href={null}
+                        value="—"
+                        valueLabel="Modul tagihan belum dinyalakan di Kunci Fitur."
                     />
                 )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {['bos', 'zis', 'ppdb', 'dormitory'].map((key) => {
-                    const module = pending(key);
-
-                    return module ? (
-                        <PendingModuleCard key={key} module={module} />
-                    ) : null;
-                })}
+                <ModuleCard
+                    title={`Dana BOS ${stats.bos.year}`}
+                    href={href('bos')}
+                    value={formatRupiah(stats.bos.balance)}
+                    valueLabel="Saldo kas BOS"
+                    rows={[
+                        ['Dana masuk', formatRupiah(stats.bos.received)],
+                        ['Realisasi belanja', formatRupiah(stats.bos.spent)],
+                    ]}
+                />
+                <ModuleCard
+                    title="Kas ZIS"
+                    href={href('zis')}
+                    value={formatRupiah(stats.zis.balance)}
+                    valueLabel="Saldo belum disalurkan"
+                    rows={[
+                        ['Diterima', formatRupiah(stats.zis.received)],
+                        ['Disalurkan', formatRupiah(stats.zis.distributed)],
+                    ]}
+                />
+                <ModuleCard
+                    title={`PPDB ${stats.ppdb.year ?? ''}`.trim()}
+                    href={href('ppdb')}
+                    value={`${numberFormatter.format(stats.ppdb.applicants)} pendaftar`}
+                    valueLabel={`Kuota ${numberFormatter.format(stats.ppdb.quota)} kursi`}
+                    rows={[
+                        [
+                            'Lunas formulir',
+                            numberFormatter.format(stats.ppdb.paid),
+                        ],
+                        [
+                            'Lulus seleksi',
+                            numberFormatter.format(stats.ppdb.passed),
+                        ],
+                        [
+                            'Jadi siswa',
+                            numberFormatter.format(stats.ppdb.converted),
+                        ],
+                    ]}
+                />
+                <ModuleCard
+                    title="Hunian asrama"
+                    href={href('dormitory')}
+                    value={`${numberFormatter.format(stats.dormitory.occupied)} / ${numberFormatter.format(stats.dormitory.capacity)}`}
+                    valueLabel="Santri menghuni / kapasitas ranjang"
+                    progress={
+                        stats.dormitory.capacity > 0
+                            ? stats.dormitory.occupied /
+                              stats.dormitory.capacity
+                            : null
+                    }
+                />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-3">
                 <Panel
-                    title="Arus kas masuk 12 bulan"
+                    title="Kas masuk vs keluar per bulan"
                     subtitle={`Tahun ${filters.to.slice(0, 4)}`}
                     className="lg:col-span-2"
                 >
-                    <TrendChart trend={data.trend} />
+                    {ledger.has_entries ? (
+                        <ColumnChart
+                            ariaLabel="Kas masuk dan keluar per bulan"
+                            money
+                            data={data.cash_trend.map((m) => ({
+                                label: MONTHS[m.month - 1],
+                                values: { in: m.in, out: m.out },
+                            }))}
+                            series={[
+                                {
+                                    key: 'in',
+                                    label: 'Kas masuk',
+                                    accent: 'teal',
+                                },
+                                {
+                                    key: 'out',
+                                    label: 'Kas keluar',
+                                    accent: 'orange',
+                                },
+                            ]}
+                        />
+                    ) : (
+                        <TrendChart trend={data.trend} />
+                    )}
+                    {ledger.has_entries && (
+                        <div className="mt-3 flex gap-4">
+                            <Legend color="bg-chart-1" label="Kas masuk" />
+                            <Legend color="bg-chart-2" label="Kas keluar" />
+                        </div>
+                    )}
                 </Panel>
                 <Panel title="Komposisi kas masuk" subtitle="Periode terpilih">
-                    <Composition items={data.composition} />
+                    <Composition
+                        items={[...data.composition, ...data.composition_extra]}
+                    />
                 </Panel>
             </div>
 
@@ -234,14 +397,14 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                             />
                         )}
                         <FlowRow
-                            label="Penerimaan eksternal & sewa"
-                            hint="Belum dicatat"
-                            amount={null}
+                            label="Pemasukan lain (hibah, sewa, dll.)"
+                            hint="Periode terpilih"
+                            amount={ledger.in.other}
                         />
                         <FlowRow
                             label="Rata-rata pengeluaran bulanan"
-                            hint="Butuh pencatatan kas keluar"
-                            amount={null}
+                            hint="3 bulan terakhir"
+                            amount={ledger.avg_monthly_out}
                         />
                     </ul>
                 </Panel>
@@ -268,7 +431,26 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                         </p>
                     )}
                 </Panel>
-                {assets && <PendingModuleCard module={assets} />}
+                <ModuleCard
+                    title="Aset & perpustakaan"
+                    href={href('assets')}
+                    value={`${numberFormatter.format(stats.assets.total)} aset`}
+                    valueLabel={`${numberFormatter.format(stats.assets.damaged)} perlu servis atau rusak`}
+                    rows={[
+                        [
+                            'Koleksi buku',
+                            numberFormatter.format(stats.assets.books),
+                        ],
+                        [
+                            'Sedang dipinjam',
+                            numberFormatter.format(stats.assets.on_loan),
+                        ],
+                        [
+                            'Terlambat kembali',
+                            numberFormatter.format(stats.assets.overdue),
+                        ],
+                    ]}
+                />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
@@ -504,58 +686,69 @@ function KpiCard({
     );
 }
 
-function PendingKpi({
-    label,
-    module,
-    note,
+function ModuleCard({
+    title,
+    href,
+    value,
+    valueLabel,
+    rows = [],
+    progress = null,
 }: {
-    label: string;
-    module: YayasanDashboardData['pending_modules'][number] | null | undefined;
-    note: string;
-}) {
-    return (
-        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-2xl font-semibold text-muted-foreground">—</p>
-            <p className="text-xs text-muted-foreground">{note}</p>
-            {module?.href && (
-                <Link
-                    href={module.href}
-                    className="mt-auto text-xs font-medium text-primary hover:underline"
-                >
-                    Lihat rencana modul
-                </Link>
-            )}
-        </div>
-    );
-}
-
-function PendingModuleCard({
-    module,
-}: {
-    module: YayasanDashboardData['pending_modules'][number];
+    title: string;
+    href: string | null;
+    value: string;
+    valueLabel: string;
+    rows?: [string, string][];
+    progress?: number | null;
 }) {
     const body = (
         <>
             <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-semibold">{module.label}</p>
-                <StatusBadge variant="muted">Belum dicatat</StatusBadge>
+                <p className="text-sm font-semibold">{title}</p>
+                {href && (
+                    <ArrowRight className="size-4 text-muted-foreground" />
+                )}
             </div>
-            <p className="text-xs text-muted-foreground">{module.detail}</p>
+            <div>
+                <p className="text-xl font-semibold tabular-nums">{value}</p>
+                <p className="text-xs text-muted-foreground">{valueLabel}</p>
+            </div>
+            {progress !== null && (
+                <div
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                    role="img"
+                    aria-label={`Terisi ${Math.round(progress * 100)}%`}
+                >
+                    <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.min(100, progress * 100)}%` }}
+                    />
+                </div>
+            )}
+            {rows.length > 0 && (
+                <dl className="space-y-1 text-xs">
+                    {rows.map(([name, v]) => (
+                        <div key={name} className="flex justify-between gap-2">
+                            <dt className="text-muted-foreground">{name}</dt>
+                            <dd className="tabular-nums">{v}</dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
         </>
     );
+    const cls =
+        'flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs';
 
-    return module.href ? (
+    return href ? (
         <Link
-            href={module.href}
-            className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            href={href}
+            className={`${cls} transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
         >
             {body}
         </Link>
     ) : (
-        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-card p-4">
-            {body}
-        </div>
+        <div className={cls}>{body}</div>
     );
 }
 
