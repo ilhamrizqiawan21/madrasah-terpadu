@@ -8,10 +8,13 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
+use App\Models\AssignmentSubmission;
 use App\Models\Classroom;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Elearning\AssignmentService;
+use App\Services\Elearning\AssignmentSubmissionService;
 use App\Support\AppTimezone;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,6 +54,10 @@ class AssignmentController extends Controller
 
         $paginator = Assignment::query()
             ->with(['subject:id,unit_id,name', 'classroom:id,unit_id,name', 'teacher:id,name'])
+            ->withCount([
+                'submissions as submitted_count' => fn (Builder $q) => $q->whereNotNull('submitted_at'),
+                'submissions as graded_count' => fn (Builder $q) => $q->whereNotNull('score'),
+            ])
             ->when($classroomId !== null, fn (Builder $q) => $q->where('classroom_id', $classroomId))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $sq) => $sq
@@ -74,6 +81,8 @@ class AssignmentController extends Controller
                 'due_date' => $a->due_at->setTimezone(AppTimezone::name())->toDateString(),
                 'due_time' => $a->due_at->setTimezone(AppTimezone::name())->format('H:i'),
                 'has_attachment' => $a->attachment_path !== null,
+                'submitted_count' => (int) $a->getAttribute('submitted_count'),
+                'graded_count' => (int) $a->getAttribute('graded_count'),
                 'can_edit' => $isAdmin || ($isTeacher && $a->teacher_id === $user->id),
             ]);
 
@@ -165,6 +174,58 @@ class AssignmentController extends Controller
         return Storage::disk('local')->download($assignment->attachment_path);
     }
 
+    public function submissions(Assignment $assignment, AssignmentSubmissionService $submissions, Request $request): Response
+    {
+        Gate::authorize('download', $assignment);
+        $assignment->load(['subject:id,name', 'classroom:id,name', 'teacher:id,name']);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return Inertia::render('admin/elearning/assignment-submissions', [
+            'assignment' => [
+                'id' => $assignment->id,
+                'title' => $assignment->title,
+                'description' => $assignment->description,
+                'subject_name' => $assignment->subject->name,
+                'classroom_name' => $assignment->classroom->name,
+                'teacher_name' => $assignment->teacher->name,
+                'due_at' => $assignment->due_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                'has_attachment' => $assignment->attachment_path !== null,
+            ],
+            'roster' => $submissions->roster($assignment),
+            'canGrade' => $user->can('update', $assignment),
+        ]);
+    }
+
+    public function grade(Request $request, Assignment $assignment, Student $student, AssignmentSubmissionService $submissions): RedirectResponse
+    {
+        Gate::authorize('update', $assignment);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $data = $request->validate([
+            'score' => ['required', 'integer', 'min:0', 'max:100'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+        ], [], ['score' => 'nilai', 'feedback' => 'catatan guru']);
+
+        $submissions->grade($assignment, $student, (int) $data['score'], $data['feedback'] ?? null, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Nilai {$student->name} disimpan."]);
+
+        return back();
+    }
+
+    public function answer(Assignment $assignment, Student $student): StreamedResponse
+    {
+        Gate::authorize('download', $assignment);
+        $submission = AssignmentSubmission::query()
+            ->where('assignment_id', $assignment->id)
+            ->where('student_id', $student->id)
+            ->first();
+        abort_if($submission?->file_path === null || ! Storage::disk('local')->exists($submission->file_path), 404);
+
+        return Storage::disk('local')->download($submission->file_path, $submission->file_name ?? basename($submission->file_path));
+    }
+
     /**
      * @return array{subject_id: int, classroom_id: int, title: string, description: ?string, due_date: string, due_time: string}
      */
@@ -179,7 +240,7 @@ class AssignmentController extends Controller
                 'description' => ['nullable', 'string', 'max:3000'],
                 'due_date' => ['required', 'date'],
                 'due_time' => ['required', 'date_format:H:i'],
-                'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:2048'],
+                'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png,zip', 'max:10240'],
             ],
             [],
             [

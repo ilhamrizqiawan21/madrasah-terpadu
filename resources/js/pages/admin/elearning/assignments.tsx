@@ -1,5 +1,5 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { Paperclip, Plus } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { ClipboardCheck, Paperclip, Plus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import AssignmentController from '@/actions/App/Http/Controllers/Admin/AssignmentController';
@@ -42,6 +42,8 @@ type AssignmentRow = {
     due_date: string;
     due_time: string;
     has_attachment: boolean;
+    submitted_count: number;
+    graded_count: number;
     can_edit: boolean;
 };
 
@@ -213,6 +215,24 @@ export default function AssignmentsIndex({
                 ) : (
                     <span className="text-xs text-muted-foreground">—</span>
                 ),
+        },
+        {
+            key: 'submissions',
+            label: 'Pengumpulan',
+            align: 'center',
+            render: (row) => (
+                <Button size="sm" variant="outline" asChild>
+                    <Link
+                        href={AssignmentController.submissions.url({
+                            assignment: row.id,
+                        })}
+                    >
+                        <ClipboardCheck className="size-3.5" />
+                        {row.submitted_count} terkumpul · {row.graded_count}{' '}
+                        dinilai
+                    </Link>
+                </Button>
+            ),
         },
         {
             key: 'actions',
@@ -476,12 +496,12 @@ export default function AssignmentsIndex({
 
                     <div className="space-y-1.5">
                         <Label htmlFor="asg-file">
-                            Lampiran berkas (PDF/DOCX/gambar, maks 2 MB)
+                            Lampiran berkas (PDF/DOCX/gambar/ZIP, maks 10 MB)
                         </Label>
                         <Input
                             id="asg-file"
                             type="file"
-                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
                             onChange={(e) =>
                                 form.setData(
                                     'attachment',

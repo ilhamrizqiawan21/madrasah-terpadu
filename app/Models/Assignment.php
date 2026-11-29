@@ -6,8 +6,10 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property-read Subject $subject
  * @property-read Classroom $classroom
  * @property-read User $teacher
+ * @property-read Collection<int, AssignmentSubmission> $submissions
  */
 #[Fillable([
     'subject_id',
@@ -70,5 +73,13 @@ class Assignment extends Model
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    /**
+     * @return HasMany<AssignmentSubmission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmission::class);
     }
 }

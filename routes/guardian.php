@@ -124,6 +124,10 @@ Route::prefix('anak/{student}')
             Route::get('tugas/{assignment}/lampiran', [AssignmentController::class, 'attachment'])
                 ->whereNumber('assignment')
                 ->name('students.assignments.attachment');
+            Route::post('tugas/{assignment}/kumpulkan', [AssignmentController::class, 'submit'])
+                ->whereNumber('assignment')
+                ->middleware('throttle:20,1')
+                ->name('students.assignments.submit');
         });
 
         Route::middleware('feature:'.Feature::ReportCards->value)->group(function (): void {
