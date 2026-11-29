@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { home } from '@/routes';
 import type { AuthLayoutProps, Branding } from '@/types';
@@ -20,6 +21,13 @@ export default function AuthSimpleLayout({
     return (
         <div className="bg-islamic-pattern-subtle flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-10">
             <div className="w-full max-w-sm">
+                <a
+                    href={home.url()}
+                    className="mb-6 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    <ArrowLeft className="size-4" strokeWidth={1.75} />
+                    Kembali ke situs sekolah
+                </a>
                 <div className="flex flex-col gap-6">
                     <div className="flex flex-col items-center gap-3 text-center">
                         <a
