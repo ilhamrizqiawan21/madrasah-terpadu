@@ -535,7 +535,7 @@ function AttentionBell() {
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="relative size-9 shrink-0"
+                    className="relative size-9 shrink-0 text-foreground/80 hover:bg-muted hover:text-foreground"
                     aria-label={
                         total > 0
                             ? `Perlu tindakan: ${total}`

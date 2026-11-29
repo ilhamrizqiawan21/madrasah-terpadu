@@ -209,7 +209,7 @@ export default function CbtEssayIndex({
                                                     min={0}
                                                     max={exam.max_essay_weight}
                                                     aria-label={`Nilai essay ${session.name} soal ${q.sort_order}`}
-                                                    className="mx-auto w-20 text-right tabular-nums"
+                                                    className="mx-auto w-20 text-center tabular-nums"
                                                     value={
                                                         draftScores[
                                                             session.id

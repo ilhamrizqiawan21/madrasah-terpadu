@@ -44,7 +44,8 @@ test('status kelulusan ditetapkan, nomor SKL tetap, dan SKL hanya untuk yang lul
     app(SettingsRepository::class)->setMany([SettingKey::City->value => 'Kolaka'], $this->admin);
 
     $this->actingAs($this->admin)->get(route('admin.graduations.letter', $this->student))
-        ->assertInertia(fn (Assert $page) => $page->component('admin/academic/graduation-letter')->where('letter.number', $number)->where('school.city', 'Kolaka'));
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
 });
 
 test('siswa yang tidak terdaftar di tahun aktif tidak bisa ditetapkan', function (): void {

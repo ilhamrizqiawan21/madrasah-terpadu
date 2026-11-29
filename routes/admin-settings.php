@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Admin\AppearanceSettingController;
 use App\Http\Controllers\Admin\FeatureFlagController;
 use App\Http\Controllers\Admin\IdentitySettingController;
+use App\Http\Controllers\Admin\LetterheadSettingController;
 use App\Http\Controllers\Admin\SystemSettingController;
 use App\Http\Controllers\Admin\UnitController;
 use Illuminate\Support\Facades\Route;
@@ -26,10 +27,15 @@ Route::middleware('permission:'.Permission::SettingsManage->value)
         // POST (bukan PUT) karena form mengirim berkas sebagai multipart.
         Route::post('tampilan', [AppearanceSettingController::class, 'update'])->name('appearance.update');
 
+        Route::get('kop-surat', [LetterheadSettingController::class, 'edit'])->name('letterhead.edit');
+        Route::post('kop-surat', [LetterheadSettingController::class, 'update'])->name('letterhead.update');
+        Route::get('kop-surat/contoh', [LetterheadSettingController::class, 'sample'])->name('letterhead.sample');
+
         Route::get('kunci-fitur', [FeatureFlagController::class, 'edit'])->name('features.edit');
         Route::put('kunci-fitur', [FeatureFlagController::class, 'update'])->name('features.update');
 
         Route::get('payment-gateway', [SystemSettingController::class, 'paymentGateway'])->name('payment-gateway');
+        Route::post('payment-gateway/tes', [SystemSettingController::class, 'testGateway'])->middleware('throttle:6,1')->name('payment-gateway.test');
         Route::get('whatsapp', [SystemSettingController::class, 'whatsapp'])->name('whatsapp');
         Route::put('whatsapp', [SystemSettingController::class, 'updateWhatsapp'])->name('whatsapp.update');
         Route::get('cadangan', [SystemSettingController::class, 'backup'])->name('backup');

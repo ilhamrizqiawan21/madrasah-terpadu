@@ -12,6 +12,8 @@ use App\Models\AuditLog;
 use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\Guardian;
+use App\Models\PromotionDecision;
+use App\Models\PromotionSubmission;
 use App\Models\Student;
 use App\Models\StudentMutation;
 use App\Models\Unit;
@@ -22,6 +24,23 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
+
+/**
+ * U-15: keputusan wali kelas yang sudah diajukan untuk rombel asal.
+ *
+ * @param  array<int, string>  $decisions  student_id => promote|retain|graduate|not_graduate
+ */
+function submittedDecisions(Classroom $classroom, array $decisions, User $by): void
+{
+    foreach ($decisions as $studentId => $decision) {
+        PromotionDecision::query()->create([
+            'student_id' => $studentId, 'academic_year_id' => $classroom->academic_year_id, 'classroom_id' => $classroom->id,
+            'decision' => $decision, 'note' => in_array($decision, PromotionDecision::NEEDS_NOTE, true) ? 'Catatan' : null,
+            'decided_by' => $by->id, 'decided_at' => now(),
+        ]);
+    }
+    PromotionSubmission::query()->create(['classroom_id' => $classroom->id, 'submitted_by' => $by->id, 'submitted_at' => now()]);
+}
 
 function promotionAdmin(RoleEnum $role = RoleEnum::Admin): User
 {
@@ -72,7 +91,15 @@ test('peran selain admin tanpa izin kelola siswa ditolak 403', function (RoleEnu
     $this->actingAs($user)->get(route('admin.students.mutations.index'))->assertForbidden();
     $this->actingAs($user)->post(route('admin.students.mutations.store-in'), [])->assertForbidden();
     $this->actingAs($user)->post(route('admin.students.mutations.store-out'), [])->assertForbidden();
-})->with([RoleEnum::Treasurer, RoleEnum::Teacher, RoleEnum::UnitHead, RoleEnum::Counselor]);
+})->with([RoleEnum::Treasurer, RoleEnum::Teacher, RoleEnum::Counselor]);
+
+test('kepala unit hanya meninjau kenaikan kelas: boleh membuka halaman, tidak boleh memproses', function (): void {
+    $head = promotionAdmin(RoleEnum::UnitHead);
+
+    $this->actingAs($head)->get(route('admin.students.promotions.index'))->assertOk();
+    $this->actingAs($head)->post(route('admin.students.promotions.store'), [])->assertForbidden();
+    $this->actingAs($head)->get(route('admin.students.mutations.index'))->assertForbidden();
+});
 
 test('kenaikan kelas massal membuat enrollment baru, menjaga riwayat lama, mengecualikan siswa tinggal kelas, dan idempoten', function (): void {
     $admin = promotionAdmin();
@@ -104,6 +131,8 @@ test('kenaikan kelas massal membuat enrollment baru, menjaga riwayat lama, menge
             ->component('admin/students/promotions')
             ->has('candidates', 3)
         );
+
+    submittedDecisions($room1a, [$s1->id => 'promote', $s2->id => 'promote', $sStay->id => 'retain'], $admin);
 
     // Naikkan s1 dan s2, kecualikan sStay.
     $this->actingAs($admin)
@@ -149,6 +178,7 @@ test('kelulusan massal mengubah status siswa menjadi graduated dan mencatat muta
         'classroom_id' => $room1a->id,
         'academic_year_id' => $year1->id,
     ]);
+    submittedDecisions($room1a, [$student->id => 'graduate'], $admin);
 
     $this->actingAs($admin)
         ->post(route('admin.students.promotions.store'), [

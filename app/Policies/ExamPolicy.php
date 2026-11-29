@@ -7,7 +7,6 @@ namespace App\Policies;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Exam;
-use App\Models\TeachingAssignment;
 use App\Models\User;
 
 class ExamPolicy
@@ -22,12 +21,7 @@ class ExamPolicy
             return false;
         }
 
-        return $exam->created_by === $user->id
-            || TeachingAssignment::query()
-                ->where('user_id', $user->id)
-                ->where('subject_id', $exam->subject_id)
-                ->whereIn('classroom_id', $exam->classroom_ids)
-                ->exists();
+        return $exam->isOwnedBy($user);
     }
 
     public function update(User $user, Exam $exam): bool
@@ -40,6 +34,6 @@ class ExamPolicy
             return false;
         }
 
-        return $exam->created_by === $user->id;
+        return $exam->isOwnedBy($user);
     }
 }

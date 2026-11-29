@@ -12,6 +12,7 @@ use App\Models\Exam;
 use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -115,7 +116,7 @@ class CbtOverviewController extends Controller
 
         return Inertia::render('admin/cbt/overview', [
             'mode' => $mode,
-            'exams' => $exams,
+            'exams' => Paginated::props($exams),
             'subjects' => $subjects,
             'statuses' => array_map(fn (ExamStatus $s): array => [
                 'value' => $s->value,

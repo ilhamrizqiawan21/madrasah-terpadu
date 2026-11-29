@@ -79,6 +79,7 @@ class AttendanceReportController extends Controller
                 ->where('is_active', true)
                 ->when($activeYearId !== null, fn ($q) => $q->where('academic_year_id', $activeYearId))
                 ->when($filters['unit_id'] !== null, fn ($q) => $q->where('unit_id', $filters['unit_id']))
+                ->when(($homeroom = $this->homeroomIds($request->user())) !== null, fn ($q) => $q->whereIn('id', $homeroom))
                 ->orderBy('grade')
                 ->orderBy('name')
                 ->get(['id', 'unit_id', 'name'])
@@ -143,7 +144,41 @@ class AttendanceReportController extends Controller
     private function authorizeView(Request $request): void
     {
         $actor = $request->user();
-        abort_unless($actor instanceof User && $actor->can(Permission::ReportsView->value), 403);
+        abort_unless($actor instanceof User, 403);
+        abort_unless($actor->can(Permission::ReportsView->value) || $this->homeroomIds($actor) !== [], 403);
+    }
+
+    /**
+     * Rombel perwalian di tahun ajaran aktif; null bila pengguna boleh melihat semua rombel.
+     *
+     * @return list<int>|null
+     */
+    private function homeroomIds(User $actor): ?array
+    {
+        if ($actor->can(Permission::ReportsView->value)) {
+            return null;
+        }
+
+        return Classroom::query()
+            ->where('homeroom_teacher_id', $actor->id)
+            ->whereIn('academic_year_id', AcademicYear::query()->where('is_active', true)->select('id'))
+            ->orderBy('name')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    /** Wali kelas selalu dikunci ke rombel perwaliannya. */
+    private function scopedClassroomId(Request $request): ?int
+    {
+        $requested = $request->filled('classroom_id') ? $request->integer('classroom_id') : null;
+        $actor = $request->user();
+        $homeroom = $actor instanceof User ? $this->homeroomIds($actor) : null;
+        if ($homeroom === null) {
+            return $requested;
+        }
+
+        return in_array($requested, $homeroom, true) ? $requested : ($homeroom[0] ?? -1);
     }
 
     /**
@@ -169,7 +204,7 @@ class AttendanceReportController extends Controller
         return [
             'mode' => $mode,
             'unit_id' => $request->filled('unit_id') ? $request->integer('unit_id') : null,
-            'classroom_id' => $request->filled('classroom_id') ? $request->integer('classroom_id') : null,
+            'classroom_id' => $this->scopedClassroomId($request),
             'date' => $date,
             'month' => $month,
         ];

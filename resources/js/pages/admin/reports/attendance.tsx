@@ -348,7 +348,7 @@ export default function AttendanceReportPage({
                 ) : (
                     <div className="space-y-4">
                         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-center text-sm">
                                 <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                                     {filters.mode === 'daily' ? (
                                         <tr>
@@ -373,25 +373,25 @@ export default function AttendanceReportPage({
                                             <th className="px-4 py-2.5">
                                                 Rombel
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Hadir
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Terlambat
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Sakit
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Izin
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Alpa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 % Hadir
                                             </th>
                                         </tr>
@@ -403,22 +403,22 @@ export default function AttendanceReportPage({
                                             <th className="px-4 py-2.5">
                                                 Rombel
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Hadir
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Terlambat
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Sakit
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Izin
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Alpa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 % Hadir
                                             </th>
                                         </tr>
@@ -464,25 +464,25 @@ export default function AttendanceReportPage({
                                                     {r.unit_code} ·{' '}
                                                     {r.classroom_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.student_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.present}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.late}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.sick}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.excused}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.absent}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.attendance_pct}
                                                 </td>
                                             </tr>
@@ -500,22 +500,22 @@ export default function AttendanceReportPage({
                                                     {r.unit_code} ·{' '}
                                                     {r.classroom_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.present}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.late}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.sick}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.excused}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.absent}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.attendance_pct}
                                                 </td>
                                             </tr>

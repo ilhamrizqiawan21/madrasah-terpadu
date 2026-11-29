@@ -195,7 +195,7 @@ export default function AuditLogPage({
                 ) : (
                     <div className="space-y-4">
                         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-center text-sm">
                                 <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                                     <tr>
                                         <th className="px-4 py-2.5">
@@ -207,7 +207,7 @@ export default function AuditLogPage({
                                         <th className="px-4 py-2.5">Aksi</th>
                                         <th className="px-4 py-2.5">Subjek</th>
                                         <th className="px-4 py-2.5">IP</th>
-                                        <th className="px-4 py-2.5 text-right">
+                                        <th className="px-4 py-2.5 text-center">
                                             Detail
                                         </th>
                                     </tr>
@@ -235,7 +235,7 @@ export default function AuditLogPage({
                                             <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
                                                 {log.ip}
                                             </td>
-                                            <td className="px-4 py-2.5 text-right">
+                                            <td className="px-4 py-2.5 text-center">
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
                                                         <Button

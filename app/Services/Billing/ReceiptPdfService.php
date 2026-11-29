@@ -6,6 +6,7 @@ namespace App\Services\Billing;
 
 use App\Enums\PaymentMethod;
 use App\Models\Payment;
+use App\Services\Documents\Letterhead;
 use App\Services\Settings\SettingsRepository;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -41,6 +42,7 @@ final class ReceiptPdfService
         ])->values()->all();
 
         $pdf = Pdf::loadView('pdf.payment-receipt', [
+            'kop' => app(Letterhead::class)->forUnit($payment->student->unit),
             'foundationName' => $identity['foundation_name'] ?: $identity['app_name'],
             'appName' => $identity['app_name'],
             'address' => $identity['address'],

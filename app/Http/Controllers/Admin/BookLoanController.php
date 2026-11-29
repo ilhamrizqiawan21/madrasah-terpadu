@@ -12,12 +12,15 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Facilities\LibraryService;
 use App\Support\AppTimezone;
+use App\Support\Money;
+use App\Support\TableExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Fasilitas > Peminjaman Buku Perpustakaan.
@@ -26,13 +29,13 @@ class BookLoanController extends Controller
 {
     public function __construct(private readonly LibraryService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit_id') ?: null;
         $status = $request->string('status')->toString();
         $search = trim($request->string('search')->toString());
 
-        $paginator = BookLoan::query()
+        $paginatorQuery = BookLoan::query()
             ->with(['unit:id,code', 'book:id,code,title', 'student:id,nis,name'])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when(in_array($status, ['borrowed', 'returned'], true), fn (Builder $q) => $q->where('status', $status))
@@ -43,7 +46,24 @@ class BookLoanController extends Controller
                 });
             })
             ->orderByDesc('borrowed_on')
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Peminjaman Buku',
+            in_array($status, ['borrowed', 'returned'], true) ? ($status === 'borrowed' ? 'Masih dipinjam' : 'Sudah kembali') : 'Semua status',
+            ['No', 'Unit', 'Kode buku', 'Judul', 'NIS', 'Peminjam', 'Dipinjam', 'Jatuh tempo', 'Kembali', 'Status', 'Denda'],
+            fn (): array => TableExport::numbered((clone $paginatorQuery)->get()->map(fn (BookLoan $l): array => [
+                $l->unit->code, $l->book->code, $l->book->title, $l->student->nis, $l->student->name,
+                $l->borrowed_on->format('d/m/Y'), $l->due_on->format('d/m/Y'), $l->returned_on?->format('d/m/Y'),
+                $l->status === 'borrowed' ? 'Dipinjam' : 'Kembali', Money::format((int) $l->fine_amount),
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $paginatorQuery)
             ->paginate(25)
             ->withQueryString();
 

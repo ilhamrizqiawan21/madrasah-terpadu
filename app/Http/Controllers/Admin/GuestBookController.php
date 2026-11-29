@@ -10,13 +10,17 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\GuestBookService;
 use App\Support\AppTimezone;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -26,7 +30,7 @@ class GuestBookController extends Controller
 {
     public function __construct(private readonly GuestBookService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $contextUnitCode = SchoolContext::resolve($request->session())['unit'];
         $unitId = $request->filled('unit_id')
@@ -51,7 +55,22 @@ class GuestBookController extends Controller
             })
             ->orderByDesc('visit_date')
             ->orderByDesc('arrived_at')
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Buku Tamu',
+            $date !== '' ? 'Tanggal '.CarbonImmutable::parse($date)->format('d/m/Y') : 'Semua tanggal',
+            ['No', 'Tanggal', 'Datang', 'Pulang', 'Nama tamu', 'Instansi', 'Telepon', 'Keperluan', 'Bertemu', 'Catatan'],
+            fn (): array => TableExport::numbered((clone $entries)->get()->map(fn (GuestBookEntry $e): array => [
+                $e->visit_date->format('d/m/Y'), $e->arrived_at, $e->left_at, $e->visitor_name, $e->institution, $e->phone, $e->purpose, $e->meet_with, $e->notes,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $entries = $entries
             ->paginate(25)
             ->withQueryString()
             ->through(fn (GuestBookEntry $entry): array => [
@@ -82,7 +101,7 @@ class GuestBookController extends Controller
         $now = now(AppTimezone::name());
 
         return Inertia::render('admin/attendance/guest-book', [
-            'entries' => $entries,
+            'entries' => Paginated::props($entries),
             'units' => $units,
             'defaults' => [
                 'visit_date' => $now->toDateString(),

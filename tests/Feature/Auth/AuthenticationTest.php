@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
@@ -61,7 +62,18 @@ test('users can logout', function (): void {
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('home'));
+    $response->assertRedirect(route('login'));
+
+    $this->assertGuest();
+});
+
+test('logout dari halaman Inertia memuat ulang penuh ke halaman masuk, bukan jendela situs publik', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('logout'), [], ['X-Inertia' => 'true'])
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('login'));
 
     $this->assertGuest();
 });
@@ -77,4 +89,22 @@ test('users are rate limited', function (): void {
     ]);
 
     $response->assertTooManyRequests();
+});
+
+test('url tujuan sisa sesi lain hanya dipakai bila pengguna yang masuk berhak membukanya', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $target = route('admin.settings.appearance.edit');
+
+    $teacher = User::factory()->create();
+    $teacher->assignRole('guru');
+    $this->withSession(['url.intended' => $target])
+        ->post(route('login.store'), ['email' => $teacher->email, 'password' => 'password'])
+        ->assertRedirect('/dashboard');
+    $this->post(route('logout'));
+
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $this->withSession(['url.intended' => $target])
+        ->post(route('login.store'), ['email' => $admin->email, 'password' => 'password'])
+        ->assertRedirect($target);
 });

@@ -6,6 +6,7 @@ import SubjectAttendanceController from '@/actions/App/Http/Controllers/Admin/Su
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -246,29 +247,32 @@ export default function SubjectAttendanceIndex({
                     title="Absensi per Mapel"
                     description="Catat kehadiran siswa per rombel, mata pelajaran, dan jam pelajaran."
                     actions={
-                        canManage && rows.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={markAllPresent}
-                                >
-                                    <CheckCheck className="size-4" />
-                                    Semua hadir
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={
-                                        form.processing ||
-                                        !filters.classroom_id ||
-                                        !filters.subject_id
-                                    }
-                                >
-                                    <Save className="size-4" />
-                                    Simpan presensi
-                                </Button>
-                            </div>
-                        ) : undefined
+                        <>
+                            <ExportButtons current />
+                            {canManage && rows.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={markAllPresent}
+                                    >
+                                        <CheckCheck className="size-4" />
+                                        Semua hadir
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={
+                                            form.processing ||
+                                            !filters.classroom_id ||
+                                            !filters.subject_id
+                                        }
+                                    >
+                                        <Save className="size-4" />
+                                        Simpan presensi
+                                    </Button>
+                                </div>
+                            ) : undefined}
+                        </>
                     }
                 />
 

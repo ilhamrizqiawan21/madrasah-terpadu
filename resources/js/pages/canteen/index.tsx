@@ -750,7 +750,7 @@ export default function CanteenPosIndex({
                         <div className="mt-3 overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead className="text-xs text-muted-foreground">
-                                    <tr className="border-b border-border text-left">
+                                    <tr className="border-b border-border text-center">
                                         <th className="py-2 pr-2 font-medium">
                                             Waktu
                                         </th>
@@ -760,16 +760,16 @@ export default function CanteenPosIndex({
                                         <th className="hidden px-2 py-2 font-medium md:table-cell">
                                             Pesanan
                                         </th>
-                                        <th className="px-2 py-2 text-right font-medium">
+                                        <th className="px-2 py-2 text-center font-medium">
                                             Total
                                         </th>
-                                        <th className="hidden px-2 py-2 text-right font-medium sm:table-cell">
+                                        <th className="hidden px-2 py-2 text-center font-medium sm:table-cell">
                                             Voucher
                                         </th>
                                         <th className="px-2 py-2 text-center font-medium">
                                             Status
                                         </th>
-                                        <th className="py-2 pl-2 text-right font-medium">
+                                        <th className="py-2 pl-2 text-center font-medium">
                                             Aksi
                                         </th>
                                     </tr>
@@ -791,10 +791,10 @@ export default function CanteenPosIndex({
                                             <td className="hidden max-w-64 truncate px-2 py-2 text-muted-foreground md:table-cell">
                                                 {tx.summary ?? '—'}
                                             </td>
-                                            <td className="px-2 py-2 text-right font-medium">
+                                            <td className="px-2 py-2 text-center font-medium">
                                                 <MoneyText amount={tx.total} />
                                             </td>
-                                            <td className="hidden px-2 py-2 text-right text-muted-foreground sm:table-cell">
+                                            <td className="hidden px-2 py-2 text-center text-muted-foreground sm:table-cell">
                                                 {tx.paid_from_vouchers > 0 ? (
                                                     <MoneyText
                                                         amount={
@@ -816,7 +816,7 @@ export default function CanteenPosIndex({
                                                     {tx.status_label}
                                                 </StatusBadge>
                                             </td>
-                                            <td className="py-2 pl-2 text-right">
+                                            <td className="py-2 pl-2 text-center">
                                                 {tx.can_reverse && (
                                                     <Button
                                                         type="button"

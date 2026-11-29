@@ -14,6 +14,7 @@ import AlumniTracerController from '@/actions/App/Http/Controllers/Admin/AlumniT
 import type { Accent } from '@/components/app/accent';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import { StatTile } from '@/components/app/stat-tile';
@@ -177,28 +178,33 @@ export default function AlumniIndex({ responses, summary, filters }: Props) {
                     description="Rekap penelusuran karier dan studi lanjut lulusan (tracer study)."
                     actions={
                         <>
-                            <Button
-                                type="button"
-                                variant="soft"
-                                onClick={() => window.print()}
-                            >
-                                <Printer
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Cetak laporan
-                            </Button>
-                            <Button asChild>
-                                <Link
-                                    href={AlumniTracerController.create.url()}
-                                >
-                                    <ClipboardPlus
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                    Isi kuesioner
-                                </Link>
-                            </Button>
+                            <ExportButtons current />
+                            {
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="soft"
+                                        onClick={() => window.print()}
+                                    >
+                                        <Printer
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Cetak laporan
+                                    </Button>
+                                    <Button asChild>
+                                        <Link
+                                            href={AlumniTracerController.create.url()}
+                                        >
+                                            <ClipboardPlus
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Isi kuesioner
+                                        </Link>
+                                    </Button>
+                                </>
+                            }
                         </>
                     }
                 />

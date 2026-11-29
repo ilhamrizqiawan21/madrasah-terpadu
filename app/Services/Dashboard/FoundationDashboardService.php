@@ -46,7 +46,10 @@ final class FoundationDashboardService
 
     private const string REMAINING = 'CASE WHEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) > 0 THEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) ELSE 0 END';
 
-    public function __construct(private readonly FeatureFlags $features) {}
+    public function __construct(
+        private readonly FeatureFlags $features,
+        private readonly FoundationModulesService $modules,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -89,6 +92,14 @@ final class FoundationDashboardService
             'attendance' => $this->features->enabled(Feature::Attendance) ? $this->attendanceToday($now) : null,
             'top_arrears' => $billingOn ? $this->topArrears($unit) : [],
             'recent_cash' => $this->recentCash($unit),
+            'ledger' => $ledger = $this->modules->cash($unit, $start, $end),
+            'cash_trend' => $this->modules->monthly($unit, $end->year),
+            'module_stats' => $this->modules->modules($unit, $end),
+            'composition_extra' => array_values(array_filter([
+                ['label' => 'Dana BOS', 'amount' => $ledger['in']['bos']],
+                ['label' => 'Zakat & infak', 'amount' => $ledger['in']['zis']],
+                ['label' => 'Pemasukan lain', 'amount' => $ledger['in']['other']],
+            ], fn (array $r): bool => $r['amount'] > 0)),
         ];
     }
 
@@ -207,6 +218,9 @@ final class FoundationDashboardService
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', 'topup')
+            // Isi saldo tunai yang sudah dibatalkan tidak dihitung (sama dengan Buku Kas).
+            ->whereNotIn('wallet_entries.id', fn (QueryBuilder $q) => $q->from('wallet_entries as c')
+                ->select('c.reference_id')->where('c.type', 'reversal')->where('c.idempotency_key', 'like', 'topup-cancel:%')->whereNotNull('c.reference_id'))
             ->when($start !== null, fn (QueryBuilder $q) => $q->where('wallet_entries.created_at', '>=', $this->db($start)))
             ->where('wallet_entries.created_at', '<=', $this->db($end))
             ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id));

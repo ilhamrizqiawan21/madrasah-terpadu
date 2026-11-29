@@ -67,13 +67,13 @@ export function MistakeCounterGroup({
                 return;
             }
 
-            if (e.key === 'PageDown') {
+            if (e.key === 'PageDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 onChange(
                     current.id,
                     clampValue(current.value + 1, current.max),
                 );
-            } else if (e.key === 'PageUp') {
+            } else if (e.key === 'PageUp' || e.key === 'ArrowDown') {
                 e.preventDefault();
                 onChange(
                     current.id,
@@ -192,8 +192,9 @@ export function MistakeCounterGroup({
                 })}
             </div>
             <p className="text-xs text-muted-foreground">
-                Pintasan keyboard: PageDown (+1 salah), PageUp (−1 salah), panah
-                kiri/kanan pindah kriteria aktif.
+                Pintasan keyboard: panah atas atau PageDown (+1 salah), panah
+                bawah atau PageUp (−1 salah), panah kiri/kanan pindah kriteria
+                aktif.
             </p>
         </div>
     );

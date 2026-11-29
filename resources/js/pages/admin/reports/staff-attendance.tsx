@@ -6,6 +6,7 @@ import OperationalReportController from '@/actions/App/Http/Controllers/Admin/Op
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
 import { Button } from '@/components/ui/button';
@@ -139,6 +140,7 @@ export default function StaffAttendanceReport({
                 <PageHeader
                     title="Rekap Absensi Pegawai"
                     description="Ringkasan kehadiran guru dan staf dalam rentang tanggal tertentu."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

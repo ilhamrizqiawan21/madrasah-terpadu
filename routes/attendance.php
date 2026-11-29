@@ -55,7 +55,7 @@ Route::prefix('presensi')
                     ->middleware('permission:'.Permission::AttendanceView->value)
                     ->name('index');
 
-                Route::middleware('permission:'.Permission::AttendanceManage->value)->group(function (): void {
+                Route::middleware('permission:'.Permission::CalendarManage->value)->group(function (): void {
                     Route::post('/', 'store')->name('store');
                     Route::put('akhir-pekan', 'updateWeekend')->name('weekend.update');
                     Route::delete('{holiday}', 'destroy')->whereNumber('holiday')->name('destroy');
@@ -65,7 +65,7 @@ Route::prefix('presensi')
 
 Route::prefix('absensi/buku-tamu')
     ->name('guest-book.')
-    ->middleware('permission:'.Permission::AttendanceManage->value)
+    ->middleware('permission:'.Permission::FrontDeskManage->value)
     ->controller(GuestBookController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
@@ -101,7 +101,7 @@ Route::prefix('absensi/denda-potongan')
 
 Route::prefix('absensi/log-biometrik')
     ->name('biometric-logs.')
-    ->middleware('permission:'.Permission::AttendanceManage->value)
+    ->middleware('permission:'.Permission::FrontDeskManage->value)
     ->controller(BiometricLogController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');

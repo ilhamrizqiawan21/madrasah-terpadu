@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import OperationalReportController from '@/actions/App/Http/Controllers/Admin/OperationalReportController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -134,6 +135,7 @@ export default function DormitoryReport({
                 <PageHeader
                     title="Hunian Asrama"
                     description="Rekap kapasitas, keterisian, dan sisa tempat kamar asrama santri."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

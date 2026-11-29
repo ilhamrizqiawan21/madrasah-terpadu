@@ -9,6 +9,7 @@ import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MoneyText } from '@/components/app/money-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
@@ -267,16 +268,24 @@ export default function BookLoansIndex({
                     title="Peminjaman Buku"
                     description={`Catat peminjaman dan pengembalian buku perpustakaan siswa. Denda keterlambatan ${formatRupiah(finePerDay)} per hari.`}
                     actions={
-                        <Button
-                            type="button"
-                            onClick={() => {
-                                borrowForm.clearErrors();
-                                setBorrowOpen(true);
-                            }}
-                        >
-                            <Plus className="size-4" strokeWidth={1.75} />
-                            Catat Peminjaman
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <Button
+                                    type="button"
+                                    onClick={() => {
+                                        borrowForm.clearErrors();
+                                        setBorrowOpen(true);
+                                    }}
+                                >
+                                    <Plus
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Catat Peminjaman
+                                </Button>
+                            }
+                        </>
                     }
                 />
 

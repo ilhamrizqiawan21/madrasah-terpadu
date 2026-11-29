@@ -20,17 +20,19 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Classrooms\ClassroomService;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class ClassroomController extends Controller
 {
     public function __construct(private readonly ClassroomService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
         $years = AcademicYear::query()->orderByDesc('name')->orderByDesc('semester')->get();
@@ -54,7 +56,30 @@ class ClassroomController extends Controller
             ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"))
             ->orderBy('grade')
             ->orderBy('name')
-            ->orderBy('id')
+            ->orderBy('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Rombel & Wali Kelas',
+            trim(($requestedUnit->name ?? '').' · Tahun ajaran '.($years->firstWhere('id', $yearId)?->name ?? '-'), ' ·'),
+            ['No', 'Tingkat', 'Rombel', 'Jurusan', 'Wali kelas', 'Kapasitas', 'Siswa aktif', 'Status'],
+            function () use ($classrooms): array {
+                $all = (clone $classrooms)->get();
+                $counts = Enrollment::query()->whereIn('classroom_id', $all->modelKeys())
+                    ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+                    ->selectRaw('classroom_id, count(*) as aggregate')->groupBy('classroom_id')->pluck('aggregate', 'classroom_id');
+
+                return TableExport::numbered($all->map(fn (Classroom $c): array => [
+                    $c->grade, $c->name, $c->major?->name, $c->homeroomTeacher?->name, $c->capacity, (int) ($counts[$c->id] ?? 0), $c->is_active ? 'Aktif' : 'Nonaktif',
+                ]));
+            },
+            'portrait',
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $classrooms = $classrooms
             ->paginate(25)
             ->withQueryString();
 

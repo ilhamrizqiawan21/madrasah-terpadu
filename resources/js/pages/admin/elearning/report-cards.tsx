@@ -287,9 +287,11 @@ export default function ReportCardsIndex({
                 ) : (
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="w-full text-sm">
-                            <thead className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+                            <thead className="border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
                                 <tr>
-                                    <th className="px-4 py-3">Siswa</th>
+                                    <th className="px-4 py-3 text-left">
+                                        Siswa
+                                    </th>
                                     <th className="px-4 py-3">Rombel</th>
                                     <th className="px-4 py-3">
                                         Status E-Rapor
@@ -297,7 +299,7 @@ export default function ReportCardsIndex({
                                     <th className="px-4 py-3">
                                         Terbit ke Wali
                                     </th>
-                                    <th className="px-4 py-3 text-right">
+                                    <th className="px-4 py-3 text-center">
                                         Aksi
                                     </th>
                                 </tr>
@@ -310,7 +312,7 @@ export default function ReportCardsIndex({
                                             key={row.student_id}
                                             className="hover:bg-muted/30"
                                         >
-                                            <td className="px-4 py-3">
+                                            <td className="px-4 py-3 text-left">
                                                 <div className="font-medium">
                                                     {row.student_name}
                                                 </div>
@@ -359,7 +361,7 @@ export default function ReportCardsIndex({
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 text-right">
+                                            <td className="px-4 py-3 text-center">
                                                 <div className="flex justify-end gap-1.5">
                                                     {card && (
                                                         <Button
@@ -383,6 +385,7 @@ export default function ReportCardsIndex({
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
+                                                                className="border-transparent bg-tint-magenta text-tint-magenta-foreground hover:bg-tint-magenta/80 hover:text-tint-magenta-foreground"
                                                                 onClick={() =>
                                                                     openUpload(
                                                                         row,

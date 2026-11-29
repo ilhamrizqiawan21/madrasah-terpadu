@@ -299,23 +299,23 @@ export default function HabitReportPage({
                 ) : (
                     <div className="space-y-4">
                         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-center text-sm">
                                 <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                                     {filters.mode === 'classroom' ? (
                                         <tr>
                                             <th className="px-4 py-2.5">
                                                 Rombel
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Total ceklis
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Terverifikasi
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata / siswa
                                             </th>
                                         </tr>
@@ -327,16 +327,16 @@ export default function HabitReportPage({
                                             <th className="px-4 py-2.5">
                                                 Kategori
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Total ceklis
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Terverifikasi
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Cakupan
                                             </th>
                                         </tr>
@@ -350,16 +350,16 @@ export default function HabitReportPage({
                                                     {r.unit_code} ·{' '}
                                                     {r.classroom_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.student_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.total_done}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.verified}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.avg_per_student}
                                                 </td>
                                             </tr>
@@ -371,16 +371,16 @@ export default function HabitReportPage({
                                                 <td className="px-4 py-2.5 text-muted-foreground">
                                                     {r.category}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.total_done}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.verified}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.unique_students}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.coverage_pct}
                                                 </td>
                                             </tr>

@@ -12,7 +12,7 @@ import {
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import ClassroomController from '@/actions/App/Http/Controllers/Admin/ClassroomController';
-import ComingSoonController from '@/actions/App/Http/Controllers/Admin/ComingSoonController';
+import ReportCardController from '@/actions/App/Http/Controllers/Admin/ReportCardController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import StudentMutationController from '@/actions/App/Http/Controllers/Admin/StudentMutationController';
 import StudentController from '@/actions/App/Http/Controllers/Admin/StudentController';
@@ -475,12 +475,13 @@ export default function StudentsIndex({
         );
     };
 
-    const addButton = (
+    // Hanya pengelola data siswa (admin) yang menambah atau mengubah siswa; guru cukup melihat.
+    const addButton = canManage ? (
         <Button type="button" onClick={openCreate} disabled={!ready}>
             <Plus className="size-4" strokeWidth={1.75} />
             Tambah siswa
         </Button>
-    );
+    ) : null;
 
     const importButton = canImport ? (
         <Button variant="outline" asChild>
@@ -655,7 +656,7 @@ export default function StudentsIndex({
                     <RowActions
                         itemName={student.name}
                         onView={() => setViewing(student)}
-                        onEdit={() => openEdit(student)}
+                        onEdit={canManage ? () => openEdit(student) : undefined}
                     >
                         <DropdownMenu>
                             <Tooltip>
@@ -698,9 +699,7 @@ export default function StudentsIndex({
                                     </DropdownMenuItem>
                                 )}
                                 <DropdownMenuItem asChild>
-                                    <Link
-                                        href={ComingSoonController('e-rapor')}
-                                    >
+                                    <Link href={ReportCardController.index()}>
                                         Lembar e-rapor
                                     </Link>
                                 </DropdownMenuItem>
@@ -735,37 +734,39 @@ export default function StudentsIndex({
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`${active ? 'Nonaktifkan' : 'Aktifkan'} ${student.name}`}
-                                    onClick={() => setStatusTarget(student)}
-                                    className={
-                                        active
-                                            ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
-                                            : undefined
-                                    }
-                                >
-                                    {active ? (
-                                        <PowerOff
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                    ) : (
-                                        <Power
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                    )}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                {active ? 'Nonaktifkan' : 'Aktifkan'}
-                            </TooltipContent>
-                        </Tooltip>
+                        {canManage && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`${active ? 'Nonaktifkan' : 'Aktifkan'} ${student.name}`}
+                                        onClick={() => setStatusTarget(student)}
+                                        className={
+                                            active
+                                                ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
+                                                : undefined
+                                        }
+                                    >
+                                        {active ? (
+                                            <PowerOff
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        ) : (
+                                            <Power
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    {active ? 'Nonaktifkan' : 'Aktifkan'}
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
                     </RowActions>
                 );
             },

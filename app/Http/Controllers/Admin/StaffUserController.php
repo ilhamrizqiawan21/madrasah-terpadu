@@ -17,6 +17,7 @@ use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Users\StaffUserService;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffUserController extends Controller
@@ -32,7 +34,7 @@ class StaffUserController extends Controller
 
     public function __construct(private readonly StaffUserService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         Gate::authorize('viewAny', User::class);
 
@@ -46,7 +48,7 @@ class StaffUserController extends Controller
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
 
-        $users = StaffUserService::staffQuery()
+        $usersQuery = StaffUserService::staffQuery()
             ->with([
                 'roles',
                 'staffProfile.unit',
@@ -77,7 +79,26 @@ class StaffUserController extends Controller
                 ),
                 fn (Builder $query) => $query->orderBy($sort, $direction),
             )
-            ->orderBy('id')
+            ->orderBy('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Guru & Staf',
+            'Per '.now('Asia/Makassar')->translatedFormat('j F Y'),
+            ['No', 'Nama', 'NIP', 'Unit', 'Jabatan', 'Peran', 'Status kepegawaian', 'Wali kelas', 'Akun'],
+            fn (): array => TableExport::numbered((clone $usersQuery)->get()->map(fn (User $u): array => [
+                $u->name, $u->staffProfile?->nip, $u->staffProfile?->unit?->code, $u->staffProfile?->position,
+                $u->roles->map(fn ($r): string => Role::tryFrom($r->name)?->label() ?? $r->name)->implode(', '),
+                $u->staffProfile?->employment_status?->label(),
+                $u->homeroomClassrooms->pluck('name')->implode(', '),
+                $u->is_active ? 'Aktif' : 'Nonaktif',
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $users = (clone $usersQuery)
             ->paginate(25)
             ->withQueryString();
 

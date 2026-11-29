@@ -11,6 +11,7 @@ import { DateText } from '@/components/app/date-text';
 import { ErrorState } from '@/components/app/error-state';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MoneyText } from '@/components/app/money-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -276,29 +277,34 @@ export default function StudentMutations({
                     description="Arsip siswa pindah masuk, pindah keluar, drop out, dan kelulusan."
                     actions={
                         <>
-                            <Button
-                                type="button"
-                                variant="soft"
-                                onClick={() => window.print()}
-                            >
-                                <Printer className="size-4" />
-                                Cetak berkas mutasi
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="warning"
-                                onClick={() => setOpenOut(true)}
-                            >
-                                <ArrowUpRight className="size-4" />
-                                Mutasi keluar
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={() => setOpenIn(true)}
-                            >
-                                <ArrowDownLeft className="size-4" />
-                                Mutasi masuk
-                            </Button>
+                            <ExportButtons current />
+                            {
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="soft"
+                                        onClick={() => window.print()}
+                                    >
+                                        <Printer className="size-4" />
+                                        Cetak berkas mutasi
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="warning"
+                                        onClick={() => setOpenOut(true)}
+                                    >
+                                        <ArrowUpRight className="size-4" />
+                                        Mutasi keluar
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        onClick={() => setOpenIn(true)}
+                                    >
+                                        <ArrowDownLeft className="size-4" />
+                                        Mutasi masuk
+                                    </Button>
+                                </>
+                            }
                         </>
                     }
                 />

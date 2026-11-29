@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Domain\Payments\MidtransSignature;
 use App\Notifications\Channels\WhatsAppChannel;
+use App\Services\Documents\Letterhead;
 use App\Services\Payments\MidtransClient;
 use App\Services\Settings\SettingsRepository;
 use App\Support\Branding;
@@ -45,6 +46,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Semua dokumen PDF mendapat kop bersama; pemanggil yang tahu unit dokumen mengirim `kop` sendiri.
+        View::composer('pdf.*', static function (ViewContract $view): void {
+            if (! array_key_exists('kop', $view->getData())) {
+                $view->with('kop', app(Letterhead::class)->forUnit());
+            }
+        });
 
         // Kanal WhatsApp cadangan no-op (ADR-005, T-404): terdaftar tetapi tidak dipakai di via().
         Notification::extend('whatsapp', static fn (): WhatsAppChannel => new WhatsAppChannel);

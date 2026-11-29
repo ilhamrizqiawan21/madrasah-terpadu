@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import GraduationController from '@/actions/App/Http/Controllers/Admin/Graduatio
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ type Row = {
     average: number | null;
     status: 'passed' | 'failed' | null;
     letter_number: string | null;
+    decided_by_homeroom: boolean;
 };
 
 type Props = {
@@ -37,6 +39,7 @@ type Props = {
     filters: { search: string; unit: number | null; classroom: number | null };
     unitOptions: Option[];
     classroomOptions: Option[];
+    canManage: boolean;
 };
 
 const ALL = 'semua';
@@ -47,6 +50,7 @@ export default function Graduations({
     filters,
     unitOptions,
     classroomOptions,
+    canManage,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
@@ -138,38 +142,46 @@ export default function Graduations({
                 <div className="flex flex-wrap justify-center gap-2">
                     {r.status === 'passed' && (
                         <Button asChild size="sm" variant="soft">
-                            <Link href={GraduationController.letter.url(r.id)}>
+                            <a
+                                href={GraduationController.letter.url(r.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
                                 <Printer
                                     className="size-4"
                                     strokeWidth={1.75}
                                 />
                                 Cetak SKL
-                            </Link>
+                            </a>
                         </Button>
                     )}
-                    {r.status !== 'passed' && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                setTarget({ row: r, status: 'passed' })
-                            }
-                        >
-                            Tetapkan lulus
-                        </Button>
-                    )}
-                    {r.status !== 'failed' && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-destructive"
-                            onClick={() =>
-                                setTarget({ row: r, status: 'failed' })
-                            }
-                        >
-                            Tidak lulus
-                        </Button>
-                    )}
+                    {canManage &&
+                        !r.decided_by_homeroom &&
+                        r.status !== 'passed' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    setTarget({ row: r, status: 'passed' })
+                                }
+                            >
+                                Tetapkan lulus
+                            </Button>
+                        )}
+                    {canManage &&
+                        !r.decided_by_homeroom &&
+                        r.status !== 'failed' && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive"
+                                onClick={() =>
+                                    setTarget({ row: r, status: 'failed' })
+                                }
+                            >
+                                Tidak lulus
+                            </Button>
+                        )}
                 </div>
             ),
         },
@@ -191,6 +203,7 @@ export default function Graduations({
                 <PageHeader
                     title="Kelulusan & SKL"
                     description={`Status kelulusan siswa tahun ajaran ${yearLabel ?? 'aktif'} dan cetak Surat Keterangan Lulus. Rata-rata diambil dari nilai ujian CBT tahun ini.`}
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="flex flex-wrap gap-2">

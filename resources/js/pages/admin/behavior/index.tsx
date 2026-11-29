@@ -366,46 +366,53 @@ export default function BehaviorRecordsIndex({
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (row) => (
-                <RowActions itemName={row.student_name}>
-                    {row.has_evidence ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Lihat bukti ${row.student_name}`}
-                                    onClick={() => setEvidenceRecord(row)}
-                                >
-                                    <ImageIcon className="h-4 w-4 text-muted-foreground" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Lihat bukti foto</TooltipContent>
-                        </Tooltip>
-                    ) : null}
-                    {canVoid && row.status === 'active' ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Batalkan catatan ${row.student_name}`}
-                                    onClick={() => {
-                                        voidForm.reset();
-                                        voidForm.clearErrors();
-                                        setVoidTarget(row);
-                                    }}
-                                >
-                                    <Ban className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Batalkan catatan</TooltipContent>
-                        </Tooltip>
-                    ) : null}
-                </RowActions>
-            ),
+            render: (row) =>
+                !row.has_evidence && !(canVoid && row.status === 'active') ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : (
+                    <RowActions itemName={row.student_name}>
+                        {row.has_evidence ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Lihat bukti ${row.student_name}`}
+                                        onClick={() => setEvidenceRecord(row)}
+                                    >
+                                        <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    Lihat bukti foto
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : null}
+                        {canVoid && row.status === 'active' ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Batalkan catatan ${row.student_name}`}
+                                        onClick={() => {
+                                            voidForm.reset();
+                                            voidForm.clearErrors();
+                                            setVoidTarget(row);
+                                        }}
+                                    >
+                                        <Ban className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    Batalkan catatan
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : null}
+                    </RowActions>
+                ),
         },
     ];
 
@@ -507,7 +514,11 @@ export default function BehaviorRecordsIndex({
                     />
                 ) : (
                     <DataTable
-                        columns={columns}
+                        columns={
+                            canVoid || records.data.some((r) => r.has_evidence)
+                                ? columns
+                                : columns.filter((c) => c.key !== 'actions')
+                        }
                         data={records.data}
                         rowKey={(row) => row.id}
                         loading={loading}

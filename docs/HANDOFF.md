@@ -167,11 +167,44 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Fasilitas ✔: peminjaman buku scan barcode/ISBN + saran denda otomatis `LIBRARY_FINE_PER_DAY` (bawaan Rp 2.000, `8684239`); rute antar-jemput daftar massal dengan cek kapasitas & unit (`99f7007`).
 - Pengaduan, Website, Laporan, Pengaturan: sudah setara.
 - PPDB ✔ (`6f91aad`, ADR-034, migrasi `100005`): Pengaturan gelombang, Data Pendaftar (form 6 bagian + foto kamera), Hasil Seleksi (nilai, kuota, konversi massal → siswa + akun wali), Kasir PPDB (posting Buku Kas pos `ppdb_fee`, kuitansi A5, batal = entri pembalik), laporan Konversi & Demografi (PDF/Excel). Sidebar tidak punya item "Segera" lagi.
+- Dasbor Yayasan kini membaca Buku Kas & modul (`7118b3c`): kas masuk/keluar per sumber, surplus, saldo kumulatif, ketahanan kas, kartu BOS/ZIS/PPDB/asrama/aset, grafik masuk vs keluar. Lokal: `accounting:post-history` sudah dijalankan (78 transaksi).
+- **Seeder demo belum di-commit milik agen lain** (`database/seeders/SuperDemoSeeder.php`, `database/seeders/Demo/*`, dibuat 2026-11-29 ±11.10): bagian PPDB menulis status `verified`/`accepted`, yang benar `paid`/`passed` (keputusan `failed`, bukan `rejected`). Data lokal sudah diselaraskan; seedernya perlu diperbaiki pemiliknya sebelum di-commit.
 - **E-Rapor ditunda pemilik (2026-11-29)** sampai klien mengirim contoh format rapor.
 - Belum dicek di browser: semua halaman PPDB dan fitur audit hari ini (tes fitur lulus).
 - Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100005`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
 - Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
 - Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
+
+## Audit peran Guru (2026-11-29, disetujui pemilik)
+
+- Bug umum yang ditemukan & diperbaiki: halaman kosong karena paginator mentah (`Paginated::props`, `a1019ec`), logout/logo membuka situs publik sebagai modal (`09bb5fa`), URL tujuan sesi lain → 403 (`cf77803`), guru melihat tombol tambah/ubah siswa (`f840b7b`, `3a3e4d4`).
+- Ujian: kolom `exams.teacher_id` (guru pengampu, migrasi `2026_11_29_100006`). Guru membuat → otomatis miliknya; admin memilih guru pengampu atau "dijalankan admin". Guru hanya melihat ujian buatannya/yang ditetapkan kepadanya (`ea16a5f`).
+- B ✔ Buku Tamu & Mesin Sidik Jari → izin baru `front_desk.manage` (admin, petugas gerbang; petugas gerbang kini area staf). C ✔ Kalender: ubah → `calendar.manage` (admin), guru lihat saja (`168e1d4`). Deploy: `RolesAndPermissionsSeeder`.
+- D1 ✔ "Jadwal Mengajar Saya" (`037ee49`). D2–D4 ✔ (`88d675f`): Tujuan Pembelajaran hanya mapel yang diampu (rute `classrooms.manage|cbt.teach`); Anggota & Nilai Ekskul hanya pembina (`coach_only` di Navigation); Laporan Absensi Siswa untuk wali kelas, dikunci ke rombel perwalian (`homeroom_only`). Demo: `pratinjau.guru` pembina ekskul Tahfidz. **Audit guru selesai; berikutnya audit menu Kepala Unit (`demo.kepala`).**
+- Akun demo per peran: berkas lokal `.demo-accounts.local.md` (di-.gitignore).
+- Tinjauan visual menu guru oleh pemilik selesai 2026-11-29 ("sudah cukup"). Perbaikan ikut: kolom Aksi menempel (tint header + bayangan), Berkas modul ajar dilipat di layar sempit, tombol pengumpulan 2 baris, unggah E-Rapor magenta, input file berpemisah (global), kolom Aksi kosong disembunyikan di Buku Saku BK, panah atas/bawah di penghitung kesalahan, select Keterlambatan tidak menimpa, **semua tabel rata tengah kecuali isi kolom nama siswa (header tetap tengah)**.
+- Dummy menu guru: `php artisan db:seed --class=TeacherMenusDemoSeeder` (`96595ee`, env `DEMO_TEACHER`, bawaan `pratinjau.guru`, rombel = perwaliannya). Sudah dijalankan di MariaDB lokal; 27 halaman menu guru 200 + berisi. Cakupan data guru ✔ (`ClassroomScope`: rombel diajar + perwalian; admin/kepala/BK semua) di BK, Keterlambatan, riwayat hafalan, PIB, Tugas, Kehadiran, Absensi per Mapel; simpan di luar cakupan → 403/validasi. Izin Pegawai & Jadwal Ujian ternyata sudah benar. **Tes fitur belum dijalankan** (arahan pemilik).
+
+## Audit peran Kepala Unit (2026-11-29, disetujui pemilik)
+
+- Fokus laporan + persetujuan (commit "feat(principal)"). Menu harian guru/bendahara disembunyikan lewat `not_for` di Navigation (alat tetap bisa dibuka via URL, hanya-lihat). Laporan Kantin & Koperasi tetap untuk kepala (keputusan pemilik).
+- Izin baru: `helpdesk.respond` (Tanggapi Pengaduan unitnya, unit dari `staff_profiles.unit_id`), `students.review` (Kenaikan Kelas & Kelulusan hanya lihat; prop `canManage`). `rooms.book` dicabut dari kepala. Deploy: `RolesAndPermissionsSeeder`.
+- Lonceng: modul ajar pending, izin pegawai pending, penilaian karakter diajukan, pengaduan terbuka.
+- U-15 ✔ (diputuskan: admin tidak mengubah langsung, periode dibuka admin per tahun ajaran, kepala hanya meninjau): menu wali kelas **Keputusan Kenaikan Kelas** (`admin.students.promotion-decisions.*`), tabel `promotion_rounds/submissions/decisions` (migrasi `100007`), Kenaikan Kelas hanya memproses rombel yang diajukan + rekap per rombel (admin: Buka periode / Buka kembali), tingkat akhir → status Kelulusan otomatis dan terkunci. Demo: periode 2026/2027 dibuka, `pratinjau.guru` wali 2-A. **Tes `PromotionDecisionTest` + penyesuaian `StudentPromotionAndMutationTest` belum dijalankan.** Deploy: `migrate --force`.
+
+## Dokumen, kop surat & ekspor (2026-11-29, arahan pemilik)
+
+- **Kop Surat** (Pengaturan > Kop Surat, `LetterheadSettingController`): mode `manual` (baris 1–3, alamat, kontak, logo kiri = logo Tampilan, logo kanan opsional, `{unit}` diganti nama unit) atau `image` (gambar kop diunggah). Jabatan penanda tangan bawaan "Kepala {unit}", nama dari `units.head_user_id` lalu akun Kepala Unit. Contoh PDF: `admin.settings.letterhead.sample`.
+- Inti: `App\Services\Documents\Letterhead` (data kop), `PdfRenderer` (nomor halaman nyata), layout `pdf/layouts/document` + partial `letterhead`, `signature`, `styles`. View composer memberi `$kop` ke semua view `pdf.*`.
+- `ReportExportService`: PDF berkop + ringkasan + baris total + tanda tangan; Excel berkop teks, judul, header bergaya, border, lebar kolom, nominal "Rp" jadi angka. Semua ekspor lama otomatis ikut.
+- Template lama dirapikan (kuitansi, voucher kas, slip gaji, kuitansi PPDB/isi saldo, izin asrama, kartu SPP, lampiran karakter, kartu siswa). SKL kini PDF (`pdf/graduation-letter`), halaman `graduation-letter.tsx` dihapus.
+- Ekspor baru (24 halaman) lewat `App\Support\TableExport` + `<ExportButtons current />`; jadwal rombel & jadwal mengajar = grid PDF `pdf/timetable`. Semua 48 tautan (PDF+Excel) diuji 200.
+- **Belum**: tes fitur belum dijalankan (`GraduationTest` disesuaikan ke PDF). Kop gambar belum diuji dengan unggahan nyata.
+
+## Payment Gateway & Pembayaran online (2026-11-29)
+
+- `710da6e`: halaman Payment Gateway (status siap/tidak, Tes koneksi `admin.settings.payment-gateway.test`, kesehatan webhook, metode, aturan, panduan dasbor) lewat `GatewayHealthService`; **web tidak boleh menyebut lokasi kunci** (PAYMENTS §2, arahan pemilik). Pembayaran online: kartu angka, filter jenis/metode, ekspor PDF/Excel, tautan kuitansi & profil siswa.
+- Uji Midtrans asli (T-708) ditunda pemilik: belum bisa mencoba Midtrans sungguhan. Header override Snap tetap belum terbukti.
 
 ## Sedang dikerjakan
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AlumniTracerController;
+use App\Http\Controllers\Admin\PromotionDecisionController;
 use App\Http\Controllers\Admin\StudentCardController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\StudentImportController;
@@ -71,12 +72,26 @@ Route::prefix('siswa/impor')
 /*
 | Kenaikan kelas massal & mutasi siswa (T-212).
 */
+// U-15: wali kelas memutuskan kenaikan/kelulusan rombelnya (cek wali kelas di service).
+Route::middleware('permission:'.Permission::CbtTeach->value)->group(function (): void {
+    Route::get('siswa/keputusan-kenaikan', [PromotionDecisionController::class, 'index'])->name('students.promotion-decisions.index');
+    Route::post('siswa/keputusan-kenaikan/{classroom}', [PromotionDecisionController::class, 'save'])->whereNumber('classroom')->name('students.promotion-decisions.save');
+});
+Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
+    Route::post('siswa/keputusan-kenaikan/buka', [PromotionDecisionController::class, 'open'])->name('students.promotion-decisions.open');
+    Route::post('siswa/keputusan-kenaikan/{classroom}/buka-kembali', [PromotionDecisionController::class, 'reopen'])->whereNumber('classroom')->name('students.promotion-decisions.reopen');
+});
+
+// Kepala unit meninjau halaman kenaikan kelas (hanya lihat); proses oleh pengelola data siswa.
+Route::get('siswa/kenaikan-kelas', [StudentPromotionController::class, 'index'])
+    ->middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::StudentsReview->value)
+    ->name('students.promotions.index');
+
 Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
     Route::prefix('siswa/kenaikan-kelas')
         ->name('students.promotions.')
         ->controller(StudentPromotionController::class)
         ->group(function (): void {
-            Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
         });
 

@@ -1,58 +1,42 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <title>{{ $title }} {{ $number }}</title>
-    <style>
-        @page { margin: 22px 28px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #1a201c; margin: 0; }
-        .header { border-bottom: 2px solid #135b42; padding-bottom: 8px; margin-bottom: 12px; }
-        .school { font-size: 15px; font-weight: bold; color: #135b42; }
-        .meta { font-size: 10px; color: #555; margin-top: 2px; }
-        table { width: 100%; border-collapse: collapse; }
-        .title { font-size: 13px; font-weight: bold; letter-spacing: 0.4px; }
-        .no { text-align: right; font-weight: bold; }
-        .info td { padding: 2px 0; vertical-align: top; }
-        .label { width: 130px; color: #555; }
-        .amount { margin-top: 8px; padding: 6px 10px; border: 2px solid #135b42; font-size: 14px; font-weight: bold; }
-        .words { margin-top: 4px; font-style: italic; color: #333; }
-        .reversed { margin-top: 8px; padding: 6px 8px; border: 1px solid #b91c1c; color: #b91c1c; font-weight: bold; }
-        .sign { margin-top: 4px; }
-        .sign td { width: 33%; text-align: center; vertical-align: top; }
-        .space { height: 38px; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <div class="school">{{ $foundationName }}</div>
-        <div class="meta">{{ $unit }}@if($address) · {{ $address }}@endif</div>
-    </div>
+{{-- Bukti kas masuk/keluar (voucher). --}}
+@extends('pdf.layouts.document', ['compact' => true, 'margin' => '10mm 12mm 14mm 12mm', 'title' => $title.' '.$number])
 
-    <table style="margin-bottom: 8px;">
-        <tr><td class="title">{{ strtoupper($title) }}</td><td class="no">{{ $number }}</td></tr>
-    </table>
-
-    <table class="info">
-        <tr><td class="label">Tanggal</td><td>: {{ $date }}</td></tr>
-        <tr><td class="label">{{ $partyLabel }}</td><td>: {{ $party ?: '-' }}</td></tr>
-        <tr><td class="label">Pos akun</td><td>: {{ $account }}</td></tr>
-        @if($funding)<tr><td class="label">Sumber dana</td><td>: {{ $funding }}</td></tr>@endif
-        <tr><td class="label">Uraian</td><td>: {{ $description }}</td></tr>
-        <tr><td class="label">Kas</td><td>: {{ $box }}@if($reference) · No. ref {{ $reference }}@endif</td></tr>
-    </table>
-
-    <div class="amount">{{ $amount }}</div>
-    <div class="words">Terbilang: {{ ucfirst($words) }}</div>
-
-    @if($reversal)<div class="reversed">{{ $reversal }}</div>@endif
-
-    <div style="margin-top: 12px; text-align: right;">{{ $city ? $city.', ' : '' }}{{ $date }}</div>
-    <table class="sign">
+@section('content')
+    <table style="width: 100%; margin-bottom: 8px;">
         <tr>
-            <td>{{ $isIn ? 'Penyetor' : 'Penerima' }},<div class="space"></div>(..............................)</td>
-            <td>Bendahara,<div class="space"></div><strong>{{ $recorder }}</strong></td>
-            <td>Mengetahui,<div class="space"></div>(..............................)</td>
+            <td><span style="font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px;">{{ mb_strtoupper($title) }}</span></td>
+            <td class="right"><span class="muted">No.</span> <span class="bold">{{ $number }}</span></td>
         </tr>
     </table>
-</body>
-</html>
+
+    <table class="kv" style="width: 100%;">
+        <tr><td class="k" style="width: 90px;">Tanggal</td><td class="sep">:</td><td>{{ $date }}</td></tr>
+        <tr><td class="k">{{ $partyLabel }}</td><td class="sep">:</td><td class="bold">{{ $party ?: '-' }}</td></tr>
+        <tr><td class="k">Pos akun</td><td class="sep">:</td><td>{{ $account }}</td></tr>
+        @if($funding)<tr><td class="k">Sumber dana</td><td class="sep">:</td><td>{{ $funding }}</td></tr>@endif
+        <tr><td class="k">Uraian</td><td class="sep">:</td><td>{{ $description }}</td></tr>
+        <tr><td class="k">Kas</td><td class="sep">:</td><td>{{ $box }}@if($reference) · No. ref {{ $reference }}@endif</td></tr>
+    </table>
+
+    <table style="width: 100%; margin-top: 10px;">
+        <tr>
+            <td style="width: 38%;">
+                <div class="box" style="border: 1.4px solid #12372a; font-size: 14px; font-weight: bold; text-align: center;">{{ $amount }}</div>
+            </td>
+            <td style="padding-left: 10px; vertical-align: middle;" class="muted"><em>Terbilang: {{ ucfirst($words) }}</em></td>
+        </tr>
+    </table>
+
+    @if($reversal)
+        <div class="box" style="margin-top: 8px; border-color: #b91c1c; color: #9b1c1c; font-weight: bold;">{{ $reversal }}</div>
+    @endif
+
+    <div class="right" style="margin-top: 12px;">{{ $city ? $city.', ' : '' }}{{ $date }}</div>
+    <table style="width: 100%; margin-top: 4px; page-break-inside: avoid;" class="center">
+        <tr>
+            <td style="width: 33%;">{{ $isIn ? 'Penyetor' : 'Penerima' }},<div style="height: 46px;"></div>(..............................)</td>
+            <td style="width: 34%;">Bendahara,<div style="height: 46px;"></div><span class="bold" style="text-decoration: underline;">{{ $recorder }}</span></td>
+            <td style="width: 33%;">Mengetahui,<br>{{ $kop['signer_title'] }}<div style="height: 34px;"></div><span class="bold" style="text-decoration: underline;">{{ $kop['signer_name'] ?: '(..............................)' }}</span></td>
+        </tr>
+    </table>
+@endsection

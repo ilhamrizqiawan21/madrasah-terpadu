@@ -32,6 +32,15 @@ enum SettingKey: string
     case SiteBingVerification = 'website.bing_verification';
     case SiteAnalyticsId = 'website.ga4_id';
     case SiteWhatsapp = 'website.whatsapp';
+    case LetterheadMode = 'letterhead.mode';
+    case LetterheadImagePath = 'letterhead.image_path';
+    case LetterheadLine1 = 'letterhead.line1';
+    case LetterheadLine2 = 'letterhead.line2';
+    case LetterheadLine3 = 'letterhead.line3';
+    case LetterheadAddress = 'letterhead.address';
+    case LetterheadContact = 'letterhead.contact';
+    case LetterheadRightLogoPath = 'letterhead.right_logo_path';
+    case LetterheadSigner = 'letterhead.signer_title';
 
     public function label(): string
     {
@@ -58,6 +67,15 @@ enum SettingKey: string
             self::SiteBingVerification => 'Kode verifikasi Bing',
             self::SiteAnalyticsId => 'ID Google Analytics 4',
             self::SiteWhatsapp => 'Nomor WhatsApp situs',
+            self::LetterheadMode => 'Jenis kop surat',
+            self::LetterheadImagePath => 'Gambar kop surat',
+            self::LetterheadLine1 => 'Kop baris 1',
+            self::LetterheadLine2 => 'Kop baris 2',
+            self::LetterheadLine3 => 'Kop baris 3',
+            self::LetterheadAddress => 'Alamat kop',
+            self::LetterheadContact => 'Kontak kop',
+            self::LetterheadRightLogoPath => 'Logo kanan kop',
+            self::LetterheadSigner => 'Jabatan penanda tangan',
         };
     }
 }

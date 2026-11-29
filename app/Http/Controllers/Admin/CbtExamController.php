@@ -15,6 +15,7 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Exam;
 use App\Models\Subject;
+use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Cbt\ExamService;
@@ -46,7 +47,7 @@ class CbtExamController extends Controller
 
         $exams = Exam::query()
             ->visibleTo($actor)
-            ->with(['subject', 'creator'])
+            ->with(['subject', 'creator', 'teacher'])
             ->when(
                 $unitId === null,
                 fn (Builder $q) => $q->whereKey([]),
@@ -96,6 +97,16 @@ class CbtExamController extends Controller
             'subjectOptions' => $subjectOptions,
             'classroomOptions' => $classroomOptions,
             'deviceModeOptions' => ExamDeviceMode::options(),
+            'canAssignTeacher' => $canManageAll,
+            // Guru yang punya penugasan mengajar di unit ini (pilihan guru pengampu untuk admin).
+            'teacherOptions' => $canManageAll && $unitId !== null
+                ? User::query()
+                    ->whereIn('id', TeachingAssignment::query()->whereHas('classroom', fn (Builder $c) => $c->where('unit_id', $unitId))->select('user_id'))
+                    ->orderBy('name')
+                    ->get(['id', 'name'])
+                    ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])
+                    ->values()
+                : collect(),
         ]);
     }
 

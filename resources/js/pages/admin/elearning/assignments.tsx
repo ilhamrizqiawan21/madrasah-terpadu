@@ -221,15 +221,24 @@ export default function AssignmentsIndex({
             label: 'Pengumpulan',
             align: 'center',
             render: (row) => (
-                <Button size="sm" variant="outline" asChild>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-auto py-1.5"
+                    asChild
+                >
                     <Link
                         href={AssignmentController.submissions.url({
                             assignment: row.id,
                         })}
                     >
                         <ClipboardCheck className="size-3.5" />
-                        {row.submitted_count} terkumpul · {row.graded_count}{' '}
-                        dinilai
+                        <span className="flex flex-col items-start leading-tight">
+                            <span>{row.submitted_count} terkumpul</span>
+                            <span className="text-xs text-muted-foreground">
+                                {row.graded_count} dinilai
+                            </span>
+                        </span>
                     </Link>
                 </Button>
             ),

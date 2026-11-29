@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property ExamStatus $status
  * @property CarbonImmutable|null $locked_at
  * @property int $created_by
+ * @property int|null $teacher_id
  */
 class Exam extends Model
 {
@@ -63,6 +64,7 @@ class Exam extends Model
         'status',
         'locked_at',
         'created_by',
+        'teacher_id',
     ];
 
     protected function casts(): array
@@ -142,9 +144,20 @@ class Exam extends Model
             return $query;
         }
 
-        return $query->where(function (Builder $inner) use ($user): void {
-            $inner->where('created_by', $user->id)
-                ->orWhereHas('subject.teachingAssignments', fn (Builder $q) => $q->where('user_id', $user->id));
-        });
+        // Guru hanya melihat ujian buatannya atau yang ditetapkan admin kepadanya (guru pengampu).
+        return $query->where(fn (Builder $inner) => $inner->where('created_by', $user->id)->orWhere('teacher_id', $user->id));
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->created_by === $user->id || $this->teacher_id === $user->id;
     }
 }

@@ -6,6 +6,9 @@ namespace App\Support;
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Enums\Role;
+use App\Models\Classroom;
+use App\Models\Extracurricular;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
 
@@ -24,6 +27,10 @@ use App\Services\Features\FeatureFlags;
  *     query?: array<string, string>,
  *     feature?: Feature,
  *     soon?: string,
+ *     hide_for?: string,
+ *     coach_only?: bool,
+ *     not_for?: list<string>,
+ *     homeroom_only?: bool,
  *     description?: string,
  *     plan?: string,
  * }
@@ -57,6 +64,30 @@ final class Navigation
                 }
 
                 if (isset($item['feature']) && ! $flags->enabled($item['feature'])) {
+                    continue;
+                }
+
+                // Item versi pribadi (mis. Jadwal Mengajar Saya) disembunyikan bagi yang memegang versi kelolanya.
+                if (isset($item['hide_for']) && $user->can($item['hide_for'])) {
+                    continue;
+                }
+
+                // Peran manajerial (kepala unit) tidak melihat alat kerja harian guru/bendahara.
+                if (isset($item['not_for']) && $user->hasAnyRole($item['not_for'])) {
+                    continue;
+                }
+
+                // Menu khusus pembina ekskul: guru tanpa izin kelola kelas hanya melihatnya bila ia membina ekskul.
+                if (($item['coach_only'] ?? false)
+                    && ! $user->can(Permission::ClassroomsManage->value)
+                    && ! Extracurricular::query()->where('coach_user_id', $user->id)->exists()) {
+                    continue;
+                }
+
+                // Laporan untuk wali kelas: tanpa izin laporan, tampil hanya bila ia wali kelas.
+                if (($item['homeroom_only'] ?? false)
+                    && ! $user->can(Permission::ReportsView->value)
+                    && ! Classroom::query()->where('homeroom_teacher_id', $user->id)->exists()) {
                     continue;
                 }
 
@@ -184,14 +215,16 @@ final class Navigation
                     ['label' => 'Jam Pelajaran', 'route' => 'admin.lesson-periods.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
                     ['label' => 'Kelas & Wali Kelas', 'route' => 'admin.classrooms.index', 'permission' => Permission::ClassroomsManage->value],
                     ['label' => 'Ekstrakurikuler', 'route' => 'admin.extracurriculars.index', 'permission' => Permission::ClassroomsManage->value],
-                    ['label' => 'Mata Pelajaran', 'route' => 'admin.cbt.subjects.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
-                    ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value],
+                    ['label' => 'Mata Pelajaran', 'route' => 'admin.cbt.subjects.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value],
                     ['label' => 'Jadwal Pelajaran', 'route' => 'admin.lesson-schedules.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
-                    ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value],
-                    ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Jadwal Mengajar Saya', 'route' => 'admin.lesson-schedules.mine', 'permission' => Permission::CbtTeach->value, 'feature' => Feature::LessonSchedule, 'hide_for' => Permission::ClassroomsManage->value],
+                    ['label' => 'Keputusan Kenaikan Kelas', 'route' => 'admin.students.promotion-decisions.index', 'permission' => Permission::CbtTeach->value, 'homeroom_only' => true, 'not_for' => [Role::Admin->value, Role::UnitHead->value]],
+                    ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
+                    ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
                     ['label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],
-                    ['label' => 'Anggota & Nilai Ekskul', 'route' => 'admin.extracurriculars.members', 'permission' => Permission::ClassroomsManage->value],
-                    ['label' => 'Peminjaman Ruangan', 'route' => 'admin.room-bookings.index', 'permission' => Permission::RoomsBook->value],
+                    ['label' => 'Anggota & Nilai Ekskul', 'route' => 'admin.extracurriculars.members', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value, 'coach_only' => true],
+                    ['label' => 'Peminjaman Ruangan', 'route' => 'admin.room-bookings.index', 'permission' => Permission::RoomsBook->value, 'not_for' => [Role::UnitHead->value]],
                 ],
             ],
             [
@@ -199,13 +232,13 @@ final class Navigation
                 'label' => 'E-Learning',
                 'icon' => 'monitor-play',
                 'items' => [
-                    ['label' => 'Tugas & PR', 'route' => 'admin.assignments.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::Assignments],
-                    ['label' => 'Bank Soal', 'route' => 'admin.cbt.question-bank.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
+                    ['label' => 'Tugas & PR', 'route' => 'admin.assignments.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::Assignments, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Bank Soal', 'route' => 'admin.cbt.question-bank.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Jadwal Ujian', 'route' => 'admin.cbt.exams.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Pantau Ujian', 'route' => 'admin.cbt.monitor-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Hasil Ujian', 'route' => 'admin.cbt.results-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'E-Rapor', 'route' => 'admin.report-cards.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::ReportCards],
-                    ['label' => 'PIN Ujian Siswa', 'route' => 'admin.cbt.pins.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
+                    ['label' => 'PIN Ujian Siswa', 'route' => 'admin.cbt.pins.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt, 'not_for' => [Role::UnitHead->value]],
                 ],
             ],
             [
@@ -218,11 +251,11 @@ final class Navigation
                     ['label' => 'Izin Siswa', 'route' => 'admin.attendance.leaves.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     ['label' => 'Izin & Cuti Pegawai', 'route' => 'admin.staff-leaves.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Kehadiran Siswa', 'route' => 'admin.attendance.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
-                    ['label' => 'Mesin Sidik Jari', 'route' => 'admin.biometric-logs.index', 'permission' => Permission::AttendanceManage->value],
+                    ['label' => 'Mesin Sidik Jari', 'route' => 'admin.biometric-logs.index', 'permission' => Permission::FrontDeskManage->value],
                     ['label' => 'Scan Kartu', 'route' => 'gate.index', 'permission' => Permission::AttendanceScan->value, 'feature' => Feature::Attendance],
-                    ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value],
+                    ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Absensi Pegawai', 'route' => 'admin.staff-attendance.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],
-                    ['label' => 'Buku Tamu', 'route' => 'admin.guest-book.index', 'permission' => Permission::AttendanceManage->value],
+                    ['label' => 'Buku Tamu', 'route' => 'admin.guest-book.index', 'permission' => Permission::FrontDeskManage->value],
                     ['label' => 'Kartu RFID', 'route' => 'admin.rfid-cards.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Cetak Kartu Siswa', 'route' => 'admin.student-cards.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Kalender Sekolah', 'route' => 'admin.attendance.calendar.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
@@ -239,9 +272,9 @@ final class Navigation
                     ['label' => 'Daftar Surat', 'route' => 'admin.quran.surahs.index', 'permission' => Permission::QuranManage->value, 'feature' => Feature::Quran],
                     ['label' => 'Daftar Hadits', 'route' => 'admin.quran.materials.index', 'query' => ['kind' => 'hadith'], 'permission' => Permission::QuranManage->value, 'feature' => Feature::Quran],
                     ['label' => 'Daftar Doa', 'route' => 'admin.quran.materials.index', 'query' => ['kind' => 'prayer'], 'permission' => Permission::QuranManage->value, 'feature' => Feature::Quran],
-                    ['label' => 'Setoran Tahfidz', 'route' => 'admin.quran.index', 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran],
-                    ['label' => 'Hafalan Hadits', 'route' => 'admin.quran.index', 'query' => ['kind' => 'hadith'], 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran],
-                    ['label' => 'Hafalan Doa', 'route' => 'admin.quran.index', 'query' => ['kind' => 'prayer'], 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran],
+                    ['label' => 'Setoran Tahfidz', 'route' => 'admin.quran.index', 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Hafalan Hadits', 'route' => 'admin.quran.index', 'query' => ['kind' => 'hadith'], 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Hafalan Doa', 'route' => 'admin.quran.index', 'query' => ['kind' => 'prayer'], 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Mutabaah Harian', 'route' => 'admin.habits.verify.index', 'permission' => Permission::HabitsVerify->value, 'feature' => Feature::Habits],
                     ['label' => 'Kamar Asrama', 'route' => 'admin.dormitory.index', 'permission' => Permission::StudentsManage->value, 'feature' => Feature::Dormitory],
                     ['label' => 'Izin Pulang Asrama', 'route' => 'admin.boarding-passes.index', 'permission' => Permission::StudentsManage->value],
@@ -252,7 +285,7 @@ final class Navigation
                     ['label' => 'Rekap Mutabaah', 'route' => 'admin.habits.recap.index', 'permission' => Permission::HabitsVerify->value, 'feature' => Feature::Habits],
                     ['label' => 'Target Hafalan', 'route' => 'admin.quran.targets.index', 'permission' => Permission::QuranManage->value, 'feature' => Feature::Quran],
                     ['label' => 'Rubrik Hafalan', 'route' => 'admin.quran.rubrics.index', 'permission' => Permission::QuranManage->value, 'feature' => Feature::Quran],
-                    ['label' => 'Praktik Ibadah (PIB)', 'route' => 'admin.quran.pib.index', 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran],
+                    ['label' => 'Praktik Ibadah (PIB)', 'route' => 'admin.quran.pib.index', 'permission' => Permission::QuranView->value, 'feature' => Feature::Quran, 'not_for' => [Role::UnitHead->value]],
                 ],
             ],
             [
@@ -262,8 +295,8 @@ final class Navigation
                 'items' => [
                     ['label' => 'Jenis & Tarif Biaya', 'route' => 'admin.fee-types.index', 'permission' => Permission::FeeTypesManage->value, 'feature' => Feature::Billing],
                     ['label' => 'Diskon & Beasiswa', 'route' => 'admin.discounts.index', 'permission' => Permission::FeeTypesManage->value, 'feature' => Feature::Billing],
-                    ['label' => 'Kartu SPP', 'route' => 'admin.spp-cards.index', 'permission' => $finance, 'feature' => Feature::Billing],
-                    ['label' => 'Tagihan', 'route' => 'admin.invoices.index', 'permission' => $finance, 'feature' => Feature::Billing],
+                    ['label' => 'Kartu SPP', 'route' => 'admin.spp-cards.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Tagihan', 'route' => 'admin.invoices.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Kasir Sekolah', 'route' => 'admin.cashier.index', 'permission' => Permission::PaymentsReceive->value, 'feature' => Feature::Billing],
                     ['label' => 'Bukti Transfer', 'route' => 'admin.transfer-proofs.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Billing],
                     ['label' => 'Pembayaran Online', 'route' => 'admin.online-payments.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Midtrans],
@@ -320,8 +353,8 @@ final class Navigation
                 'label' => 'Pengaduan',
                 'icon' => 'life-buoy',
                 'items' => [
-                    ['label' => 'Buat Pengaduan', 'route' => 'admin.helpdesk.create', 'permission' => $staff],
-                    ['label' => 'Tanggapi Pengaduan', 'route' => 'admin.helpdesk.index', 'permission' => $settings],
+                    ['label' => 'Buat Pengaduan', 'route' => 'admin.helpdesk.create', 'permission' => $staff, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Tanggapi Pengaduan', 'route' => 'admin.helpdesk.index', 'permission' => $settings.'|'.Permission::HelpdeskRespond->value],
                 ],
             ],
             [
@@ -352,7 +385,7 @@ final class Navigation
                     ['label' => 'Transaksi Kantin', 'route' => 'admin.reports.canteen.index', 'permission' => $reports, 'feature' => Feature::Wallet],
                     ['label' => 'Penjualan Koperasi & Seragam', 'route' => 'admin.reports.cooperative.index', 'permission' => $reports.'|'.Permission::CooperativeManage->value, 'feature' => Feature::Billing],
                     ['label' => 'Leger Nilai', 'route' => 'admin.reports.ledger.index', 'permission' => $reports],
-                    ['label' => 'Absensi Siswa', 'route' => 'admin.reports.index', 'permission' => $reports, 'feature' => Feature::Attendance],
+                    ['label' => 'Absensi Siswa', 'route' => 'admin.reports.index', 'permission' => $reports.'|'.Permission::AttendanceView->value, 'feature' => Feature::Attendance, 'homeroom_only' => true],
                     ['label' => 'Rekap Absensi Pegawai', 'route' => 'admin.reports.staff-attendance.index', 'permission' => $reports],
                     ['label' => 'Izin & Sakit Siswa', 'route' => 'admin.reports.student-leaves.index', 'permission' => $reports, 'feature' => Feature::Attendance],
                     ['label' => 'Mutabaah Ibadah', 'route' => 'admin.reports.habits.index', 'permission' => $reports, 'feature' => Feature::Habits],
@@ -370,7 +403,8 @@ final class Navigation
                 'items' => [
                     ['label' => 'Unit Sekolah', 'route' => 'admin.settings.units.index', 'permission' => Permission::UnitsManage->value],
                     ['label' => 'Identitas Sekolah', 'route' => 'admin.settings.identity.edit', 'permission' => $settings],
-                    ['label' => 'Midtrans', 'route' => 'admin.settings.payment-gateway', 'permission' => $settings],
+                    ['label' => 'Kop Surat', 'route' => 'admin.settings.letterhead.edit', 'permission' => $settings],
+                    ['label' => 'Payment Gateway', 'route' => 'admin.settings.payment-gateway', 'permission' => $settings],
                     ['label' => 'WhatsApp', 'route' => 'admin.settings.whatsapp', 'permission' => $settings],
                     ['label' => 'Kunci Fitur', 'route' => 'admin.settings.features.edit', 'permission' => $settings],
                     ['label' => 'Log Aktivitas', 'route' => 'admin.reports.audit.index', 'permission' => Permission::AuditView->value],

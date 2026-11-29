@@ -1,96 +1,69 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <title>Kuitansi {{ $receiptNumber }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1a201c; margin: 18px; }
-        .header { border-bottom: 2px solid #135b42; padding-bottom: 8px; margin-bottom: 12px; }
-        .school { font-size: 15px; font-weight: bold; color: #135b42; }
-        .meta { font-size: 10px; color: #555; margin-top: 2px; }
-        .title-row { width: 100%; margin-bottom: 10px; }
-        .title-row td { vertical-align: top; }
-        .doc-title { font-size: 13px; font-weight: bold; letter-spacing: 0.4px; }
-        .receipt-no { font-size: 12px; font-weight: bold; text-align: right; }
-        .info { width: 100%; margin-bottom: 10px; }
-        .info td { padding: 2px 0; vertical-align: top; }
-        .label { width: 110px; color: #555; }
-        table.items { width: 100%; border-collapse: collapse; margin-top: 6px; }
-        table.items th, table.items td { border: 1px solid #d4d4d0; padding: 6px 8px; }
-        table.items th { background: #f3f2ee; text-align: left; font-size: 10px; }
-        .right { text-align: right; }
-        .total-row td { font-weight: bold; background: #f9f8f5; }
-        .footer { margin-top: 14px; width: 100%; font-size: 10px; color: #444; }
-        .reversed { margin-top: 8px; padding: 6px 8px; border: 1px solid #b91c1c; color: #b91c1c; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <div class="school">{{ $foundationName }}</div>
-        @if($appName && $appName !== $foundationName)
-            <div class="meta">{{ $appName }}</div>
-        @endif
-        @if($address || $phone)
-            <div class="meta">{{ trim($address.' · '.$phone, ' ·') }}</div>
-        @endif
-    </div>
+{{-- Kuitansi pembayaran tagihan siswa (A5 lanskap). --}}
+@extends('pdf.layouts.document', ['compact' => true, 'margin' => '9mm 11mm 13mm 11mm', 'title' => 'Kuitansi '.$receiptNumber])
 
-    <table class="title-row">
+@section('content')
+    <table style="width: 100%; margin-bottom: 6px;">
         <tr>
-            <td class="doc-title">KUITANSI PEMBAYARAN</td>
-            <td class="receipt-no">{{ $receiptNumber }}</td>
+            <td><span style="font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px;">KUITANSI PEMBAYARAN</span></td>
+            <td class="right"><span class="muted">No.</span> <span class="bold" style="font-size: 11px;">{{ $receiptNumber }}</span></td>
         </tr>
     </table>
 
-    <table class="info">
+    <table style="width: 100%; margin-bottom: 6px;">
         <tr>
-            <td class="label">Siswa</td>
-            <td>: <strong>{{ $studentName }}</strong> (NIS {{ $studentNis }})</td>
-            <td class="label">Tanggal</td>
-            <td>: {{ $paidAt }}</td>
-        </tr>
-        <tr>
-            <td class="label">Unit</td>
-            <td>: {{ $unitName }}</td>
-            <td class="label">Metode</td>
-            <td>: {{ $methodLabel }}@if($reference) ({{ $reference }})@endif</td>
+            <td style="width: 55%; vertical-align: top;">
+                <table class="kv">
+                    <tr><td class="k">Siswa</td><td class="sep">:</td><td class="bold">{{ $studentName }}</td></tr>
+                    <tr><td class="k">NIS</td><td class="sep">:</td><td>{{ $studentNis }}</td></tr>
+                    <tr><td class="k">Unit</td><td class="sep">:</td><td>{{ $unitName }}</td></tr>
+                </table>
+            </td>
+            <td style="vertical-align: top;">
+                <table class="kv">
+                    <tr><td class="k">Tanggal</td><td class="sep">:</td><td>{{ $paidAt }}</td></tr>
+                    <tr><td class="k">Metode</td><td class="sep">:</td><td>{{ $methodLabel }}@if($reference) ({{ $reference }})@endif</td></tr>
+                </table>
+            </td>
         </tr>
     </table>
 
-    <table class="items">
+    <table class="grid">
         <thead>
-            <tr>
-                <th>Rincian Tagihan</th>
-                <th>Jenis</th>
-                <th class="right">Nominal</th>
-            </tr>
+            <tr><th style="width: 22px;">No</th><th>Rincian tagihan</th><th style="width: 26%;">Jenis</th><th style="width: 22%;">Nominal</th></tr>
         </thead>
         <tbody>
-            @foreach($rows as $row)
+            @foreach($rows as $i => $row)
                 <tr>
+                    <td class="no">{{ $i + 1 }}</td>
                     <td>{{ $row['description'] }}</td>
                     <td>{{ $row['fee_type'] }}</td>
-                    <td class="right">{{ $row['amount'] }}</td>
+                    <td class="num">{{ $row['amount'] }}</td>
                 </tr>
             @endforeach
-            <tr class="total-row">
-                <td colspan="2" class="right">Total Dibayar</td>
-                <td class="right">{{ $totalFormatted }}</td>
-            </tr>
         </tbody>
+        <tfoot>
+            <tr><td colspan="3" class="right">Total dibayar</td><td class="num">{{ $totalFormatted }}</td></tr>
+        </tfoot>
     </table>
 
     @if($isReversed)
-        <div class="reversed">
-            PEMBAYARAN DIBALIK: {{ $reversalReason }}
+        <div class="box" style="margin-top: 6px; border-color: #b91c1c; color: #9b1c1c; font-weight: bold;">
+            PEMBAYARAN DIBATALKAN: {{ $reversalReason }}
         </div>
     @endif
 
-    <table class="footer">
+    <table style="width: 100%; margin-top: 10px; page-break-inside: avoid;">
         <tr>
-            <td>Diterima oleh: <strong>{{ $cashierLabel }}</strong></td>
-            <td class="right">Dokumen sah sistem {{ $appName ?: $foundationName }}</td>
+            <td class="small muted" style="vertical-align: bottom; width: 55%;">
+                Kuitansi ini sah tanpa tanda tangan basah bila dicetak dari sistem {{ $kop['app_name'] }}.
+                Simpan sebagai bukti pembayaran.
+            </td>
+            <td class="center" style="vertical-align: top;">
+                <div>{{ $kop['city'] ? $kop['city'].', ' : '' }}{{ \Illuminate\Support\Str::before($paidAt, ' ') }}</div>
+                <div>Penerima,</div>
+                <div style="height: 34px;"></div>
+                <div class="bold" style="text-decoration: underline;">{{ $cashierLabel }}</div>
+            </td>
         </tr>
     </table>
-</body>
-</html>
+@endsection

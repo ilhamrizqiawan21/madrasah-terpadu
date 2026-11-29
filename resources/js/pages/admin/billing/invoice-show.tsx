@@ -303,16 +303,16 @@ export default function InvoiceShowPage({
                                 <table className="w-full text-sm">
                                     <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                         <tr>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Alasan
                                             </th>
-                                            <th className="px-3 py-2 text-right font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Nominal
                                             </th>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Petugas
                                             </th>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Tanggal
                                             </th>
                                         </tr>
@@ -323,7 +323,7 @@ export default function InvoiceShowPage({
                                                 <td className="px-3 py-2">
                                                     {adj.reason}
                                                 </td>
-                                                <td className="px-3 py-2 text-right">
+                                                <td className="px-3 py-2 text-center">
                                                     <MoneyText
                                                         amount={adj.amount}
                                                     />
@@ -358,16 +358,16 @@ export default function InvoiceShowPage({
                                 <table className="w-full text-sm">
                                     <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                         <tr>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 No. kuitansi
                                             </th>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Metode
                                             </th>
-                                            <th className="px-3 py-2 text-right font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Alokasi
                                             </th>
-                                            <th className="px-3 py-2 text-left font-medium">
+                                            <th className="px-3 py-2 text-center font-medium">
                                                 Tanggal
                                             </th>
                                         </tr>
@@ -386,7 +386,7 @@ export default function InvoiceShowPage({
                                                 <td className="px-3 py-2 text-muted-foreground">
                                                     {pay.method}
                                                 </td>
-                                                <td className="px-3 py-2 text-right">
+                                                <td className="px-3 py-2 text-center">
                                                     <MoneyText
                                                         amount={
                                                             pay.allocated_amount

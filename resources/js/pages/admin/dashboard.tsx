@@ -1597,13 +1597,13 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             <table className="w-full text-sm">
                                                 <thead className="text-xs text-muted-foreground">
                                                     <tr className="border-b border-border">
-                                                        <th className="py-1.5 pr-2 text-left font-medium">
+                                                        <th className="py-1.5 pr-2 text-center font-medium">
                                                             Jenis
                                                         </th>
-                                                        <th className="px-2 py-1.5 text-right font-medium">
+                                                        <th className="px-2 py-1.5 text-center font-medium">
                                                             Sisa
                                                         </th>
-                                                        <th className="py-1.5 pl-2 text-right font-medium">
+                                                        <th className="py-1.5 pl-2 text-center font-medium">
                                                             Menunggak
                                                         </th>
                                                     </tr>
@@ -1619,7 +1619,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                                                 <td className="py-2 pr-2 font-medium">
                                                                     {row.name}
                                                                 </td>
-                                                                <td className="px-2 py-2 text-right">
+                                                                <td className="px-2 py-2 text-center">
                                                                     <MoneyText
                                                                         amount={
                                                                             row.total
@@ -1628,7 +1628,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                                                 </td>
                                                                 <td
                                                                     className={cn(
-                                                                        'py-2 pl-2 text-right',
+                                                                        'py-2 pl-2 text-center',
                                                                         row.overdue >
                                                                             0 &&
                                                                             'text-destructive',
@@ -1656,13 +1656,13 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             <table className="w-full text-sm">
                                                 <thead className="text-xs text-muted-foreground">
                                                     <tr className="border-b border-border">
-                                                        <th className="py-1.5 pr-2 text-left font-medium">
+                                                        <th className="py-1.5 pr-2 text-center font-medium">
                                                             Rombel
                                                         </th>
-                                                        <th className="px-2 py-1.5 text-right font-medium">
+                                                        <th className="px-2 py-1.5 text-center font-medium">
                                                             Sisa
                                                         </th>
-                                                        <th className="py-1.5 pl-2 text-right font-medium">
+                                                        <th className="py-1.5 pl-2 text-center font-medium">
                                                             Menunggak
                                                         </th>
                                                     </tr>
@@ -1679,7 +1679,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                                                 <td className="py-2 pr-2 font-medium">
                                                                     {row.name}
                                                                 </td>
-                                                                <td className="px-2 py-2 text-right">
+                                                                <td className="px-2 py-2 text-center">
                                                                     <MoneyText
                                                                         amount={
                                                                             row.total
@@ -1688,7 +1688,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                                                 </td>
                                                                 <td
                                                                     className={cn(
-                                                                        'py-2 pl-2 text-right',
+                                                                        'py-2 pl-2 text-center',
                                                                         row.overdue >
                                                                             0 &&
                                                                             'text-destructive',
@@ -1873,20 +1873,20 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                         <table className="w-full min-w-[520px] text-sm">
                             <thead className="text-xs text-muted-foreground">
                                 <tr className="border-b border-border">
-                                    <th className="px-4 py-2 text-left font-medium sm:px-5">
+                                    <th className="px-4 py-2 text-center font-medium sm:px-5">
                                         Unit
                                     </th>
-                                    <th className="px-3 py-2 text-right font-medium">
+                                    <th className="px-3 py-2 text-center font-medium">
                                         Kas masuk bulan ini
                                     </th>
-                                    <th className="px-3 py-2 text-right font-medium">
+                                    <th className="px-3 py-2 text-center font-medium">
                                         Piutang aktif
                                     </th>
-                                    <th className="px-4 py-2 text-right font-medium sm:px-5">
+                                    <th className="px-4 py-2 text-center font-medium sm:px-5">
                                         Menunggak
                                     </th>
                                     {finance.wallet_enabled && (
-                                        <th className="px-4 py-2 text-right font-medium sm:px-5">
+                                        <th className="px-4 py-2 text-center font-medium sm:px-5">
                                             Saldo dompet
                                         </th>
                                     )}
@@ -1903,19 +1903,19 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                                 {unit.name}
                                             </div>
                                         </td>
-                                        <td className="px-3 py-2.5 text-right">
+                                        <td className="px-3 py-2.5 text-center">
                                             <MoneyText
                                                 amount={unit.cash_in_month}
                                             />
                                         </td>
-                                        <td className="px-3 py-2.5 text-right">
+                                        <td className="px-3 py-2.5 text-center">
                                             <MoneyText
                                                 amount={unit.receivables_total}
                                             />
                                         </td>
                                         <td
                                             className={cn(
-                                                'px-4 py-2.5 text-right sm:px-5',
+                                                'px-4 py-2.5 text-center sm:px-5',
                                                 unit.receivables_overdue > 0 &&
                                                     'font-medium text-destructive',
                                             )}
@@ -1927,7 +1927,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             />
                                         </td>
                                         {finance.wallet_enabled && (
-                                            <td className="px-4 py-2.5 text-right sm:px-5">
+                                            <td className="px-4 py-2.5 text-center sm:px-5">
                                                 <MoneyText
                                                     amount={unit.wallet_balance}
                                                 />
@@ -1955,22 +1955,22 @@ function UnitsPanel({ units }: { units: NonNullable<Props['units']> }) {
                 <table className="w-full min-w-[520px] text-sm">
                     <thead className="text-xs text-muted-foreground">
                         <tr className="border-b border-border">
-                            <th className="px-4 py-2 text-left font-medium sm:px-5">
+                            <th className="px-4 py-2 text-center font-medium sm:px-5">
                                 Unit
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Siswa
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Rombel
                             </th>
-                            <th className="w-40 px-3 py-2 text-left font-medium">
+                            <th className="w-40 px-3 py-2 text-center font-medium">
                                 Tercatat
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Terlambat
                             </th>
-                            <th className="px-4 py-2 text-right font-medium sm:px-5">
+                            <th className="px-4 py-2 text-center font-medium sm:px-5">
                                 Alpa
                             </th>
                         </tr>
@@ -1994,10 +1994,10 @@ function UnitsPanel({ units }: { units: NonNullable<Props['units']> }) {
                                             {unit.name}
                                         </div>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                    <td className="px-3 py-2.5 text-center tabular-nums">
                                         {numberFormatter.format(unit.students)}
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                    <td className="px-3 py-2.5 text-center tabular-nums">
                                         {numberFormatter.format(
                                             unit.classrooms,
                                         )}
@@ -2015,17 +2015,17 @@ function UnitsPanel({ units }: { units: NonNullable<Props['units']> }) {
                                                     }}
                                                 />
                                             </span>
-                                            <span className="w-9 text-right text-xs tabular-nums">
+                                            <span className="w-9 text-center text-xs tabular-nums">
                                                 {pct}%
                                             </span>
                                         </div>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                    <td className="px-3 py-2.5 text-center tabular-nums">
                                         {unit.late}
                                     </td>
                                     <td
                                         className={cn(
-                                            'px-4 py-2.5 text-right tabular-nums sm:px-5',
+                                            'px-4 py-2.5 text-center tabular-nums sm:px-5',
                                             unit.absent > 0 &&
                                                 'font-medium text-destructive',
                                         )}

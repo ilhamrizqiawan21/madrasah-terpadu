@@ -151,19 +151,19 @@ export default function StudentBillingCardPage({
                         <table className="w-full text-sm">
                             <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                 <tr>
-                                    <th className="px-3 py-2.5 text-left font-medium">
+                                    <th className="px-3 py-2.5 text-center font-medium">
                                         Tagihan
                                     </th>
-                                    <th className="px-3 py-2.5 text-left font-medium">
+                                    <th className="px-3 py-2.5 text-center font-medium">
                                         Jatuh tempo
                                     </th>
-                                    <th className="px-3 py-2.5 text-right font-medium">
+                                    <th className="px-3 py-2.5 text-center font-medium">
                                         Tagihan
                                     </th>
-                                    <th className="px-3 py-2.5 text-right font-medium">
+                                    <th className="px-3 py-2.5 text-center font-medium">
                                         Terbayar
                                     </th>
-                                    <th className="px-3 py-2.5 text-right font-medium">
+                                    <th className="px-3 py-2.5 text-center font-medium">
                                         Sisa
                                     </th>
                                     <th className="px-3 py-2.5 text-center font-medium">
@@ -188,7 +188,7 @@ export default function StudentBillingCardPage({
                                         <td className="px-3 py-2">
                                             <DateText value={inv.due_date} />
                                         </td>
-                                        <td className="px-3 py-2 text-right">
+                                        <td className="px-3 py-2 text-center">
                                             <MoneyText
                                                 amount={
                                                     inv.amount -
@@ -196,12 +196,12 @@ export default function StudentBillingCardPage({
                                                 }
                                             />
                                         </td>
-                                        <td className="px-3 py-2 text-right">
+                                        <td className="px-3 py-2 text-center">
                                             <MoneyText
                                                 amount={inv.paid_total}
                                             />
                                         </td>
-                                        <td className="px-3 py-2 text-right font-medium">
+                                        <td className="px-3 py-2 text-center font-medium">
                                             <MoneyText amount={inv.remaining} />
                                         </td>
                                         <td className="px-3 py-2 text-center">

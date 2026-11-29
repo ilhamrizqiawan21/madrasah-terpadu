@@ -1,3 +1,4 @@
+import { Input } from '@/components/ui/input';
 import { Head, useForm } from '@inertiajs/react';
 import { Paperclip } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
@@ -183,11 +184,10 @@ function SubmissionBox({
                 </Button>
             ) : (
                 <form onSubmit={send} className="space-y-2" noValidate>
-                    <input
+                    <Input
                         type="file"
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
                         aria-label="Berkas jawaban"
-                        className="block w-full text-sm"
                         onChange={(e) =>
                             form.setData('file', e.target.files?.[0] ?? null)
                         }

@@ -9,12 +9,14 @@ use App\Models\InventoryAsset;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Facilities\InventoryAssetService;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Fasilitas > Inventaris Aset & Sarana.
@@ -29,13 +31,13 @@ class InventoryAssetController extends Controller
 
     public function __construct(private readonly InventoryAssetService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit') ?: null;
         $condition = trim($request->string('condition')->toString());
         $search = trim($request->string('search')->toString());
 
-        $paginator = InventoryAsset::query()
+        $paginatorQuery = InventoryAsset::query()
             ->with('unit:id,code,name')
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when(array_key_exists($condition, self::CONDITIONS), fn (Builder $q) => $q->where('condition', $condition))
@@ -48,7 +50,22 @@ class InventoryAssetController extends Controller
                 });
             })
             ->orderBy('unit_id')
-            ->orderBy('code')
+            ->orderBy('code');
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Inventaris',
+            array_key_exists($condition, self::CONDITIONS) ? 'Kondisi: '.self::CONDITIONS[$condition] : 'Semua kondisi',
+            ['No', 'Unit', 'Kode', 'Nama barang', 'Kategori', 'Lokasi', 'Jumlah', 'Kondisi', 'Tgl. perolehan', 'Keterangan'],
+            fn (): array => TableExport::numbered((clone $paginatorQuery)->get()->map(fn (InventoryAsset $a): array => [
+                $a->unit->code, $a->code, $a->name, $a->category, $a->location, $a->quantity, self::CONDITIONS[$a->condition] ?? $a->condition, $a->acquired_on?->format('d/m/Y'), $a->notes,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $paginatorQuery)
             ->paginate(25)
             ->withQueryString();
 

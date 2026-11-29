@@ -5,6 +5,7 @@ import { useState } from 'react';
 import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -178,14 +179,22 @@ export default function LessonSchedule(props: Props) {
                     title="Jadwal Pelajaran"
                     description="Matriks mingguan per rombel tahun ajaran aktif: mapel, guru pengampu, dan ruangan."
                     actions={
-                        <Button
-                            type="button"
-                            variant="soft"
-                            onClick={() => window.print()}
-                        >
-                            <Printer className="size-4" strokeWidth={1.75} />
-                            Cetak jadwal kelas
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <Button
+                                    type="button"
+                                    variant="soft"
+                                    onClick={() => window.print()}
+                                >
+                                    <Printer
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Cetak jadwal kelas
+                                </Button>
+                            }
+                        </>
                     }
                 />
 
@@ -265,7 +274,7 @@ export default function LessonSchedule(props: Props) {
                                 Jadwal mingguan {classroomName}
                             </caption>
                             <thead>
-                                <tr className="border-b border-border bg-primary/[0.04] text-left text-xs text-muted-foreground">
+                                <tr className="border-b border-border bg-primary/[0.04] text-center text-xs text-muted-foreground">
                                     <th className="w-36 px-3 py-2 font-medium">
                                         Slot waktu
                                     </th>
@@ -291,7 +300,7 @@ export default function LessonSchedule(props: Props) {
                                     >
                                         <th
                                             scope="row"
-                                            className="px-3 py-2 text-left align-top font-medium"
+                                            className="px-3 py-2 text-center align-top font-medium"
                                         >
                                             <div>{p.name}</div>
                                             <div className="text-xs font-normal text-muted-foreground tabular-nums">
@@ -325,7 +334,7 @@ export default function LessonSchedule(props: Props) {
                                                             }
                                                             className={
                                                                 cell
-                                                                    ? 'w-full rounded-md border border-primary/20 bg-primary/5 p-2 text-left transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                                                                    ? 'w-full rounded-md border border-primary/20 bg-primary/5 p-2 text-center transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
                                                                     : 'flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none print:hidden'
                                                             }
                                                             aria-label={`${d.label} ${p.name}${cell ? `: ${cell.subject}` : ', kosong'}`}

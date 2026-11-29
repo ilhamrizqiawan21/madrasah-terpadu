@@ -330,23 +330,23 @@ export default function QuranReportPage({
                 ) : (
                     <div className="space-y-4">
                         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full text-center text-sm">
                                 <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                                     {filters.mode === 'teacher' ? (
                                         <tr>
                                             <th className="px-4 py-2.5">
                                                 Guru
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa unik
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Setoran
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Lulus
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata
                                             </th>
                                         </tr>
@@ -359,13 +359,13 @@ export default function QuranReportPage({
                                             <th className="px-4 py-2.5">
                                                 Materi
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata salah
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata nilai
                                             </th>
                                         </tr>
@@ -374,22 +374,22 @@ export default function QuranReportPage({
                                             <th className="px-4 py-2.5">
                                                 Rombel
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Siswa
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Setoran
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Lulus
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata hafalan
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Nilai PIB
                                             </th>
-                                            <th className="px-4 py-2.5 text-right">
+                                            <th className="px-4 py-2.5 text-center">
                                                 Rata-rata PIB
                                             </th>
                                         </tr>
@@ -402,16 +402,16 @@ export default function QuranReportPage({
                                                 <td className="px-4 py-2.5 font-medium">
                                                     {r.teacher_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.student_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.deposits}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.passed}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.avg_score}
                                                 </td>
                                             </tr>
@@ -426,13 +426,13 @@ export default function QuranReportPage({
                                                 <td className="px-4 py-2.5 font-medium">
                                                     {r.material}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.student_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.avg_mistakes}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.avg_score}
                                                 </td>
                                             </tr>
@@ -442,22 +442,22 @@ export default function QuranReportPage({
                                                     {r.unit_code} ·{' '}
                                                     {r.classroom_name}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.student_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.deposits}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.passed}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.avg_score}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.pib_count}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                <td className="px-4 py-2.5 text-center font-medium tabular-nums">
                                                     {r.avg_pib}
                                                 </td>
                                             </tr>

@@ -9,6 +9,7 @@ import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -323,10 +324,15 @@ export default function GuestBookIndex({
                     title="Buku Tamu"
                     description="Catat tamu sekolah, instansi, keperluan, serta jam datang dan keluar."
                     actions={
-                        <Button type="button" onClick={openCreate}>
-                            <Plus className="size-4" />
-                            Catat tamu
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <Button type="button" onClick={openCreate}>
+                                    <Plus className="size-4" />
+                                    Catat tamu
+                                </Button>
+                            }
+                        </>
                     }
                 />
 

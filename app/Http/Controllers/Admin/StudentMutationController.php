@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Features\FeatureFlags;
 use App\Services\Students\StudentMutationService;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Daftar mutasi siswa (masuk/keluar/lulus) beserta formulir pencatatan (T-212).
@@ -37,7 +39,7 @@ class StudentMutationController extends Controller
 {
     public function __construct(private readonly StudentMutationService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $context = SchoolContext::resolve($request->session());
         $units = Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'code', 'name']);
@@ -58,6 +60,19 @@ class StudentMutationController extends Controller
             })
             ->orderByDesc('mutated_on')
             ->orderByDesc('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Data Mutasi Siswa',
+            MutationType::tryFrom($type)?->label() ?? 'Semua jenis mutasi',
+            ['No', 'Tanggal', 'NIS', 'Nama siswa', 'Unit', 'Jenis', 'Sekolah asal/tujuan', 'Alasan', 'Dicatat oleh'],
+            fn (): array => TableExport::numbered((clone $query)->get()->map(fn (StudentMutation $m): array => [
+                $m->mutated_on->format('d/m/Y'), $m->student->nis, $m->student->name, $m->student->unit->code, $m->type->label(), $m->school_name, $m->reason, $m->recorder?->name,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
 
         $mutations = $query->paginate(25)->withQueryString();
 

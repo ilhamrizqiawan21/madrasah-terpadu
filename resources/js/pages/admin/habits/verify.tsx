@@ -218,7 +218,7 @@ export default function HabitVerifyIndex({
                         <table className="w-full text-sm">
                             <thead className="border-b border-border bg-muted/40">
                                 <tr>
-                                    <th className="px-3 py-2.5 text-left font-medium text-muted-foreground">
+                                    <th className="px-3 py-2.5 text-center font-medium text-muted-foreground">
                                         Siswa
                                     </th>
                                     {items.map((item) => {

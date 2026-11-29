@@ -419,6 +419,30 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Dampak bila dipilih opsi 2:** perubahan kecil tanpa migrasi; PAYMENTS §3 dan TODO T-702 diperbarui.
 
+### U-15 — Kenaikan kelas & kelulusan diputuskan wali kelas (Diputuskan 2026-11-29: a tidak, b dibuka admin per tahun ajaran, c kepala hanya meninjau)
+
+**Arahan pemilik.** Kenaikan kelas dan kelulusan **disetujui wali kelas**, bukan kepala sekolah. Kepala hanya meninjau (sudah diterapkan: izin `students.review`, halaman hanya-lihat).
+
+**Keadaan sekarang.** Admin memilih rombel asal → mencentang siswa → menjalankan `StudentPromotionService::execute` (naik/lulus massal). Kelulusan per siswa ditetapkan admin di Kelulusan & SKL (`GraduationService::decide`). Wali kelas tidak terlibat.
+
+**Alur yang diusulkan.**
+
+1. **Wali kelas memutuskan** di menu baru *Keputusan Kenaikan Kelas* (hanya rombel perwaliannya, tahun ajaran aktif). Per siswa: **Naik** / **Tinggal kelas**; untuk tingkat akhir unit: **Lulus** / **Tidak lulus**. Catatan wajib untuk Tinggal kelas / Tidak lulus. Bawaan semua "Naik/Lulus" agar cepat.
+2. Wali menekan **Ajukan** → keputusan rombel terkunci (status *diajukan*). Admin bisa **membuka kembali** dengan alasan (tercatat di jejak audit).
+3. **Admin menjalankan**: halaman Kenaikan Kelas hanya bisa memproses rombel yang sudah *diajukan*, dan siswa otomatis tercentang sesuai keputusan wali (Tinggal kelas tidak ikut). Kelulusan & SKL mengambil status dari keputusan wali; SKL hanya untuk yang *Lulus*.
+4. **Kepala meninjau**: rekap per rombel — sudah diajukan / belum, jumlah naik, tinggal kelas, lulus, tidak lulus, beserta catatan wali.
+5. Lonceng wali kelas: "keputusan kenaikan kelas belum diajukan" saat periode kenaikan dibuka.
+
+**Data.** Tabel baru `promotion_decisions` (student_id, classroom_id, academic_year_id, decision `promote|retain|graduate|not_graduate`, note, decided_by, decided_at; unik per siswa+tahun) dan kolom status pengajuan per rombel (`promotion_submitted_at`, `promotion_submitted_by` di `classrooms`, atau tabel kecil `promotion_submissions`). Tingkat akhir ditentukan dari `grade_levels` urutan terakhir per unit.
+
+**Perlu keputusan pemilik.**
+
+- a. Bolehkah **admin mengubah** keputusan wali? Rekomendasi: **tidak langsung**; admin hanya membuka kembali, wali yang mengubah.
+- b. Perlu **periode/batas waktu** pengisian (dibuka admin), atau menu selalu tersedia di semester genap? Rekomendasi: dibuka admin per tahun ajaran (tombol "Buka keputusan kenaikan").
+- c. Kepala cukup **meninjau** tanpa tanda tangan/persetujuan akhir? (Arahan pemilik: ya, hanya meninjau.)
+
+**Dampak.** 1 migrasi, 1 service, 1 halaman wali kelas, perubahan halaman Kenaikan Kelas & Kelulusan, rekap kepala, tes fitur. Perkiraan ±1 hari kerja. Izin: memakai peran wali kelas (rombel `homeroom_teacher_id`) — tanpa izin baru.
+
 ## ADR-034 — PPDB di aplikasi (Diterima, 2026-11-29; arahan pemilik)
 
 **Konteks:** PPDB sebelumnya dilewati. Pemilik meminta semua menu minimal setara aplikasi lama (Pengaturan, Data Pendaftar, Hasil Seleksi, Kasir PPDB, laporan Konversi & Demografi).
@@ -432,3 +456,15 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 5. Penulis tunggal `App\Services\Ppdb\PpdbService`; izin memakai `students.manage` (kasir juga `payments.receive`), laporan `reports.view`.
 
 **Belum:** pendaftaran mandiri oleh calon wali dari situs publik, unggah berkas persyaratan, dan pembayaran PPDB online.
+
+## ADR-035 — Warna netral mengikuti warna utama; tombol ringan berwarna (Diterima, 2026-11-29; arahan pemilik)
+
+**Konteks:** ADR-027 mengunci latar krem hangat (`oklch(0.96 0.006 85)`) yang cocok untuk hijau. Setelah warna utama diganti (mis. indigo) di Pengaturan › Tampilan, krem bertabrakan dengan biru dan terasa kusam. Menu samping Pengaturan dan tombol varian `ghost` tampil sebagai teks polos tanpa tanda bisa diklik.
+
+**Keputusan:**
+
+1. `--background`, `--foreground`, `--secondary`, `--muted`, `--muted-foreground`, `--accent`, `--border`, `--input` diturunkan dari `--primary` dengan `color-mix(in oklch, var(--primary) N%, oklch(L 0 none))`. Hue `none` wajib agar rona diambil dari warna utama (dengan `0` rona ikut diinterpolasi ke merah muda). Kartu dan popover tetap putih. Kontras terukur dengan indigo: teks 15,15:1, teks redup 6,65:1 terhadap latar.
+2. Menu bagian Pengaturan dan menu akun: item aktif = latar `primary/10`, teks warna utama, garis 3 px di kiri (penanda halaman aktif); item lain berubah warna saat disorot.
+3. Varian tombol `ghost` = teks warna utama + latar `primary/10` saat disorot. Ikon utilitas topbar tetap netral lewat kelas sendiri.
+
+Menggantikan butir latar hangat di ADR-027.

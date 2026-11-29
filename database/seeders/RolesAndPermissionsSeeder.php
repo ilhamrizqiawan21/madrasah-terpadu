@@ -97,7 +97,8 @@ class RolesAndPermissionsSeeder extends Seeder
             RoleEnum::UnitHead->value => [
                 PermissionEnum::StudentsView,
                 PermissionEnum::TeachingModulesReview,
-                PermissionEnum::RoomsBook,
+                PermissionEnum::HelpdeskRespond,
+                PermissionEnum::StudentsReview,
                 PermissionEnum::AttendanceView,
                 PermissionEnum::InvoicesView,
                 PermissionEnum::BehaviorView,
@@ -109,6 +110,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ],
             RoleEnum::GateOfficer->value => [
                 PermissionEnum::AttendanceScan,
+                PermissionEnum::FrontDeskManage,
             ],
             RoleEnum::CanteenCashier->value => [
                 PermissionEnum::CanteenPos,

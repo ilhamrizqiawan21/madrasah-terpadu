@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import InventoryAssetController from '@/actions/App/Http/Controllers/Admin/InventoryAssetController';
 import type { MasterOption } from '@/components/app/master-crud-page';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { MasterCrudPage } from '@/components/app/master-crud-page';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { PaginatedResource } from '@/types';
@@ -36,6 +37,7 @@ export default function InventoryIndex({
     return (
         <MasterCrudPage<AssetRow>
             title="Inventaris"
+            headerActions={<ExportButtons current />}
             description="Daftar aset dan sarana sekolah per unit beserta kondisi dan lokasinya."
             group="Fasilitas"
             itemNoun="aset"

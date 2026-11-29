@@ -168,7 +168,7 @@ export default function LateBehaviorIndex({
                 ) : (
                     <form onSubmit={submit} className="space-y-4">
                         <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-card p-4 shadow-xs sm:grid-cols-3">
-                            <div className="space-y-2">
+                            <div className="min-w-0 space-y-2">
                                 <Label htmlFor="late-rule">
                                     Aturan pelanggaran
                                 </Label>
@@ -178,7 +178,17 @@ export default function LateBehaviorIndex({
                                         form.setData('point_rule_id', v)
                                     }
                                 >
-                                    <SelectTrigger id="late-rule">
+                                    <SelectTrigger
+                                        id="late-rule"
+                                        className="w-full min-w-0 [&>span]:truncate"
+                                        title={
+                                            violationRules.find(
+                                                (r) =>
+                                                    String(r.id) ===
+                                                    form.data.point_rule_id,
+                                            )?.name
+                                        }
+                                    >
                                         <SelectValue placeholder="Pilih aturan" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -198,12 +208,12 @@ export default function LateBehaviorIndex({
                                 />
                             </div>
 
-                            <div className="space-y-2 sm:col-span-2">
+                            <div className="min-w-0 space-y-2 sm:col-span-2">
                                 <Label htmlFor="late-note">Catatan</Label>
                                 <div className="flex flex-wrap gap-2">
                                     <Input
                                         id="late-note"
-                                        className="flex-1"
+                                        className="min-w-40 flex-1"
                                         value={form.data.note}
                                         onChange={(e) =>
                                             form.setData('note', e.target.value)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\HelpdeskTicket;
 use App\Models\Unit;
@@ -93,7 +94,8 @@ class HelpdeskController extends Controller
 
     public function index(Request $request): Response
     {
-        $unitId = $request->integer('unit_id') ?: null;
+        $ownUnit = $this->ownUnitId($request);
+        $unitId = $ownUnit ?? ($request->integer('unit_id') ?: null);
         $status = $request->string('status')->toString();
         $search = trim($request->string('search')->toString());
 
@@ -127,7 +129,7 @@ class HelpdeskController extends Controller
                     'to' => $paginator->lastItem(),
                 ],
             ],
-            'units' => $this->activeUnits(),
+            'units' => array_values(array_filter($this->activeUnits(), fn (array $u): bool => $ownUnit === null || (int) $u['id'] === $ownUnit)),
             'statusOptions' => $this->mapOptions(self::STATUSES),
             'filters' => [
                 'unit_id' => $unitId,
@@ -139,6 +141,8 @@ class HelpdeskController extends Controller
 
     public function respond(Request $request, HelpdeskTicket $ticket): RedirectResponse
     {
+        $ownUnit = $this->ownUnitId($request);
+        abort_if($ownUnit !== null && $ticket->unit_id !== $ownUnit, 403);
         $validated = $request->validate([
             'status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'response' => ['required', 'string', 'max:2000'],
@@ -213,5 +217,17 @@ class HelpdeskController extends Controller
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /** Kepala unit (tanpa izin pengaturan) hanya melihat pengaduan unitnya; null = semua unit. */
+    private function ownUnitId(Request $request): ?int
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        if ($user->can(Permission::SettingsManage->value)) {
+            return null;
+        }
+
+        return (int) ($user->staffProfile?->unit_id ?? -1);
     }
 }

@@ -53,11 +53,26 @@ type DataTableProps<TData> = {
 
 /** Kolom aksi tetap terlihat di kanan saat tabel lebar digulir ke samping (layar sedang/kecil). */
 const STICKY_ACTIONS =
-    'sticky right-0 z-[1] bg-card border-l border-border/70 lg:border-l-0';
+    'sticky right-0 z-[1] border-l border-border/70 shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)]';
+/** Warna latar padat yang sama dengan tint header/hover, agar kolom menempel tidak tembus. */
+const STICKY_HEAD_BG = 'bg-[color-mix(in_oklab,var(--primary)_4%,var(--card))]';
+const STICKY_CELL_BG =
+    'bg-card group-hover:bg-[color-mix(in_oklab,var(--primary)_3%,var(--card))]';
+
+/** Arahan pemilik 2026-11-29: semua kolom rata tengah agar seragam; `align` hanya menambah angka tabular. */
+/** Kolom nama siswa tetap rata kiri (arahan pemilik). */
+const STUDENT_LABELS = new Set(['Siswa', 'Nama siswa', 'Siswa & Wali']);
+function isStudentColumn(col: { key: string; label: string }): boolean {
+    return (
+        STUDENT_LABELS.has(col.label) ||
+        col.key === 'student' ||
+        col.key === 'student_name'
+    );
+}
 
 const alignClasses: Record<'left' | 'right' | 'center', string> = {
-    left: 'text-left',
-    right: 'text-right tabular-nums',
+    left: 'text-center',
+    right: 'text-center tabular-nums',
     center: 'text-center',
 };
 
@@ -112,7 +127,10 @@ export function DataTable<TData>({
                                         className={cn(
                                             'px-3 py-2 text-center font-medium whitespace-nowrap text-muted-foreground',
                                             col.key === 'actions' &&
-                                                STICKY_ACTIONS,
+                                                cn(
+                                                    STICKY_ACTIONS,
+                                                    STICKY_HEAD_BG,
+                                                ),
                                             col.className,
                                         )}
                                     >
@@ -171,18 +189,23 @@ export function DataTable<TData>({
                             : data.map((row) => (
                                   <tr
                                       key={rowKey(row)}
-                                      className="transition-colors hover:bg-primary/[0.03]"
+                                      className="group transition-colors hover:bg-primary/[0.03]"
                                   >
                                       {columns.map((col) => (
                                           <td
                                               key={col.key}
                                               className={cn(
                                                   'px-3 py-2',
-                                                  alignClasses[
-                                                      col.align ?? 'left'
-                                                  ],
+                                                  isStudentColumn(col)
+                                                      ? 'text-left'
+                                                      : alignClasses[
+                                                            col.align ?? 'left'
+                                                        ],
                                                   col.key === 'actions' &&
-                                                      STICKY_ACTIONS,
+                                                      cn(
+                                                          STICKY_ACTIONS,
+                                                          STICKY_CELL_BG,
+                                                      ),
                                                   col.className,
                                               )}
                                           >

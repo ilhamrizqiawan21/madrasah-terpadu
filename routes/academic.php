@@ -45,6 +45,11 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::delete('{id}', 'destroy')->whereNumber('id')->name('destroy');
     });
 
+// Jadwal mengajar guru sendiri (lihat saja).
+Route::middleware(['permission:'.Permission::CbtTeach->value, 'feature:'.Feature::LessonSchedule->value])
+    ->get('akademik/jadwal-saya', [LessonScheduleController::class, 'mine'])
+    ->name('lesson-schedules.mine');
+
 // Jam Pelajaran & Jadwal Pelajaran Mingguan (kunci fitur lesson_schedule).
 Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'.Feature::LessonSchedule->value])
     ->prefix('akademik')
@@ -69,7 +74,13 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::post('/', 'store')->name('extracurriculars.store');
         Route::put('{extracurricular}', 'update')->whereNumber('extracurricular')->name('extracurriculars.update');
         Route::delete('{extracurricular}', 'destroy')->whereNumber('extracurricular')->name('extracurriculars.destroy');
+    });
 
+// Anggota, presensi & nilai ekskul. Guru: hanya ekskul yang ia bina (dicek di controller).
+Route::middleware('permission:'.Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value)
+    ->prefix('akademik/ekskul')
+    ->controller(ExtracurricularController::class)
+    ->group(function (): void {
         Route::get('anggota', 'members')->name('extracurriculars.members');
         Route::post('{extracurricular}/anggota', 'enroll')->whereNumber('extracurricular')->name('extracurriculars.enroll');
         Route::post('{extracurricular}/presensi', 'attendance')->whereNumber('extracurricular')->name('extracurriculars.attendance');
@@ -77,8 +88,8 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::delete('anggota/{member}', 'removeMember')->whereNumber('member')->name('extracurriculars.remove-member');
     });
 
-// Tujuan Pembelajaran (TP) per mapel dan tingkat kelas.
-Route::middleware('permission:'.Permission::ClassroomsManage->value)
+// Tujuan Pembelajaran (TP) per mapel dan tingkat kelas. Guru: hanya mapel yang ia ampu (dicek di controller).
+Route::middleware('permission:'.Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value)
     ->prefix('akademik/tujuan-pembelajaran')
     ->controller(LearningObjectiveController::class)
     ->group(function (): void {
@@ -88,14 +99,15 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::delete('{objective}', 'destroy')->whereNumber('objective')->name('learning-objectives.destroy');
     });
 
-// Kelulusan & SKL.
-Route::middleware('permission:'.Permission::StudentsManage->value)
-    ->prefix('akademik/kelulusan')
+// Kelulusan & SKL. Kepala unit meninjau (hanya lihat); penetapan oleh pengelola data siswa.
+Route::prefix('akademik/kelulusan')
     ->controller(GraduationController::class)
     ->group(function (): void {
-        Route::get('/', 'index')->name('graduations.index');
-        Route::put('{student}', 'decide')->whereNumber('student')->name('graduations.decide');
-        Route::get('{student}/skl', 'letter')->whereNumber('student')->name('graduations.letter');
+        Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::StudentsReview->value)->group(function (): void {
+            Route::get('/', 'index')->name('graduations.index');
+            Route::get('{student}/skl', 'letter')->whereNumber('student')->name('graduations.letter');
+        });
+        Route::put('{student}', 'decide')->middleware('permission:'.Permission::StudentsManage->value)->whereNumber('student')->name('graduations.decide');
     });
 
 // Supervisi Modul Ajar (RPP): guru mengunggah, kepala unit meninjau.

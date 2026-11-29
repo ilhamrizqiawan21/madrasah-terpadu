@@ -383,7 +383,7 @@ export default function CharacterShow(props: Props) {
                             <table className="w-full min-w-[640px] text-sm">
                                 <thead className="bg-muted/60 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-4 py-2.5 text-left font-medium">
+                                        <th className="px-4 py-2.5 text-center font-medium">
                                             Siswa
                                         </th>
                                         {dimensions.map((d) => (
@@ -623,13 +623,13 @@ function AssessmentDialog({
                 <table className="w-full text-sm">
                     <thead className="bg-muted/50 text-xs text-muted-foreground">
                         <tr>
-                            <th className="px-3 py-2 text-left font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Sumber
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Skor
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            <th className="px-3 py-2 text-center font-medium">
                                 Bobot
                             </th>
                         </tr>
@@ -654,12 +654,12 @@ function AssessmentDialog({
                                         </div>
                                     )}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums">
+                                <td className="px-3 py-2 text-center tabular-nums">
                                     {c.score !== null
                                         ? c.score.toLocaleString('id-ID')
                                         : '—'}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums">
+                                <td className="px-3 py-2 text-center tabular-nums">
                                     {c.used
                                         ? `${c.effective_weight.toLocaleString('id-ID')}%`
                                         : 'tidak dipakai'}

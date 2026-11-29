@@ -43,6 +43,11 @@ class ExamResource extends JsonResource
                 'code' => $this->subject->code,
                 'name' => $this->subject->name,
             ]),
+            'teacher_id' => $this->teacher_id,
+            'teacher' => $this->whenLoaded('teacher', fn (): ?array => $this->teacher === null ? null : [
+                'id' => $this->teacher->id,
+                'name' => $this->teacher->name,
+            ]),
             'creator' => $this->whenLoaded('creator', fn (): array => [
                 'id' => $this->creator->id,
                 'name' => $this->creator->name,

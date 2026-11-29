@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { home } from '@/routes';
 
 type Props = { status: number };
@@ -60,12 +60,12 @@ export default function ErrorPage({ status }: Props) {
                     >
                         Kembali
                     </button>
-                    <Link
-                        href={home()}
+                    <a
+                        href={home.url()}
                         className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                         Ke beranda
-                    </Link>
+                    </a>
                 </div>
             </div>
         </main>

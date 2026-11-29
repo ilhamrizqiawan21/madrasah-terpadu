@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\BiometricLogService;
 use App\Support\AppTimezone;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -91,7 +92,7 @@ class BiometricLogController extends Controller
         $now = now(AppTimezone::name());
 
         return Inertia::render('admin/attendance/biometric-logs', [
-            'logs' => $logs,
+            'logs' => Paginated::props($logs),
             'units' => $units,
             'defaults' => [
                 'scanned_date' => $now->toDateString(),

@@ -530,22 +530,22 @@ export default function CashierIndex({
                             <table className="w-full text-sm">
                                 <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             No. kuitansi
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Siswa
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Metode
                                         </th>
-                                        <th className="px-3 py-2 text-right font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Nominal
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Petugas
                                         </th>
-                                        <th className="px-3 py-2 text-left font-medium">
+                                        <th className="px-3 py-2 text-center font-medium">
                                             Waktu
                                         </th>
                                         <th className="px-3 py-2 text-center font-medium">
@@ -579,7 +579,7 @@ export default function CashierIndex({
                                             <td className="px-3 py-2 text-muted-foreground">
                                                 {p.method_label}
                                             </td>
-                                            <td className="px-3 py-2 text-right font-medium">
+                                            <td className="px-3 py-2 text-center font-medium">
                                                 <MoneyText amount={p.amount} />
                                             </td>
                                             <td className="px-3 py-2 text-muted-foreground">

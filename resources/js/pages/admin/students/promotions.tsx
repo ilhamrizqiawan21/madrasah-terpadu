@@ -8,6 +8,8 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { ErrorState } from '@/components/app/error-state';
 import { PageHeader } from '@/components/app/page-header';
+import type { PromotionSummaryRow } from '@/components/app/promotion-decision-summary';
+import { PromotionDecisionSummary } from '@/components/app/promotion-decision-summary';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -30,6 +32,7 @@ type Candidate = {
     nis: string;
     name: string;
     already_enrolled: boolean;
+    decision: 'promote' | 'retain' | 'graduate' | 'not_graduate' | null;
 };
 
 type Props = {
@@ -45,7 +48,19 @@ type Props = {
     sourceClassroomOptions: ClassroomOption[];
     targetClassroomOptions: ClassroomOption[];
     candidates: Candidate[];
+    canManage: boolean;
+    decisionRound: {
+        open: boolean;
+        source_submitted: boolean;
+        summary: PromotionSummaryRow[];
+    };
 };
+
+/** U-15: hanya siswa yang diputuskan wali kelas sesuai mode yang bisa diproses. */
+const eligible = (c: Candidate, mode: Mode): boolean =>
+    mode === 'graduate'
+        ? c.decision === 'graduate'
+        : c.decision === 'promote' && !c.already_enrolled;
 
 type Mode = 'promote' | 'graduate';
 
@@ -56,10 +71,16 @@ export default function StudentPromotions({
     sourceClassroomOptions,
     targetClassroomOptions,
     candidates,
+    canManage,
+    decisionRound,
 }: Props) {
-    const [mode, setMode] = useState<Mode>('promote');
+    const [mode, setMode] = useState<Mode>(() =>
+        candidates.some((c) => c.decision === 'graduate')
+            ? 'graduate'
+            : 'promote',
+    );
     const [selectedIds, setSelectedIds] = useState<number[]>(() =>
-        candidates.filter((c) => !c.already_enrolled).map((c) => c.id),
+        candidates.filter((c) => eligible(c, mode)).map((c) => c.id),
     );
     const [confirming, setConfirming] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -88,7 +109,7 @@ export default function StudentPromotions({
     if (candidateKey !== lastKey) {
         setLastKey(candidateKey);
         setSelectedIds(
-            candidates.filter((c) => !c.already_enrolled).map((c) => c.id),
+            candidates.filter((c) => eligible(c, mode)).map((c) => c.id),
         );
     }
 
@@ -115,10 +136,7 @@ export default function StudentPromotions({
     };
 
     const selectable = useMemo(
-        () =>
-            mode === 'graduate'
-                ? candidates
-                : candidates.filter((c) => !c.already_enrolled),
+        () => candidates.filter((c) => eligible(c, mode)),
         [candidates, mode],
     );
 
@@ -163,7 +181,7 @@ export default function StudentPromotions({
                 <Checkbox
                     aria-label={`Pilih ${row.name}`}
                     checked={selectedIds.includes(row.id)}
-                    disabled={mode === 'promote' && row.already_enrolled}
+                    disabled={!eligible(row, mode)}
                     onCheckedChange={(v) => toggleOne(row.id, v === true)}
                 />
             ),
@@ -184,7 +202,16 @@ export default function StudentPromotions({
             label: 'Keterangan',
             align: 'center',
             render: (row) =>
-                mode === 'promote' && row.already_enrolled ? (
+                row.decision === null ? (
+                    <StatusBadge variant="muted">Belum diputuskan</StatusBadge>
+                ) : row.decision === 'retain' ||
+                  row.decision === 'not_graduate' ? (
+                    <StatusBadge variant="warning">
+                        {row.decision === 'retain'
+                            ? 'Tinggal kelas (wali)'
+                            : 'Tidak lulus (wali)'}
+                    </StatusBadge>
+                ) : mode === 'promote' && row.already_enrolled ? (
                     <StatusBadge variant="muted">Sudah terdaftar</StatusBadge>
                 ) : selectedIds.includes(row.id) ? (
                     <StatusBadge variant="success">
@@ -197,6 +224,7 @@ export default function StudentPromotions({
     ];
 
     const canSubmit =
+        decisionRound.source_submitted &&
         selectedIds.length > 0 &&
         (mode === 'graduate' || filters.target_classroom_id !== null);
 
@@ -218,6 +246,20 @@ export default function StudentPromotions({
                     title="Kenaikan kelas & kelulusan"
                     description="Naikkan siswa aktif per rombel ke tahun ajaran berikutnya atau tandai lulus. Riwayat rombel sebelumnya tetap tersimpan."
                 />
+
+                <PromotionDecisionSummary
+                    open={decisionRound.open}
+                    yearId={filters.source_year_id}
+                    canManage={canManage}
+                    rows={decisionRound.summary}
+                />
+
+                {!decisionRound.source_submitted && (
+                    <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                        Wali kelas rombel asal belum mengajukan keputusan.
+                        Kenaikan kelas bisa diproses setelah keputusan diajukan.
+                    </p>
+                )}
 
                 {failed && (
                     <ErrorState
@@ -337,7 +379,16 @@ export default function StudentPromotions({
                                             ? 'secondary'
                                             : 'outline'
                                     }
-                                    onClick={() => setMode('promote')}
+                                    onClick={() => {
+                                        setMode('promote');
+                                        setSelectedIds(
+                                            candidates
+                                                .filter((c) =>
+                                                    eligible(c, 'promote'),
+                                                )
+                                                .map((c) => c.id),
+                                        );
+                                    }}
                                 >
                                     <ArrowUpRight className="size-4" />
                                     Naik kelas
@@ -350,7 +401,16 @@ export default function StudentPromotions({
                                             ? 'secondary'
                                             : 'outline'
                                     }
-                                    onClick={() => setMode('graduate')}
+                                    onClick={() => {
+                                        setMode('graduate');
+                                        setSelectedIds(
+                                            candidates
+                                                .filter((c) =>
+                                                    eligible(c, 'graduate'),
+                                                )
+                                                .map((c) => c.id),
+                                        );
+                                    }}
                                 >
                                     <GraduationCap className="size-4" />
                                     Lulus
@@ -445,16 +505,23 @@ export default function StudentPromotions({
                                 </span>
                             </div>
                             <InputError message={form.errors.student_ids} />
-                            <Button
-                                type="button"
-                                className="w-full"
-                                disabled={!canSubmit || form.processing}
-                                onClick={() => setConfirming(true)}
-                            >
-                                {mode === 'graduate'
-                                    ? `Luluskan ${selectedIds.length} siswa`
-                                    : `Naikkan ${selectedIds.length} siswa`}
-                            </Button>
+                            {canManage ? (
+                                <Button
+                                    type="button"
+                                    className="w-full"
+                                    disabled={!canSubmit || form.processing}
+                                    onClick={() => setConfirming(true)}
+                                >
+                                    {mode === 'graduate'
+                                        ? `Luluskan ${selectedIds.length} siswa`
+                                        : `Naikkan ${selectedIds.length} siswa`}
+                                </Button>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    Mode tinjau: proses kenaikan kelas
+                                    dijalankan oleh admin.
+                                </p>
+                            )}
                         </div>
                     </aside>
 

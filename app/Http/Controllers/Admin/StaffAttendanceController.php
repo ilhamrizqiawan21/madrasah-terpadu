@@ -10,6 +10,7 @@ use App\Models\StaffAttendance;
 use App\Models\User;
 use App\Services\Attendance\StaffAttendanceService;
 use App\Support\AppTimezone;
+use App\Support\TableExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Absensi > Absensi Pegawai (rekap harian guru & staf, T-1601).
@@ -27,7 +29,7 @@ class StaffAttendanceController extends Controller
         private readonly StaffAttendanceService $service,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         Gate::authorize('viewAny', StaffAttendance::class);
 
@@ -40,12 +42,38 @@ class StaffAttendanceController extends Controller
 
         $staffRoles = array_map(fn (Role $r): string => $r->value, Role::adminArea());
 
-        $paginator = User::query()
+        $staffQuery = User::query()
             ->whereHas('roles', fn (Builder $q) => $q->whereIn('name', $staffRoles))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $sq) => $sq
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('username', 'like', "%{$search}%")))
-            ->orderBy('name')
+            ->orderBy('name');
+
+        $statusLabels = ['present' => 'Hadir', 'late' => 'Terlambat', 'leave' => 'Izin', 'sick' => 'Sakit', 'absent' => 'Alpa'];
+        $export = TableExport::respond(
+            $request,
+            'Absensi Pegawai Harian',
+            CarbonImmutable::parse($workDate)->locale('id')->translatedFormat('l, j F Y'),
+            ['No', 'Nama', 'Username', 'Status', 'Masuk', 'Pulang', 'Sumber', 'Catatan'],
+            function () use ($staffQuery, $workDate, $tz, $statusLabels): array {
+                $staff = (clone $staffQuery)->get();
+                $recs = StaffAttendance::query()->whereDate('work_date', $workDate)->whereIn('user_id', $staff->modelKeys())->get()->keyBy('user_id');
+
+                return TableExport::numbered($staff->map(function (User $u) use ($recs, $tz, $statusLabels): array {
+                    $r = $recs->get($u->id);
+
+                    return [
+                        $u->name, $u->username, $r !== null ? ($statusLabels[$r->status] ?? $r->status) : 'Belum tercatat',
+                        $r?->check_in_at?->setTimezone($tz)->format('H.i'), $r?->check_out_at?->setTimezone($tz)->format('H.i'), $r?->source, $r?->note,
+                    ];
+                }));
+            },
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $staffQuery)
             ->paginate(25)
             ->withQueryString();
 

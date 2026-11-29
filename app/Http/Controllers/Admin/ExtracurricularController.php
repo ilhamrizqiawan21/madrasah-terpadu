@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
@@ -91,7 +92,10 @@ class ExtracurricularController extends Controller
     public function members(Request $request, ReportExportService $exports): Response|HttpResponse|BinaryFileResponse
     {
         $yearId = AcademicYear::query()->where('is_active', true)->value('id');
-        $ekskuls = Extracurricular::query()->with('unit:id,code')->orderBy('unit_id')->orderBy('name')->get(['id', 'unit_id', 'name']);
+        $coachOnly = ! $this->actor($request)->can(Permission::ClassroomsManage->value);
+        $ekskuls = Extracurricular::query()->with('unit:id,code')
+            ->when($coachOnly, fn (Builder $q) => $q->where('coach_user_id', $this->actor($request)->id))
+            ->orderBy('unit_id')->orderBy('name')->get(['id', 'unit_id', 'name']);
         $ekskul = $ekskuls->firstWhere('id', $request->integer('ekskul')) ?? $ekskuls->first();
         $classroomId = $request->integer('classroom') ?: null;
 
@@ -163,6 +167,7 @@ class ExtracurricularController extends Controller
 
     public function enroll(Request $request, Extracurricular $extracurricular): RedirectResponse
     {
+        $this->authorizeCoach($request, $extracurricular);
         $data = $request->validate(['student_ids' => ['required', 'array', 'min:1', 'max:100'], 'student_ids.*' => ['integer', 'distinct']], [], ['student_ids' => 'siswa']);
         $yearId = AcademicYear::query()->where('is_active', true)->value('id');
         abort_if($yearId === null, 404);
@@ -177,6 +182,7 @@ class ExtracurricularController extends Controller
 
     public function grade(Request $request, ExtracurricularMember $member): RedirectResponse
     {
+        $this->authorizeCoach($request, $member->extracurricular);
         $data = $request->validate(['grade' => ['nullable', Rule::in(ExtracurricularService::GRADES)]]);
         $this->service->grade($member, $data['grade'] ?? null, $this->actor($request));
 
@@ -185,6 +191,7 @@ class ExtracurricularController extends Controller
 
     public function removeMember(Request $request, ExtracurricularMember $member): RedirectResponse
     {
+        $this->authorizeCoach($request, $member->extracurricular);
         $this->service->removeMember($member, $this->actor($request));
 
         return $this->done('Anggota dikeluarkan dari ekskul.');
@@ -192,6 +199,7 @@ class ExtracurricularController extends Controller
 
     public function attendance(Request $request, Extracurricular $extracurricular): RedirectResponse
     {
+        $this->authorizeCoach($request, $extracurricular);
         $data = $request->validate([
             'met_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'statuses' => ['required', 'array'],
@@ -253,5 +261,12 @@ class ExtracurricularController extends Controller
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /** Guru tanpa izin kelola kelas hanya mengelola anggota ekskul yang ia bina. */
+    private function authorizeCoach(Request $request, Extracurricular $extracurricular): void
+    {
+        $user = $this->actor($request);
+        abort_unless($user->can(Permission::ClassroomsManage->value) || $extracurricular->coach_user_id === $user->id, 403);
     }
 }

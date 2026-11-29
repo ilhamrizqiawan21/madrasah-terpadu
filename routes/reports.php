@@ -12,15 +12,20 @@ use App\Http\Controllers\Admin\OperationalReportController;
 use App\Http\Controllers\Admin\QuranReportController;
 use Illuminate\Support\Facades\Route;
 
+// Laporan absensi siswa: juga untuk wali kelas (dibatasi rombel perwaliannya di controller).
+Route::prefix('laporan')
+    ->name('reports.')
+    ->middleware(['permission:'.Permission::ReportsView->value.'|'.Permission::AttendanceView->value, 'feature:'.Feature::Attendance->value])
+    ->group(function (): void {
+        Route::get('/', [AttendanceReportController::class, 'index'])->name('index');
+        Route::get('presensi/pdf', [AttendanceReportController::class, 'exportPdf'])->name('attendance.pdf');
+        Route::get('presensi/excel', [AttendanceReportController::class, 'exportExcel'])->name('attendance.excel');
+    });
+
 Route::prefix('laporan')
     ->name('reports.')
     ->middleware('permission:'.Permission::ReportsView->value)
     ->group(function (): void {
-        Route::middleware('feature:'.Feature::Attendance->value)->group(function (): void {
-            Route::get('/', [AttendanceReportController::class, 'index'])->name('index');
-            Route::get('presensi/pdf', [AttendanceReportController::class, 'exportPdf'])->name('attendance.pdf');
-            Route::get('presensi/excel', [AttendanceReportController::class, 'exportExcel'])->name('attendance.excel');
-        });
 
         Route::middleware('feature:'.Feature::Behavior->value)->group(function (): void {
             Route::get('bk', [BehaviorReportController::class, 'index'])->name('behavior.index');

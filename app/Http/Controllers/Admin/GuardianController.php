@@ -21,6 +21,7 @@ use App\Services\Settings\SettingsRepository;
 use App\Support\Branding;
 use App\Support\PhoneNumber;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +31,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class GuardianController extends Controller
 {
@@ -42,7 +44,7 @@ class GuardianController extends Controller
         private readonly SettingsRepository $settings,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         Gate::authorize('viewAny', Guardian::class);
 
@@ -58,7 +60,7 @@ class GuardianController extends Controller
         $search = trim((string) $request->query('search', ''));
         $phoneSearch = PhoneNumber::normalize($search);
 
-        $guardians = Guardian::query()
+        $guardiansQuery = Guardian::query()
             ->with([
                 'user.roles',
                 'students' => fn (BelongsToMany $query) => $query->orderBy('name')->orderBy('students.id'),
@@ -82,7 +84,24 @@ class GuardianController extends Controller
                         ->orWhereLike('nis', "%{$search}%"));
             }))
             ->orderBy('name')
-            ->orderBy('id')
+            ->orderBy('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Orang Tua / Wali',
+            ($unit?->name ?? '').' · '.($status === 'active' ? 'Akun aktif' : ($status === 'inactive' ? 'Akun nonaktif' : 'Semua akun')),
+            ['No', 'Nama', 'Hubungan', 'Telepon', 'Alamat', 'Anak (rombel)', 'Akun'],
+            fn (): array => TableExport::numbered((clone $guardiansQuery)->get()->map(fn (Guardian $g): array => [
+                $g->name, $g->relation?->label(), $g->phone, $g->address,
+                $g->students->map(fn ($s): string => $s->name.(($c = $s->enrollments->first()?->classroom?->name) ? " ({$c})" : ''))->implode(', '),
+                $g->user?->is_active ? 'Aktif' : 'Nonaktif',
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $guardians = (clone $guardiansQuery)
             ->paginate(25)
             ->withQueryString();
 
