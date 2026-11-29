@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\BehaviorRecordController;
+use App\Http\Controllers\Admin\CounselingController;
 use App\Http\Controllers\Admin\DisciplineController;
 use App\Http\Controllers\Admin\LateBehaviorController;
 use App\Http\Controllers\Admin\PointRuleController;
@@ -101,4 +102,22 @@ Route::prefix('perilaku')
                     ->middleware('permission:'.Permission::RewardsApprove->value)
                     ->name('redemptions.reject');
             });
+    });
+
+// Catatan konseling & surat panggilan orang tua (rahasia: BK mengelola, kepala unit melihat).
+Route::prefix('kesiswaan/konseling')
+    ->name('counseling.')
+    ->middleware('feature:'.Feature::Behavior->value)
+    ->controller(CounselingController::class)
+    ->group(function (): void {
+        Route::middleware('permission:'.Permission::CounselingManage->value.'|'.Permission::CounselingView->value)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('surat/{summons}', 'summonsPdf')->whereNumber('summons')->name('summons.pdf');
+        });
+        Route::middleware('permission:'.Permission::CounselingManage->value)->group(function (): void {
+            Route::post('/', 'store')->name('store');
+            Route::put('{session}', 'update')->whereNumber('session')->name('update');
+            Route::delete('{session}', 'destroy')->whereNumber('session')->name('destroy');
+            Route::post('surat', 'storeSummons')->name('summons.store');
+        });
     });

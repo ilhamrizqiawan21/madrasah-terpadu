@@ -32,6 +32,8 @@ enum Permission: string
     case FrontDeskManage = 'front_desk.manage';
     case HelpdeskRespond = 'helpdesk.respond';
     case StudentsReview = 'students.review';
+    case CounselingManage = 'counseling.manage';
+    case CounselingView = 'counseling.view';
     case CalendarManage = 'calendar.manage';
 
     case FeeTypesManage = 'fee_types.manage';
@@ -95,6 +97,8 @@ enum Permission: string
             self::FrontDeskManage => 'Buku tamu dan log mesin sidik jari',
             self::HelpdeskRespond => 'Tanggapi pengaduan di unitnya',
             self::StudentsReview => 'Tinjau kenaikan kelas dan kelulusan (hanya lihat)',
+            self::CounselingManage => 'Catat konseling dan surat panggilan orang tua',
+            self::CounselingView => 'Lihat catatan konseling (rahasia)',
             self::CalendarManage => 'Ubah kalender sekolah',
             self::FeeTypesManage => 'Kelola jenis tagihan',
             self::InvoicesView => 'Lihat tagihan',
