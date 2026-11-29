@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\AttendanceDecider;
+use App\Enums\AttendanceStatus;
 use App\Enums\ExamDeviceMode;
 use App\Enums\ExamQuestionType;
 use App\Enums\ExamResultStatus;
@@ -14,6 +16,7 @@ use App\Enums\Semester;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
+use App\Models\AttendanceDay;
 use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\Exam;
@@ -97,6 +100,7 @@ class TeacherMenusDemoSeeder extends Seeder
         $this->seedSubjectAttendance($teacher, $classroom, $subjectIds, $students, $now);
         $this->seedMemorization($teacher, $classroom, $students, $year, $now);
         $this->seedHabits($teacher, $students, $now);
+        $this->seedLateArrivals($students, $now);
 
         HelpdeskTicket::query()->firstOrCreate(
             ['ticket_code' => 'HD-DEMO-GURU-1'],
@@ -537,6 +541,29 @@ class TeacherMenusDemoSeeder extends Seeder
                         ],
                     );
                 }
+            }
+        }
+    }
+
+    /**
+     * Siswa terlambat hari ini dan 3 hari sebelumnya (menu Keterlambatan membaca tanggal terpilih).
+     *
+     * @param  Collection<int, Student>  $students
+     */
+    private function seedLateArrivals(Collection $students, CarbonImmutable $now): void
+    {
+        $times = ['07:12', '07:18', '07:25', '07:34', '07:41'];
+        for ($d = 0; $d <= 3; $d++) {
+            $day = $now->subDays($d);
+            foreach ($students->values() as $s => $student) {
+                if (($s + $d) % 4 !== 0) {
+                    continue;
+                }
+                [$h, $m] = explode(':', $times[($s + $d) % count($times)]);
+                AttendanceDay::query()->updateOrCreate(
+                    ['student_id' => $student->id, 'school_date' => $day->toDateString()],
+                    ['status' => AttendanceStatus::Late->value, 'decided_by' => AttendanceDecider::Scan->value, 'checked_in_at' => $day->setTime((int) $h, (int) $m)],
+                );
             }
         }
     }
