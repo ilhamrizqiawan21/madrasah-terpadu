@@ -17,6 +17,7 @@ use App\Notifications\StudentMarkedAbsentNotification;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Notifications\GuardianNotifier;
+use App\Support\AttendanceHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
@@ -58,8 +59,7 @@ final class MarkDailyAbsences implements ShouldQueue
                 continue;
             }
 
-            $absentAfterRaw = (string) ($unit->attendance_settings['absent_after']
-                ?? config('sekolah.attendance.defaults.absent_after', '09:00'));
+            $absentAfterRaw = AttendanceHours::forDate($unit->attendance_settings, $now)['absent_after'];
             $absentAfter = strlen($absentAfterRaw) === 5 ? $absentAfterRaw.':00' : $absentAfterRaw;
 
             if ($nowTime < $absentAfter) {

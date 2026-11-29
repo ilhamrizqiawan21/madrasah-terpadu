@@ -6,6 +6,8 @@ use App\Enums\Role as RoleEnum;
 use App\Models\AuditLog;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\AttendanceHours;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -140,4 +142,31 @@ test('pengguna tanpa izin units.manage ditolak mengakses jam absensi', function 
             'check_out_opens_at' => '11:00',
         ])
         ->assertForbidden();
+});
+
+test('jam khusus per hari disimpan, divalidasi, dan dipakai sesuai tanggal', function (): void {
+    $unit = Unit::query()->create([
+        'code' => 'MI',
+        'name' => 'Madrasah Ibtidaiyah',
+        'attendance_settings' => ['check_in_opens_at' => '06:00', 'late_after' => '07:00', 'absent_after' => '09:00', 'check_out_opens_at' => '12:00'],
+        'is_active' => true,
+    ]);
+    $base = ['check_in_opens_at' => '06:00', 'late_after' => '07:00', 'absent_after' => '09:00', 'check_out_opens_at' => '12:00'];
+    $admin = attendanceHoursUser(RoleEnum::Admin);
+
+    $this->actingAs($admin)->put(route('admin.attendance-hours.update', $unit), [...$base,
+        'day_overrides' => ['5' => ['check_in_opens_at' => '06:00', 'late_after' => '05:00', 'absent_after' => '08:00', 'check_out_opens_at' => '10:00']],
+    ])->assertSessionHasErrors('day_overrides.5.late_after');
+
+    $this->actingAs($admin)->put(route('admin.attendance-hours.update', $unit), [...$base,
+        'day_overrides' => ['5' => ['check_in_opens_at' => '06:00', 'late_after' => '07:15', 'absent_after' => '08:30', 'check_out_opens_at' => '10:00']],
+    ])->assertSessionHasNoErrors();
+
+    $settings = $unit->fresh()->attendance_settings;
+    expect(AttendanceHours::forDate($settings, CarbonImmutable::parse('2026-12-04'))['check_out_opens_at'])->toBe('10:00') // Jumat
+        ->and(AttendanceHours::forDate($settings, CarbonImmutable::parse('2026-12-03'))['check_out_opens_at'])->toBe('12:00'); // Kamis
+
+    // Mengosongkan jam khusus mengembalikan semua hari ke jam bawaan.
+    $this->actingAs($admin)->put(route('admin.attendance-hours.update', $unit), [...$base, 'day_overrides' => []])->assertSessionHasNoErrors();
+    expect($unit->fresh()->attendance_settings['day_overrides'])->toBe([]);
 });

@@ -32,6 +32,7 @@ use App\Models\Student;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
+use App\Support\AttendanceHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -168,7 +169,7 @@ final class GuardianHomeSummaryService
                 : 'Hari ini libur sekolah.';
         }
 
-        $lateAfter = $student->unit->attendance_settings['late_after'] ?? null;
+        $lateAfter = AttendanceHours::forDate($student->unit->attendance_settings, $now)['late_after'];
 
         return [
             'date' => $now->toDateString(),
@@ -177,7 +178,7 @@ final class GuardianHomeSummaryService
             'status_label' => $record?->status->label(),
             'checked_in_at' => $record?->checked_in_at?->setTimezone($tz)->format('H.i'),
             'checked_out_at' => $record?->checked_out_at?->setTimezone($tz)->format('H.i'),
-            'late_after' => is_string($lateAfter) ? str_replace(':', '.', substr($lateAfter, 0, 5)) : null,
+            'late_after' => str_replace(':', '.', substr($lateAfter, 0, 5)),
             'href' => route('guardian.students.attendance.index', ['student' => $student->id]),
         ];
     }

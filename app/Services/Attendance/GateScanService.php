@@ -16,6 +16,7 @@ use App\Notifications\StudentCheckedInNotification;
 use App\Notifications\StudentCheckedOutNotification;
 use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Notifications\GuardianNotifier;
+use App\Support\AttendanceHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -96,7 +97,7 @@ final class GateScanService
 
             $classification = $this->classifier->classify(
                 scannedAt: $scannedAt,
-                unitSchedule: $student->unit->attendance_settings,
+                unitSchedule: AttendanceHours::forDate($student->unit->attendance_settings, $scannedAt->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE)),
                 lastScanAt: $lastScan?->scanned_at,
                 hasCheckedInToday: $hasCheckedIn,
                 hasCheckedOutToday: $hasCheckedOut,
