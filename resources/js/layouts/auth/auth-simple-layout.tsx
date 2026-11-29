@@ -1,6 +1,5 @@
 import { usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import AppLogoIcon from '@/components/app-logo-icon';
 import { home } from '@/routes';
 import type { AuthLayoutProps, Branding } from '@/types';
 
@@ -34,19 +33,13 @@ export default function AuthSimpleLayout({
                             href={home.url()}
                             className="flex flex-col items-center gap-2 font-medium"
                         >
-                            {branding?.logoUrl ? (
-                                <img
-                                    src={branding.logoUrl}
-                                    alt={foundationName}
-                                    width={44}
-                                    height={44}
-                                    className="size-11 rounded-md object-contain"
-                                />
-                            ) : (
-                                <div className="flex size-11 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                                    <AppLogoIcon className="size-6 fill-current" />
-                                </div>
-                            )}
+                            <img
+                                src={branding?.logoUrl ?? '/logo.png'}
+                                alt={foundationName}
+                                width={48}
+                                height={48}
+                                className="size-12 rounded-md object-contain"
+                            />
                             <span className="text-sm font-semibold text-foreground">
                                 {foundationName}
                             </span>

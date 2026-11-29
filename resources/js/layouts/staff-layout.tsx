@@ -143,7 +143,6 @@ function StaffSidebar() {
     );
     const currentPath = usePage().url.split('?')[0];
     const appName = branding?.appName || name;
-    const getInitials = useInitials();
     // Akordeon: satu grup terbuka; bawaan = grup yang berisi halaman aktif.
     const [openGroup, setOpenGroup] = useState<string | null>(
         () =>
@@ -164,20 +163,11 @@ function StaffSidebar() {
                             className="hover:bg-sidebar-accent"
                         >
                             <Link href={dashboard()}>
-                                {branding?.logoUrl ? (
-                                    <img
-                                        src={branding.logoUrl}
-                                        alt=""
-                                        className="size-8 shrink-0 rounded-md bg-card object-contain p-0.5"
-                                    />
-                                ) : (
-                                    <span
-                                        className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground"
-                                        aria-hidden
-                                    >
-                                        {getInitials(appName)}
-                                    </span>
-                                )}
+                                <img
+                                    src={branding?.logoUrl ?? '/logo.png'}
+                                    alt=""
+                                    className="size-8 shrink-0 rounded-md bg-card object-contain p-0.5"
+                                />
                                 <span className="grid min-w-0 leading-tight">
                                     <span className="truncate text-sm font-semibold">
                                         {appName}
@@ -642,7 +632,6 @@ function PastYearBanner() {
 function SidebarToggle() {
     const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
     const { name, branding } = usePage<SharedProps>().props;
-    const getInitials = useInitials();
     const expanded = isMobile ? openMobile : open;
     const appName = branding?.appName || name;
 
@@ -671,17 +660,11 @@ function SidebarToggle() {
                     className="flex items-center"
                     aria-label={`${appName}, ke Beranda`}
                 >
-                    {branding?.logoUrl ? (
-                        <img
-                            src={branding.logoUrl}
-                            alt=""
-                            className="size-8 rounded-md object-contain"
-                        />
-                    ) : (
-                        <span className="flex size-8 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-                            {getInitials(appName)}
-                        </span>
-                    )}
+                    <img
+                        src={branding?.logoUrl ?? '/logo.png'}
+                        alt=""
+                        className="size-8 rounded-md object-contain"
+                    />
                 </Link>
             )}
             <span className="h-6 w-px bg-border" aria-hidden />

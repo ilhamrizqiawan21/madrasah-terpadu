@@ -37,17 +37,11 @@ export default function ExamLogin() {
 
             <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-xs">
                 <div className="mb-6 flex flex-col items-center gap-2 text-center">
-                    {branding.logoUrl ? (
-                        <img
-                            src={branding.logoUrl}
-                            alt={branding.appName}
-                            className="size-12 rounded-md object-contain"
-                        />
-                    ) : (
-                        <div className="flex size-12 items-center justify-center rounded-md bg-primary text-base font-semibold text-primary-foreground">
-                            MT
-                        </div>
-                    )}
+                    <img
+                        src={branding.logoUrl ?? '/logo.png'}
+                        alt={branding.appName}
+                        className="size-12 rounded-md object-contain"
+                    />
                     <div>
                         <h1 className="text-lg font-semibold tracking-tight">
                             Masuk Ujian CBT

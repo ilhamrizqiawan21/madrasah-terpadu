@@ -20,7 +20,7 @@ class PwaController extends Controller
         $identity = $settings->identity();
         $appName = $identity['app_name'];
         $themeColor = $identity['primary_color'] ?? ThemeColor::DEFAULT_HEX;
-        $iconSrc = Branding::assetUrl('logo', $identity['logo_path']) ?? '/apple-touch-icon.png';
+        $customLogo = Branding::assetUrl('logo', $identity['logo_path']);
 
         return response()->json([
             'name' => $appName,
@@ -33,13 +33,13 @@ class PwaController extends Controller
             'theme_color' => $themeColor,
             'icons' => [
                 [
-                    'src' => $iconSrc,
+                    'src' => $customLogo ?? '/apple-touch-icon.png',
                     'sizes' => '192x192',
                     'type' => 'image/png',
                     'purpose' => 'any',
                 ],
                 [
-                    'src' => $iconSrc,
+                    'src' => $customLogo ?? '/favicon-512.png',
                     'sizes' => '512x512',
                     'type' => 'image/png',
                     'purpose' => 'any maskable',

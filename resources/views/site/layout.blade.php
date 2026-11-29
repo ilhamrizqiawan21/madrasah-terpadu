@@ -46,11 +46,7 @@
                 'sticky top-0 border-b border-line bg-white/95 backdrop-blur' => ! $immersive])>
         <div class="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-4 px-5 lg:px-8">
             <a href="/" class="flex min-w-0 items-center gap-3">
-                @if ($site['logo_url'])
-                    <img src="{{ $site['logo_url'] }}" alt="" width="44" height="44" class="size-11 shrink-0 rounded-full bg-white object-cover ring-1 ring-black/5">
-                @else
-                    <span aria-hidden="true" class="arch grid size-11 shrink-0 place-items-center bg-primary text-sm font-bold text-white">{{ $initials }}</span>
-                @endif
+                <img src="{{ $site['logo_url'] ?? asset('logo.png') }}" alt="" width="44" height="44" class="size-11 shrink-0 rounded-full bg-white object-contain p-0.5 ring-1 ring-black/5">
                 <span class="min-w-0 leading-tight">
                     <span class="block truncate text-[0.95rem] font-bold tracking-tight">{{ $site['name'] }}</span>
                     @if ($site['city'])<span class="block truncate text-[0.8rem] opacity-70">{{ $site['city'] }}</span>@endif
