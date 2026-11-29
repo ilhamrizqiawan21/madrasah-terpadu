@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
                 return [
                     'appName' => $identity['app_name'],
                     'foundationName' => $identity['foundation_name'],
-                    'logoUrl' => Branding::assetUrl('logo', $identity['logo_path']),
+                    'logoUrl' => Branding::assetUrl('logo', $identity['logo_path']) ?? asset('logo.png'),
                     'primaryColor' => $identity['primary_color'],
                 ];
             },

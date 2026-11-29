@@ -92,9 +92,9 @@ final class SiteContent
 
         if ($items->isNotEmpty()) {
             return array_values($items->map(fn (WebsiteMenu $m): array => [
-                'label' => $m->label, 'url' => $m->url, 'new_tab' => $m->open_new_tab,
+                'label' => $m->label, 'url' => self::siteUrl($m->url), 'new_tab' => $m->open_new_tab,
                 'children' => array_values($m->children->map(fn (WebsiteMenu $c): array => [
-                    'label' => $c->label, 'url' => $c->url, 'new_tab' => $c->open_new_tab,
+                    'label' => $c->label, 'url' => self::siteUrl($c->url), 'new_tab' => $c->open_new_tab,
                 ])->all()),
             ])->all());
         }
@@ -104,24 +104,24 @@ final class SiteContent
         $menu = [];
         foreach ([['profil-sekolah', 'Profil'], ['visi-misi', 'Visi & Misi']] as [$slug, $label]) {
             if (in_array($slug, $pages, true)) {
-                $menu[] = ['label' => $label, 'url' => '/'.$slug, 'new_tab' => false, 'children' => []];
+                $menu[] = ['label' => $label, 'url' => self::siteUrl('/'.$slug), 'new_tab' => false, 'children' => []];
             }
         }
         if (WebsitePost::query()->published()->exists()) {
-            $menu[] = ['label' => 'Berita', 'url' => '/berita', 'new_tab' => false, 'children' => []];
+            $menu[] = ['label' => 'Berita', 'url' => self::siteUrl('/berita'), 'new_tab' => false, 'children' => []];
         }
         if (WebsiteEvent::query()->where('is_published', true)->exists()) {
-            $menu[] = ['label' => 'Agenda', 'url' => '/agenda', 'new_tab' => false, 'children' => []];
+            $menu[] = ['label' => 'Agenda', 'url' => self::siteUrl('/agenda'), 'new_tab' => false, 'children' => []];
         }
         if (WebsiteGalleryItem::query()->exists()) {
-            $menu[] = ['label' => 'Galeri', 'url' => '/galeri', 'new_tab' => false, 'children' => []];
+            $menu[] = ['label' => 'Galeri', 'url' => self::siteUrl('/galeri'), 'new_tab' => false, 'children' => []];
         }
         if (WebsiteDownload::query()->where('is_published', true)->exists()) {
-            $menu[] = ['label' => 'Unduhan', 'url' => '/unduhan', 'new_tab' => false, 'children' => []];
+            $menu[] = ['label' => 'Unduhan', 'url' => self::siteUrl('/unduhan'), 'new_tab' => false, 'children' => []];
         }
         foreach (['hubungi-kami-peta-lokasi', 'hubungi-kami', 'kontak'] as $slug) {
             if (in_array($slug, $pages, true)) {
-                $menu[] = ['label' => 'Kontak', 'url' => '/'.$slug, 'new_tab' => false, 'children' => []];
+                $menu[] = ['label' => 'Kontak', 'url' => self::siteUrl('/'.$slug), 'new_tab' => false, 'children' => []];
                 break;
             }
         }
@@ -139,7 +139,7 @@ final class SiteContent
         return array_values(WebsitePage::query()->where('is_published', true)
             ->whereIn('slug', ['kebijakan-privasi', 'kebijakan-pembayaran-pengembalian-dana', 'kebijakan-pembayaran', 'syarat-ketentuan'])
             ->orderBy('title')->get(['title', 'slug'])
-            ->map(fn (WebsitePage $p): array => ['label' => $p->title, 'url' => '/'.$p->slug])->all());
+            ->map(fn (WebsitePage $p): array => ['label' => $p->title, 'url' => self::siteUrl('/'.$p->slug)])->all());
     }
 
     /**
@@ -187,6 +187,23 @@ final class SiteContent
             'times' => $list,
             'next' => $next ?? 'Subuh',
         ];
+    }
+
+    public static function siteUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $url) === 1) {
+            return $url;
+        }
+
+        $base = rtrim((string) (parse_url(url('/'), PHP_URL_PATH) ?? ''), '/');
+        $path = str_starts_with($url, '/') ? $url : '/'.$url;
+
+        if ($base !== '' && ($path === $base || str_starts_with($path, $base.'/') || str_starts_with($path, $base.'?') || str_starts_with($path, $base.'#'))) {
+            return $path;
+        }
+
+        return $path === '/' ? ($base !== '' ? $base : '/') : $base.$path;
     }
 
     public static function imageUrl(?string $path): ?string

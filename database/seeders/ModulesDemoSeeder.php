@@ -37,7 +37,9 @@ use App\Models\GuestBookEntry;
 use App\Models\HelpdeskTicket;
 use App\Models\InventoryAsset;
 use App\Models\Invoice;
+use App\Models\Journal;
 use App\Models\LearningObjective;
+use App\Models\LedgerAccount;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
 use App\Models\Payment;
@@ -69,6 +71,8 @@ use App\Models\WebsiteMenu;
 use App\Models\ZisTransaction;
 use App\Services\Accounting\BosService;
 use App\Services\Accounting\CashLedgerService;
+use App\Services\Accounting\JournalService;
+use App\Services\Accounting\LedgerAccountService;
 use App\Services\Accounting\PayrollService;
 use App\Services\Accounting\ZisService;
 use App\Services\Billing\BillingRunService;
@@ -130,7 +134,7 @@ class ModulesDemoSeeder extends Seeder
         try {
             foreach ([
                 'featureFlags', 'settings', 'lessonSchedules', 'extracurriculars', 'learningObjectives', 'graduations',
-                'billing', 'payments', 'examPeriods', 'wallets', 'cashBook', 'bos', 'zis', 'payroll', 'cooperative', 'paymentOrders',
+                'billing', 'payments', 'examPeriods', 'wallets', 'cashBook', 'bos', 'zis', 'payroll', 'ledger', 'cooperative', 'paymentOrders',
                 'staffAttendance', 'dormitory', 'guestBook', 'helpdesk', 'facilities', 'ppdb', 'websiteMenus', 'extras',
             ] as $section) {
                 $this->section($section);
@@ -672,6 +676,104 @@ class ModulesDemoSeeder extends Seeder
         Carbon::setTestNow();
     }
 
+    /**
+     * Pembukuan berpasangan (ADR-037): bagan akun rinci, pemetaan pos kas, jurnal saldo awal & penyesuaian.
+     * Jurnal transaksi kas tidak disimpan; diturunkan dari Buku Kas saat laporan dibuat.
+     */
+    private function ledger(): void
+    {
+        if (Journal::query()->exists()) {
+            return;
+        }
+        $accounts = app(LedgerAccountService::class);
+        $journals = app(JournalService::class);
+
+        foreach ($this->units as $unit) {
+            $sys = $accounts->ensureDefaults($unit->id);
+            $extra = [];
+            foreach ([
+                ['1-200', 'Piutang Tagihan Siswa', 'asset'],
+                ['1-300', 'Perlengkapan & ATK', 'asset'],
+                ['1-400', 'Peralatan & Multimedia', 'asset'],
+                ['1-410', 'Akumulasi Penyusutan Peralatan', 'asset'],
+                ['1-500', 'Gedung & Bangunan', 'asset'],
+                ['2-300', 'Utang Usaha', 'liability'],
+                ['2-400', 'Pendapatan Diterima di Muka', 'liability'],
+                ['4-200', 'Pendapatan Hibah & Donasi', 'income'],
+                ['4-400', 'Pendapatan Sewa Aset', 'income'],
+                ['4-500', 'Subsidi Yayasan', 'income'],
+                ['5-100', 'Beban Operasional Kantor', 'expense'],
+                ['5-400', 'Beban Listrik, Air & Internet', 'expense'],
+                ['5-500', 'Beban Program Pendidikan', 'expense'],
+                ['5-600', 'Beban Penyusutan', 'expense'],
+                ['5-700', 'Beban Pemakaian Perlengkapan', 'expense'],
+            ] as [$code, $name, $type]) {
+                $extra[$code] = LedgerAccount::query()->firstOrCreate(
+                    ['unit_id' => $unit->id, 'code' => $code],
+                    ['name' => $name, 'type' => $type, 'is_active' => true],
+                )->id;
+            }
+
+            $x = static fn (string $code): int => $extra[$code] ?? throw new RuntimeException("Akun {$code} tidak ada.");
+
+            $map = [
+                'Hibah & donasi' => '4-200', 'Sewa gedung' => '4-400', 'Subsidi yayasan' => '4-500',
+                'Penerimaan uang pangkal' => 'fees', 'Penerimaan SPP' => 'fees',
+                'Biaya operasional' => '5-100', 'Biaya listrik, air & internet' => '5-400', 'Biaya program' => '5-500',
+                'Biaya pembangunan' => '1-500', 'Gaji guru & staf' => 'payroll',
+            ];
+            foreach (CashAccount::query()->where('unit_id', $unit->id)->get() as $cash) {
+                $target = $map[$cash->name] ?? null;
+                if ($target === null) {
+                    continue;
+                }
+                $accounts->map($cash, LedgerAccount::query()->findOrFail($extra[$target] ?? $sys[$target] ?? throw new RuntimeException("Akun {$target} tidak ada.")), $this->treasurer);
+            }
+
+            $scale = $unit->code === 'MI' ? 1 : ($unit->code === 'RA' ? 0.3 : 0.15);
+            $amt = static fn (int $v): int => (int) (round($v * $scale / 1000) * 1000);
+            $line = static fn (int $id, int $d, int $c, ?string $memo = null): array => ['ledger_account_id' => $id, 'debit' => $d, 'credit' => $c, 'memo' => $memo];
+            $entries = [
+                ['2026-07-01', 'Saldo awal tahun pelajaran 2026/2027', [
+                    $line($sys['kas'], $amt(125_000_000), 0, 'Saldo kas tunai per 30 Juni'),
+                    $line($sys['bank'], $amt(210_000_000), 0, 'Saldo rekening per 30 Juni'),
+                    $line($x('1-200'), $amt(18_500_000), 0, 'Tunggakan tagihan tahun lalu'),
+                    $line($x('1-300'), $amt(4_200_000), 0, 'Stok ATK & kertas'),
+                    $line($x('1-400'), $amt(96_000_000), 0, 'Laptop, proyektor, printer'),
+                    $line($x('1-410'), 0, $amt(24_000_000), 'Penyusutan s.d. Juni'),
+                    $line($x('1-500'), $amt(850_000_000), 0, 'Gedung kelas & musala'),
+                    $line($x('2-300'), 0, $amt(6_700_000), 'Utang ke TB Sinar Jaya'),
+                    $line($sys['equity'], 0, $amt(125_000_000) + $amt(210_000_000) + $amt(18_500_000) + $amt(4_200_000) + $amt(96_000_000) - $amt(24_000_000) + $amt(850_000_000) - $amt(6_700_000), 'Ekuitas awal'),
+                ]],
+                ['2026-07-31', 'Penyusutan peralatan Juli', [$line($x('5-600'), $amt(2_000_000), 0), $line($x('1-410'), 0, $amt(2_000_000))]],
+                ['2026-08-31', 'Penyusutan peralatan Agustus', [$line($x('5-600'), $amt(2_000_000), 0), $line($x('1-410'), 0, $amt(2_000_000))]],
+                ['2026-09-30', 'Penyusutan peralatan September', [$line($x('5-600'), $amt(2_000_000), 0), $line($x('1-410'), 0, $amt(2_000_000))]],
+                ['2026-10-31', 'Penyusutan peralatan Oktober', [$line($x('5-600'), $amt(2_000_000), 0), $line($x('1-410'), 0, $amt(2_000_000))]],
+                ['2026-09-30', 'Pemakaian ATK triwulan I', [$line($x('5-700'), $amt(1_650_000), 0, 'Hasil stok opname'), $line($x('1-300'), 0, $amt(1_650_000))]],
+                ['2026-10-20', 'Pelunasan utang material ke TB Sinar Jaya', [$line($x('2-300'), $amt(6_700_000), 0), $line($sys['bank'], 0, $amt(6_700_000), 'Transfer BRI')]],
+                ['2026-11-15', 'Pemindahan kas tunai ke rekening bank', [$line($sys['bank'], $amt(20_000_000), 0, 'Setoran tunai'), $line($sys['kas'], 0, $amt(20_000_000))]],
+                ['2026-11-20', 'Pengakuan piutang SPP November belum dibayar', [$line($x('1-200'), $amt(7_800_000), 0), $line($sys['fees'], 0, $amt(7_800_000))]],
+            ];
+            $toFix = null;
+            foreach ($entries as $i => [$date, $desc, $lines]) {
+                $this->at($date.' 15:00');
+                $journal = $journals->create($unit->id, $date, $desc, $lines, $this->treasurer);
+                if ($i === 8) {
+                    $toFix = $journal;
+                }
+            }
+            if ($unit->code === 'MI' && $toFix !== null) {
+                $this->at('2026-11-22 09:00');
+                $journals->reverse($toFix, 'Salah nominal, piutang SPP November dicatat ulang', $this->treasurer);
+                $this->at('2026-11-22 09:10');
+                $journals->create($unit->id, '2026-11-22', 'Pengakuan piutang SPP November (perbaikan)', [
+                    $line($x('1-200'), 7_150_000, 0), $line($sys['fees'], 0, 7_150_000),
+                ], $this->treasurer);
+            }
+        }
+        Carbon::setTestNow();
+    }
+
     private function cooperative(): void
     {
         if (CooperativeProduct::query()->exists()) {
@@ -989,14 +1091,17 @@ class ModulesDemoSeeder extends Seeder
         if (WebsiteMenu::query()->exists()) {
             return;
         }
-        $items = [['Beranda', '/'], ['Profil', '/profil'], ['Berita', '/berita'], ['Agenda', '/agenda'], ['Galeri', '/galeri'], ['Unduhan', '/unduhan'], ['PPDB', '/ppdb']];
+        $items = [
+            ['Beranda', '/'],
+            ['Profil', '/profil-sekolah'],
+            ['Berita', '/berita'],
+            ['Agenda', '/agenda'],
+            ['Galeri', '/galeri'],
+            ['Unduhan', '/unduhan'],
+            ['Kontak', '/hubungi-kami-peta-lokasi'],
+        ];
         foreach ($items as $i => [$label, $url]) {
-            $menu = WebsiteMenu::query()->create(['label' => $label, 'url' => $url, 'sort_order' => $i + 1, 'open_new_tab' => false, 'is_active' => true]);
-            if ($label === 'Profil') {
-                foreach ([['Sejarah', '/profil/sejarah'], ['Visi & Misi', '/profil/visi-misi'], ['Guru & Staf', '/profil/guru']] as $j => [$l, $u]) {
-                    WebsiteMenu::query()->create(['parent_id' => $menu->id, 'label' => $l, 'url' => $u, 'sort_order' => $j + 1, 'open_new_tab' => false, 'is_active' => true]);
-                }
-            }
+            WebsiteMenu::query()->create(['label' => $label, 'url' => $url, 'sort_order' => $i + 1, 'open_new_tab' => false, 'is_active' => true]);
         }
     }
 

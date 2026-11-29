@@ -23,6 +23,10 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-11-29 · Gemini — Perbaikan tautan menu & blok landing page (`SiteContent::siteUrl`, `layout.blade.php`, `post.blade.php`, `site/partials/*`, `ModulesDemoSeeder::websiteMenus`, plus data `website_menus` di SQLite lokal): tautan internal kini mengikuti awalan subdirektori (`url('/')`) dan menu bawaan seeder tidak lagi mengarah ke `/profil`, `/profil/*`, atau `/ppdb` yang 404. Tes Website 12 lulus, Pint & PHPStan `SiteContent` bersih.
+
+2026-11-29 · Copilot — Pemeriksaan rute publik: seluruh 605 rute terdaftar dan handler-nya valid; tes Website 11 lulus. Domain `ilham.didzacorp.com` masih menyajikan portofolio pribadi dari DocumentRoot induk, bukan `madrasah-terpadu/public`; `/agenda` dan rute publik sejenis menghasilkan 404 Apache. Jangan ubah vhost sebelum pemilik menentukan host/path tujuan karena akan mengganti situs portofolio.
+
 2026-11-29 · Gemini — Semua halaman "Segera" (selain **PPDB**, **Website Sekolah**, dan **Koperasi**) selesai: **Jam Absensi** (`a58c5c8`), **Kartu RFID & Cetak Kartu Siswa** (`1491c70`), **Daftar Surat, Hafalan Hadits & Doa** (`f4a50d2`), **Izin Pulang Asrama** (`a05e2ad`), **Pengaduan** (`d3aeda2`), **Inventaris & Perpustakaan** (`5bef0be`), **Antar-Jemput** (`b957d66`), **Laporan Operasional Non-Keuangan** (`7598244`), serta **Pengaturan Midtrans, WhatsApp, Cadangan Data & Impor Data**. Phase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
 ## Data BK & akun demo klien (Claude, 2026-11-29)
@@ -241,9 +245,11 @@ Permintaan klien dari rekaman menu "Keuangan (Akuntansi)": grup Akuntansi & Kas 
 
 ## Sedang dikerjakan
 
-Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
+Audit paritas menu selesai termasuk PPDB. Investigasi route `/agenda` menemukan mismatch host deployment, bukan route Laravel yang hilang; menunggu pemilik menentukan host/path situs publik sebelum konfigurasi server diubah.
 
 ## Langkah berikutnya
+
+**Blocker:** tentukan apakah situs Madrasah Terpadu akan menggantikan portofolio di `ilham.didzacorp.com`, atau memakai subdomain/path lain. Vhost saat ini menunjuk ke `/var/www/html/ilham.didzacorp.com`; Laravel berada di `madrasah-terpadu/public`. Jangan ubah DocumentRoot sebelum keputusan ini.
 
 - **Sebelum penyerahan (arahan pemilik 2026-11-29):** kerjakan daftar kesiapan produksi di `docs/TODO.md` Fase 14, terutama T-1415 (tes fitur baru + `composer check`), T-1416 (mode keamanan produksi), T-1417 (uji nyata HP/RFID/Midtrans), T-1420 (pilot), bersama T-1402–T-1414 yang masih terbuka.
 
@@ -304,6 +310,7 @@ Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, 
 
 ## Temuan terbuka (belum ada tugasnya)
 
+- Route publik di kode (`/`, `/berita`, `/agenda`, `/galeri`, `/unduhan`, `/sitemap.xml`) sudah terdaftar, tetapi domain produksi yang dicek masih menyajikan portofolio pribadi; semua path tersebut selain `/` memberi 404 Apache. Tes `tests/Feature/Website` lulus (11); audit `route:list` menemukan 605 route, 0 nama duplikat, 0 handler hilang. `composer check` berhenti di Larastan (42 galat lama); Pest penuh keluar 255 tanpa output. Perlu keputusan host/path deployment dan investigasi terpisah untuk kegagalan Pest penuh.
 - Sisa starter yang tidak terpakai: `components/app-header.tsx` + `layouts/app/app-header-layout.tsx` (tidak dirender di mana pun).
 - Halaman **Pengguna staf** belum memakai `SettingsShell`, padahal ada di sub-navigasi Pengaturan (mockup menaruhnya di sana sebagai "Pengguna & peran").
 - Topbar staf masih memakai inisial "MT", belum logo unggahan (masuk sisa T-208).
@@ -319,3 +326,9 @@ php artisan tinker --execute '$g=app(PragmaRX\Google2FA\Google2FA::class); $u=Ap
 ```
 
 Periksa 1280 / 768 / 360 px, terang & gelap, keyboard saja, empat keadaan, lalu jalankan skill `antislop-ui`. Bersihkan data uji yang diketik ke DB lokal sebelum selesai.
+
+## Data demo pembukuan + perbaikan logo (Claude, 2026-11-29)
+
+- `ModulesDemoSeeder::ledger()`: per unit 15 akun tambahan (piutang, perlengkapan, peralatan + akumulasi penyusutan, gedung, utang usaha, pendapatan hibah/sewa/subsidi, beban operasional/utilitas/program/penyusutan/ATK), pemetaan 10 pos kas MI, jurnal saldo awal 1 Juli, penyusutan bulanan, pemakaian ATK, pelunasan utang, setor kas ke bank, piutang SPP + satu koreksi (pembalik). Neraca ketiga unit seimbang (selisih 0); saldo Kas Bendahara MI kini positif.
+- Logo/favicon gagal dimuat karena aplikasi berjalan di subpath `/madrasah-terpadu` sedangkan path ditulis absolut `/logo.png`. Kini `asset()` di `app.blade.php` dan situs, dan `branding.logoUrl` selalu berisi URL (fallback `asset('logo.png')`).
+- Catatan: `composer check` merah karena 62 galat Larastan lama di controller lain (bukan dari perubahan ini). Tes Accounting+Website 37/37 lulus (jalankan dengan `VIEW_COMPILED_PATH` terpisah bila view cache milik www-data).

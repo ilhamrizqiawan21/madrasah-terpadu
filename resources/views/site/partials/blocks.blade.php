@@ -34,7 +34,7 @@
                                 <div class="absolute inset-x-0 bottom-0 p-6 text-white">
                                     @if ($it['meta'])<p class="text-sm font-medium text-gold">{{ $it['meta'] }}</p>@endif
                                     <h3 class="mt-1 text-2xl font-bold tracking-tight">
-                                        @if ($it['url'])<a href="{{ $it['url'] }}" class="after:absolute after:inset-0">{{ $it['name'] }}</a>@else{{ $it['name'] }}@endif
+                                        @if ($it['url'])<a href="{{ \App\Services\Website\SiteContent::siteUrl($it['url']) }}" class="after:absolute after:inset-0">{{ $it['name'] }}</a>@else{{ $it['name'] }}@endif
                                     </h3>
                                 </div>
                             </div>
@@ -123,7 +123,7 @@
                             @if ($b['subtitle'])<p class="mt-4 text-lg text-white/85">{{ $b['subtitle'] }}</p>@endif
                         </div>
                         @if ($b['button_text'] && $b['button_url'])
-                            <a href="{{ $b['button_url'] }}" class="inline-flex shrink-0 justify-center rounded-full bg-gold px-7 py-4 font-semibold text-night transition hover:brightness-105">{{ $b['button_text'] }}</a>
+                            <a href="{{ \App\Services\Website\SiteContent::siteUrl($b['button_url']) }}" class="inline-flex shrink-0 justify-center rounded-full bg-gold px-7 py-4 font-semibold text-night transition hover:brightness-105">{{ $b['button_text'] }}</a>
                         @endif
                     </div>
                 </div>
@@ -160,7 +160,7 @@
         @case('button')
             @if ($b['text'] && $b['url'])
                 <div class="mx-auto max-w-7xl px-5 pt-8 lg:px-8">
-                    <a href="{{ $b['url'] }}" @if (str_starts_with($b['url'], 'http')) target="_blank" rel="noopener" @endif class="inline-flex rounded-full bg-primary px-6 py-3.5 font-semibold text-white transition hover:bg-primary-deep">{{ $b['text'] }}</a>
+                    <a href="{{ \App\Services\Website\SiteContent::siteUrl($b['url']) }}" @if (str_starts_with($b['url'], 'http')) target="_blank" rel="noopener" @endif class="inline-flex rounded-full bg-primary px-6 py-3.5 font-semibold text-white transition hover:bg-primary-deep">{{ $b['text'] }}</a>
                 </div>
             @endif
             @break

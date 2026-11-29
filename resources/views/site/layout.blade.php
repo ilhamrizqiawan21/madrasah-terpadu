@@ -2,8 +2,9 @@
     $pageTitle = ($meta['title'] ?? null) ? $meta['title'].' | '.$site['name'] : $site['name'].($site['city'] ? ', '.$site['city'] : '');
     $description = $meta['description'] ?? $seo['description'] ?? null;
     $keywords = $meta['keywords'] ?? $seo['keywords'] ?? null;
-    $current = '/'.ltrim(request()->path(), '/');
-    $isActive = fn (string $url): bool => $url === '/' ? $current === '/' : ($url !== '#' && str_starts_with($current, rtrim($url, '/')));
+    $homeUrl = \App\Services\Website\SiteContent::siteUrl('/');
+    $current = \App\Services\Website\SiteContent::siteUrl('/'.ltrim(request()->path(), '/'));
+    $isActive = fn (string $url): bool => $url === $homeUrl ? $current === $homeUrl : ($url !== '#' && str_starts_with($current, rtrim($url, '/')));
     $immersive = $immersive ?? true;
     $initials = \Illuminate\Support\Str::of($site['name'])->explode(' ')->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('');
     $appUrl = auth()->check() ? route('dashboard') : route('login');
@@ -28,7 +29,7 @@
     @if ($description)<meta property="og:description" content="{{ $description }}">@endif
     @if (! empty($meta['image']))<meta property="og:image" content="{{ url($meta['image']) }}">@endif
     <meta name="theme-color" content="{{ $site['primary'] }}">
-    <link rel="icon" href="{{ $site['logo_url'] ?? '/favicon.ico' }}">
+    <link rel="icon" href="{{ $site['logo_url'] ?? asset('favicon.ico') }}">
     <style>:root { --site-primary: {{ $site['primary'] }}; }</style>
     {{ \Illuminate\Support\Facades\Vite::fonts(['amiri']) }}
     @vite('resources/css/site.css')
@@ -45,7 +46,7 @@
                 'fixed inset-x-0 top-0' => $immersive,
                 'sticky top-0 border-b border-line bg-white/95 backdrop-blur' => ! $immersive])>
         <div class="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-4 px-5 lg:px-8">
-            <a href="/" class="flex min-w-0 items-center gap-3">
+            <a href="{{ $homeUrl }}" class="flex min-w-0 items-center gap-3">
                 <img src="{{ $site['logo_url'] ?? asset('logo.png') }}" alt="" width="44" height="44" class="size-11 shrink-0 rounded-full bg-white object-contain p-0.5 ring-1 ring-black/5">
                 <span class="min-w-0 leading-tight">
                     <span class="block truncate text-[0.95rem] font-bold tracking-tight">{{ $site['name'] }}</span>

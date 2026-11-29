@@ -9,6 +9,7 @@ use App\Models\WebsiteDownload;
 use App\Models\WebsitePage;
 use App\Models\WebsitePost;
 use App\Services\Settings\SettingsRepository;
+use App\Services\Website\SiteContent;
 use App\Support\Website\Blocks;
 use App\Support\Website\PrayerTimes;
 use Carbon\CarbonImmutable;
@@ -113,4 +114,24 @@ test('blok Jenjang dan Jadwal harian tampil; kartu tanpa nama disembunyikan; bar
     $response->assertDontSee('Sekolah dalam angka');
     Unit::factory()->create(['is_active' => true]);
     $this->get('/')->assertSee('Sekolah dalam angka')->assertSee('jenjang pendidikan');
+});
+
+test('tautan menu dan blok landing page mengikuti awalan subdirektori APP_URL', function (): void {
+    url()->forceRootUrl('https://example.test/madrasah-terpadu');
+    try {
+        WebsitePage::query()->create(['title' => 'Profil Sekolah', 'slug' => 'profil-sekolah', 'is_published' => true, 'blocks' => []]);
+        WebsitePage::query()->create(['title' => 'Kebijakan Privasi', 'slug' => 'kebijakan-privasi', 'is_published' => true, 'blocks' => []]);
+
+        expect(SiteContent::siteUrl('/'))->toBe('/madrasah-terpadu')
+            ->and(SiteContent::siteUrl('/berita'))->toBe('/madrasah-terpadu/berita')
+            ->and(SiteContent::siteUrl('/madrasah-terpadu/agenda'))->toBe('/madrasah-terpadu/agenda')
+            ->and(SiteContent::siteUrl('https://wa.me/62812'))->toBe('https://wa.me/62812')
+            ->and(SiteContent::siteUrl('#isi'))->toBe('#isi');
+
+        $site = app(SiteContent::class);
+        expect($site->menu()[0]['url'])->toBe('/madrasah-terpadu/profil-sekolah')
+            ->and($site->policyLinks()[0]['url'])->toBe('/madrasah-terpadu/kebijakan-privasi');
+    } finally {
+        url()->forceRootUrl(null);
+    }
 });
