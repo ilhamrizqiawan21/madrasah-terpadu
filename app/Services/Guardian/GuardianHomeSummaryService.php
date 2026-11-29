@@ -171,7 +171,7 @@ final class GuardianHomeSummaryService
             $open = Invoice::query()
                 ->where('student_id', $student->id)
                 ->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
-                ->get(['id', 'amount', 'adjustment_total', 'paid_total']);
+                ->get(['id', 'status', 'amount', 'adjustment_total', 'paid_total']);
 
             $billing = [
                 'remaining' => (int) $open->sum(fn (Invoice $invoice): int => $invoice->remaining()),

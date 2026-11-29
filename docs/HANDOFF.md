@@ -25,6 +25,14 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 2026-11-29 · Gemini — Semua halaman "Segera" (selain **PPDB**, **Website Sekolah**, dan **Koperasi**) selesai: **Jam Absensi** (`a58c5c8`), **Kartu RFID & Cetak Kartu Siswa** (`1491c70`), **Daftar Surat, Hafalan Hadits & Doa** (`f4a50d2`), **Izin Pulang Asrama** (`a05e2ad`), **Pengaduan** (`d3aeda2`), **Inventaris & Perpustakaan** (`5bef0be`), **Antar-Jemput** (`b957d66`), **Laporan Operasional Non-Keuangan** (`7598244`), serta **Pengaturan Midtrans, WhatsApp, Cadangan Data & Impor Data**. Phase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
+## Data BK & akun demo klien (Claude, 2026-11-29)
+
+- `CounselingDemoSeeder` (bawaan akun `bk.uji`) kini juga mengisi **Prestasi Siswa** (6, lewat `AchievementService` → poin PRS-*) dan **Kebersihan Kelas** (hari sekolah bulan lalu + bulan ini, kelas MI, plus poin KBR top/low bulan lalu). Urutan: jalankan setelah langkah 1–3 data dummy. Idempoten.
+- Lokal: `RolesAndPermissionsSeeder` harus diulang agar BK punya `counseling.manage` (sebelumnya menu Catatan Konseling hilang untuk BK).
+- Perbaikan: beranda wali 500 (`GuardianHomeSummaryService::money` tidak memilih kolom `status`).
+- Akun demo klien = akun `*.uji` + wali `081200000001`, sandi `password-uji-lokal`. **Ganti sandi bila server dibuka lebih luas.**
+- Temuan terbuka: `composer check` merah oleh 43 galat PHPStan lama di controller lain + tes `BehaviorRecordTest` "records behavior for multiple students" 403 (sudah gagal sebelum sesi ini). `CleanlinessService::saveDay` `updateOrCreate` per tanggal gagal unik di SQLite bila diulang (format date) — aman di MariaDB.
+
 ## Data dummy semua menu (Claude, 2026-11-29)
 
 `.env` lokal sekarang memakai **SQLite** (`database/database.sqlite`), bukan MariaDB. Semua tabel bisnis sudah berisi. Urutan seeder (semua menolak jalan di produksi, aman diulang):

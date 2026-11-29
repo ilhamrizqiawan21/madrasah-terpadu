@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\AcademicYear;
+use App\Models\ClassCleanlinessAward;
+use App\Models\ClassCleanlinessScore;
+use App\Models\Classroom;
 use App\Models\CounselingSession;
 use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
 use App\Models\GuardianSummons;
+use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\Behavior\AchievementService;
+use App\Services\Behavior\CleanlinessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
 /**
- * Data demo Catatan Konseling & Surat Panggilan untuk akun BK (env DEMO_COUNSELOR, bawaan demo.bk).
+ * Data demo Catatan Konseling, Surat Panggilan, Prestasi Siswa & Kebersihan Kelas untuk akun BK (env DEMO_COUNSELOR, bawaan bk.uji).
  * Idempoten; menolak jalan di produksi.
  */
 class CounselingDemoSeeder extends Seeder
@@ -26,7 +32,7 @@ class CounselingDemoSeeder extends Seeder
             throw new RuntimeException('CounselingDemoSeeder dilarang berjalan di produksi.');
         }
 
-        $counselor = User::query()->where('username', (string) env('DEMO_COUNSELOR', 'demo.bk'))->firstOrFail();
+        $counselor = User::query()->where('username', (string) env('DEMO_COUNSELOR', 'bk.uji'))->firstOrFail();
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
         $students = Enrollment::query()->where('academic_year_id', $year->id)->orderBy('id')->limit(8)->pluck('student_id');
         $now = CarbonImmutable::now('Asia/Makassar');
@@ -83,6 +89,69 @@ class CounselingDemoSeeder extends Seeder
                     'issued_by' => $counselor->id,
                 ],
             );
+        }
+
+        $this->seedAchievements($counselor, $students->all(), $now);
+        $this->seedCleanliness($counselor, $year->id, $now);
+    }
+
+    /**
+     * Prestasi siswa lewat service agar poin PRS-* ikut tercatat.
+     *
+     * @param  array<int, mixed>  $students
+     */
+    private function seedAchievements(User $counselor, array $students, CarbonImmutable $now): void
+    {
+        $service = app(AchievementService::class);
+        $items = [
+            ['Lomba Tartil Al-Qur\'an', 'KEC', '1', 'KKMI Kecamatan', 10],
+            ['Olimpiade Matematika', 'KAB', '2', 'Dinas Pendidikan Kabupaten', 20],
+            ['Lomba Kaligrafi', 'SKL', '1', 'Panitia Class Meeting', 5],
+            ['Pidato Bahasa Arab', 'PROV', '3', 'Kanwil Kemenag Provinsi', 30],
+            ['Cerdas Cermat Agama', 'KEC', 'P', 'KKMI Kecamatan', 40],
+            ['Lomba Adzan', 'SKL', '2', 'Panitia Peringatan Maulid', 50],
+        ];
+        foreach ($items as $i => [$title, $level, $rank, $organizer, $daysAgo]) {
+            $studentId = $students[$i % max(1, count($students))] ?? null;
+            if ($studentId === null || StudentAchievement::query()->where(['student_id' => $studentId, 'title' => $title])->exists()) {
+                continue;
+            }
+            $service->create($counselor, [
+                'student_id' => (int) $studentId, 'title' => $title, 'level' => $level, 'rank' => $rank,
+                'organizer' => $organizer, 'achieved_on' => $now->subDays($daysAgo)->toDateString(), 'note' => null,
+            ], null);
+        }
+    }
+
+    /** Nilai kebersihan harian MI (hari sekolah) bulan lalu & bulan ini, plus poin kelompok bulan lalu. */
+    private function seedCleanliness(User $counselor, int $yearId, CarbonImmutable $now): void
+    {
+        $classrooms = Classroom::query()->where('academic_year_id', $yearId)->where('unit_id', 1)->orderBy('id')->get();
+        if ($classrooms->isEmpty()) {
+            return;
+        }
+        $service = app(CleanlinessService::class);
+        $day = $now->subMonthNoOverflow()->startOfMonth();
+        while ($day->lessThanOrEqualTo($now->startOfDay())) {
+            if ($day->isWeekday() && ! ClassCleanlinessScore::query()->whereDate('scored_on', $day->toDateString())->exists()) {
+                $rows = $classrooms->values()->map(function (Classroom $c, int $i) use ($day): array {
+                    $base = 24 - $i; // kelas awal cenderung lebih bersih, agar peringkat terlihat
+                    $v = fn (int $k): int => max(10, min(25, $base - (($day->day * 7 + $i * 3 + $k) % 5)));
+
+                    return ['classroom_id' => $c->id, 'floor' => $v(1), 'trash' => $v(2), 'shelf' => $v(3), 'arrangement' => $v(4), 'note' => null];
+                })->all();
+                $service->saveDay($counselor, $day->toDateString(), array_values($rows));
+            }
+            $day = $day->addDay();
+        }
+
+        $period = $now->subMonthNoOverflow()->format('Y-m');
+        $ranking = $service->ranking($period);
+        foreach (['top' => $ranking[0] ?? null, 'low' => $ranking[count($ranking) - 1] ?? null] as $kind => $row) {
+            $classroom = $row !== null ? Classroom::query()->find($row['classroom_id']) : null;
+            if ($classroom !== null && ! ClassCleanlinessAward::query()->where(['classroom_id' => $classroom->id, 'period' => $period, 'kind' => $kind])->exists()) {
+                $service->award($counselor, $classroom, $period, $kind);
+            }
         }
     }
 }

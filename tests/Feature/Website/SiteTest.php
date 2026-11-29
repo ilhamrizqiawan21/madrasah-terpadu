@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\SettingKey;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\WebsiteDownload;
 use App\Models\WebsitePage;
@@ -110,6 +111,6 @@ test('blok Jenjang dan Jadwal harian tampil; kartu tanpa nama disembunyikan; bar
 
     // Tanpa siswa/guru/unit aktif, baris fakta tidak muncul sama sekali.
     $response->assertDontSee('Sekolah dalam angka');
-    App\Models\Unit::factory()->create(['is_active' => true]);
+    Unit::factory()->create(['is_active' => true]);
     $this->get('/')->assertSee('Sekolah dalam angka')->assertSee('jenjang pendidikan');
 });
