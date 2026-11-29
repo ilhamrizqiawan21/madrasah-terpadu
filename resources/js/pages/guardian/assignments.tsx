@@ -1,11 +1,14 @@
-import { Head } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { Paperclip } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { useState } from 'react';
 import AssignmentController from '@/actions/App/Http/Controllers/Guardian/AssignmentController';
 import { DateText } from '@/components/app/date-text';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import GuardianLayout from '@/layouts/guardian-layout';
-import { formatTime } from '@/lib/format';
+import { formatDateTime, formatTime } from '@/lib/format';
 
 type AssignmentRow = {
     id: number;
@@ -15,6 +18,14 @@ type AssignmentRow = {
     description: string | null;
     due_at: string;
     has_attachment: boolean;
+    submission: {
+        submitted_at: string | null;
+        late: boolean;
+        file_name: string | null;
+        note: string | null;
+        score: number | null;
+        feedback: string | null;
+    } | null;
 };
 
 type Props = {
@@ -92,12 +103,129 @@ export default function GuardianAssignments({ student, assignments }: Props) {
                                         </Button>
                                     )}
                                 </div>
+                                <SubmissionBox
+                                    studentId={student.id}
+                                    item={item}
+                                />
                             </li>
                         ))}
                     </ul>
                 )}
             </div>
         </GuardianLayout>
+    );
+}
+
+function SubmissionBox({
+    studentId,
+    item,
+}: {
+    studentId: number;
+    item: AssignmentRow;
+}) {
+    const sub = item.submission;
+    const [open, setOpen] = useState(false);
+    const form = useForm<{ file: File | null; note: string }>({
+        file: null,
+        note: sub?.note ?? '',
+    });
+
+    const send = (event: FormEvent): void => {
+        event.preventDefault();
+        form.post(
+            AssignmentController.submit.url({
+                student: studentId,
+                assignment: item.id,
+            }),
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    setOpen(false);
+                    form.setData('file', null);
+                },
+            },
+        );
+    };
+
+    if (sub && sub.score !== null) {
+        return (
+            <div className="mt-3 rounded-lg bg-muted/50 p-3 text-sm">
+                <p className="font-medium">
+                    Nilai:{' '}
+                    <span className="text-lg tabular-nums">{sub.score}</span>
+                </p>
+                {sub.feedback && (
+                    <p className="mt-1 text-muted-foreground">{sub.feedback}</p>
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <div className="mt-3 space-y-2 text-sm">
+            {sub?.submitted_at && (
+                <p className="text-xs text-muted-foreground">
+                    Terkirim {formatDateTime(sub.submitted_at)}
+                    {sub.late && ' (lewat tenggat)'}
+                    {sub.file_name && ` · ${sub.file_name}`}. Menunggu nilai
+                    guru.
+                </p>
+            )}
+            {!open ? (
+                <Button
+                    size="sm"
+                    variant={sub?.submitted_at ? 'outline' : 'default'}
+                    className="min-h-10"
+                    onClick={() => setOpen(true)}
+                >
+                    {sub?.submitted_at ? 'Ganti jawaban' : 'Kirim jawaban'}
+                </Button>
+            ) : (
+                <form onSubmit={send} className="space-y-2" noValidate>
+                    <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
+                        aria-label="Berkas jawaban"
+                        className="block w-full text-sm"
+                        onChange={(e) =>
+                            form.setData('file', e.target.files?.[0] ?? null)
+                        }
+                    />
+                    <p className="text-xs text-muted-foreground">
+                        Foto lembar jawaban, PDF, Word, atau ZIP, maks 10 MB.
+                    </p>
+                    <InputError message={form.errors.file} />
+                    <Textarea
+                        value={form.data.note}
+                        onChange={(e) => form.setData('note', e.target.value)}
+                        placeholder="Jawaban singkat atau catatan untuk guru (opsional)"
+                        aria-label="Jawaban singkat"
+                        maxLength={2000}
+                    />
+                    <InputError message={form.errors.note} />
+                    <div className="flex gap-2">
+                        <Button
+                            type="submit"
+                            size="sm"
+                            className="min-h-10"
+                            disabled={form.processing}
+                        >
+                            Kirim ke guru
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="min-h-10"
+                            onClick={() => setOpen(false)}
+                        >
+                            Batal
+                        </Button>
+                    </div>
+                </form>
+            )}
+        </div>
     );
 }
 

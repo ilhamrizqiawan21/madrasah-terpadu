@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Role as RoleEnum;
 use App\Enums\Semester;
+use App\Enums\SubjectCategory;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\Classroom;
@@ -274,4 +275,23 @@ test('guru hanya melihat mapel dan rombel penugasan miliknya sendiri', function 
             ->has('assignments.data', 1)
             ->where('assignments.data.0.subject.code', 'FIQ')
             ->where('assignments.data.0.classroom.name', '4-A'));
+});
+
+test('mapel punya kategori nasional atau muatan lokal dan bisa disaring', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    $unit = Unit::factory()->create(['code' => 'MI']);
+
+    $this->actingAs($admin)->post(route('admin.cbt.subjects.store'), ['unit_id' => $unit->id, 'code' => 'MTK', 'name' => 'Matematika'])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('admin.cbt.subjects.store'), ['unit_id' => $unit->id, 'code' => 'TJW', 'name' => 'Tajwid', 'category' => 'local'])
+        ->assertSessionHasNoErrors();
+
+    expect(Subject::query()->where('code', 'MTK')->sole()->category)->toBe(SubjectCategory::National)
+        ->and(Subject::query()->where('code', 'TJW')->sole()->category)->toBe(SubjectCategory::Local);
+
+    $this->actingAs($admin)->get(route('admin.cbt.subjects.index', ['unit_id' => $unit->id, 'category' => 'local']))
+        ->assertInertia(fn (Assert $page) => $page->has('subjects.data', 1)
+            ->where('subjects.data.0.code', 'TJW')
+            ->where('subjects.data.0.category_label', 'Muatan lokal / khas pesantren'));
 });

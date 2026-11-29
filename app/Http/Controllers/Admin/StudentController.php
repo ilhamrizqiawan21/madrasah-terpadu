@@ -18,14 +18,18 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Services\Reports\ReportExportService;
 use App\Services\Students\StudentService;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentController extends Controller
@@ -37,7 +41,7 @@ class StudentController extends Controller
 
     public function __construct(private readonly StudentService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, ReportExportService $exports): Response|HttpResponse|BinaryFileResponse
     {
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
         $context = SchoolContext::resolve($request->session());
@@ -69,7 +73,7 @@ class StudentController extends Controller
         $search = trim((string) $request->query('search', ''));
         $gender = Gender::tryFrom((string) $request->query('gender', ''));
 
-        $students = Student::query()
+        $query = Student::query()
             ->with(['enrollments.classroom', 'enrollments.academicYear', 'primaryGuardians'])
             ->when(
                 $unit === null,
@@ -93,9 +97,14 @@ class StudentController extends Controller
                 fn (Builder $query) => $query->where('academic_year_id', $yearId),
             ))
             ->orderBy('name')
-            ->orderBy('id')
-            ->paginate(25)
-            ->withQueryString();
+            ->orderBy('id');
+
+        $export = $request->string('export')->toString();
+        if (($export === 'pdf' || $export === 'excel') && $unit !== null) {
+            return $this->exportList($exports, $query->limit(5000)->get(), $export, $unit, $yearId, $context['academicYear']);
+        }
+
+        $students = $query->paginate(25)->withQueryString();
 
         $activeYearId = $activeYear?->id;
         $students->through(fn (Student $student): StudentResource => new StudentResource($student, $yearId, $activeYearId));
@@ -218,5 +227,45 @@ class StudentController extends Controller
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /**
+     * Buku induk siswa (Cetak Leger Siswa aplikasi lama) sesuai saringan halaman.
+     *
+     * @param  Collection<int, Student>  $students
+     */
+    private function exportList(
+        ReportExportService $exports,
+        Collection $students,
+        string $format,
+        Unit $unit,
+        ?int $yearId,
+        ?string $yearLabel,
+    ): HttpResponse|BinaryFileResponse {
+        $headers = ['No', 'NIS', 'NISN', 'Nama siswa', 'L/P', 'Tempat, tgl lahir', 'No. KK', 'Rombel', 'Wali', 'WhatsApp wali', 'Status'];
+        $rows = [];
+        foreach ($students->values() as $i => $student) {
+            $classroom = $student->enrollments->first(fn ($e): bool => $e->academic_year_id === $yearId)?->classroom?->name;
+            $guardian = $student->primaryGuardians->first();
+            $birth = trim(($student->birth_place ?? '').($student->birth_date !== null ? ', '.$student->birth_date->format('d/m/Y') : ''), ', ');
+            $rows[] = [
+                $i + 1, $student->nis, $student->nisn ?? '-', $student->name, $student->gender === Gender::Male ? 'L' : 'P',
+                $birth !== '' ? $birth : '-', $student->family_card_number ?? '-', $classroom ?? '-',
+                $guardian->name ?? '-', $guardian->phone ?? '-', $student->status->label(),
+            ];
+        }
+
+        $filename = 'buku-induk-siswa-'.strtolower($unit->code);
+        if ($format === 'excel') {
+            return $exports->toXlsxResponse("{$filename}.xlsx", $headers, $rows);
+        }
+
+        return $exports->toPdfResponse(
+            "{$filename}.pdf",
+            'Buku Induk Siswa',
+            "{$unit->name} · Tahun ajaran ".($yearLabel ?? '-').' · '.count($rows).' siswa',
+            $headers,
+            $rows,
+        );
     }
 }

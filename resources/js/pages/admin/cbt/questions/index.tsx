@@ -249,7 +249,7 @@ export default function CbtQuestionsIndex({
                                         className="size-4"
                                         strokeWidth={1.75}
                                     />
-                                    Impor Excel
+                                    Impor Word/Excel
                                 </Button>
                                 <Button type="button" onClick={openCreate}>
                                     <Plus
@@ -272,7 +272,7 @@ export default function CbtQuestionsIndex({
                         title="Belum ada soal"
                         description={
                             canEdit
-                                ? 'Tambahkan soal pilihan ganda, menjodohkan, atau essay kertas secara manual maupun lewat impor Excel.'
+                                ? 'Tambahkan soal pilihan ganda, menjodohkan, atau essay kertas secara manual maupun lewat impor Word atau Excel.'
                                 : 'Belum ada soal pada ujian ini.'
                         }
                         action={
@@ -559,18 +559,23 @@ export default function CbtQuestionsIndex({
             <FormDialog
                 open={importOpen}
                 onOpenChange={setImportOpen}
-                title="Impor soal dari Excel (.xlsx)"
-                description="Kolom: type, body, is_rtl, option_a, option_b, option_c, option_d, answer_key."
+                title="Impor soal dari Word atau Excel"
+                description="Word (.docx): tulis soal bernomor, pilihan A–D, lalu baris Kunci. Excel (.xlsx): kolom type, body, is_rtl, option_a–option_d, answer_key."
                 processing={importForm.processing}
                 submitLabel="Impor soal"
                 onSubmit={submitImport}
             >
                 <div className="space-y-1.5">
-                    <Label htmlFor="import-xlsx">Berkas Excel</Label>
+                    <pre className="rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                        {
+                            '1. Ibu kota Indonesia adalah ...\nA. Bandung\nB. Jakarta\nC. Surabaya\nD. Medan\nKunci: B\n\n2. Jelaskan rukun iman! (tanpa pilihan = essay)'
+                        }
+                    </pre>
+                    <Label htmlFor="import-xlsx">Berkas Word atau Excel</Label>
                     <Input
                         id="import-xlsx"
                         type="file"
-                        accept=".xlsx"
+                        accept=".docx,.xlsx"
                         onChange={(event) =>
                             importForm.setData(
                                 'file',

@@ -38,6 +38,7 @@ use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
 use App\Support\AppUrl;
+use App\Support\AttendanceHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -592,7 +593,7 @@ final class StaffDashboardService
 
     private function lateAfter(?Unit $unit): ?string
     {
-        $value = $unit?->attendance_settings['late_after'] ?? null;
+        $value = $unit === null ? null : AttendanceHours::forDate($unit->attendance_settings, CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE))['late_after'];
 
         return is_string($value) ? str_replace(':', '.', substr($value, 0, 5)) : null;
     }

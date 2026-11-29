@@ -78,4 +78,9 @@ return [
         'timezone' => env('SITE_TIMEZONE', 'Asia/Makassar'),
     ],
 
+    // Perpustakaan: denda keterlambatan per hari per buku (aplikasi lama Rp 2.000/hari).
+    'library' => [
+        'fine_per_day' => (int) env('LIBRARY_FINE_PER_DAY', 2000),
+    ],
+
 ];

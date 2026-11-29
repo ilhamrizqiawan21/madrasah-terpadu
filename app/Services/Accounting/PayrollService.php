@@ -26,6 +26,7 @@ final class PayrollService
     public function __construct(
         private readonly CashLedgerService $ledger,
         private readonly AuditLogger $audit,
+        private readonly AttendanceDeductionCalculator $deductions,
     ) {}
 
     public function expenseAccount(int $unitId): CashAccount
@@ -85,7 +86,7 @@ final class PayrollService
      */
     public function generateDrafts(int $unitId, CarbonImmutable $period, User $actor): int
     {
-        $staff = StaffProfile::query()->where('unit_id', $unitId)->whereHas('user', fn ($q) => $q->where('is_active', true))->get();
+        $staff = StaffProfile::query()->with('unit')->where('unit_id', $unitId)->whereHas('user', fn ($q) => $q->where('is_active', true))->get();
         $previous = PayrollSlip::query()->whereIn('staff_profile_id', $staff->pluck('id'))
             ->whereDate('period', $period->subMonthNoOverflow()->toDateString())->where('status', '!=', PayrollSlip::CANCELLED)
             ->pluck('teaching_hours', 'staff_profile_id');
@@ -95,9 +96,12 @@ final class PayrollService
             if ($this->activeSlipExists($s->id, $period)) {
                 continue;
             }
+            $deduction = $s->unit !== null ? $this->deductions->forMonth($s->user_id, $s->unit, $period) : ['total' => 0, 'note' => ''];
             $this->saveDraft($s, $period, [
                 'base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate,
                 'teaching_hours' => (int) ($previous[$s->id] ?? 0),
+                'attendance_deduction' => $deduction['total'],
+                'notes' => $deduction['note'] !== '' ? $deduction['note'] : null,
             ], $actor);
             $created++;
         }

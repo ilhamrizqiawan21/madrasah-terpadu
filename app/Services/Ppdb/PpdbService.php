@@ -1,0 +1,307 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Ppdb;
+
+use App\Enums\GuardianRelation;
+use App\Enums\StudentStatus;
+use App\Exceptions\GuardianAccountException;
+use App\Models\CashEntry;
+use App\Models\Classroom;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbWave;
+use App\Models\Student;
+use App\Models\User;
+use App\Services\Accounting\CashLedgerService;
+use App\Services\Audit\AuditLogger;
+use App\Services\Guardians\GuardianService;
+use App\Services\Students\StudentService;
+use App\Support\AppTimezone;
+use App\Support\PhoneNumber;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Penulis tunggal PPDB: gelombang, pendaftar, pembayaran formulir (masuk Buku Kas), seleksi, dan
+ * konversi pendaftar lulus menjadi siswa + wali lewat service yang sudah ada.
+ */
+final class PpdbService
+{
+    public const SOURCE = 'ppdb_fee';
+
+    private const PHOTO_DIR = 'ppdb/photos';
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly CashLedgerService $ledger,
+        private readonly StudentService $students,
+        private readonly GuardianService $guardians,
+    ) {}
+
+    /**
+     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, is_active: bool}  $data
+     */
+    public function saveWave(?PpdbWave $wave, array $data, User $actor): PpdbWave
+    {
+        return DB::transaction(function () use ($wave, $data, $actor): PpdbWave {
+            if ($wave !== null && $wave->applicants()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
+                throw ValidationException::withMessages(['unit_id' => 'Unit dan tahun ajaran tidak bisa diubah setelah ada pendaftar.']);
+            }
+            $before = $wave?->only(['name', 'quota', 'form_fee', 'is_active']);
+            $wave ??= new PpdbWave;
+            $wave->fill($data)->save();
+            $this->audit->record($before === null ? 'ppdb.wave_created' : 'ppdb.wave_updated', $wave, $before, $wave->only(['name', 'quota', 'form_fee', 'is_active']), $actor->id);
+
+            return $wave;
+        });
+    }
+
+    public function deleteWave(PpdbWave $wave, User $actor): void
+    {
+        if ($wave->applicants()->exists()) {
+            throw ValidationException::withMessages(['wave' => 'Gelombang yang sudah punya pendaftar tidak bisa dihapus. Nonaktifkan saja.']);
+        }
+        $this->audit->record('ppdb.wave_deleted', $wave, $wave->only(['name', 'unit_id']), null, $actor->id);
+        $wave->delete();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  isian form pendaftar (sudah divalidasi)
+     */
+    public function saveApplicant(?PpdbApplicant $applicant, array $data, ?UploadedFile $photo, User $actor): PpdbApplicant
+    {
+        if ($applicant?->status === PpdbApplicant::CONVERTED) {
+            throw ValidationException::withMessages(['name' => 'Pendaftar ini sudah menjadi siswa. Ubah datanya di menu Siswa.']);
+        }
+        $wave = PpdbWave::query()->with('unit')->findOrFail((int) $data['ppdb_wave_id']);
+        if ($applicant !== null && $applicant->ppdb_wave_id !== $wave->id && $applicant->unit_id !== $wave->unit_id) {
+            throw ValidationException::withMessages(['ppdb_wave_id' => 'Gelombang pengganti harus di unit yang sama.']);
+        }
+
+        $path = $photo !== null ? Storage::disk('local')->putFile(self::PHOTO_DIR, $photo) : false;
+
+        return DB::transaction(function () use ($applicant, $data, $wave, $path, $actor): PpdbApplicant {
+            $isNew = $applicant === null;
+            $applicant ??= new PpdbApplicant(['created_by' => $actor->id]);
+            $number = trim((string) ($data['registration_number'] ?? ''));
+            unset($data['registration_number']);
+
+            $old = $applicant->photo_path;
+            $applicant->fill([...$data, 'unit_id' => $wave->unit_id]);
+            if ($path !== false) {
+                $applicant->photo_path = $path;
+            }
+            if ($number !== '') {
+                $applicant->registration_number = mb_strtoupper($number);
+            } elseif ($isNew) {
+                $applicant->registration_number = $this->nextNumber($wave);
+            }
+            if ($isNew) {
+                // Gelombang tanpa biaya formulir langsung lunas administrasi.
+                $applicant->status = $wave->form_fee === 0 ? PpdbApplicant::PAID : PpdbApplicant::REGISTERED;
+            }
+            $applicant->save();
+
+            if ($path !== false && $old !== null) {
+                DB::afterCommit(fn () => Storage::disk('local')->delete($old));
+            }
+            $this->audit->record($isNew ? 'ppdb.applicant_created' : 'ppdb.applicant_updated', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name], $actor->id);
+
+            return $applicant;
+        });
+    }
+
+    public function deleteApplicant(PpdbApplicant $applicant, User $actor): void
+    {
+        if ($applicant->status !== PpdbApplicant::REGISTERED || $applicant->fee_paid_at !== null) {
+            throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
+        }
+        $photo = $applicant->photo_path;
+        $this->audit->record('ppdb.applicant_deleted', $applicant, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name], null, $actor->id);
+        $applicant->delete();
+        if ($photo !== null) {
+            Storage::disk('local')->delete($photo);
+        }
+    }
+
+    /**
+     * Kasir PPDB: terima biaya formulir, catat ke Buku Kas Umum unit (pos sistem "Pendaftaran PPDB").
+     */
+    public function pay(PpdbApplicant $applicant, string $cashBox, User $actor): PpdbApplicant
+    {
+        return DB::transaction(function () use ($applicant, $cashBox, $actor): PpdbApplicant {
+            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== PpdbApplicant::REGISTERED) {
+                throw ValidationException::withMessages(['applicant' => 'Biaya formulir pendaftar ini sudah lunas.']);
+            }
+            $fee = $locked->wave->form_fee;
+            $now = CarbonImmutable::now(AppTimezone::name());
+            $locked->forceFill(['status' => PpdbApplicant::PAID, 'fee_amount' => $fee, 'fee_paid_at' => $now, 'fee_received_by' => $actor->id])->save();
+
+            if ($fee > 0) {
+                $this->ledger->record([
+                    'unit_id' => $locked->unit_id,
+                    'entry_date' => $now->toDateString(),
+                    'cash_account_id' => $this->ledger->systemAccount($locked->unit_id, self::SOURCE, 'Pendaftaran PPDB', 'in')->id,
+                    'amount' => $fee,
+                    'cash_box' => $cashBox,
+                    'reference_no' => 'PPDB-'.$locked->registration_number,
+                    'counterparty' => $locked->name,
+                    'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number}",
+                    'source_type' => self::SOURCE,
+                    'source_id' => $locked->id,
+                ], $actor);
+            }
+            $this->audit->record('ppdb.fee_paid', $locked, null, ['amount' => $fee, 'cash_box' => $cashBox], $actor->id);
+
+            return $locked;
+        });
+    }
+
+    public function cancelPayment(PpdbApplicant $applicant, string $reason, User $actor): PpdbApplicant
+    {
+        return DB::transaction(function () use ($applicant, $reason, $actor): PpdbApplicant {
+            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== PpdbApplicant::PAID || $locked->fee_paid_at === null) {
+                throw ValidationException::withMessages(['reason' => 'Hanya pembayaran yang belum dikonversi menjadi siswa yang bisa dibatalkan.']);
+            }
+            $entry = CashEntry::query()->where('source_type', self::SOURCE)->where('source_id', $locked->id)->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->latest('id')->first();
+            if ($entry !== null) {
+                $this->ledger->reverse($entry, 'Batal bayar formulir PPDB: '.$reason, $actor, allowNegative: true);
+            }
+            $locked->forceFill(['status' => PpdbApplicant::REGISTERED, 'fee_amount' => 0, 'fee_paid_at' => null, 'fee_received_by' => null])->save();
+            $this->audit->record('ppdb.fee_cancelled', $locked, null, ['reason' => $reason], $actor->id);
+
+            return $locked;
+        });
+    }
+
+    public function score(PpdbApplicant $applicant, ?int $academic, ?int $interview, string $decision, ?string $note, User $actor): PpdbApplicant
+    {
+        return DB::transaction(function () use ($applicant, $academic, $interview, $decision, $note, $actor): PpdbApplicant {
+            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === PpdbApplicant::CONVERTED) {
+                throw ValidationException::withMessages(['decision' => 'Pendaftar sudah menjadi siswa; nilai seleksi tidak bisa diubah.']);
+            }
+            if ($decision === 'passed' && $locked->decision !== 'passed') {
+                PpdbWave::query()->whereKey($locked->ppdb_wave_id)->lockForUpdate()->first();
+                $passed = PpdbApplicant::query()->where('ppdb_wave_id', $locked->ppdb_wave_id)->where('decision', 'passed')->count();
+                if ($passed >= $locked->wave->quota) {
+                    throw ValidationException::withMessages(['decision' => "Kuota gelombang {$locked->wave->name} ({$locked->wave->quota} siswa) sudah penuh."]);
+                }
+            }
+            $before = $locked->only(['academic_score', 'interview_score', 'decision']);
+            $locked->forceFill([
+                'academic_score' => $academic, 'interview_score' => $interview, 'decision' => $decision,
+                'decision_note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+            ])->save();
+            $this->audit->record('ppdb.scored', $locked, $before, $locked->only(['academic_score', 'interview_score', 'decision']), $actor->id);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Konversi pendaftar lulus + lunas menjadi siswa aktif (NIS = nomor pendaftaran), lengkap dengan akun wali.
+     *
+     * @param  list<int>  $ids
+     * @return array{converted: int, new_guardian_accounts: int}
+     */
+    public function convert(array $ids, ?int $classroomId, User $actor): array
+    {
+        $applicants = PpdbApplicant::query()->whereIn('id', $ids)->orderBy('id')->get();
+        if ($applicants->count() !== count(array_unique($ids))) {
+            throw ValidationException::withMessages(['applicant_ids' => 'Pilih pendaftar yang akan dikonversi.']);
+        }
+        foreach ($applicants as $a) {
+            if ($a->status === PpdbApplicant::CONVERTED) {
+                throw ValidationException::withMessages(['applicant_ids' => "{$a->name} sudah menjadi siswa."]);
+            }
+            if ($a->decision !== 'passed' || $a->status !== PpdbApplicant::PAID) {
+                throw ValidationException::withMessages(['applicant_ids' => "{$a->name} belum lulus seleksi atau belum lunas biaya formulir."]);
+            }
+            if ($classroomId !== null && Classroom::query()->whereKey($classroomId)->value('unit_id') !== $a->unit_id) {
+                throw ValidationException::withMessages(['classroom_id' => 'Rombel harus dari unit yang sama dengan pendaftar.']);
+            }
+            if (Student::query()->where('nis', $a->registration_number)->exists()) {
+                throw ValidationException::withMessages(['applicant_ids' => "NIS {$a->registration_number} sudah dipakai siswa lain. Ubah nomor pendaftaran {$a->name} dulu."]);
+            }
+        }
+
+        return DB::transaction(function () use ($applicants, $classroomId, $actor): array {
+            $converted = 0;
+            $newAccounts = 0;
+            foreach ($applicants as $a) {
+                $photo = $a->photo_path !== null && Storage::disk('local')->exists($a->photo_path)
+                    ? new UploadedFile(Storage::disk('local')->path($a->photo_path), basename($a->photo_path), null, null, true)
+                    : null;
+
+                $student = $this->students->create($a->unit_id, [
+                    'nis' => $a->registration_number, 'nisn' => $a->nisn, 'name' => $a->name, 'nickname' => null,
+                    'gender' => $a->gender, 'birth_place' => $a->birth_place, 'birth_date' => $a->birth_date?->toDateString(),
+                    'address' => $a->address, 'family_card_number' => $a->family_card_number, 'religion' => $a->religion,
+                    'father_name' => $a->father_name, 'father_occupation' => $a->father_occupation,
+                    'mother_name' => $a->mother_name, 'mother_occupation' => $a->mother_occupation,
+                    'status' => StudentStatus::Active->value, 'classroom_id' => $classroomId,
+                ], $photo, $actor);
+
+                $guardian = $this->guardianOf($a);
+                if ($guardian !== null) {
+                    try {
+                        $result = $this->guardians->create([...$guardian, 'address' => $a->address, 'family_card_number' => $a->family_card_number,
+                            'children' => [['student_id' => $student->id, 'is_primary' => true]]], $actor);
+                    } catch (GuardianAccountException $e) {
+                        throw ValidationException::withMessages(['applicant_ids' => "Akun wali {$a->name}: {$e->getMessage()}"]);
+                    }
+                    if ($result['outcome'] === GuardianService::OUTCOME_CREATED) {
+                        $newAccounts++;
+                    }
+                }
+
+                $a->forceFill(['status' => PpdbApplicant::CONVERTED, 'student_id' => $student->id, 'converted_at' => CarbonImmutable::now()])->save();
+                $this->audit->record('ppdb.converted', $a, null, ['student_id' => $student->id], $actor->id);
+                $converted++;
+            }
+
+            return ['converted' => $converted, 'new_guardian_accounts' => $newAccounts];
+        });
+    }
+
+    /**
+     * @return array{name: string, phone: string, relation: GuardianRelation}|null
+     */
+    private function guardianOf(PpdbApplicant $a): ?array
+    {
+        [$name, $phone, $relation] = match ($a->guardian_type) {
+            'mother' => [$a->mother_name, $a->parent_phone, GuardianRelation::Mother],
+            'other' => [$a->guardian_name, $a->guardian_phone, GuardianRelation::tryFrom((string) $a->guardian_relation) ?? GuardianRelation::Guardian],
+            default => [$a->father_name, $a->parent_phone, GuardianRelation::Father],
+        };
+        $phone = $phone !== null ? PhoneNumber::normalize($phone) : null;
+
+        return $name !== null && trim($name) !== '' && $phone !== null && $phone !== ''
+            ? ['name' => trim($name), 'phone' => $phone, 'relation' => $relation]
+            : null;
+    }
+
+    private function nextNumber(PpdbWave $wave): string
+    {
+        $prefix = mb_strtoupper($wave->unit->code).'-';
+        $last = PpdbApplicant::query()->where('registration_number', 'like', $prefix.'%')->lockForUpdate()
+            ->pluck('registration_number')
+            ->map(fn (string $n): int => (int) substr($n, strlen($prefix)))
+            ->max() ?? 0;
+
+        do {
+            $candidate = $prefix.str_pad((string) ++$last, 4, '0', STR_PAD_LEFT);
+        } while (PpdbApplicant::query()->where('registration_number', $candidate)->exists() || Student::query()->where('nis', $candidate)->exists());
+
+        return $candidate;
+    }
+}

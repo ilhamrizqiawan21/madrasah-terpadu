@@ -34,7 +34,7 @@ class ImportExamQuestionsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:2048'],
+            'file' => ['required', 'file', 'mimes:xlsx,docx', 'max:5120'],
         ];
     }
 

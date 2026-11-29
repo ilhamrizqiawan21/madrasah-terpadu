@@ -89,3 +89,21 @@ test('pengguna tanpa izin students.manage ditolak mengakses izin pulang asrama',
         ->get(route('admin.boarding-passes.index'))
         ->assertForbidden();
 });
+
+test('surat izin bisa dicetak dan dicari lewat kode IZN', function (): void {
+    $unit = Unit::factory()->create(['code' => 'MI']);
+    $student = Student::factory()->for($unit)->create(['name' => 'Fulan']);
+    Student::factory()->for($unit)->create(['name' => 'Lain']);
+    $admin = boardingPassUser(RoleEnum::Admin);
+    $pass = BoardingPass::query()->create([
+        'unit_id' => $unit->id, 'student_id' => $student->id, 'reason' => 'Berobat', 'pickup_name' => 'Ibu',
+        'departure_date' => '2026-11-29', 'expected_return_date' => '2026-12-01', 'status' => 'out', 'recorded_by' => $admin->id,
+    ]);
+    expect($pass->token())->toStartWith('IZN-'.str_pad((string) $pass->id, 5, '0', STR_PAD_LEFT).'-');
+
+    $this->actingAs($admin)->get(route('admin.boarding-passes.pdf', $pass))
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs($admin)->get(route('admin.boarding-passes.index', ['search' => strtolower($pass->token())]))
+        ->assertInertia(fn (Assert $page) => $page->where('passes.data.0.token', $pass->token())->has('passes.data', 1));
+    $this->actingAs(boardingPassUser(RoleEnum::Guardian))->get(route('admin.boarding-passes.pdf', $pass))->assertForbidden();
+});

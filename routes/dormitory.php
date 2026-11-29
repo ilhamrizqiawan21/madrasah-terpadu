@@ -31,6 +31,7 @@ Route::middleware('permission:'.Permission::StudentsManage->value)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::get('{boardingPass}/cetak', 'pdf')->whereNumber('boardingPass')->name('pdf');
         Route::post('{boardingPass}/kembali', 'markReturned')->whereNumber('boardingPass')->name('return');
         Route::post('{boardingPass}/batal', 'cancel')->whereNumber('boardingPass')->name('cancel');
     });

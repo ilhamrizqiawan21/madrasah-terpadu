@@ -36,6 +36,8 @@ type SubjectRow = {
     id: number;
     code: string;
     name: string;
+    category: string;
+    category_label: string;
     is_active: boolean;
     assignments_count?: number;
     unit?: { id: number; code: string; name: string };
@@ -59,6 +61,7 @@ type Filters = {
     unit_id: number | null;
     academic_year_id: number | null;
     search: string;
+    category: string | null;
 };
 
 type Props = {
@@ -71,12 +74,14 @@ type Props = {
     subjectOptions: SubjectOption[];
     classroomOptions: ClassroomOption[];
     teacherOptions: TeacherOption[];
+    categoryOptions: { value: string; label: string }[];
 };
 
 type SubjectForm = {
     unit_id: number | null;
     code: string;
     name: string;
+    category: string;
 };
 
 type AssignmentForm = {
@@ -96,6 +101,7 @@ export default function CbtSubjectsIndex({
     subjectOptions,
     classroomOptions,
     teacherOptions,
+    categoryOptions,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
@@ -131,6 +137,7 @@ export default function CbtSubjectsIndex({
         unit_id: null,
         code: '',
         name: '',
+        category: 'national',
     });
 
     const assignmentForm = useForm<AssignmentForm>({
@@ -195,6 +202,7 @@ export default function CbtSubjectsIndex({
             unit_id: filters.unit_id,
             code: '',
             name: '',
+            category: 'national',
         });
         setSubjectFormOpen(true);
     };
@@ -206,6 +214,7 @@ export default function CbtSubjectsIndex({
             unit_id: subject.unit?.id ?? filters.unit_id,
             code: subject.code,
             name: subject.name,
+            category: subject.category,
         });
         setSubjectFormOpen(true);
     };
@@ -228,6 +237,7 @@ export default function CbtSubjectsIndex({
         subjectForm.transform((data) => ({
             code: data.code,
             name: data.name,
+            category: data.category,
         }));
         subjectForm.put(CbtSubjectController.update.url(editingSubject.id), {
             preserveScroll: true,
@@ -309,6 +319,15 @@ export default function CbtSubjectsIndex({
             key: 'name',
             label: 'Mata pelajaran',
             render: (row) => <span className="font-medium">{row.name}</span>,
+        },
+        {
+            key: 'category',
+            label: 'Kategori',
+            render: (row) => (
+                <span className="text-sm text-muted-foreground">
+                    {row.category_label}
+                </span>
+            ),
         },
         {
             key: 'assignments_count',
@@ -554,6 +573,34 @@ export default function CbtSubjectsIndex({
                         </SelectContent>
                     </Select>
 
+                    <Select
+                        value={filters.category ?? 'all'}
+                        onValueChange={(value) =>
+                            visit({
+                                category: value === 'all' ? null : value,
+                                subjects_page: 1,
+                            })
+                        }
+                    >
+                        <SelectTrigger
+                            className="w-full sm:w-56"
+                            aria-label="Saring kategori"
+                        >
+                            <SelectValue placeholder="Semua kategori" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Semua kategori</SelectItem>
+                            {categoryOptions.map((option) => (
+                                <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
                     <Input
                         type="search"
                         value={search}
@@ -753,6 +800,31 @@ export default function CbtSubjectsIndex({
                             maxLength={100}
                         />
                         <InputError message={subjectForm.errors.name} />
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="subject-category">Kategori</Label>
+                        <Select
+                            value={subjectForm.data.category}
+                            onValueChange={(value) =>
+                                subjectForm.setData('category', value)
+                            }
+                        >
+                            <SelectTrigger id="subject-category">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {categoryOptions.map((option) => (
+                                    <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={subjectForm.errors.category} />
                     </div>
                 </div>
             </FormDialog>

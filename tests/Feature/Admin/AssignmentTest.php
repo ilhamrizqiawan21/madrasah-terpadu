@@ -14,6 +14,8 @@ use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -117,4 +119,58 @@ test('wali hanya dapat melihat tugas untuk rombel anaknya sendiri', function ():
     $this->actingAs($guardianUser)
         ->get(route('guardian.students.assignments.index', $otherChild))
         ->assertNotFound();
+});
+
+test('wali mengirim jawaban, guru menilai 0-100, dan wali melihat nilainya', function (): void {
+    Storage::fake('local');
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $year = AcademicYear::factory()->active()->create();
+    $classroom = Classroom::factory()->for($mi)->for($year)->create(['name' => '4-A']);
+    $subject = Subject::factory()->for($mi)->create();
+    $teacher = User::factory()->create();
+    $teacher->assignRole(RoleEnum::Teacher->value);
+    $otherTeacher = User::factory()->create();
+    $otherTeacher->assignRole(RoleEnum::Teacher->value);
+
+    $child = Student::factory()->for($mi)->create(['name' => 'Anak']);
+    $paper = Student::factory()->for($mi)->create(['name' => 'Kertas']);
+    $outsider = Student::factory()->for($mi)->create();
+    foreach ([$child, $paper] as $s) {
+        Enrollment::factory()->create(['student_id' => $s->id, 'classroom_id' => $classroom->id, 'academic_year_id' => $year->id]);
+    }
+    $assignment = Assignment::query()->create(['subject_id' => $subject->id, 'classroom_id' => $classroom->id, 'teacher_id' => $teacher->id, 'title' => 'PR', 'due_at' => now()->addDay()]);
+
+    $guardianUser = User::factory()->create();
+    $guardianUser->assignRole(RoleEnum::Guardian->value);
+    $guardian = Guardian::factory()->for($guardianUser)->create();
+    $guardian->students()->attach($child->id, ['relation' => 'ibu', 'is_primary' => true]);
+
+    $submitUrl = route('guardian.students.assignments.submit', [$child, $assignment]);
+    $this->actingAs($guardianUser)->post($submitUrl, [])->assertSessionHasErrors('file');
+    $this->actingAs($guardianUser)->post($submitUrl, ['file' => UploadedFile::fake()->create('jawaban.pdf', 200, 'application/pdf'), 'note' => 'Sudah'])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($teacher)->get(route('admin.assignments.submissions', $assignment))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/elearning/assignment-submissions')
+            ->has('roster', 2)
+            ->where('roster.0.name', 'Anak')->where('roster.0.has_file', true)->where('roster.0.late', false)
+            ->where('roster.1.submitted_at', null));
+    $this->actingAs($teacher)->get(route('admin.assignments.answer', [$assignment, $child]))->assertOk();
+
+    $this->actingAs($otherTeacher)->put(route('admin.assignments.grade', [$assignment, $child]), ['score' => 90])->assertForbidden();
+    $this->actingAs($teacher)->put(route('admin.assignments.grade', [$assignment, $child]), ['score' => 101])->assertSessionHasErrors('score');
+    $this->actingAs($teacher)->put(route('admin.assignments.grade', [$assignment, $child]), ['score' => 88, 'feedback' => 'Bagus'])->assertSessionHasNoErrors();
+    $this->actingAs($teacher)->put(route('admin.assignments.grade', [$assignment, $paper]), ['score' => 70])->assertSessionHasNoErrors();
+    $this->actingAs($teacher)->put(route('admin.assignments.grade', [$assignment, $outsider]), ['score' => 70])->assertSessionHasErrors('score');
+
+    // Setelah dinilai, jawaban tidak bisa diganti.
+    $this->actingAs($guardianUser)->post($submitUrl, ['note' => 'ganti'])->assertSessionHasErrors('file');
+
+    $this->actingAs($guardianUser)->get(route('guardian.students.assignments.index', $child))
+        ->assertInertia(fn (Assert $page) => $page->where('assignments.0.submission.score', 88)
+            ->where('assignments.0.submission.feedback', 'Bagus'));
+
+    $this->actingAs($teacher)->get(route('admin.assignments.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('assignments.data.0.submitted_count', 1)
+            ->where('assignments.data.0.graded_count', 2));
 });

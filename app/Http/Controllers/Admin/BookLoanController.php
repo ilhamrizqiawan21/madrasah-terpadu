@@ -73,9 +73,10 @@ class BookLoanController extends Controller
             ->where('available_stock', '>', 0)
             ->orderBy('title')
             ->limit(200)
-            ->get(['id', 'code', 'title', 'available_stock'])
+            ->get(['id', 'code', 'isbn', 'title', 'available_stock'])
             ->map(fn (Book $b): array => [
                 'id' => $b->id,
+                'codes' => array_values(array_filter([mb_strtoupper($b->code), $b->isbn !== null ? mb_strtoupper($b->isbn) : null])),
                 'label' => "{$b->code} — {$b->title} (tersedia {$b->available_stock})",
             ])
             ->all());
@@ -106,6 +107,7 @@ class BookLoanController extends Controller
             'books' => $books,
             'students' => $students,
             'today' => $today,
+            'finePerDay' => (int) config('sekolah.library.fine_per_day', 2000),
             'defaultDue' => CarbonImmutable::now(AppTimezone::name())->addDays(7)->toDateString(),
             'filters' => [
                 'unit_id' => $unitId,

@@ -20,6 +20,9 @@ Route::middleware(['permission:'.Permission::StudentsView->value, 'feature:'.Fea
         Route::put('tugas/{assignment}', 'update')->whereNumber('assignment')->name('assignments.update');
         Route::delete('tugas/{assignment}', 'destroy')->whereNumber('assignment')->name('assignments.destroy');
         Route::get('tugas/{assignment}/lampiran', 'attachment')->whereNumber('assignment')->name('assignments.attachment');
+        Route::get('tugas/{assignment}/pengumpulan', 'submissions')->whereNumber('assignment')->name('assignments.submissions');
+        Route::put('tugas/{assignment}/nilai/{student}', 'grade')->whereNumber(['assignment', 'student'])->name('assignments.grade');
+        Route::get('tugas/{assignment}/jawaban/{student}', 'answer')->whereNumber(['assignment', 'student'])->name('assignments.answer');
     });
 
 Route::middleware(['permission:'.Permission::StudentsView->value, 'feature:'.Feature::ReportCards->value])

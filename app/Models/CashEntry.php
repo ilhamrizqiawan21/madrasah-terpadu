@@ -46,7 +46,7 @@ class CashEntry extends Model
     public const UPDATED_AT = null;
 
     /** Entri yang hanya boleh dikoreksi dari menu asalnya agar tabel menu itu tetap sinkron. */
-    public const array LOCKED_SOURCES = ['bos_tranche' => 'Dana BOS Masuk', 'bos_expense' => 'BKU BOS', 'zis_receipt' => 'Zakat & Infak (ZIS)', 'zis_distribution' => 'Zakat & Infak (ZIS)', 'payroll' => 'Penggajian', 'payment' => 'Tagihan (batalkan pembayaran)', 'wallet_topup' => 'Riwayat Isi Saldo'];
+    public const array LOCKED_SOURCES = ['bos_tranche' => 'Dana BOS Masuk', 'bos_expense' => 'BKU BOS', 'zis_receipt' => 'Zakat & Infak (ZIS)', 'zis_distribution' => 'Zakat & Infak (ZIS)', 'payroll' => 'Penggajian', 'payment' => 'Tagihan (batalkan pembayaran)', 'wallet_topup' => 'Riwayat Isi Saldo', 'ppdb_fee' => 'Kasir PPDB'];
 
     public const array BOXES = ['cash' => 'Kas tunai bendahara', 'bank' => 'Rekening bank unit'];
 

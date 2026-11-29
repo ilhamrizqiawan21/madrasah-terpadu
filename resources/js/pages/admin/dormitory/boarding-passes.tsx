@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Plus, Printer, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BoardingPassController from '@/actions/App/Http/Controllers/Admin/BoardingPassController';
@@ -33,6 +33,7 @@ type PassRow = {
     student_id: number;
     student_name: string;
     student_nis: string;
+    token: string;
     reason: string;
     pickup_name: string;
     pickup_relation: string | null;
@@ -167,6 +168,9 @@ export default function BoardingPassesIndex({
                     <div className="text-xs text-muted-foreground tabular-nums">
                         {row.unit} · NIS {row.student_nis}
                     </div>
+                    <div className="font-mono text-xs text-muted-foreground">
+                        {row.token}
+                    </div>
                 </div>
             ),
         },
@@ -219,6 +223,19 @@ export default function BoardingPassesIndex({
             render: (row) =>
                 row.status === 'out' ? (
                     <div className="flex items-center justify-end gap-2">
+                        <Button type="button" size="sm" variant="ghost" asChild>
+                            <a
+                                href={BoardingPassController.pdf.url(row.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <Printer
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Cetak
+                            </a>
+                        </Button>
                         <Button
                             type="button"
                             size="sm"
@@ -339,7 +356,7 @@ export default function BoardingPassesIndex({
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Cari santri / penjemput..."
+                            placeholder="Cari santri, penjemput, atau kode IZN-…"
                         />
                         <Button type="submit" variant="secondary">
                             Cari

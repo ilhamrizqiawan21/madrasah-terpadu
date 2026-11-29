@@ -71,6 +71,7 @@ Route::prefix('absensi/buku-tamu')
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::put('{guestBookEntry}', 'update')->whereNumber('guestBookEntry')->name('update');
+        Route::get('{guestBookEntry}/foto', 'photo')->whereNumber('guestBookEntry')->name('photo');
         Route::post('{guestBookEntry}/keluar', 'checkout')->whereNumber('guestBookEntry')->name('checkout');
         Route::delete('{guestBookEntry}', 'destroy')->whereNumber('guestBookEntry')->name('destroy');
     });

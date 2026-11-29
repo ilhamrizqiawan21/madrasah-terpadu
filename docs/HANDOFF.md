@@ -155,9 +155,27 @@ Sisa ide (belum diminta): posting penjualan kantin dari Titipan Saldo Kantin ke 
 
 **Belum dicek di browser:** simpan form Pemasukan Lain & Catat Pengeluaran (logika sudah dites). Struktur halaman aplikasi lama untuk BOS/ZIS/Penggajian sudah dibaca (hanya-baca) — rinciannya di ADR-030.
 
+## Audit paritas semua menu vs salinan HTML aplikasi lama (Claude, mulai 2026-11-29)
+
+Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemini selesai). Rujukan: folder lokal `amaljayaberkah(aplikasiasli)/` (di-.gitignore, berisi data pribadi) → syarat minimal per menu di `docs/legacy/requirements.md`. Aturan: minimal setara, boleh lebih baik; menu yang sudah cocok dilewati. **PPDB dikerjakan paling akhir.** Urutan mengikuti sidebar.
+
+- Pengguna ✔: Hak Akses (Lihat/Kelola = keputusan pemilik, cocok), Guru & Staf (cocok), Rapat → undangan + notulen tampil di beranda pegawai sesuai sasaran (`898310b`, pengganti siaran WA), Siswa → ekspor buku induk PDF/Excel, tab Tagihan, panel Keluarga & Saudara di profil (`d8816c7`), Orang Tua/Mutasi/Alumni cocok.
+- Akademik ✔: Mapel dapat kategori nasional/muatan lokal + saringan (`f228549`, migrasi `2026_11_29_100002`), rekap ekskul PDF/Excel (`75a8deb`); lainnya cocok.
+- E-Learning ✔: Tugas & PR → pengumpulan jawaban oleh wali + nilai 0–100 & catatan guru (`ff6de0f`, migrasi `100003`); Bank Soal → impor Word .docx (`3e628be`); Jadwal/Pantau/Hasil CBT sudah lebih lengkap dari lama. **E-Rapor menunggu keputusan pemilik**: lama membuat rapor di aplikasi (nilai+TP, P5, ekskul, ketidakhadiran), baru = unggah PDF dari RDM (DECISIONS U-12 g).
+- Absensi ✔: jam absensi per hari (`860817d`, dipakai scan gerbang, alpa otomatis, beranda), potongan absensi otomatis di draf gaji + jenis izin/sakit di Denda & Potongan (`5d85670`), foto wajah tamu dari kamera (`da40eef`, migrasi `100004`, komponen `CameraCapture`). Lainnya cocok.
+- Kesiswaan ✔: BK massal + foto bukti sudah ada; Izin Pulang Asrama → PDF surat izin A5 + kode IZN (HMAC) yang bisa dicari (`2082ee5`). Lainnya cocok.
+- Fasilitas ✔: peminjaman buku scan barcode/ISBN + saran denda otomatis `LIBRARY_FINE_PER_DAY` (bawaan Rp 2.000, `8684239`); rute antar-jemput daftar massal dengan cek kapasitas & unit (`99f7007`).
+- Pengaduan, Website, Laporan, Pengaturan: sudah setara.
+- PPDB ✔ (`6f91aad`, ADR-034, migrasi `100005`): Pengaturan gelombang, Data Pendaftar (form 6 bagian + foto kamera), Hasil Seleksi (nilai, kuota, konversi massal → siswa + akun wali), Kasir PPDB (posting Buku Kas pos `ppdb_fee`, kuitansi A5, batal = entri pembalik), laporan Konversi & Demografi (PDF/Excel). Sidebar tidak punya item "Segera" lagi.
+- **E-Rapor ditunda pemilik (2026-11-29)** sampai klien mengirim contoh format rapor.
+- Belum dicek di browser: semua halaman PPDB dan fitur audit hari ini (tes fitur lulus).
+- Deploy batch ini: `migrate --force` (migrasi `2026_11_29_100002`–`100005`), tambahkan `LIBRARY_FINE_PER_DAY` bila tarif berbeda.
+- Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
+- Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
+
 ## Sedang dikerjakan
 
-Menunggu arahan grup menu berikutnya dari pemilik (urutan sidebar setelah Akademik: E-Learning).
+Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
 
 ## Langkah berikutnya
 

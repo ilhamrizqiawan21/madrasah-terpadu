@@ -81,4 +81,15 @@ class BoardingPass extends Model
     {
         return $this->belongsTo(User::class, 'recorded_by');
     }
+
+    /**
+     * Kode surat izin untuk dicocokkan petugas gerbang (pengganti token QR aplikasi lama).
+     * Bagian akhir berasal dari HMAC kunci aplikasi sehingga tidak bisa ditebak dari nomor urut.
+     */
+    public function token(): string
+    {
+        $check = strtoupper(substr(hash_hmac('sha256', 'boarding-pass:'.$this->id, (string) config('app.key')), 0, 4));
+
+        return 'IZN-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT).'-'.$check;
+    }
 }

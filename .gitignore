@@ -41,3 +41,6 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Salinan HTML aplikasi lama (berisi data pribadi siswa/wali)
+/amaljayaberkah(aplikasiasli)/

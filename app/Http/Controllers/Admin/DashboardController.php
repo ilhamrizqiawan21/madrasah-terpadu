@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Dashboard\FoundationDashboardService;
 use App\Services\Dashboard\StaffDashboardService;
 use App\Services\Features\FeatureFlags;
+use App\Services\Users\MeetingInvitations;
 use App\Support\AppUrl;
 use App\Support\Navigation;
 use App\Support\SchoolContext;
@@ -36,6 +37,7 @@ class DashboardController extends Controller
         private readonly StaffDashboardService $dashboard,
         private readonly FeatureFlags $features,
         private readonly FoundationDashboardService $foundation,
+        private readonly MeetingInvitations $meetings,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -79,6 +81,7 @@ class DashboardController extends Controller
             ],
             'attendance' => $attendanceOn ? $this->dashboard->attendanceToday($user, $unit, $yearId) : null,
             'leaves' => $attendanceOn ? $this->dashboard->pendingLeaves($user, $unit, $yearId) : null,
+            'meetings' => $this->meetings->for($user),
             'exams' => $cbtOn ? $this->dashboard->exams($user) : null,
             'dataGaps' => $canManageStudents ? $this->dashboard->dataGaps($unit, $yearId) : null,
             'queue' => $isAdmin ? $this->dashboard->queueHealth() : null,
@@ -145,9 +148,9 @@ class DashboardController extends Controller
             ['cash_out', 'Kas keluar', 'Operasional, gaji, dan belanja per unit', 'admin.cash-book.index'],
             ['bos', 'Dana BOS & RKAS', 'Saldo kas BOS, termin, dan SPJ', 'admin.bos-rkas.index'],
             ['zis', 'Kas ZIS', 'Zakat, infak, dan penyalurannya', 'admin.zis.index'],
-            ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'ppdb-pendaftar'],
+            ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'admin.ppdb.applicants.index'],
             ['dormitory', 'Hunian asrama', 'Keterisian kamar asrama', 'admin.dormitory.index'],
-            ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'inventaris'],
+            ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'admin.inventory.index'],
         ];
 
         return array_map(function (array $m) use ($user): array {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Cbt;
 
+use App\Enums\SubjectCategory;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -17,7 +18,7 @@ final class SubjectService
     public function __construct(private readonly AuditLogger $auditLogger) {}
 
     /**
-     * @param  array{unit_id: int, code: string, name: string}  $data
+     * @param  array{unit_id: int, code: string, name: string, category?: ?string}  $data
      */
     public function create(array $data, User $actor): Subject
     {
@@ -26,6 +27,7 @@ final class SubjectService
                 'unit_id' => $data['unit_id'],
                 'code' => mb_strtoupper(trim($data['code'])),
                 'name' => trim($data['name']),
+                'category' => ($data['category'] ?? null) ?? SubjectCategory::National->value,
                 'is_active' => true,
             ]);
 
@@ -41,7 +43,7 @@ final class SubjectService
     }
 
     /**
-     * @param  array{code: string, name: string}  $data
+     * @param  array{code: string, name: string, category?: ?string}  $data
      */
     public function update(Subject $subject, array $data, User $actor): Subject
     {
@@ -51,6 +53,7 @@ final class SubjectService
             $subject->fill([
                 'code' => mb_strtoupper(trim($data['code'])),
                 'name' => trim($data['name']),
+                'category' => ($data['category'] ?? null) ?? $subject->category->value,
             ])->save();
 
             $this->auditLogger->record(

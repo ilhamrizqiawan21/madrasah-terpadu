@@ -253,6 +253,28 @@ final class ExamQuestionService
     }
 
     /**
+     * @return array{created: int, failed: list<array{row: int, error: string}>}
+     */
+    public function importFromWord(Exam $exam, UploadedFile $file, User $actor): array
+    {
+        $parsed = (new WordQuestionParser)->parse($file->getRealPath());
+
+        $created = 0;
+        foreach ($parsed['questions'] as $q) {
+            $this->create($exam, [
+                'type' => $q['type'],
+                'body' => $q['body'],
+                'is_rtl' => $q['is_rtl'],
+                'options' => $q['options'],
+                'answer_key' => $q['answer_key'],
+            ], null, $actor);
+            $created++;
+        }
+
+        return ['created' => $created, 'failed' => $parsed['failed']];
+    }
+
+    /**
      * @param  list<array{label: string, body: string}>  $options
      */
     private function syncOptions(ExamQuestion $question, array $options): void

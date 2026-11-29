@@ -59,7 +59,7 @@ final class UnitService
     }
 
     /**
-     * @param  array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}  $hours
+     * @param  array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string, day_overrides?: array<string, array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}>}  $hours
      */
     public function updateAttendanceHours(Unit $unit, array $hours, User $actor): Unit
     {

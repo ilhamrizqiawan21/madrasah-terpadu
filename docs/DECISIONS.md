@@ -418,3 +418,17 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 2. **(Rekomendasi)** Izinkan tagihan `partial` dibayar online sebesar **seluruh sisanya** (bukan cicilan baru). Tetap sesuai ADR-010 (lunas penuh per tagihan); risiko kasir menerima pembayaran di sela waktu sama dengan tagihan `unpaid` dan sudah ditangani alur kelebihan bayar (ADR-009). Perubahan: syarat status di `PaymentOrderService::createForInvoices`, satu tes, dan PAYMENTS §3.
 
 **Dampak bila dipilih opsi 2:** perubahan kecil tanpa migrasi; PAYMENTS §3 dan TODO T-702 diperbarui.
+
+## ADR-034 — PPDB di aplikasi (Diterima, 2026-11-29; arahan pemilik)
+
+**Konteks:** PPDB sebelumnya dilewati. Pemilik meminta semua menu minimal setara aplikasi lama (Pengaturan, Data Pendaftar, Hasil Seleksi, Kasir PPDB, laporan Konversi & Demografi).
+
+**Keputusan:**
+
+1. `ppdb_waves` per unit + tahun ajaran (nama gelombang, kuota, biaya formulir, syarat berkas, buka/tutup). Kuota membatasi jumlah keputusan **lulus**, bukan jumlah pendaftar.
+2. `ppdb_applicants` memuat biodata 6 bagian aplikasi lama. Nomor pendaftaran otomatis `KODEUNIT-0001` (boleh diisi manual) dan menjadi **NIS** saat konversi. Gelombang tanpa biaya langsung "lunas administrasi".
+3. Biaya formulir dicatat ke Buku Kas Umum unit lewat pos sistem `ppdb_fee` "Pendaftaran PPDB" (sumber terkunci di BKU). Batal bayar = entri pembalik dengan alasan; tidak bisa setelah konversi.
+4. Konversi hanya untuk pendaftar **lulus dan lunas**, satu unit per proses: siswa dibuat lewat `StudentService` (rombel opsional), akun wali lewat `GuardianService` (nomor HP yang sudah punya akun langsung ditautkan). Pas foto ikut dipindah.
+5. Penulis tunggal `App\Services\Ppdb\PpdbService`; izin memakai `students.manage` (kasir juga `payments.receive`), laporan `reports.view`.
+
+**Belum:** pendaftaran mandiri oleh calon wali dari situs publik, unggah berkas persyaratan, dan pembayaran PPDB online.

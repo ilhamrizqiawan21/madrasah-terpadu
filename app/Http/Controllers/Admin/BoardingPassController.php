@@ -6,15 +6,19 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BoardingPass;
+use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Dormitory\BoardingPassService;
+use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,12 +40,15 @@ class BoardingPassController extends Controller
         $unitId = $request->integer('unit_id') ?: null;
         $status = $request->string('status')->toString();
         $search = trim($request->string('search')->toString());
+        // Kode surat izin (IZN-00012-AB3F) dicari langsung menurut nomornya.
+        $tokenId = preg_match('/^IZN-0*(\d+)/i', $search, $token) === 1 ? (int) $token[1] : null;
 
         $paginator = BoardingPass::query()
             ->with(['unit:id,code,name', 'student:id,nis,name'])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when(array_key_exists($status, self::STATUSES), fn (Builder $q) => $q->where('status', $status))
-            ->when($search !== '', function (Builder $q) use ($search): void {
+            ->when($tokenId !== null, fn (Builder $q) => $q->whereKey($tokenId))
+            ->when($search !== '' && $tokenId === null, function (Builder $q) use ($search): void {
                 $q->where(function (Builder $sub) use ($search): void {
                     $sub->where('pickup_name', 'like', "%{$search}%")
                         ->orWhere('reason', 'like', "%{$search}%")
@@ -64,6 +71,7 @@ class BoardingPassController extends Controller
             'student_id' => $p->student_id,
             'student_name' => $p->student->name,
             'student_nis' => $p->student->nis,
+            'token' => $p->token(),
             'reason' => $p->reason,
             'pickup_name' => $p->pickup_name,
             'pickup_relation' => $p->pickup_relation,
@@ -144,6 +152,26 @@ class BoardingPassController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Izin pulang asrama berhasil dicatat.']);
 
         return back();
+    }
+
+    public function pdf(BoardingPass $boardingPass, SettingsRepository $settings): HttpResponse
+    {
+        $boardingPass->load(['student:id,name,nis', 'unit:id,name', 'recorder:id,name']);
+        $identity = $settings->identity();
+        $classroom = Enrollment::query()->with('classroom:id,name')->where('student_id', $boardingPass->student_id)
+            ->whereHas('academicYear', fn (Builder $q) => $q->where('is_active', true))->first()?->classroom->name;
+
+        $pdf = Pdf::loadView('pdf.boarding-pass', [
+            'schoolName' => $identity['foundation_name'] ?: $identity['app_name'],
+            'pass' => $boardingPass,
+            'classroom' => $classroom,
+            'token' => $boardingPass->token(),
+        ])->setPaper('a5', 'portrait');
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="surat-izin-'.$boardingPass->token().'.pdf"',
+        ]);
     }
 
     public function markReturned(Request $request, BoardingPass $boardingPass): RedirectResponse

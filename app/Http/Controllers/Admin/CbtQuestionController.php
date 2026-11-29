@@ -112,11 +112,18 @@ class CbtQuestionController extends Controller
 
     public function import(ImportExamQuestionsRequest $request, Exam $exam): RedirectResponse
     {
-        $result = $this->service->importFromExcel($exam, $request->excelFile(), $this->actor($request));
+        $file = $request->excelFile();
+        $result = strtolower($file->getClientOriginalExtension()) === 'docx'
+            ? $this->service->importFromWord($exam, $file, $this->actor($request))
+            : $this->service->importFromExcel($exam, $file, $this->actor($request));
 
         $message = "{$result['created']} soal berhasil diimpor";
         if ($result['failed'] !== []) {
-            $message .= ', '.count($result['failed']).' baris gagal.';
+            $detail = implode('; ', array_map(
+                static fn (array $f): string => "baris {$f['row']}: {$f['error']}",
+                array_slice($result['failed'], 0, 3),
+            ));
+            $message .= ', '.count($result['failed'])." gagal ({$detail}).";
         } else {
             $message .= '.';
         }

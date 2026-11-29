@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string $arrived_at
  * @property string|null $left_at
  * @property string|null $notes
+ * @property string|null $photo_path
  * @property int|null $recorded_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -40,7 +41,7 @@ use Illuminate\Support\Carbon;
     'meet_with',
     'arrived_at',
     'left_at',
-    'notes',
+    'notes', 'photo_path',
     'recorded_by',
 ])]
 class GuestBookEntry extends Model

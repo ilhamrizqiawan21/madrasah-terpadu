@@ -1,12 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
+import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import StudentController from '@/actions/App/Http/Controllers/Admin/StudentController';
+import StudentProfileController from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import { DateText } from '@/components/app/date-text';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
 
@@ -41,6 +44,36 @@ type Props = {
         is_primary: boolean;
     }[];
     enrollments: { year: string; classroom: string; is_active: boolean }[];
+    family: {
+        family_card_number: string | null;
+        religion: string | null;
+        father_name: string | null;
+        father_occupation: string | null;
+        mother_name: string | null;
+        mother_occupation: string | null;
+    };
+    siblings: {
+        id: number;
+        name: string;
+        nis: string;
+        unit: string;
+        status: string;
+    }[];
+    billing: {
+        total: number;
+        paid: number;
+        remaining: number;
+        items: {
+            id: number;
+            description: string;
+            due_date: string;
+            amount: number;
+            paid: number;
+            remaining: number;
+            status: string;
+            status_label: string;
+        }[];
+    } | null;
     attendance: {
         month: string;
         counts: Record<
@@ -127,6 +160,9 @@ export default function StudentShow(props: Props) {
         character,
         exams,
         enrollments,
+        family,
+        siblings,
+        billing,
         can,
     } = props;
 
@@ -137,6 +173,7 @@ export default function StudentShow(props: Props) {
         quran && { key: 'quran', label: 'Hafalan' },
         character && { key: 'character', label: 'Karakter' },
         exams && { key: 'exams', label: 'Ujian' },
+        billing && { key: 'billing', label: 'Tagihan' },
         { key: 'enrollments', label: 'Riwayat rombel' },
     ].filter((t): t is { key: string; label: string } => Boolean(t));
 
@@ -459,6 +496,69 @@ export default function StudentShow(props: Props) {
                             </Panel>
                         )}
 
+                        {tab === 'billing' && billing && (
+                            <Panel
+                                title="Rincian tagihan"
+                                meta={`${billing.items.length} tagihan terbaru`}
+                            >
+                                <dl className="mb-4 grid grid-cols-3 gap-3">
+                                    <MoneyStat
+                                        label="Total tagihan"
+                                        value={billing.total}
+                                    />
+                                    <MoneyStat
+                                        label="Terbayar"
+                                        value={billing.paid}
+                                    />
+                                    <MoneyStat
+                                        label="Sisa"
+                                        value={billing.remaining}
+                                    />
+                                </dl>
+                                <Rows
+                                    empty="Belum ada tagihan yang diterbitkan."
+                                    items={billing.items.map((i) => ({
+                                        key: String(i.id),
+                                        left: <DateText value={i.due_date} />,
+                                        middle: (
+                                            <span>
+                                                {i.description}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {formatRupiah(i.amount)}
+                                                    {i.remaining > 0 &&
+                                                        ` · sisa ${formatRupiah(i.remaining)}`}
+                                                </span>
+                                            </span>
+                                        ),
+                                        right: (
+                                            <StatusBadge
+                                                variant={
+                                                    invoiceVariant[i.status] ??
+                                                    'muted'
+                                                }
+                                            >
+                                                {i.status_label}
+                                            </StatusBadge>
+                                        ),
+                                    }))}
+                                />
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-4"
+                                    asChild
+                                >
+                                    <Link
+                                        href={InvoiceController.studentCard(
+                                            student.id,
+                                        )}
+                                    >
+                                        Buka kartu SPP lengkap
+                                    </Link>
+                                </Button>
+                            </Panel>
+                        )}
+
                         {tab === 'enrollments' && (
                             <Panel title="Riwayat rombel">
                                 <Rows
@@ -498,6 +598,29 @@ export default function StudentShow(props: Props) {
                                 <Line label="Unit" value={student.unit_name} />
                             </dl>
                         </Panel>
+                        <Panel title="Keluarga">
+                            <dl className="space-y-2 text-sm">
+                                <Line
+                                    label="No. KK"
+                                    value={family.family_card_number}
+                                />
+                                <Line label="Agama" value={family.religion} />
+                                <Line
+                                    label="Ayah"
+                                    value={joinParts(
+                                        family.father_name,
+                                        family.father_occupation,
+                                    )}
+                                />
+                                <Line
+                                    label="Ibu"
+                                    value={joinParts(
+                                        family.mother_name,
+                                        family.mother_occupation,
+                                    )}
+                                />
+                            </dl>
+                        </Panel>
                         <Panel title="Wali">
                             {guardians.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
@@ -523,6 +646,28 @@ export default function StudentShow(props: Props) {
                                 </ul>
                             )}
                         </Panel>
+                        {siblings.length > 0 && (
+                            <Panel title="Saudara di yayasan">
+                                <ul className="space-y-2 text-sm">
+                                    {siblings.map((s) => (
+                                        <li key={s.id}>
+                                            <Link
+                                                href={StudentProfileController(
+                                                    s.id,
+                                                )}
+                                                className="font-medium hover:underline"
+                                            >
+                                                {s.name}
+                                            </Link>
+                                            <p className="text-muted-foreground">
+                                                {s.unit} · NIS {s.nis} ·{' '}
+                                                {s.status}
+                                            </p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Panel>
+                        )}
                     </div>
                 </div>
             </div>
@@ -649,6 +794,31 @@ function Progress({
                     style={{ width: `${Math.min(pct, 100)}%` }}
                 />
             </div>
+        </div>
+    );
+}
+
+const invoiceVariant: Record<string, StatusBadgeVariant> = {
+    paid: 'success',
+    partial: 'warning',
+    unpaid: 'destructive',
+};
+
+function joinParts(name: string | null, occupation: string | null) {
+    if (!name) {
+        return null;
+    }
+
+    return occupation ? `${name} (${occupation})` : name;
+}
+
+function MoneyStat({ label, value }: { label: string; value: number }) {
+    return (
+        <div className="rounded-lg border border-border bg-background/60 px-3 py-2.5">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="text-base font-semibold tabular-nums">
+                {formatRupiah(value)}
+            </dd>
         </div>
     );
 }

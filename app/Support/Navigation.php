@@ -149,10 +149,10 @@ final class Navigation
                 'label' => 'Penerimaan Siswa',
                 'icon' => 'user-plus',
                 'items' => [
-                    self::soon('Pengaturan PPDB', 'ppdb-pengaturan', Permission::StudentsManage->value, 'Gelombang, kuota, biaya formulir, dan persyaratan pendaftaran siswa baru.'),
-                    self::soon('Data Pendaftar', 'ppdb-pendaftar', Permission::StudentsManage->value, 'Daftar calon siswa beserta berkas dan status pendaftarannya.'),
-                    self::soon('Hasil Seleksi', 'ppdb-seleksi', Permission::StudentsManage->value, 'Nilai seleksi calon siswa dan penetapan diterima atau tidak.'),
-                    self::soon('Pembayaran PPDB', 'ppdb-kasir', Permission::StudentsManage->value, 'Penerimaan biaya formulir dan daftar ulang calon siswa.'),
+                    ['label' => 'Pengaturan PPDB', 'route' => 'admin.ppdb.waves.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Data Pendaftar', 'route' => 'admin.ppdb.applicants.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Hasil Seleksi', 'route' => 'admin.ppdb.selection.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Kasir PPDB', 'route' => 'admin.ppdb.cashier.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value],
                 ],
             ],
             [
@@ -359,7 +359,7 @@ final class Navigation
                     ['label' => 'Poin BK', 'route' => 'admin.reports.behavior.index', 'permission' => $reports, 'feature' => Feature::Behavior],
                     ['label' => 'Hunian Asrama', 'route' => 'admin.reports.dormitory.index', 'permission' => $reports],
                     ['label' => 'Perpustakaan', 'route' => 'admin.reports.library.index', 'permission' => $reports],
-                    self::soon('Pendaftar PPDB', 'laporan-ppdb', $reports, 'Rekap pendaftar PPDB dan konversinya menjadi siswa.'),
+                    ['label' => 'Pendaftar PPDB', 'route' => 'admin.ppdb.report', 'permission' => $reports],
                     ['label' => 'Hafalan & PIB', 'route' => 'admin.reports.quran.index', 'permission' => $reports, 'feature' => Feature::Quran],
                 ],
             ],
@@ -381,33 +381,5 @@ final class Navigation
                 ],
             ],
         ];
-    }
-
-    /**
-     * Item menu yang modulnya belum dibangun (label "Segera").
-     *
-     * @return CatalogItem
-     */
-    private static function soon(
-        string $label,
-        string $slug,
-        string $permission,
-        string $description,
-        ?string $plan = null,
-        ?Feature $feature = null,
-    ): array {
-        $item = [
-            'label' => $label,
-            'soon' => $slug,
-            'permission' => $permission,
-            'description' => $description,
-            'plan' => $plan ?? 'Duplikasi alur aplikasi lama, menunggu arahan pemilik',
-        ];
-
-        if ($feature !== null) {
-            $item['feature'] = $feature;
-        }
-
-        return $item;
     }
 }

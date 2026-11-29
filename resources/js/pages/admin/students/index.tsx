@@ -23,6 +23,7 @@ import { DateInput } from '@/components/app/date-input';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { ErrorState } from '@/components/app/error-state';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
@@ -295,6 +296,21 @@ export default function StudentsIndex({
         },
         [preview],
     );
+
+    const exportHref = (format: 'pdf' | 'excel'): string =>
+        StudentController.index.url({
+            query: {
+                ...Object.fromEntries(
+                    Object.entries(filters).filter(
+                        ([key, value]) =>
+                            key !== 'academic_year_id' &&
+                            value !== '' &&
+                            value !== null,
+                    ),
+                ),
+                export: format,
+            },
+        });
 
     const visit = (
         changes: Partial<Filters> & { page?: number },
@@ -779,6 +795,12 @@ export default function StudentsIndex({
                     }
                     actions={
                         <>
+                            {filters.unit_id !== null && (
+                                <ExportButtons
+                                    pdfHref={exportHref('pdf')}
+                                    excelHref={exportHref('excel')}
+                                />
+                            )}
                             {importButton}
                             {addButton}
                         </>
