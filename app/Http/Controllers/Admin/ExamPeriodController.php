@@ -20,6 +20,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Billing\ExamPeriodService;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -123,7 +124,7 @@ class ExamPeriodController extends Controller
             ->all();
 
         return Inertia::render('admin/billing/exam-periods', [
-            'periods' => $periods,
+            'periods' => Paginated::props($periods),
             'units' => $units->map(fn (Unit $u): array => ['id' => $u->id, 'code' => $u->code, 'name' => $u->name])->values()->all(),
             'feeTypes' => $feeTypes,
             'deliveries' => array_map(fn (ExamDelivery $d): array => ['value' => $d->value, 'label' => $d->label()], ExamDelivery::cases()),

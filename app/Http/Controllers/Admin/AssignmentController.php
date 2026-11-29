@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Elearning\AssignmentService;
 use App\Services\Elearning\AssignmentSubmissionService;
 use App\Support\AppTimezone;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -109,7 +110,7 @@ class AssignmentController extends Controller
             ->all();
 
         return Inertia::render('admin/elearning/assignments', [
-            'assignments' => $paginator,
+            'assignments' => Paginated::props($paginator),
             'subjects' => $subjects,
             'classrooms' => $classrooms,
             'filters' => [

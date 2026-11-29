@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\GuestBookService;
 use App\Support\AppTimezone;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -82,7 +83,7 @@ class GuestBookController extends Controller
         $now = now(AppTimezone::name());
 
         return Inertia::render('admin/attendance/guest-book', [
-            'entries' => $entries,
+            'entries' => Paginated::props($entries),
             'units' => $units,
             'defaults' => [
                 'visit_date' => $now->toDateString(),
