@@ -40,6 +40,8 @@ final class PermissionCatalog
             ['label' => 'Absensi', 'rows' => [
                 self::row('Kehadiran & izin siswa', P::AttendanceView, P::AttendanceManage),
                 self::row('Scan kartu di gerbang', null, P::AttendanceScan),
+                self::row('Buku tamu & mesin sidik jari', null, P::FrontDeskManage),
+                self::row('Ubah kalender sekolah', null, P::CalendarManage),
             ]],
             ['label' => 'Kesiswaan & Asrama', 'rows' => [
                 self::row('Buku Saku BK (catatan perilaku)', P::BehaviorView, P::BehaviorRecord),

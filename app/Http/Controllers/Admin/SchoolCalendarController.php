@@ -62,7 +62,7 @@ class SchoolCalendarController extends Controller
                 'name' => $unit->name,
                 'weekend_days' => $this->calendar->weekendDaysForUnit($unit),
             ])->values()->all(),
-            'canManage' => $actor->can(Permission::AttendanceManage->value),
+            'canManage' => $actor->can(Permission::CalendarManage->value),
         ]);
     }
 

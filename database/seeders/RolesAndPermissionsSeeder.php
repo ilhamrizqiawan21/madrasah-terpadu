@@ -109,6 +109,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ],
             RoleEnum::GateOfficer->value => [
                 PermissionEnum::AttendanceScan,
+                PermissionEnum::FrontDeskManage,
             ],
             RoleEnum::CanteenCashier->value => [
                 PermissionEnum::CanteenPos,

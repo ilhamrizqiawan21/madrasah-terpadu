@@ -29,6 +29,8 @@ enum Permission: string
     case AttendanceView = 'attendance.view';
     case AttendanceScan = 'attendance.scan';
     case AttendanceManage = 'attendance.manage';
+    case FrontDeskManage = 'front_desk.manage';
+    case CalendarManage = 'calendar.manage';
 
     case FeeTypesManage = 'fee_types.manage';
     case InvoicesView = 'invoices.view';
@@ -88,6 +90,8 @@ enum Permission: string
             self::AttendanceView => 'Lihat presensi',
             self::AttendanceScan => 'Scan presensi gerbang',
             self::AttendanceManage => 'Kelola presensi dan izin',
+            self::FrontDeskManage => 'Buku tamu dan log mesin sidik jari',
+            self::CalendarManage => 'Ubah kalender sekolah',
             self::FeeTypesManage => 'Kelola jenis tagihan',
             self::InvoicesView => 'Lihat tagihan',
             self::InvoicesIssue => 'Terbitkan tagihan',

@@ -141,13 +141,14 @@ test('konteks sekolah tidak dibagikan ke tamu, wali, dan petugas di luar area st
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('schoolContext', null));
 
-    $gateOfficer = User::factory()->create();
-    $gateOfficer->assignRole(RoleEnum::GateOfficer->value);
+    // Petugas gerbang kini termasuk area staf (Buku Tamu, log mesin sidik jari); kasir kantin tetap di luar.
+    $cashier = User::factory()->create();
+    $cashier->assignRole(RoleEnum::CanteenCashier->value);
 
-    $this->actingAs($gateOfficer)
-        ->get(route('gate.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('schoolContext', null));
+    $this->actingAs($cashier)
+        ->get(route('dashboard'))
+        ->assertRedirect(route('canteen.index'));
+    expect($cashier->hasAnyRole(array_map(fn (RoleEnum $r): string => $r->value, RoleEnum::adminArea())))->toBeFalse();
 });
 
 test('tahun ajaran terpilih di luar daftar terbaru tetap dipakai dan ditampilkan di pemilih', function (): void {

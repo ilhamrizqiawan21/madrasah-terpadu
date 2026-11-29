@@ -65,6 +65,8 @@ enum Role: string
             self::Teacher,
             self::Counselor,
             self::UnitHead,
+            // Petugas gerbang membuka Buku Tamu dan log mesin sidik jari dari sidebar staf.
+            self::GateOfficer,
         ];
     }
 }
