@@ -17,6 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Pembalikan pembayaran manual (kasir) dengan pengembalian status tagihan dan audit (T-606).
+ *
+ * Prinsip: pembayaran TIDAK PERNAH dihapus. Pembalikan menandai Payment (reversed_at),
+ * mengurangi paid_total tagihan, dan menulis entri pembalik di Buku Kas Umum, sehingga
+ * kuitansi lama dan laporan bulan lalu tetap bisa ditelusuri. Pembayaran Midtrans tidak
+ * dibalik di sini; refund dilakukan di dashboard Midtrans lalu direkonsiliasi.
  */
 final class PaymentReversalService
 {
@@ -50,6 +55,7 @@ final class PaymentReversalService
                 ]);
             }
 
+            // Kembalikan setiap alokasi ke tagihannya; tagihan dikunci urut id (cegah deadlock).
             $allocations = $locked->allocations()->orderBy('invoice_id')->get();
             $invoiceIds = $allocations->pluck('invoice_id')->all();
 
@@ -106,6 +112,7 @@ final class PaymentReversalService
                 userId: $actor->id,
             );
 
+            // Entri pembalik di Buku Kas Umum (bukan menghapus entri lama).
             $this->cashPosting->reversePayment($locked, $cleanReason, $actor);
 
             return $locked;

@@ -24,6 +24,15 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Ledger append-only dompet kantin siswa (T-801, ADR-006, ARCHITECTURE §7).
+ *
+ * Aturan yang tidak boleh dilanggar saat mengubah kode ini:
+ *  - Saldo HANYA berubah lewat recordEntry(): setiap perubahan = satu WalletEntry baru
+ *    (isi saldo, belanja, pembalik, koreksi). Entri lama tidak pernah diubah/dihapus.
+ *  - `wallets.balance` hanyalah cache dari jumlah entri; selisihnya diperiksa rekonsiliasi.
+ *  - Setiap entri punya idempotency_key unik: permintaan yang terulang (klik ganda, retry
+ *    webhook) mengembalikan entri yang sama, bukan memotong saldo dua kali.
+ *  - Belanja dicek di dalam kunci baris dompet: dompet dibekukan, saldo kurang, dan batas
+ *    jajan harian (dihitung per hari WITA).
  */
 final class WalletService
 {
@@ -337,6 +346,10 @@ final class WalletService
         });
     }
 
+    /**
+     * Satu-satunya pintu perubahan saldo. Alur: cek idempotency_key → kunci baris dompet →
+     * validasi (beku/saldo/batas harian) → simpan saldo baru + WalletEntry + audit log.
+     */
     private function recordEntry(
         Student $student,
         WalletEntryType $type,

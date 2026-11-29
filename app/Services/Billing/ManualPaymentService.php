@@ -53,6 +53,7 @@ final class ManualPaymentService
             ]);
         }
 
+        // 1. Gabungkan alokasi per tagihan (satu tagihan bisa dikirim dua baris dari form).
         $normalized = [];
         foreach ($allocations as $row) {
             $invoiceId = (int) $row['invoice_id'];
@@ -65,11 +66,14 @@ final class ManualPaymentService
             $normalized[$invoiceId] = ($normalized[$invoiceId] ?? 0) + $amount;
         }
 
+        // Urutkan id agar urutan kunci baris selalu sama → mencegah deadlock antar kasir.
         ksort($normalized);
         $invoiceIds = array_keys($normalized);
         $cleanReference = $reference !== null && trim($reference) !== '' ? trim($reference) : null;
 
         $payment = DB::transaction(function () use ($actor, $student, $method, $normalized, $invoiceIds, $cleanReference): Payment {
+            // 2. Kunci baris tagihan; sisa tagihan dibaca SETELAH dikunci supaya dua kasir
+            //    tidak bisa membayar sisa yang sama bersamaan.
             $invoices = Invoice::query()
                 ->whereIn('id', $invoiceIds)
                 ->orderBy('id')
@@ -83,6 +87,7 @@ final class ManualPaymentService
                 ]);
             }
 
+            // 3. Validasi: tagihan milik siswa ini, tidak dibatalkan, dan tidak bayar lebih dari sisa.
             $totalPayment = 0;
 
             foreach ($normalized as $invoiceId => $allocAmount) {
@@ -112,6 +117,7 @@ final class ManualPaymentService
 
             $now = now();
             $year = (int) $now->timezone('Asia/Makassar')->year;
+            // 4. Nomor kuitansi berurutan per tahun WITA, diambil di dalam transaksi (tidak ada lompatan).
             $receiptNumber = $this->receipts->next($year);
 
             $payment = Payment::query()->create([
@@ -125,6 +131,8 @@ final class ManualPaymentService
                 'created_at' => $now,
             ]);
 
+            // 5. Satu Payment bisa melunasi beberapa tagihan lewat PaymentAllocation;
+            //    paid_total & status tagihan dihitung ulang oleh InvoiceStatusResolver (satu sumber kebenaran).
             foreach ($normalized as $invoiceId => $allocAmount) {
                 /** @var Invoice $invoice */
                 $invoice = $invoices->get($invoiceId);
@@ -161,11 +169,13 @@ final class ManualPaymentService
                 userId: $actor->id,
             );
 
+            // 6. Catat ke Buku Kas Umum agar laporan keuangan otomatis ikut.
             $this->cashPosting->postPayment($payment);
 
             return $payment;
         });
 
+        // 7. Notifikasi lunas ke wali dikirim setelah transaksi commit (gagal kirim tidak membatalkan bayar).
         $this->notifier->notifyStudentGuardians(
             $student,
             new InvoicePaidNotification(

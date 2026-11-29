@@ -10,6 +10,10 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Kelola ambang poin pelanggaran yang memicu tindak lanjut BK
+ * (mis. 50 poin = panggilan wali). Ambang bisa per unit atau berlaku semua unit (unit_id null).
+ */
 class DisciplineThresholdService
 {
     public function __construct(

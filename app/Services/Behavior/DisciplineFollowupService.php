@@ -17,6 +17,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Tindak lanjut disiplin otomatis (Buku Saku BK).
+ *
+ * evaluateForStudent() dipanggil setiap saldo poin pelanggaran berubah: membuka
+ * DisciplineFollowup untuk setiap ambang (DisciplineThreshold) yang baru dilewati.
+ * Satu ambang hanya memicu sekali per siswa per tahun ajaran. markDone() menutup
+ * tindak lanjut dengan catatan BK.
+ */
 class DisciplineFollowupService
 {
     public function __construct(

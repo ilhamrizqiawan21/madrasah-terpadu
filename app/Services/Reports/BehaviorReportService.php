@@ -16,6 +16,10 @@ use App\Models\Student;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
+/**
+ * Laporan Buku Saku BK per periode: rekap poin per siswa (build) dan grafik
+ * kebaikan vs pelanggaran serta pelanggaran terbanyak (charts). Hanya membaca data.
+ */
 class BehaviorReportService
 {
     /**

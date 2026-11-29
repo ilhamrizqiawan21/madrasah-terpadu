@@ -9,6 +9,9 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Simpan/hapus Tujuan Pembelajaran (TP) per mapel. Setiap perubahan dicatat di audit log.
+ */
 final class LearningObjectiveService
 {
     public function __construct(private readonly AuditLogger $audit) {}

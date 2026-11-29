@@ -109,6 +109,8 @@ final class TransferProofService
                 ]);
             }
 
+            // Menyetujui bukti transfer = membukukan pembayaran lewat jalur kasir yang sama
+            // (ManualPaymentService), jadi kuitansi, status tagihan, kas, dan notifikasi wali konsisten.
             $payment = $this->payments->receive(
                 actor: $actor,
                 student: $locked->student,

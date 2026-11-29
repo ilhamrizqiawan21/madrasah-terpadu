@@ -15,6 +15,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Verifikasi mutabaah oleh wali kelas.
+ *
+ * verifyBulk(): verifikasi banyak centang sekaligus per kelas per tanggal, lalu memicu
+ * HabitStreakService. reject(): tolak satu centang dengan catatan dan beri tahu wali.
+ */
 class HabitVerificationService
 {
     public function __construct(

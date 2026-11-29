@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Kelola item mutabaah (pembiasaan harian), mis. salat Subuh atau membaca Al-Qur'an:
+ * tambah, ubah, aktif/nonaktif, urutkan, dan hapus. Item wajib sekolah (is_locked) tidak bisa dihapus; item yang sudah
+ * pernah dicentang hanya dinonaktifkan agar riwayat mutabaah tetap utuh.
+ */
 class HabitItemService
 {
     public function __construct(

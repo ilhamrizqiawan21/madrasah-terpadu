@@ -15,6 +15,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
+/**
+ * Laporan mutabaah per periode: kepatuhan per siswa (build) dan grafik tren serta per item (charts).
+ */
 class HabitReportService
 {
     /**

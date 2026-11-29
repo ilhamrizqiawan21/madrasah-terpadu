@@ -11,6 +11,13 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Kelola rubrik penilaian hafalan dengan versi.
+ *
+ * Alur: buat versi draf → ubah kriteria → publish(). Versi yang sudah terbit TIDAK
+ * bisa diubah; perubahan berikutnya harus versi baru. Dengan begitu nilai setoran lama
+ * tetap bisa dijelaskan dengan rubrik yang dipakai saat itu.
+ */
 class RubricService
 {
     public function __construct(

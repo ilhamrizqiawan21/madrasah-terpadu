@@ -12,6 +12,10 @@ use App\Models\MemorizedAyah;
 use App\Models\Student;
 use Illuminate\Support\Collection;
 
+/**
+ * Menghitung capaian hafalan siswa terhadap target tahun ajaran (jumlah ayat/materi lulus),
+ * untuk profil siswa dan portal wali.
+ */
 class MemorizationProgressService
 {
     /**

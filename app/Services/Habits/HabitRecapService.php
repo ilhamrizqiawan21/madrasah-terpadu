@@ -12,6 +12,9 @@ use App\Models\HabitLog;
 use App\Models\SchoolHoliday;
 use Carbon\CarbonImmutable;
 
+/**
+ * Rekap mutabaah satu kelas per bulan (matriks siswa × hari), untuk layar rekap dan cetak.
+ */
 class HabitRecapService
 {
     /**

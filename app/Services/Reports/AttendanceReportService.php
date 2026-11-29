@@ -15,6 +15,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
+/**
+ * Laporan presensi siswa (harian/bulanan) per unit/kelas: tabel untuk layar & ekspor
+ * (build) serta data grafik (charts). Hanya membaca data.
+ */
 class AttendanceReportService
 {
     /**

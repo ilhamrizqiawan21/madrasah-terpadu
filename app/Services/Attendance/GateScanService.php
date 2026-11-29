@@ -43,6 +43,7 @@ final class GateScanService
         ?CarbonImmutable $at = null,
         bool $isHoliday = false,
     ): GateScanOutcome {
+        // 1. Cari kartu aktif dari token mentah (token disimpan dalam bentuk hash, bukan teks asli).
         $card = $this->cards->findActiveByRawToken($rawToken);
 
         if ($card === null) {
@@ -53,6 +54,7 @@ final class GateScanService
             );
         }
 
+        // 2. Semua waktu presensi memakai zona WITA (Asia/Makassar) agar tanggal sekolah tidak bergeser.
         $scannedAt = ($at ?? CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE))
             ->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE);
         $schoolDate = $scannedAt->toDateString();
@@ -60,6 +62,7 @@ final class GateScanService
         $duplicateWindow = (int) config('sekolah.attendance.duplicate_scan_window_seconds', 120);
 
         return DB::transaction(function () use ($card, $actor, $deviceLabel, $scannedAt, $schoolDate, $timeLabel, $duplicateWindow, $isHoliday): GateScanOutcome {
+            // 3. Kunci baris siswa: dua tap cepat beruntun diproses satu per satu, bukan bersamaan.
             /** @var Student $student */
             $student = Student::query()
                 ->with('unit')
@@ -95,6 +98,8 @@ final class GateScanService
             $hasCheckedOut = $day !== null && $day->checked_out_at !== null;
             $effectiveHoliday = $isHoliday || $this->calendar->isHoliday($student->unit, $schoolDate);
 
+            // 4. Klasifikasi murni (tanpa DB): masuk/pulang, terlambat, tap ganda dalam jendela
+            //    duplikat, atau hari libur. Aturan jam diambil dari pengaturan jam absensi unit.
             $classification = $this->classifier->classify(
                 scannedAt: $scannedAt,
                 unitSchedule: AttendanceHours::forDate($student->unit->attendance_settings, $scannedAt->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE)),
@@ -105,6 +110,7 @@ final class GateScanService
                 isHoliday: $effectiveHoliday,
             );
 
+            // 5. Setiap tap SELALU dicatat sebagai log GateScan (termasuk yang ditolak) untuk jejak audit.
             $scan = GateScan::query()->create([
                 'student_id' => $student->id,
                 'scanned_at' => $scannedAt,
@@ -116,6 +122,8 @@ final class GateScanService
                 'created_at' => now(),
             ]);
 
+            // 6. Hanya tap yang sah yang mengubah rekap harian (AttendanceDay), membersihkan cache
+            //    beranda wali, lalu mengirim notifikasi masuk/pulang ke wali.
             if ($classification->shouldUpdateAttendanceDay) {
                 if ($classification->isCheckIn) {
                     $day = $this->upsertCheckIn($student, $day, $schoolDate, $scannedAt, $classification->dayStatus ?? AttendanceStatus::Present);

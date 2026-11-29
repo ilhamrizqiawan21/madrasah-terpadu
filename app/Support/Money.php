@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+/**
+ * Format rupiah untuk teks server (PDF, ekspor, notifikasi): 150000 → "Rp 150.000".
+ * Semua nominal disimpan sebagai integer rupiah (tanpa desimal).
+ */
 final class Money
 {
     /**

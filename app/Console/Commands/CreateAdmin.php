@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
+/**
+ * Membuat akun admin pertama lewat terminal (`php artisan app:create-admin`).
+ * Dipakai saat instalasi server baru, sebelum ada admin yang bisa login.
+ * Pembuatan akun dicatat di audit log.
+ */
 class CreateAdmin extends Command
 {
     protected $signature = 'app:create-admin

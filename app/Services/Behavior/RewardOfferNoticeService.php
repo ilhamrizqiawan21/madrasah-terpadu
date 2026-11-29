@@ -12,6 +12,10 @@ use App\Notifications\RewardOfferAvailableNotification;
 use App\Services\Notifications\GuardianNotifier;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Memberi tahu wali saat poin kebaikan anak sudah cukup untuk menukar reward
+ * (voucher kantin). Dipanggil BehaviorRecordService setelah saldo poin kebaikan naik.
+ */
 class RewardOfferNoticeService
 {
     public function __construct(

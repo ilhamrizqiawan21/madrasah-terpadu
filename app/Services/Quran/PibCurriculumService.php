@@ -11,6 +11,9 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Kelola kurikulum Praktik Ibadah: Bab → Subbab → Materi (dengan bobot).
+ */
 class PibCurriculumService
 {
     public function __construct(

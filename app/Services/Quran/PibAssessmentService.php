@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
+/**
+ * Mencatat nilai Praktik Ibadah (PIB) siswa per materi; nilai dihitung oleh PibScore (90 − kesalahan).
+ */
 class PibAssessmentService
 {
     public function __construct(

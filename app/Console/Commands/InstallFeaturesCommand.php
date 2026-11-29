@@ -12,6 +12,10 @@ use Laravel\Chisel\Script;
 use function Laravel\Prompts\multiselect;
 use function Laravel\Prompts\spin;
 
+/**
+ * Bawaan starter kit Laravel: memilih fitur starter kit yang dipertahankan.
+ * Hanya berjalan bila `chisel.php` ada; di proyek ini praktis tidak dipakai lagi.
+ */
 class InstallFeaturesCommand extends Command
 {
     /**

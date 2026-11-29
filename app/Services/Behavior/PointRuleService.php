@@ -18,6 +18,14 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Kelola aturan poin (tata tertib): kode, nama, kategori (pelanggaran/prestasi/kebaikan), poin.
+ *
+ * Aturan TIDAK dihapus, hanya dinonaktifkan, karena catatan lama merujuk ke aturannya.
+ * Kode unik per unit; unit_id null = berlaku semua unit. Beberapa kode dipakai otomatis
+ * oleh sistem: `TGS-TELAT*` (tugas terlambat), `PRS-*` (prestasi), `KBR-KELAS-*` (kebersihan
+ * kelas). Jangan ganti kodenya, cukup ubah poinnya atau nonaktifkan.
+ */
 class PointRuleService
 {
     public function __construct(

@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
+/**
+ * Kelola target hafalan per unit/tingkat untuk satu tahun ajaran (mis. kelas 3: Juz 30).
+ */
 class MemorizationTargetService
 {
     public function __construct(

@@ -10,6 +10,10 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Kelola penawaran reward: berapa poin kebaikan ditukar menjadi voucher kantin
+ * berapa rupiah, masa berlaku, stok, dan unit yang berhak.
+ */
 class RewardOfferService
 {
     public function __construct(

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+/**
+ * URL logo/favicon sekolah dari pengaturan, dengan cadangan aset bawaan bila belum diunggah.
+ */
 final class Branding
 {
     /**

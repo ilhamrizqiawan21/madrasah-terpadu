@@ -6,6 +6,12 @@ namespace App\Domain\Quran;
 
 use InvalidArgumentException;
 
+/**
+ * Aturan rentang ayat setoran hafalan.
+ *
+ * validate(): memastikan ayat awal ≤ ayat akhir dan tidak melebihi jumlah ayat surah.
+ * countTotalAyahs(): menjumlah ayat dari beberapa rentang (dipakai untuk capaian target).
+ */
 final class AyahRange
 {
     public static function validate(int $surah, int $ayahFrom, int $ayahTo, int $surahAyahCount): void

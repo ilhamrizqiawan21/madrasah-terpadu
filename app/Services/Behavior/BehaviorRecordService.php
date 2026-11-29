@@ -22,6 +22,21 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Inti Buku Saku BK: mencatat dan membatalkan catatan perilaku siswa.
+ *
+ * Alur recordMany() untuk setiap siswa, semuanya dalam SATU transaksi:
+ *   1. Buat BehaviorRecord (aturan, kategori, poin, tanggal, bukti).
+ *   2. Posting ke buku besar poin (PointLedgerService) dengan kunci idempoten
+ *      `behavior-record:{id}`, sehingga saldo tidak terhitung dua kali.
+ *   3. Pelanggaran → cek ambang tindak lanjut BK (DisciplineFollowupService).
+ *      Kebaikan/prestasi → beri tahu wali bila poin cukup untuk reward (RewardOfferNoticeService).
+ *   4. Audit log + notifikasi ke wali (dikirim setelah commit).
+ *
+ * void() membalik poin lewat entri buku besar baru, BUKAN menghapus catatan lama.
+ * Fitur lain yang memberi poin (tugas terlambat, prestasi, kebersihan kelas) WAJIB lewat
+ * service ini supaya saldo, tindak lanjut, dan notifikasi tetap konsisten.
+ */
 class BehaviorRecordService
 {
     public function __construct(

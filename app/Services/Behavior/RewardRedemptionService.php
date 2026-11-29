@@ -17,6 +17,16 @@ use App\Services\Notifications\GuardianNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Penukaran poin kebaikan menjadi voucher jajan kantin.
+ *
+ * Dua jalur:
+ *   - request() oleh wali → status pending → approve()/reject() oleh admin/BK.
+ *   - redeemAtCanteen() oleh kasir kantin → langsung disetujui.
+ * Saat disetujui, dalam satu transaksi: poin kebaikan dipotong lewat buku besar dan
+ * CanteenVoucher terbit. Voucher otomatis terpakai lebih dulu saat siswa belanja
+ * (CanteenPosService). Saldo poin dan stok dicek ulang di dalam kunci baris.
+ */
 class RewardRedemptionService
 {
     public function __construct(

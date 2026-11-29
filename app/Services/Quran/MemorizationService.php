@@ -20,6 +20,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
+/**
+ * Mencatat setoran hafalan (Qur'an ziyadah/murajaah, hadits, atau doa).
+ *
+ * Alur record(): validasi jenis dan rentang ayat (AyahRange), hitung nilai dari rubrik
+ * yang SUDAH terbit (RubricScorer), simpan catatan + nilai per kriteria, audit log, lalu
+ * beri tahu wali. Rubrik draf tidak boleh dipakai agar nilai lama tidak berubah.
+ */
 class MemorizationService
 {
     public function __construct(

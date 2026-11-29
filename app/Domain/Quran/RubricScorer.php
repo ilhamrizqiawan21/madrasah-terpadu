@@ -6,6 +6,13 @@ namespace App\Domain\Quran;
 
 use InvalidArgumentException;
 
+/**
+ * Menghitung nilai setoran hafalan dari rubrik berbobot.
+ *
+ * score(): rata-rata tertimbang nilai tiap kriteria → nilai akhir 0–100, lulus bila
+ * ≥ ambang rubrik (bawaan 75). predicate(): ubah nilai menjadi predikat A (≥90), B (≥80), C (≥70), D.
+ * Murni perhitungan, tanpa database, sehingga mudah diuji.
+ */
 final class RubricScorer
 {
     /**

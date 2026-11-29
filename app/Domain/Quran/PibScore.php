@@ -6,6 +6,11 @@ namespace App\Domain\Quran;
 
 use InvalidArgumentException;
 
+/**
+ * Nilai Praktik Ibadah (PIB): nilai = 90 − jumlah kesalahan.
+ * Kesalahan dibatasi 0–90 supaya nilai tidak pernah negatif. Ubah konstanta di sini
+ * bila sekolah memakai skala lain; jangan menghitung nilai PIB di tempat lain.
+ */
 final class PibScore
 {
     public const MAX_SCORE = 90;

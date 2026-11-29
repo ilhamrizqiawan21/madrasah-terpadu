@@ -13,6 +13,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Centang mutabaah harian oleh wali di portal.
+ *
+ * Wali boleh mencentang hari ini dan maksimal MAX_BACKDATE_DAYS hari ke belakang.
+ * Centang yang sudah diverifikasi guru tidak bisa diubah wali lagi.
+ */
 class HabitLogService
 {
     public const MAX_BACKDATE_DAYS = 3;

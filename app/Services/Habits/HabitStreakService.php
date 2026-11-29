@@ -15,6 +15,13 @@ use App\Services\Behavior\PointLedgerService;
 use App\Services\Settings\SettingsRepository;
 use Carbon\CarbonImmutable;
 
+/**
+ * Bonus poin kebaikan untuk mutabaah beruntun.
+ *
+ * Setelah guru memverifikasi sebuah centang, evaluateAfterVerification() memeriksa
+ * apakah N hari berturut-turut sudah terverifikasi; bila ya, siswa mendapat poin
+ * (N dan poin diatur di pengaturan). Diposting ke buku besar poin dengan kunci idempoten.
+ */
 class HabitStreakService
 {
     public function __construct(

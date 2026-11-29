@@ -17,6 +17,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
+/**
+ * Laporan hafalan & PIB per periode: rekap setoran per siswa (build) dan grafik capaian target serta lulus/belum lulus (charts).
+ */
 class QuranReportService
 {
     /**

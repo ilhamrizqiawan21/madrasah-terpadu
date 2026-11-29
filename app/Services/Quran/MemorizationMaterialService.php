@@ -10,6 +10,9 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Kelola bahan hafalan non-Qur'an (hadits dan doa) yang dipakai saat setoran.
+ */
 class MemorizationMaterialService
 {
     public function __construct(
