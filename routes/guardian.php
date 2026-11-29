@@ -26,6 +26,7 @@ use App\Http\Controllers\Guardian\PaymentController;
 use App\Http\Controllers\Guardian\ReportCardController;
 use App\Http\Controllers\Guardian\ScheduleController;
 use App\Http\Controllers\Guardian\ServicesController;
+use App\Http\Controllers\Guardian\SummonsController;
 use App\Http\Controllers\Guardian\TransferProofController;
 use App\Http\Controllers\Guardian\WalletController;
 use Illuminate\Support\Facades\Route;
@@ -146,6 +147,10 @@ Route::prefix('anak/{student}')
         });
 
         Route::get('layanan', ServicesController::class)->name('students.services.index');
+        Route::get('surat-panggilan', [SummonsController::class, 'index'])->name('students.summons.index');
+        Route::get('surat-panggilan/{summons}', [SummonsController::class, 'pdf'])
+            ->whereNumber('summons')
+            ->name('students.summons.pdf');
 
         Route::get('jadwal', ScheduleController::class)
             ->middleware('feature:'.Feature::LessonSchedule->value)

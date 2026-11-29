@@ -17,6 +17,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\LeaveRequestStatus;
 use App\Enums\PointAccount;
 use App\Http\Controllers\Guardian\ServicesController;
+use App\Http\Controllers\Guardian\SummonsController;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\BehaviorRecord;
@@ -24,6 +25,7 @@ use App\Models\Exam;
 use App\Models\ExamEligibilityOverride;
 use App\Models\ExamPeriod;
 use App\Models\ExamResult;
+use App\Models\GuardianSummons;
 use App\Models\Invoice;
 use App\Models\LeaveRequest;
 use App\Models\LessonSchedule;
@@ -59,7 +61,8 @@ use Illuminate\Support\Facades\Route;
  *     lesson_schedule: ?list<array{period: string, starts_at: string, ends_at: string, subject: string, teacher: string, room: ?string}>,
  *     cards: list<array{key: string, priority: int, title: string, summary: string, tone: string, href: ?string}>,
  *     money: array{billing: ?array{remaining: int, count: int, href: string}, wallet: ?array{balance: int, is_frozen: bool, href: string}},
- *     shortcuts: list<array{key: string, label: string, href: string}>
+ *     shortcuts: list<array{key: string, label: string, href: string}>,
+ *     summons: ?array{subject: string, meeting_at: string, place: string, href: string}
  * }
  */
 final class GuardianHomeSummaryService
@@ -151,6 +154,7 @@ final class GuardianHomeSummaryService
             'cards' => $todayRecord !== null ? [$this->attendanceCard($student, $todayRecord)] : [],
             'money' => $this->money($student),
             'shortcuts' => $this->shortcuts($student),
+            'summons' => SummonsController::upcoming($student),
         ];
     }
 
@@ -222,6 +226,10 @@ final class GuardianHomeSummaryService
 
         if (ServicesController::hasAny($student)) {
             $out[] = ['key' => 'services', 'label' => 'Layanan', 'href' => route('guardian.students.services.index', $param)];
+        }
+
+        if (GuardianSummons::query()->where('student_id', $student->id)->exists()) {
+            $out[] = ['key' => 'summons', 'label' => 'Surat BK', 'href' => route('guardian.students.summons.index', $param)];
         }
 
         $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda')];

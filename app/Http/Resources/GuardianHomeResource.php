@@ -36,6 +36,7 @@ class GuardianHomeResource extends JsonResource
             'cards' => $this->resource['cards'],
             'money' => $this->resource['money'],
             'shortcuts' => $this->resource['shortcuts'],
+            'summons' => $this->resource['summons'],
         ];
     }
 }

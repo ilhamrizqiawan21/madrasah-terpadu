@@ -14,6 +14,7 @@ import {
     GraduationCap,
     HeartHandshake,
     ListChecks,
+    MailWarning,
     Megaphone,
     MessageSquareWarning,
     ShieldCheck,
@@ -31,7 +32,12 @@ import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import GuardianLayout from '@/layouts/guardian-layout';
-import { formatDate, formatLongDate, formatTime } from '@/lib/format';
+import {
+    formatDate,
+    formatDateTime,
+    formatLongDate,
+    formatTime,
+} from '@/lib/format';
 import type { BeforeInstallPromptEvent } from '@/lib/pwa';
 import {
     dismissInstallBanner,
@@ -135,6 +141,12 @@ type Home = {
         wallet: { balance: number; is_frozen: boolean; href: string } | null;
     };
     shortcuts: { key: string; label: string; href: string }[];
+    summons: {
+        subject: string;
+        meeting_at: string;
+        place: string;
+        href: string;
+    } | null;
 };
 
 const shortcutIcon: Record<string, LucideIcon> = {
@@ -143,6 +155,7 @@ const shortcutIcon: Record<string, LucideIcon> = {
     agenda: Megaphone,
     services: Bus,
     complaints: MessageSquareWarning,
+    summons: MailWarning,
     report_cards: FileText,
     assignments: ClipboardList,
     exams: GraduationCap,
@@ -293,6 +306,34 @@ export default function GuardianHome({ home }: Props) {
 
             <div className="space-y-4">
                 <ChildHeader student={student} />
+
+                {home.summons && (
+                    <Link
+                        href={home.summons.href}
+                        className="flex items-start gap-3 rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs transition-colors hover:bg-muted/50"
+                    >
+                        <MailWarning
+                            className="mt-0.5 size-5 shrink-0 text-primary"
+                            aria-hidden
+                        />
+                        <span className="min-w-0 flex-1 text-sm">
+                            <StatusBadge variant="attention">
+                                Undangan sekolah
+                            </StatusBadge>
+                            <span className="mt-1.5 block font-semibold text-foreground">
+                                {home.summons.subject}
+                            </span>
+                            <span className="block text-muted-foreground">
+                                {formatDateTime(home.summons.meeting_at)} ·{' '}
+                                {home.summons.place}
+                            </span>
+                        </span>
+                        <ChevronRight
+                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                            aria-hidden
+                        />
+                    </Link>
+                )}
 
                 <MoneySummary money={home.money} />
 
