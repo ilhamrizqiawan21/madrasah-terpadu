@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -141,13 +141,17 @@ export default function Graduations({
                 <div className="flex flex-wrap justify-center gap-2">
                     {r.status === 'passed' && (
                         <Button asChild size="sm" variant="soft">
-                            <Link href={GraduationController.letter.url(r.id)}>
+                            <a
+                                href={GraduationController.letter.url(r.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
                                 <Printer
                                     className="size-4"
                                     strokeWidth={1.75}
                                 />
                                 Cetak SKL
-                            </Link>
+                            </a>
                         </Button>
                     )}
                     {canManage &&

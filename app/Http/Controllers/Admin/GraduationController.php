@@ -17,10 +17,13 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\GraduationService;
-use App\Services\Settings\SettingsRepository;
+use App\Services\Documents\Letterhead;
+use App\Services\Documents\PdfRenderer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -119,31 +122,30 @@ class GraduationController extends Controller
         return back();
     }
 
-    public function letter(Student $student, SettingsRepository $settings): Response
+    public function letter(Student $student): HttpResponse
     {
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
         $graduation = Graduation::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)
             ->where('status', Graduation::PASSED)->firstOrFail();
         $student->load(['unit.head:id,name', 'enrollments' => fn ($q) => $q->where('academic_year_id', $year->id)->with('classroom:id,name')]);
-        $identity = $settings->identity();
 
-        return Inertia::render('admin/academic/graduation-letter', [
-            'school' => [
-                'foundation' => $identity['foundation_name'], 'unit' => $student->unit->name,
-                'address' => $identity['address'], 'phone' => $identity['phone'],
-                'head' => $student->unit->head?->name,
-                'city' => $identity['city'],
-            ],
-            'letter' => [
-                'number' => $graduation->letter_number, 'year' => $year->name,
-                'date' => $graduation->decided_at->translatedFormat('j F Y'),
-            ],
+        $classroom = $student->enrollments->first()?->classroom->name;
+
+        // SKL resmi berkop (Pengaturan > Kop Surat), ditandatangani kepala unit siswa.
+        return app(PdfRenderer::class)->download('skl-'.Str::slug($student->name).'.pdf', 'pdf.graduation-letter', [
+            'kop' => app(Letterhead::class)->forUnit($student->unit),
+            'title' => 'SKL '.$student->name,
+            'number' => $graduation->letter_number,
+            'yearName' => $year->name,
+            'date' => $graduation->decided_at->timezone('Asia/Makassar')->translatedFormat('j F Y'),
             'student' => [
-                'name' => $student->name, 'nis' => $student->nis, 'nisn' => $student->nisn,
+                'name' => $student->name,
+                'nis' => $student->nis,
+                'nisn' => $student->nisn,
                 'birth' => trim(($student->birth_place ?? '').', '.($student->birth_date?->translatedFormat('j F Y') ?? ''), ', '),
-                'classroom' => $student->enrollments->first()?->classroom->name,
+                'classroom' => $classroom,
             ],
-        ]);
+        ], inline: true, pageNumbers: false);
     }
 
     private function actor(Request $request): User

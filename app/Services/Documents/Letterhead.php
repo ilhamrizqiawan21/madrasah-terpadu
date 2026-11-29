@@ -109,6 +109,12 @@ final class Letterhead
 
     private function unitHeadName(Unit $unit): ?string
     {
+        // Kepala unit resmi (Pengaturan > Unit); bila kosong, akun Kepala Unit di unit itu.
+        $head = $unit->head()->value('name');
+        if (is_string($head) && $head !== '') {
+            return $head;
+        }
+
         return User::role(Role::UnitHead->value)
             ->whereHas('staffProfile', fn ($q) => $q->where('unit_id', $unit->id))
             ->orderBy('id')
