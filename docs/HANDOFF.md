@@ -185,6 +185,13 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Tinjauan visual menu guru oleh pemilik selesai 2026-11-29 ("sudah cukup"). Perbaikan ikut: kolom Aksi menempel (tint header + bayangan), Berkas modul ajar dilipat di layar sempit, tombol pengumpulan 2 baris, unggah E-Rapor magenta, input file berpemisah (global), kolom Aksi kosong disembunyikan di Buku Saku BK, panah atas/bawah di penghitung kesalahan, select Keterlambatan tidak menimpa, **semua tabel rata tengah kecuali isi kolom nama siswa (header tetap tengah)**.
 - Dummy menu guru: `php artisan db:seed --class=TeacherMenusDemoSeeder` (`96595ee`, env `DEMO_TEACHER`, bawaan `pratinjau.guru`, rombel = perwaliannya). Sudah dijalankan di MariaDB lokal; 27 halaman menu guru 200 + berisi. Cakupan data guru ✔ (`ClassroomScope`: rombel diajar + perwalian; admin/kepala/BK semua) di BK, Keterlambatan, riwayat hafalan, PIB, Tugas, Kehadiran, Absensi per Mapel; simpan di luar cakupan → 403/validasi. Izin Pegawai & Jadwal Ujian ternyata sudah benar. **Tes fitur belum dijalankan** (arahan pemilik).
 
+## Audit peran Kepala Unit (2026-11-29, disetujui pemilik)
+
+- Fokus laporan + persetujuan (commit "feat(principal)"). Menu harian guru/bendahara disembunyikan lewat `not_for` di Navigation (alat tetap bisa dibuka via URL, hanya-lihat). Laporan Kantin & Koperasi tetap untuk kepala (keputusan pemilik).
+- Izin baru: `helpdesk.respond` (Tanggapi Pengaduan unitnya, unit dari `staff_profiles.unit_id`), `students.review` (Kenaikan Kelas & Kelulusan hanya lihat; prop `canManage`). `rooms.book` dicabut dari kepala. Deploy: `RolesAndPermissionsSeeder`.
+- Lonceng: modul ajar pending, izin pegawai pending, penilaian karakter diajukan, pengaduan terbuka.
+- **Terbuka (keputusan pemilik):** persetujuan kenaikan/kelulusan oleh **wali kelas**, kepala hanya meninjau. Belum dibangun; perlu Usulan di DECISIONS.md dulu (alur baru).
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
