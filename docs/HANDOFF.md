@@ -175,6 +175,14 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Perbaikan ikut: tautan modul "Aset & perpustakaan" di dasbor yayasan menunjuk slug Segera yang sudah dihapus.
 - Catatan tes: halaman Inertia baru butuh `npm run build` sebelum tes fitur (manifest Vite).
 
+## Audit peran Guru (2026-11-29, disetujui pemilik)
+
+- Bug umum yang ditemukan & diperbaiki: halaman kosong karena paginator mentah (`Paginated::props`, `a1019ec`), logout/logo membuka situs publik sebagai modal (`09bb5fa`), URL tujuan sesi lain → 403 (`cf77803`), guru melihat tombol tambah/ubah siswa (`f840b7b`, `3a3e4d4`).
+- Ujian: kolom `exams.teacher_id` (guru pengampu, migrasi `2026_11_29_100006`). Guru membuat → otomatis miliknya; admin memilih guru pengampu atau "dijalankan admin". Guru hanya melihat ujian buatannya/yang ditetapkan kepadanya (`ea16a5f`).
+- B ✔ Buku Tamu & Mesin Sidik Jari → izin baru `front_desk.manage` (admin, petugas gerbang; petugas gerbang kini area staf). C ✔ Kalender: ubah → `calendar.manage` (admin), guru lihat saja (`168e1d4`). Deploy: `RolesAndPermissionsSeeder`.
+- **D (berikutnya, disetujui):** guru bisa membuka (1) Jadwal Pelajaran — jadwal mengajarnya sendiri, lihat saja; (2) Tujuan Pembelajaran — mapel yang ia ampu; (3) Anggota & Nilai Ekskul — hanya pembina; (4) Laporan Absensi Siswa — rombel perwaliannya. Lalu cek cakupan data menu guru lain (hanya kelas/ujian miliknya).
+- Akun demo per peran: berkas lokal `.demo-accounts.local.md` (di-.gitignore).
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
