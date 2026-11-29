@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
     BookOpen,
     CalendarCheck,
+    CalendarClock,
     CalendarOff,
     ChevronRight,
     ClipboardList,
@@ -12,6 +13,7 @@ import {
     GraduationCap,
     HeartHandshake,
     ListChecks,
+    Megaphone,
     ShieldCheck,
     Wallet,
     X,
@@ -135,6 +137,8 @@ type Home = {
 
 const shortcutIcon: Record<string, LucideIcon> = {
     wallet: Wallet,
+    schedule: CalendarClock,
+    agenda: Megaphone,
     report_cards: FileText,
     assignments: ClipboardList,
     exams: GraduationCap,

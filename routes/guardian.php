@@ -6,6 +6,7 @@ use App\Enums\Feature;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Billing\ReceiptController;
 use App\Http\Controllers\Guardian\AccountController;
+use App\Http\Controllers\Guardian\AgendaController;
 use App\Http\Controllers\Guardian\AssignmentController;
 use App\Http\Controllers\Guardian\AttendanceController;
 use App\Http\Controllers\Guardian\BehaviorController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Guardian\NotificationInboxController;
 use App\Http\Controllers\Guardian\NotificationPreferenceController;
 use App\Http\Controllers\Guardian\PaymentController;
 use App\Http\Controllers\Guardian\ReportCardController;
+use App\Http\Controllers\Guardian\ScheduleController;
 use App\Http\Controllers\Guardian\TransferProofController;
 use App\Http\Controllers\Guardian\WalletController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +35,7 @@ Route::get('/', HomeController::class)->name('home');
 Route::post('anak', ChildContextController::class)->name('child.update');
 Route::get('riwayat', HistoryController::class)->name('history');
 Route::get('akun', AccountController::class)->name('account');
+Route::get('agenda', AgendaController::class)->name('agenda');
 Route::put('akun/notifikasi', [NotificationPreferenceController::class, 'update'])->name('notifications.preferences.update');
 
 Route::prefix('notifikasi')
@@ -137,6 +140,10 @@ Route::prefix('anak/{student}')
                 ->middleware('signed')
                 ->name('students.report-cards.download');
         });
+
+        Route::get('jadwal', ScheduleController::class)
+            ->middleware('feature:'.Feature::LessonSchedule->value)
+            ->name('students.schedule.index');
 
         Route::middleware('feature:'.Feature::Quran->value)->group(function (): void {
             Route::get('hafalan', MemorizationController::class)->name('students.quran.index');

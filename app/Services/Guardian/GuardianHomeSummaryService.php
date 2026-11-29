@@ -198,6 +198,7 @@ final class GuardianHomeSummaryService
     {
         $param = ['student' => $student->id];
         $items = [
+            ['schedule', 'Jadwal', Feature::LessonSchedule, 'guardian.students.schedule.index'],
             ['wallet', 'Dompet', Feature::Wallet, 'guardian.students.wallet.index'],
             ['report_cards', 'Rapor', Feature::ReportCards, 'guardian.students.report-cards.index'],
             ['assignments', 'Tugas & PR', Feature::Assignments, 'guardian.students.assignments.index'],
@@ -217,6 +218,8 @@ final class GuardianHomeSummaryService
                 $out[] = ['key' => $key, 'label' => $label, 'href' => route($route, $param)];
             }
         }
+
+        $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda')];
 
         return $out;
     }
