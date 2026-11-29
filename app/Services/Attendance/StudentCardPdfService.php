@@ -9,6 +9,7 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Documents\Letterhead;
 use App\Services\Settings\SettingsRepository;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -110,6 +111,7 @@ final class StudentCardPdfService
         }
 
         return Pdf::loadView('pdf.student-cards', [
+            'kop' => app(Letterhead::class)->forUnit($students->first()?->unit),
             'cards' => $cards,
             'pages' => array_chunk($cards, 10),
             'schoolName' => $schoolName,

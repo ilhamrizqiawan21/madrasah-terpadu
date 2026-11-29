@@ -141,8 +141,16 @@
                         <td class="cell">
                             <div class="card">
                                 <div class="card-header">
-                                    <div class="card-school">{{ $schoolName }}</div>
-                                    <div class="card-subtitle">KARTU PELAJAR &amp; PRESENSI</div>
+                                    <table style="width: 100%; border-collapse: collapse;"><tr>
+                                        @if ($kop['logo_left'])
+                                            <td style="width: 26px; padding: 0; vertical-align: middle;"><img src="{{ $kop['logo_left'] }}" style="height: 22px;" alt=""></td>
+                                        @endif
+                                        <td style="padding: 0; vertical-align: middle;">
+                                            @if ($kop['line1'] !== '')<div style="font-size: 6.5px; letter-spacing: 0.2px;">{{ $kop['line1'] }}</div>@endif
+                                            <div class="card-school">{{ \Illuminate\Support\Str::upper(str_replace('{unit}', $kop['unit_name'], $kop['line2'])) }}</div>
+                                            <div class="card-subtitle">KARTU PELAJAR &amp; PRESENSI</div>
+                                        </td>
+                                    </tr></table>
                                 </div>
                                 <div class="card-body">
                                     <table class="layout">

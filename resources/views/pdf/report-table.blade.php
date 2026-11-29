@@ -27,7 +27,7 @@
             @forelse ($rows as $row)
                 <tr>
                     @foreach ($row as $i => $cell)
-                        <td class="{{ ($numeric[$i] ?? false) ? 'num' : '' }}">{{ ($cell === null || $cell === '') ? '-' : $cell }}</td>
+                        <td class="{{ ($numeric[$i] ?? false) ? 'num' : '' }}">{{ ($cell === null || $cell === '') ? '-' : ((is_int($cell) || is_float($cell)) && ($numeric[$i] ?? false) ? number_format($cell, is_float($cell) && fmod($cell, 1.0) !== 0.0 ? 2 : 0, ',', '.') : $cell) }}</td>
                     @endforeach
                 </tr>
             @empty
@@ -38,7 +38,7 @@
             <tfoot>
                 <tr>
                     @foreach ($footer as $i => $cell)
-                        <td class="{{ ($numeric[$i] ?? false) ? 'num' : '' }}">{{ $cell }}</td>
+                        <td class="{{ ($numeric[$i] ?? false) ? 'num' : '' }}">{{ (is_int($cell) || is_float($cell)) ? number_format($cell, is_float($cell) && fmod($cell, 1.0) !== 0.0 ? 2 : 0, ',', '.') : $cell }}</td>
                     @endforeach
                 </tr>
             </tfoot>

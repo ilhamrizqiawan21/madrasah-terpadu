@@ -1,44 +1,28 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <title>Kuitansi Isi Saldo Dompet</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 12px; color: #1f2937; }
-        .box { border: 1px solid #d1d5db; padding: 16px; max-width: 480px; }
-        .title { font-size: 15px; font-weight: bold; margin-bottom: 4px; }
-        .meta { font-size: 11px; color: #6b7280; margin-bottom: 12px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        td { padding: 4px 0; vertical-align: top; }
-        .right { text-align: right; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <div class="title">{{ $schoolName }}</div>
-        <div class="meta">Kuitansi Isi Saldo Tunai Dompet Kantin · #{{ $entry->id }}</div>
-        <table>
-            <tr>
-                <td>Siswa</td>
-                <td class="right">{{ $entry->wallet->student->name }} ({{ $entry->wallet->student->nis }})</td>
-            </tr>
-            <tr>
-                <td>Tanggal (WITA)</td>
-                <td class="right">{{ $entry->created_at->timezone('Asia/Makassar')->format('d/m/Y H.i') }}</td>
-            </tr>
-            <tr>
-                <td>Nominal Isi Saldo</td>
-                <td class="right">{{ \App\Support\Money::format($entry->amount) }}</td>
-            </tr>
-            <tr>
-                <td>Saldo Akhir</td>
-                <td class="right">{{ \App\Support\Money::format($entry->balance_after) }}</td>
-            </tr>
-            <tr>
-                <td>Petugas</td>
-                <td class="right">{{ $entry->creator?->name ?? '-' }}</td>
-            </tr>
-        </table>
-    </div>
-</body>
-</html>
+{{-- Kuitansi isi saldo tunai dompet kantin (A5). --}}
+@extends('pdf.layouts.document', ['compact' => true, 'margin' => '10mm 12mm 14mm 12mm', 'title' => 'Kuitansi isi saldo #'.$entry->id])
+
+@section('content')
+    <table style="width: 100%; margin-bottom: 8px;">
+        <tr>
+            <td><span style="font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px;">KUITANSI ISI SALDO</span><div class="small muted">Dompet kantin · tunai</div></td>
+            <td class="right"><span class="muted">No.</span> <span class="bold">TOP-{{ str_pad((string) $entry->id, 6, '0', STR_PAD_LEFT) }}</span></td>
+        </tr>
+    </table>
+
+    <table class="grid">
+        <tbody>
+            <tr><td style="width: 40%;" class="muted">Siswa</td><td class="bold">{{ $entry->wallet->student->name }}</td></tr>
+            <tr><td class="muted">NIS</td><td>{{ $entry->wallet->student->nis }}</td></tr>
+            <tr><td class="muted">Tanggal</td><td>{{ $entry->created_at->timezone('Asia/Makassar')->format('d/m/Y H.i') }} WITA</td></tr>
+            <tr><td class="muted">Nominal isi saldo</td><td class="num bold" style="font-size: 12px;">{{ \App\Support\Money::format($entry->amount) }}</td></tr>
+            <tr><td class="muted">Saldo akhir</td><td class="num">{{ \App\Support\Money::format($entry->balance_after) }}</td></tr>
+        </tbody>
+    </table>
+
+    <table style="width: 100%; margin-top: 14px; page-break-inside: avoid;" class="center">
+        <tr>
+            <td style="width: 50%;">Penyetor,<div style="height: 44px;"></div>(..............................)</td>
+            <td style="width: 50%;">Petugas,<div style="height: 44px;"></div><span class="bold" style="text-decoration: underline;">{{ $entry->creator?->name ?? '(..............................)' }}</span></td>
+        </tr>
+    </table>
+@endsection

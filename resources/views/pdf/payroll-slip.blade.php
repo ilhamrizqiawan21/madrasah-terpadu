@@ -1,82 +1,72 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <title>Slip Gaji {{ $number }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1a201c; margin: 28px; }
-        .header { border-bottom: 2px solid #135b42; padding-bottom: 8px; margin-bottom: 14px; }
-        .school { font-size: 15px; font-weight: bold; color: #135b42; }
-        .meta { font-size: 10px; color: #555; margin-top: 2px; }
-        .title { font-size: 13px; font-weight: bold; letter-spacing: 0.4px; }
-        .no { text-align: right; font-weight: bold; }
-        table { width: 100%; border-collapse: collapse; }
-        .info td { padding: 2px 0; vertical-align: top; }
-        .label { width: 110px; color: #555; }
-        .cols td.col { width: 50%; vertical-align: top; padding-right: 10px; }
-        table.items th, table.items td { border: 1px solid #d4d4d0; padding: 6px 8px; }
-        table.items th { background: #f3f2ee; text-align: left; font-size: 10px; }
-        .right { text-align: right; }
-        .total td { font-weight: bold; background: #f9f8f5; }
-        .net { margin-top: 14px; padding: 10px 12px; border: 2px solid #135b42; font-size: 14px; font-weight: bold; }
-        .status { margin-top: 8px; font-size: 10px; color: #444; }
-        .cancelled { color: #b91c1c; font-weight: bold; }
-        .sign { margin-top: 6px; }
-        .sign td { width: 50%; text-align: center; vertical-align: top; }
-        .space { height: 56px; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <div class="school">{{ $foundationName }}</div>
-        @if($address)<div class="meta">{{ $address }}</div>@endif
+{{-- Slip gaji pegawai. --}}
+@extends('pdf.layouts.document', ['compact' => true, 'margin' => '10mm 12mm 14mm 12mm', 'title' => 'Slip gaji '.$name])
+
+@section('content')
+    <table style="width: 100%; margin-bottom: 8px;">
+        <tr>
+            <td><span style="font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px;">SLIP GAJI · {{ mb_strtoupper($period) }}</span></td>
+            <td class="right"><span class="muted">No.</span> <span class="bold">{{ $number }}</span></td>
+        </tr>
+    </table>
+
+    <table style="width: 100%; margin-bottom: 8px;">
+        <tr>
+            <td style="width: 50%;"><table class="kv">
+                <tr><td class="k">Nama</td><td class="sep">:</td><td class="bold">{{ $name }}</td></tr>
+                <tr><td class="k">NIP</td><td class="sep">:</td><td>{{ $nip ?: '-' }}</td></tr>
+            </table></td>
+            <td><table class="kv">
+                <tr><td class="k">Unit</td><td class="sep">:</td><td>{{ $unit }}</td></tr>
+                <tr><td class="k">Jabatan</td><td class="sep">:</td><td>{{ $position ?: '-' }}</td></tr>
+            </table></td>
+        </tr>
+    </table>
+
+    <table style="width: 100%;">
+        <tr>
+            <td style="width: 50%; vertical-align: top; padding-right: 5px;">
+                <table class="grid">
+                    <thead><tr><th>Pendapatan</th><th style="width: 38%;">Jumlah</th></tr></thead>
+                    <tbody>
+                        @foreach($earnings as [$label, $amount])
+                            <tr><td>{{ $label }}</td><td class="num">{{ $amount }}</td></tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot><tr><td>Pendapatan kotor</td><td class="num">{{ $gross }}</td></tr></tfoot>
+                </table>
+            </td>
+            <td style="width: 50%; vertical-align: top; padding-left: 5px;">
+                <table class="grid">
+                    <thead><tr><th>Potongan</th><th style="width: 38%;">Jumlah</th></tr></thead>
+                    <tbody>
+                        @forelse($deductions as [$label, $amount])
+                            <tr><td>{{ $label }}</td><td class="num">{{ $amount }}</td></tr>
+                        @empty
+                            <tr><td colspan="2" class="empty">Tidak ada potongan</td></tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot><tr><td>Total potongan</td><td class="num">{{ $totalDeductions }}</td></tr></tfoot>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <div class="box" style="margin-top: 10px; border: 1.4px solid #12372a;">
+        <table style="width: 100%;"><tr>
+            <td class="bold">Gaji bersih diterima</td>
+            <td class="right bold" style="font-size: 13px;">{{ $net }}</td>
+        </tr></table>
+    </div>
+    <div class="small" style="margin-top: 4px;">
+        Status: <span class="badge {{ str_starts_with($status, 'DIBATALKAN') ? 'badge-bad' : 'badge-ok' }}">{{ $status }}</span>
+        @if($notes) · Catatan: {{ $notes }}@endif
     </div>
 
-    <table style="margin-bottom: 10px;">
+    <div class="right" style="margin-top: 14px;">{{ $city ? $city.', ' : '' }}{{ $printedAt }}</div>
+    <table style="width: 100%; margin-top: 4px; page-break-inside: avoid;" class="center">
         <tr>
-            <td class="title">SLIP GAJI · {{ strtoupper($period) }}</td>
-            <td class="no">{{ $number }}</td>
+            <td style="width: 50%;">Penerima,<div style="height: 46px;"></div><span class="bold" style="text-decoration: underline;">{{ $name }}</span></td>
+            <td style="width: 50%;">Bendahara,<div style="height: 46px;"></div>(..............................)</td>
         </tr>
     </table>
-
-    <table class="info" style="margin-bottom: 12px;">
-        <tr><td class="label">Nama</td><td>: <strong>{{ $name }}</strong></td><td class="label">Unit</td><td>: {{ $unit }}</td></tr>
-        <tr><td class="label">NIP</td><td>: {{ $nip ?: '-' }}</td><td class="label">Jabatan</td><td>: {{ $position ?: '-' }}</td></tr>
-    </table>
-
-    <table class="cols">
-        <tr>
-            <td class="col">
-                <table class="items">
-                    <tr><th>Pendapatan</th><th class="right">Jumlah</th></tr>
-                    @foreach($earnings as [$label, $amount])
-                        <tr><td>{{ $label }}</td><td class="right">{{ $amount }}</td></tr>
-                    @endforeach
-                    <tr class="total"><td>Pendapatan kotor</td><td class="right">{{ $gross }}</td></tr>
-                </table>
-            </td>
-            <td class="col">
-                <table class="items">
-                    <tr><th>Potongan</th><th class="right">Jumlah</th></tr>
-                    @foreach($deductions as [$label, $amount])
-                        <tr><td>{{ $label }}</td><td class="right">{{ $amount }}</td></tr>
-                    @endforeach
-                    <tr class="total"><td>Total potongan</td><td class="right">{{ $totalDeductions }}</td></tr>
-                </table>
-            </td>
-        </tr>
-    </table>
-
-    <div class="net">Gaji bersih diterima: {{ $net }}</div>
-    <div class="status @if(str_starts_with($status, 'DIBATALKAN')) cancelled @endif">Status: {{ $status }}</div>
-    @if($notes)<div class="status">Catatan: {{ $notes }}</div>@endif
-
-    <div style="margin-top: 30px; text-align: right;">{{ $city ? $city.', ' : '' }}{{ $printedAt }}</div>
-    <table class="sign">
-        <tr>
-            <td>Penerima,<div class="space"></div><strong>{{ $name }}</strong></td>
-            <td>Bendahara,<div class="space"></div>(..............................)</td>
-        </tr>
-    </table>
-</body>
-</html>
+@endsection

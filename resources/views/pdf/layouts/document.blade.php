@@ -1,6 +1,6 @@
 {{--
     Layout dasar dokumen PDF: kop + isi + kaki halaman bernomor.
-    Variabel: $kop (Letterhead::forUnit), $title; opsional $compact, $margin, $hideFooter.
+    Variabel: $kop (Letterhead::forUnit), $title; opsional $compact, $margin, $hideFooter, $noKop (kop dicetak sendiri per halaman).
 --}}
 <!DOCTYPE html>
 <html lang="id">
@@ -20,7 +20,9 @@
             </tr></table>
         </div>
     @endunless
-    @include('pdf.partials.letterhead', ['kop' => $kop, 'compact' => $compact ?? false])
+    @unless ($noKop ?? false)
+        @include('pdf.partials.letterhead', ['kop' => $kop, 'compact' => $compact ?? false])
+    @endunless
     @yield('content')
 </body>
 </html>
