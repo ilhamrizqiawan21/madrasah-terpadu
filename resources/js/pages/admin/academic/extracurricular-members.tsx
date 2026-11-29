@@ -5,6 +5,7 @@ import { useState } from 'react';
 import ExtracurricularController from '@/actions/App/Http/Controllers/Admin/ExtracurricularController';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import InputError from '@/components/input-error';
@@ -83,6 +84,10 @@ export default function ExtracurricularMembers(props: Props) {
                 ...changes,
             }).filter(([, v]) => v !== null && String(v) !== ''),
         );
+    const recapHref = (format: 'pdf' | 'excel'): string =>
+        ExtracurricularController.members.url({
+            query: { ...query({}), export: format },
+        });
     const go = (
         changes: Record<string, string | number | null>,
         keepDialog = false,
@@ -158,6 +163,12 @@ export default function ExtracurricularMembers(props: Props) {
                     actions={
                         ekskulId !== null && (
                             <>
+                                {members.length > 0 && (
+                                    <ExportButtons
+                                        pdfHref={recapHref('pdf')}
+                                        excelHref={recapHref('excel')}
+                                    />
+                                )}
                                 <Button
                                     type="button"
                                     variant="soft"

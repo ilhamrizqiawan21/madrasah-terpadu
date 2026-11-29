@@ -59,4 +59,9 @@ test('daftar anggota, presensi, dan predikat rapor', function (): void {
         ->assertInertia(fn (Assert $page) => $page->component('admin/academic/extracurricular-members')
             ->where('members.0.grade', 'A')->where('members.0.present', 1)->where('members.0.classroom', '1-A')
             ->has('candidates', 0));
+
+    $this->actingAs($this->admin)->get(route('admin.extracurriculars.members', ['ekskul' => $ekskul->id, 'export' => 'pdf']))
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs($this->admin)->get(route('admin.extracurriculars.members', ['ekskul' => $ekskul->id, 'export' => 'excel']))
+        ->assertOk()->assertDownload();
 });

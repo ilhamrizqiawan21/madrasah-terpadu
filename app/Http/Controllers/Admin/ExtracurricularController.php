@@ -17,12 +17,16 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\ExtracurricularService;
+use App\Services\Reports\ReportExportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Akademik > Ekstrakurikuler (master) dan Anggota & Nilai Ekskul.
@@ -84,7 +88,7 @@ class ExtracurricularController extends Controller
         return $this->done('Ekstrakurikuler dihapus.');
     }
 
-    public function members(Request $request): Response
+    public function members(Request $request, ReportExportService $exports): Response|HttpResponse|BinaryFileResponse
     {
         $yearId = AcademicYear::query()->where('is_active', true)->value('id');
         $ekskuls = Extracurricular::query()->with('unit:id,code')->orderBy('unit_id')->orderBy('name')->get(['id', 'unit_id', 'name']);
@@ -107,6 +111,32 @@ class ExtracurricularController extends Controller
             ->selectRaw("extracurricular_member_id, count(*) as sessions, sum(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present")
             ->groupBy('extracurricular_member_id')->get()->keyBy('extracurricular_member_id');
 
+        $memberRows = $members->sortBy(fn (ExtracurricularMember $m): string => $m->student->name)->values()->map(function (ExtracurricularMember $m) use ($classByStudent, $attendance): array {
+            $row = $attendance->get($m->id);
+
+            return [
+                'id' => $m->id, 'student_name' => $m->student->name, 'nis' => $m->student->nis,
+                'classroom' => $classByStudent->get($m->student_id, '—'),
+                'sessions' => (int) ($row?->getAttribute('sessions') ?? 0), 'present' => (int) ($row?->getAttribute('present') ?? 0),
+                'grade' => $m->grade,
+            ];
+        })->all();
+
+        $export = $request->string('export')->toString();
+        if ($ekskul !== null && ($export === 'pdf' || $export === 'excel')) {
+            $headers = ['No', 'NIS', 'Nama siswa', 'Rombel', 'Hadir', 'Pertemuan', 'Kehadiran (%)', 'Predikat'];
+            $rows = [];
+            foreach ($memberRows as $i => $m) {
+                $rows[] = [$i + 1, $m['nis'], $m['student_name'], $m['classroom'], $m['present'], $m['sessions'],
+                    $m['sessions'] > 0 ? (int) round($m['present'] / $m['sessions'] * 100) : 0, $m['grade'] ?? '-'];
+            }
+            $filename = 'rekap-ekskul-'.Str::slug($ekskul->name);
+
+            return $export === 'excel'
+                ? $exports->toXlsxResponse("{$filename}.xlsx", $headers, $rows)
+                : $exports->toPdfResponse("{$filename}.pdf", "Rekap Ekstrakurikuler {$ekskul->name}", "{$ekskul->unit->code} · ".count($rows).' anggota · Predikat A baik sekali, B baik, C cukup, D kurang', $headers, $rows, 'portrait');
+        }
+
         $classrooms = $ekskul === null || $yearId === null ? collect() : Classroom::query()
             ->where('unit_id', $ekskul->unit_id)->where('academic_year_id', $yearId)->where('is_active', true)
             ->orderBy('grade')->orderBy('name')->get(['id', 'name']);
@@ -124,16 +154,7 @@ class ExtracurricularController extends Controller
             'classroomOptions' => $classrooms->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'label' => $c->name])->values()->all(),
             'classroomId' => $classroomId,
             'candidateClassroomId' => $candidateClassroom,
-            'members' => $members->sortBy(fn (ExtracurricularMember $m): string => $m->student->name)->values()->map(function (ExtracurricularMember $m) use ($classByStudent, $attendance): array {
-                $row = $attendance->get($m->id);
-
-                return [
-                    'id' => $m->id, 'student_name' => $m->student->name, 'nis' => $m->student->nis,
-                    'classroom' => $classByStudent->get($m->student_id, '—'),
-                    'sessions' => (int) ($row?->getAttribute('sessions') ?? 0), 'present' => (int) ($row?->getAttribute('present') ?? 0),
-                    'grade' => $m->grade,
-                ];
-            })->all(),
+            'members' => $memberRows,
             'candidates' => $candidates->map(fn (Enrollment $e): array => ['value' => (string) $e->student_id, 'label' => "{$e->student->name} · {$e->student->nis}"])->values()->all(),
             'grades' => ExtracurricularService::GRADES,
             'statuses' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(ExtracurricularService::STATUSES), ExtracurricularService::STATUSES),
