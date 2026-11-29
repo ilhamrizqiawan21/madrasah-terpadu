@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\Student;
 use App\Models\TransportRoute;
 use App\Models\TransportRouteStudent;
@@ -82,12 +83,20 @@ class TransportRouteController extends Controller
             ->map(fn (TransportVehicle $v): array => ['id' => $v->id, 'label' => "{$v->code} — {$v->name}"])
             ->all());
 
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
         $students = array_values(Student::query()
+            ->with(['enrollments' => fn ($q) => $q->where('academic_year_id', $activeYearId)->with('classroom:id,name')])
             ->where('status', 'active')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->orderBy('name')
-            ->limit(300)
-            ->get(['id', 'nis', 'name'])
-            ->map(fn (Student $s): array => ['id' => $s->id, 'label' => "{$s->name} ({$s->nis})"])
+            ->limit(1000)
+            ->get(['id', 'unit_id', 'nis', 'name'])
+            ->map(fn (Student $s): array => [
+                'id' => $s->id,
+                'unit_id' => $s->unit_id,
+                'label' => "{$s->name} ({$s->nis})",
+                'classroom' => $s->enrollments->first()?->classroom->name,
+            ])
             ->all());
 
         return Inertia::render('admin/facilities/routes', [
@@ -139,18 +148,24 @@ class TransportRouteController extends Controller
     public function addPassenger(Request $request, TransportRoute $route): RedirectResponse
     {
         $validated = $request->validate([
-            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'student_ids' => ['required_without:student_id', 'array', 'max:100'],
+            'student_ids.*' => ['integer', 'distinct', 'exists:students,id'],
+            'student_id' => ['required_without:student_ids', 'integer', 'exists:students,id'],
             'pickup_point' => ['nullable', 'string', 'max:160'],
-        ], [], ['student_id' => 'siswa', 'pickup_point' => 'titik jemput']);
+        ], [], ['student_ids' => 'siswa', 'student_id' => 'siswa', 'pickup_point' => 'titik jemput']);
 
-        $this->service->addPassenger(
+        $ids = isset($validated['student_ids'])
+            ? array_map('intval', $validated['student_ids'])
+            : [(int) $validated['student_id']];
+
+        $added = $this->service->addPassengers(
             $route,
-            (int) $validated['student_id'],
+            array_values($ids),
             isset($validated['pickup_point']) ? (string) $validated['pickup_point'] : null,
             $this->actor($request),
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Siswa didaftarkan ke rute antar-jemput.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $added > 0 ? "{$added} siswa didaftarkan ke rute antar-jemput." : 'Semua siswa terpilih sudah terdaftar di rute ini.']);
 
         return back();
     }

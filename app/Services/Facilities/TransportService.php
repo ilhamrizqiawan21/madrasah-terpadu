@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Facilities;
 
+use App\Models\Student;
 use App\Models\TransportRoute;
 use App\Models\TransportRouteStudent;
 use App\Models\TransportVehicle;
@@ -200,6 +201,39 @@ final class TransportService
             $this->auditLogger->record('created', $passenger, after: ['route_id' => $locked->id, 'student_id' => $studentId], userId: $actor->id);
 
             return $passenger;
+        });
+    }
+
+    /**
+     * Daftarkan banyak siswa sekaligus (aplikasi lama: "Plotting Siswa ke Rute Bus (Massal)").
+     * Siswa yang sudah terdaftar dilewati; kapasitas kendaraan dicek untuk seluruh tambahan.
+     *
+     * @param  list<int>  $studentIds
+     * @return int jumlah siswa yang baru didaftarkan
+     */
+    public function addPassengers(TransportRoute $route, array $studentIds, ?string $pickupPoint, User $actor): int
+    {
+        return DB::transaction(function () use ($route, $studentIds, $pickupPoint, $actor): int {
+            $locked = TransportRoute::query()->with('vehicle')->whereKey($route->id)->lockForUpdate()->firstOrFail();
+            $existing = TransportRouteStudent::query()->where('route_id', $locked->id)->pluck('student_id')->all();
+            $new = array_values(array_diff(array_unique($studentIds), $existing));
+
+            $wrongUnit = Student::query()->whereIn('id', $new)->where('unit_id', '!=', $locked->unit_id)->exists();
+            if ($wrongUnit) {
+                throw ValidationException::withMessages(['student_ids' => 'Siswa harus dari unit yang sama dengan rute.']);
+            }
+            if ($locked->vehicle !== null && count($existing) + count($new) > $locked->vehicle->capacity) {
+                $left = max(0, $locked->vehicle->capacity - count($existing));
+                throw ValidationException::withMessages(['student_ids' => "Kapasitas kendaraan tidak cukup: sisa {$left} kursi, dipilih ".count($new).' siswa baru.']);
+            }
+
+            $point = $pickupPoint !== null && trim($pickupPoint) !== '' ? trim($pickupPoint) : null;
+            foreach ($new as $studentId) {
+                $passenger = TransportRouteStudent::query()->create(['route_id' => $locked->id, 'student_id' => $studentId, 'pickup_point' => $point]);
+                $this->auditLogger->record('created', $passenger, after: ['route_id' => $locked->id, 'student_id' => $studentId], userId: $actor->id);
+            }
+
+            return count($new);
         });
     }
 

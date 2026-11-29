@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/app/status-badge';
 import { TimeInput } from '@/components/app/time-input';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -53,7 +54,12 @@ type Props = {
     routes: PaginatedResource<RouteRow>;
     units: { id: number; code: string; name: string }[];
     vehicles: { id: number; label: string }[];
-    students: { id: number; label: string }[];
+    students: {
+        id: number;
+        unit_id: number;
+        label: string;
+        classroom: string | null;
+    }[];
     filters: { unit_id: number | null; search: string };
 };
 
@@ -85,9 +91,36 @@ export default function TransportRoutesIndex({
     });
 
     const passengerForm = useForm({
-        student_id: students[0] ? String(students[0].id) : '',
+        student_ids: [] as number[],
         pickup_point: '',
     });
+    const [classFilter, setClassFilter] = useState('');
+    const [studentSearch, setStudentSearch] = useState('');
+    const candidates = students.filter(
+        (s) =>
+            passengerRoute !== null &&
+            s.unit_id === passengerRoute.unit_id &&
+            (classFilter === '' || s.classroom === classFilter) &&
+            (studentSearch === '' ||
+                s.label.toLowerCase().includes(studentSearch.toLowerCase())),
+    );
+    const classOptions = Array.from(
+        new Set(
+            students
+                .filter((s) => s.unit_id === passengerRoute?.unit_id)
+                .map((s) => s.classroom)
+                .filter((c): c is string => c !== null),
+        ),
+    ).sort();
+    const toggleStudent = (id: number, on: boolean): void => {
+        const set = new Set(passengerForm.data.student_ids);
+        if (on) {
+            set.add(id);
+        } else {
+            set.delete(id);
+        }
+        passengerForm.setData('student_ids', Array.from(set));
+    };
 
     const applyFilters = (next: {
         unit_id?: number | null;
@@ -167,7 +200,7 @@ export default function TransportRoutesIndex({
                 preserveScroll: true,
                 onSuccess: () => {
                     setPassengerRoute(null);
-                    passengerForm.reset('pickup_point');
+                    passengerForm.reset();
                 },
             },
         );
@@ -268,6 +301,9 @@ export default function TransportRoutesIndex({
                         variant="soft"
                         onClick={() => {
                             passengerForm.clearErrors();
+                            passengerForm.reset();
+                            setClassFilter('');
+                            setStudentSearch('');
                             setPassengerRoute(row);
                         }}
                     >
@@ -545,31 +581,100 @@ export default function TransportRoutesIndex({
                         ? `Tambah Peserta · ${passengerRoute.name}`
                         : 'Tambah Peserta'
                 }
-                submitLabel="Daftarkan siswa"
+                submitLabel={`Daftarkan ${passengerForm.data.student_ids.length} siswa`}
                 onSubmit={submitPassenger}
                 processing={passengerForm.processing}
             >
                 <div className="space-y-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="tr-student">Siswa</Label>
+                    <div className="grid gap-2 sm:grid-cols-2">
                         <Select
-                            value={passengerForm.data.student_id}
+                            value={classFilter || 'all'}
                             onValueChange={(v) =>
-                                passengerForm.setData('student_id', v)
+                                setClassFilter(v === 'all' ? '' : v)
                             }
                         >
-                            <SelectTrigger id="tr-student">
-                                <SelectValue placeholder="Pilih siswa" />
+                            <SelectTrigger aria-label="Saring rombel">
+                                <SelectValue placeholder="Semua rombel" />
                             </SelectTrigger>
                             <SelectContent>
-                                {students.map((s) => (
-                                    <SelectItem key={s.id} value={String(s.id)}>
-                                        {s.label}
+                                <SelectItem value="all">
+                                    Semua rombel
+                                </SelectItem>
+                                {classOptions.map((c) => (
+                                    <SelectItem key={c} value={c}>
+                                        {c}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
-                        <InputError message={passengerForm.errors.student_id} />
+                        <Input
+                            value={studentSearch}
+                            onChange={(e) => setStudentSearch(e.target.value)}
+                            placeholder="Cari nama atau NIS"
+                            aria-label="Cari siswa"
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <div className="flex items-center justify-between text-sm">
+                            <span className="font-medium">
+                                {passengerForm.data.student_ids.length} siswa
+                                dicentang
+                            </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                    passengerForm.setData(
+                                        'student_ids',
+                                        Array.from(
+                                            new Set([
+                                                ...passengerForm.data
+                                                    .student_ids,
+                                                ...candidates.map((c) => c.id),
+                                            ]),
+                                        ),
+                                    )
+                                }
+                                disabled={candidates.length === 0}
+                            >
+                                Centang semua terfilter
+                            </Button>
+                        </div>
+                        <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border">
+                            {candidates.length === 0 ? (
+                                <li className="px-3 py-3 text-sm text-muted-foreground">
+                                    Tidak ada siswa yang cocok di unit rute ini.
+                                </li>
+                            ) : (
+                                candidates.map((st) => (
+                                    <li key={st.id}>
+                                        <label className="flex items-center gap-3 px-3 py-2 text-sm">
+                                            <Checkbox
+                                                checked={passengerForm.data.student_ids.includes(
+                                                    st.id,
+                                                )}
+                                                onCheckedChange={(c) =>
+                                                    toggleStudent(
+                                                        st.id,
+                                                        c === true,
+                                                    )
+                                                }
+                                            />
+                                            <span className="flex-1">
+                                                {st.label}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {st.classroom ?? '—'}
+                                            </span>
+                                        </label>
+                                    </li>
+                                ))
+                            )}
+                        </ul>
+                        <InputError
+                            message={passengerForm.errors.student_ids}
+                        />
                     </div>
 
                     <div className="grid gap-2">

@@ -92,3 +92,23 @@ test('guru ditolak mengakses armada dan rute antar-jemput', function (): void {
     $this->actingAs($teacher)->get(route('admin.transport-vehicles.index'))->assertForbidden();
     $this->actingAs($teacher)->get(route('admin.transport-routes.index'))->assertForbidden();
 });
+
+test('siswa bisa didaftarkan massal ke rute dengan cek kapasitas dan unit', function (): void {
+    $unit = Unit::factory()->create(['code' => 'MI']);
+    $other = Unit::factory()->create(['code' => 'RA']);
+    $admin = transportUser(RoleEnum::Admin);
+    $vehicle = TransportVehicle::query()->create(['unit_id' => $unit->id, 'code' => 'B1', 'plate_number' => 'DT 1', 'name' => 'Bus', 'driver_name' => 'Pak A', 'capacity' => 3, 'is_active' => true]);
+    $route = TransportRoute::query()->create(['unit_id' => $unit->id, 'vehicle_id' => $vehicle->id, 'name' => 'Rute A', 'pickup_area' => 'Kota', 'departure_time' => '06:00', 'return_time' => '13:00', 'monthly_fee' => 0, 'is_active' => true]);
+    [$a, $b, $c, $d] = Student::factory()->count(4)->create(['unit_id' => $unit->id, 'status' => 'active'])->all();
+    $outsider = Student::factory()->create(['unit_id' => $other->id, 'status' => 'active']);
+    $url = route('admin.transport-routes.passengers.store', $route);
+
+    $this->actingAs($admin)->post($url, ['student_ids' => [$a->id, $outsider->id]])->assertSessionHasErrors('student_ids');
+    $this->actingAs($admin)->post($url, ['student_ids' => [$a->id, $b->id, $c->id, $d->id]])->assertSessionHasErrors('student_ids');
+    $this->actingAs($admin)->post($url, ['student_ids' => [$a->id, $b->id], 'pickup_point' => 'Pasar'])->assertSessionHasNoErrors();
+    // Yang sudah terdaftar dilewati, sisanya masuk.
+    $this->actingAs($admin)->post($url, ['student_ids' => [$a->id, $c->id]])->assertSessionHasNoErrors();
+
+    expect(TransportRouteStudent::query()->where('route_id', $route->id)->pluck('student_id')->sort()->values()->all())
+        ->toBe(collect([$a->id, $b->id, $c->id])->sort()->values()->all());
+});
