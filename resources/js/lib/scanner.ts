@@ -161,3 +161,32 @@ export async function startQrCameraScanner(
         },
     };
 }
+
+/**
+ * Ucapkan teks dengan suara bahasa Indonesia (Web Speech API). Ucapan
+ * sebelumnya dibatalkan agar antrean scan beruntun tidak menumpuk.
+ * Tidak melakukan apa pun bila browser tidak mendukung.
+ */
+export function speakIndonesian(text: string): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        return;
+    }
+
+    const synth = window.speechSynthesis;
+    synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'id-ID';
+    utterance.rate = 0.95;
+    utterance.pitch = 1.05;
+
+    const voice = synth
+        .getVoices()
+        .find((v) => v.lang.toLowerCase().replace('_', '-').startsWith('id'));
+
+    if (voice) {
+        utterance.voice = voice;
+    }
+
+    synth.speak(utterance);
+}

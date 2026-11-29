@@ -1,6 +1,8 @@
 import { Head, usePage } from '@inertiajs/react';
 import {
+    CheckCircle2,
     CreditCard,
+    IdCard,
     Minus,
     Plus,
     Printer,
@@ -28,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import KioskLayout from '@/layouts/kiosk-layout';
 import { formatTime } from '@/lib/format';
+import { playScanTone, speakIndonesian } from '@/lib/scanner';
 import { cn } from '@/lib/utils';
 import type { Auth } from '@/types';
 
@@ -102,6 +105,29 @@ type Props = {
 type Stage = 'scan' | 'confirm' | 'done';
 
 const UNIT_STORAGE_KEY = 'canteen-pos-unit';
+
+// Warna petak menu per kategori, agar daftar menu mudah dipindai mata.
+const CATEGORY_COLORS = [
+    'bg-emerald-100 text-emerald-800',
+    'bg-amber-100 text-amber-800',
+    'bg-sky-100 text-sky-800',
+    'bg-rose-100 text-rose-800',
+    'bg-violet-100 text-violet-800',
+    'bg-lime-100 text-lime-800',
+];
+
+function categoryColor(categoryId: number): string {
+    return CATEGORY_COLORS[categoryId % CATEGORY_COLORS.length];
+}
+
+function initialsOf(name: string): string {
+    return name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+}
 const ALL = 0;
 
 function csrfToken(): string {
@@ -293,9 +319,11 @@ export default function CanteenPosIndex({
                 { token: value },
             );
             if (!ok) {
+                playScanTone('error');
                 setScanError(data.message ?? 'Kartu tidak dikenali.');
                 return;
             }
+            playScanTone('success');
             setScanned(data);
             setStage('confirm');
         } catch {
@@ -377,6 +405,10 @@ export default function CanteenPosIndex({
             });
             setStage('done');
             clearCart();
+            playScanTone('success');
+            speakIndonesian(
+                `Terima kasih, ${tx.student_name}. Pembayaran berhasil.`,
+            );
         } catch {
             setPayError(
                 'Koneksi terputus. Coba lagi; transaksi tidak akan tercatat dua kali.',
@@ -535,7 +567,7 @@ export default function CanteenPosIndex({
                                             disabled={soldOut && inCart === 0}
                                             onClick={() => changeQty(p, 1)}
                                             className={cn(
-                                                'relative flex h-full min-h-24 w-full flex-col justify-between rounded-xl border bg-card p-3 text-left shadow-xs transition-colors',
+                                                'relative flex h-full min-h-24 w-full flex-col justify-between rounded-xl border bg-card p-3 text-left shadow-xs transition-[color,background-color,border-color,transform] motion-safe:active:scale-[0.97]',
                                                 'hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                                 'disabled:cursor-not-allowed disabled:opacity-50',
                                                 inCart > 0
@@ -544,6 +576,17 @@ export default function CanteenPosIndex({
                                             )}
                                             aria-label={`Tambah ${p.name}`}
                                         >
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'mb-2 grid size-10 place-items-center rounded-lg text-sm font-bold',
+                                                    categoryColor(
+                                                        p.category_id,
+                                                    ),
+                                                )}
+                                            >
+                                                {initialsOf(p.name)}
+                                            </span>
                                             <span className="pr-7 text-sm leading-snug font-medium">
                                                 {p.name}
                                             </span>
@@ -570,7 +613,10 @@ export default function CanteenPosIndex({
                                                     )}
                                             </span>
                                             {inCart > 0 && (
-                                                <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
+                                                <span
+                                                    key={inCart}
+                                                    className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums shadow-sm motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50"
+                                                >
                                                     {inCart}
                                                 </span>
                                             )}
@@ -614,9 +660,13 @@ export default function CanteenPosIndex({
 
                         <div className="max-h-[45vh] divide-y divide-border overflow-y-auto">
                             {cartLines.length === 0 && manual === 0 ? (
-                                <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
+                                    <ShoppingBag
+                                        className="size-8 text-muted-foreground/50"
+                                        strokeWidth={1.5}
+                                    />
                                     Ketuk menu untuk menambahkan.
-                                </p>
+                                </div>
                             ) : (
                                 cartLines.map((l) => (
                                     <div
@@ -873,6 +923,17 @@ export default function CanteenPosIndex({
                                     . Tempel RFID atau scan QR/barcode kartu.
                                 </DialogDescription>
                             </DialogHeader>
+                            <div className="flex justify-center py-2">
+                                <div className="relative grid size-24 place-items-center">
+                                    <span className="absolute inset-0 rounded-full bg-primary/15 motion-safe:animate-ping motion-safe:[animation-duration:2s]" />
+                                    <span className="relative grid size-16 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-md">
+                                        <IdCard
+                                            className="size-8"
+                                            strokeWidth={1.5}
+                                        />
+                                    </span>
+                                </div>
+                            </div>
                             <form onSubmit={handleScan} className="space-y-3">
                                 <div className="flex gap-2">
                                     <Input
@@ -909,15 +970,23 @@ export default function CanteenPosIndex({
 
                     {stage === 'confirm' && scanned && (
                         <>
-                            <DialogHeader>
-                                <DialogTitle>
-                                    {scanned.student.name}
-                                </DialogTitle>
-                                <DialogDescription>
-                                    {scanned.student.nis} ·{' '}
-                                    {scanned.student.unit} ·{' '}
-                                    {scanned.student.classroom}
-                                </DialogDescription>
+                            <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+                                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-lg font-bold text-primary">
+                                    {initialsOf(scanned.student.name)}
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="text-xs text-muted-foreground">
+                                        Assalamu'alaikum,
+                                    </p>
+                                    <DialogTitle className="truncate">
+                                        {scanned.student.name}
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        {scanned.student.nis} ·{' '}
+                                        {scanned.student.unit} ·{' '}
+                                        {scanned.student.classroom}
+                                    </DialogDescription>
+                                </div>
                             </DialogHeader>
                             <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/30 p-3 text-sm">
                                 <div>
@@ -955,6 +1024,54 @@ export default function CanteenPosIndex({
                                     </dd>
                                 </div>
                             </dl>
+                            {scanned.wallet.daily_limit > 0 && (
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-xs text-muted-foreground">
+                                        <span>Jajan hari ini</span>
+                                        <span className="tabular-nums">
+                                            <MoneyText
+                                                amount={
+                                                    scanned.wallet.spent_today +
+                                                    walletPart
+                                                }
+                                            />{' '}
+                                            dari{' '}
+                                            <MoneyText
+                                                amount={
+                                                    scanned.wallet.daily_limit
+                                                }
+                                            />
+                                        </span>
+                                    </div>
+                                    <div
+                                        className="h-2 overflow-hidden rounded-full bg-muted"
+                                        role="progressbar"
+                                        aria-label="Pemakaian limit jajan hari ini"
+                                        aria-valuemin={0}
+                                        aria-valuemax={
+                                            scanned.wallet.daily_limit
+                                        }
+                                        aria-valuenow={
+                                            scanned.wallet.spent_today +
+                                            walletPart
+                                        }
+                                    >
+                                        <div
+                                            className={cn(
+                                                'h-full rounded-full transition-[width] duration-500',
+                                                scanned.wallet.spent_today +
+                                                    walletPart >
+                                                    scanned.wallet.daily_limit
+                                                    ? 'bg-destructive'
+                                                    : 'bg-primary',
+                                            )}
+                                            style={{
+                                                width: `${Math.min(100, ((scanned.wallet.spent_today + walletPart) / scanned.wallet.daily_limit) * 100)}%`,
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
                             {scanned.points &&
                                 scanned.points.offers.length > 0 && (
                                     <section
@@ -1081,7 +1198,15 @@ export default function CanteenPosIndex({
 
                     {stage === 'done' && receipt && (
                         <>
-                            <DialogHeader>
+                            <div className="flex justify-center pt-2">
+                                <span className="grid size-20 place-items-center rounded-full bg-emerald-100 text-emerald-600 motion-safe:animate-in motion-safe:duration-500 motion-safe:zoom-in-50">
+                                    <CheckCircle2
+                                        className="size-11"
+                                        strokeWidth={1.75}
+                                    />
+                                </span>
+                            </div>
+                            <DialogHeader className="text-center sm:text-center">
                                 <DialogTitle>Pembayaran berhasil</DialogTitle>
                                 <DialogDescription>
                                     {receipt.tx.student_name} · sisa saldo{' '}

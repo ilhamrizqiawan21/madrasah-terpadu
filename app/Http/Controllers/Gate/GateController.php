@@ -11,15 +11,20 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gate\GateScanRequest;
 use App\Models\AcademicYear;
 use App\Models\GateScan;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\Attendance\GateScanService;
 use App\Services\Settings\SettingsRepository;
+use App\Services\Students\StudentService;
+use App\Support\Branding;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GateController extends Controller
 {
@@ -48,6 +53,7 @@ class GateController extends Controller
             ->get()
             ->map(fn (GateScan $scan): array => [
                 'id' => $scan->id,
+                'photo_url' => $this->photoUrl($scan->student),
                 'student_name' => $scan->student->name,
                 'nis' => $scan->student->nis,
                 'unit' => $scan->student->unit->code,
@@ -59,6 +65,12 @@ class GateController extends Controller
             ->values()
             ->all();
 
+        $counts = GateScan::query()
+            ->whereDate('school_date', $today)
+            ->selectRaw('result, count(distinct student_id) as total')
+            ->groupBy('result')
+            ->pluck('total', 'result');
+
         $identity = $this->settings->identity();
 
         return Inertia::render('gate/index', [
@@ -66,6 +78,12 @@ class GateController extends Controller
             'operatorName' => $user->name,
             'hasAdminAccess' => $user->hasAnyRole(array_map(fn (Role $r): string => $r->value, Role::adminArea())),
             'recentScans' => $recentScans,
+            'todayStats' => [
+                'on_time' => (int) ($counts[GateScanResult::OnTime->value] ?? 0),
+                'late' => (int) ($counts[GateScanResult::Late->value] ?? 0),
+                'check_out' => (int) ($counts[GateScanResult::CheckOut->value] ?? 0),
+            ],
+            'logoUrl' => Branding::assetUrl('logo', $identity['logo_path']),
         ]);
     }
 
@@ -96,9 +114,7 @@ class GateController extends Controller
                 'nis' => $student->nis,
                 'unit' => $student->unit->code,
                 'classroom' => $student->enrollments->first()?->classroom->name ?? '-',
-                'photo_url' => $student->photo_path !== null
-                    ? route('admin.students.photo', ['student' => $student->id])
-                    : null,
+                'photo_url' => $this->photoUrl($student),
             ];
         }
 
@@ -117,6 +133,36 @@ class GateController extends Controller
             'scan_id' => $outcome->scan?->id,
             'student' => $studentData,
         ]);
+    }
+
+    /**
+     * Foto siswa untuk layar sambutan gerbang. Petugas gerbang tidak punya izin
+     * `students.view`, jadi akses dibatasi ke siswa yang sudah scan hari ini.
+     */
+    public function photo(Student $student): StreamedResponse
+    {
+        $today = CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE)->toDateString();
+        $disk = Storage::disk(StudentService::DISK);
+
+        abort_unless(
+            $student->photo_path !== null
+                && $disk->exists($student->photo_path)
+                && GateScan::query()->where('student_id', $student->id)->whereDate('school_date', $today)->exists(),
+            404,
+        );
+
+        return $disk->response($student->photo_path, null, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function photoUrl(Student $student): ?string
+    {
+        return $student->photo_path !== null
+            ? route('gate.photo', ['student' => $student->id])
+            : null;
     }
 
     private function actor(Request $request): User

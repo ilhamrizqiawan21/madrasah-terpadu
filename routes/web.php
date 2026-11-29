@@ -106,6 +106,7 @@ Route::middleware(['auth:web'])->group(function (): void {
         ->controller(GateController::class)
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
+            Route::get('foto/{student}', 'photo')->whereNumber('student')->name('photo');
             Route::post('scan', 'scan')
                 ->middleware('throttle:300,1')
                 ->name('scan');
