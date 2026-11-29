@@ -206,6 +206,12 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - `710da6e`: halaman Payment Gateway (status siap/tidak, Tes koneksi `admin.settings.payment-gateway.test`, kesehatan webhook, metode, aturan, panduan dasbor) lewat `GatewayHealthService`; **web tidak boleh menyebut lokasi kunci** (PAYMENTS §2, arahan pemilik). Pembayaran online: kartu angka, filter jenis/metode, ekspor PDF/Excel, tautan kuitansi & profil siswa.
 - Uji Midtrans asli (T-708) ditunda pemilik: belum bisa mencoba Midtrans sungguhan. Header override Snap tetap belum terbukti.
 
+## Audit peran Guru BK (2026-11-29, disetujui pemilik)
+
+- Menu BK: 12 menu tak relevan disembunyikan (`not_for` Counselor), Penilaian Karakter (lihat) ditambah. Menu baru **Catatan Konseling** (`admin.counseling.*`, tab Konseling & Surat panggilan, ekspor) + tab **BK & Konseling** di profil siswa. Rahasia: `counseling.manage` (BK), `counseling.view` (kepala); wali kelas TIDAK (asumsi, pemilik belum menjawab — tinggal tambah izin bila perlu).
+- Surat panggilan orang tua: PDF `pdf/guardian-summons`, nomor `001/BK/<unit>/<tahun>`.
+- Catatan seeder izin: peran lama hanya menerima izin BARU; perubahan izin lama butuh migrasi data (`2026_11_29_100009`). Demo: `CounselingDemoSeeder`.
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
