@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
 import { EmptyState } from '@/components/app/empty-state';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
@@ -42,6 +43,7 @@ export default function MySchedule({ days, totalLessons, today }: Props) {
                 <PageHeader
                     title="Jadwal Mengajar Saya"
                     description={`${totalLessons} jam pelajaran per pekan di tahun ajaran aktif. Perubahan jadwal diatur admin di menu Jadwal Pelajaran.`}
+                    actions={<ExportButtons current />}
                 />
 
                 {totalLessons === 0 ? (

@@ -110,7 +110,8 @@ final class Letterhead
     private function unitHeadName(Unit $unit): ?string
     {
         // Kepala unit resmi (Pengaturan > Unit); bila kosong, akun Kepala Unit di unit itu.
-        $head = $unit->head()->value('name');
+        $headId = Unit::query()->whereKey($unit->getKey())->value('head_user_id');
+        $head = $headId !== null ? User::query()->whereKey($headId)->value('name') : null;
         if (is_string($head) && $head !== '') {
             return $head;
         }

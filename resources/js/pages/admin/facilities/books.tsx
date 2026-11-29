@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import BookController from '@/actions/App/Http/Controllers/Admin/BookController';
 import type { MasterOption } from '@/components/app/master-crud-page';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { MasterCrudPage } from '@/components/app/master-crud-page';
 import type { PaginatedResource } from '@/types';
 
@@ -36,6 +37,7 @@ export default function BooksIndex({
     return (
         <MasterCrudPage<BookRow>
             title="Katalog Buku"
+            headerActions={<ExportButtons current />}
             description="Daftar koleksi buku perpustakaan beserta stok tersedia."
             group="Fasilitas"
             itemNoun="buku"

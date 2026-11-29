@@ -6,6 +6,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateText } from '@/components/app/date-text';
 import { MoneyText } from '@/components/app/money-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -141,6 +142,7 @@ export default function LibraryReport({
                 <PageHeader
                     title="Laporan Perpustakaan"
                     description="Ringkasan stok koleksi buku, sirkulasi peminjaman, dan total denda perpustakaan."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

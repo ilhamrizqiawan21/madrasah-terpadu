@@ -19,11 +19,13 @@ use App\Models\User;
 use App\Services\Quran\PibAssessmentService;
 use App\Services\Quran\PibCurriculumService;
 use App\Support\ClassroomScope;
+use App\Support\TableExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class PibController extends Controller
 {
@@ -32,7 +34,7 @@ class PibController extends Controller
         private readonly PibAssessmentService $assessment,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -122,6 +124,33 @@ class PibController extends Controller
                 })
                 ->values()
                 ->all();
+        }
+
+        $exportClassroom = $classrooms->firstWhere('id', $selectedClassroomId);
+        if ($exportClassroom !== null && $activeYear !== null) {
+            $export = TableExport::respond(
+                $request,
+                'Nilai Praktik Ibadah (PIB)',
+                'Rombel '.$exportClassroom->name.' · Tahun ajaran '.$activeYear->name,
+                ['No', 'NIS', 'Nama siswa', ...($materials = PibMaterial::query()->orderBy('pib_subchapter_id')->orderBy('sort_order')->get(['id', 'name']))->pluck('name')->all(), 'Rata-rata'],
+                function () use ($exportClassroom, $activeYear, $materials): array {
+                    $enrolled = Enrollment::query()->with('student:id,nis,name')->where('classroom_id', $exportClassroom->id)->where('academic_year_id', $activeYear->id)->get()
+                        ->sortBy(fn (Enrollment $e): string => $e->student->name);
+                    $scores = PibScore::query()->where('academic_year_id', $activeYear->id)->whereIn('student_id', $enrolled->pluck('student_id'))->get()
+                        ->groupBy('student_id');
+
+                    return TableExport::numbered($enrolled->map(function (Enrollment $e) use ($scores, $materials): array {
+                        $byMaterial = $scores->get($e->student_id, collect())->keyBy('pib_material_id');
+                        $values = $materials->map(fn (PibMaterial $m) => $byMaterial->get($m->id)?->score)->all();
+                        $filled = array_filter($values, fn ($v): bool => $v !== null);
+
+                        return [$e->student->nis, $e->student->name, ...$values, $filled === [] ? null : round(array_sum($filled) / count($filled), 1)];
+                    }));
+                },
+            );
+            if ($export !== null) {
+                return $export;
+            }
         }
 
         return Inertia::render('admin/quran/pib', [

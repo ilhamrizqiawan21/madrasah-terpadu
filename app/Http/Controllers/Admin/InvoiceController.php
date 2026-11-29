@@ -17,16 +17,19 @@ use App\Models\PaymentAllocation;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Money;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class InvoiceController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         Gate::authorize('viewAny', Invoice::class);
 
@@ -85,6 +88,22 @@ class InvoiceController extends Controller
 
         $totalBilled = (int) ($summaryRow->total_billed ?? 0);
         $totalPaid = (int) ($summaryRow->total_paid ?? 0);
+
+        $export = TableExport::respond(
+            $request,
+            'Daftar Tagihan Siswa',
+            ($status !== '' ? 'Status: '.$status.' · ' : '').'Dicetak '.now('Asia/Makassar')->format('d/m/Y'),
+            ['No', 'NIS', 'Nama siswa', 'Unit', 'Jenis', 'Uraian', 'Jatuh tempo', 'Tagihan', 'Potongan', 'Dibayar', 'Sisa', 'Status'],
+            fn (): array => TableExport::numbered((clone $query)->orderBy('due_date')->orderBy('id')->get()->map(fn (Invoice $i): array => [
+                $i->student->nis, $i->student->name, $i->student->unit->code, $i->feeType->name, $i->description, $i->due_date->format('d/m/Y'),
+                Money::format($i->amount), Money::format($i->adjustment_total), Money::format($i->paid_total), Money::format($i->remaining()), $i->status->label(),
+            ])),
+            footer: fn (array $rows): array => ['', '', 'Jumlah', '', '', '', '',
+                ...array_map(fn (int $col): string => Money::format(array_sum(array_map(fn (array $r): int => (int) str_replace(['Rp', '.', ' '], '', (string) $r[$col]), $rows))), [7, 8, 9, 10]), ''],
+        );
+        if ($export !== null) {
+            return $export;
+        }
 
         $invoices = $query
             ->orderBy('due_date')

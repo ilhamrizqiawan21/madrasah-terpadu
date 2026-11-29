@@ -5,6 +5,7 @@ import { useState } from 'react';
 import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -178,14 +179,22 @@ export default function LessonSchedule(props: Props) {
                     title="Jadwal Pelajaran"
                     description="Matriks mingguan per rombel tahun ajaran aktif: mapel, guru pengampu, dan ruangan."
                     actions={
-                        <Button
-                            type="button"
-                            variant="soft"
-                            onClick={() => window.print()}
-                        >
-                            <Printer className="size-4" strokeWidth={1.75} />
-                            Cetak jadwal kelas
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <Button
+                                    type="button"
+                                    variant="soft"
+                                    onClick={() => window.print()}
+                                >
+                                    <Printer
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Cetak jadwal kelas
+                                </Button>
+                            }
+                        </>
                     }
                 />
 

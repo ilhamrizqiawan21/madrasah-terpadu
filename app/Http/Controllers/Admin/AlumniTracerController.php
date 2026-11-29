@@ -13,12 +13,14 @@ use App\Models\AlumniTracerResponse;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Students\AlumniTracerService;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Data Alumni (rekap tracer study) dan Survei Alumni (kuesioner diisi admin atas nama alumni).
@@ -27,7 +29,7 @@ class AlumniTracerController extends Controller
 {
     public function __construct(private readonly AlumniTracerService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $activity = AlumniActivity::tryFrom($request->string('activity')->toString());
         $search = trim($request->string('search')->toString());
@@ -39,7 +41,22 @@ class AlumniTracerController extends Controller
                 ->whereLike('institution', "%{$search}%")
                 ->orWhereHas('student', fn (Builder $s) => $s->whereLike('name', "%{$search}%")->orWhereLike('nis', "%{$search}%"))))
             ->orderByDesc('graduation_year')
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Data Alumni',
+            $activity !== null ? 'Kegiatan: '.$activity->label() : 'Semua kegiatan',
+            ['No', 'NIS', 'Nama', 'Unit', 'Tahun lulus', 'Kegiatan', 'Instansi', 'Program/bidang'],
+            fn (): array => TableExport::numbered((clone $responses)->get()->map(fn (AlumniTracerResponse $r): array => [
+                $r->student->nis, $r->student->name, $r->student->unit->code, $r->graduation_year, $r->activity->label(), $r->institution, $r->program,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $responses = $responses
             ->paginate(25)
             ->withQueryString();
 

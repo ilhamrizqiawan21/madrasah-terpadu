@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import HabitRecapController from '@/actions/App/Http/Controllers/Admin/HabitRecapController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { Input } from '@/components/ui/input';
 import {
@@ -132,6 +133,7 @@ export default function HabitRecapIndex({
                 <PageHeader
                     title="Rekap pembiasaan"
                     description="Persentase mutabaah terverifikasi per siswa dan aspek."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="flex flex-wrap items-center gap-3">

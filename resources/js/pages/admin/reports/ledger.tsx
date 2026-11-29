@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import OperationalReportController from '@/actions/App/Http/Controllers/Admin/OperationalReportController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import {
@@ -143,6 +144,7 @@ export default function LedgerReport({
                 <PageHeader
                     title="Leger Nilai"
                     description={`Rekap nilai ujian per mata pelajaran dan status E-Rapor (${activeYearName}).`}
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="flex flex-wrap items-center gap-3">

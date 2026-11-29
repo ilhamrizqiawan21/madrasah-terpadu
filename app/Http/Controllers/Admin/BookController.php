@@ -10,11 +10,13 @@ use App\Models\BookCategory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Facilities\LibraryService;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Fasilitas > Katalog Buku Perpustakaan.
@@ -23,13 +25,13 @@ class BookController extends Controller
 {
     public function __construct(private readonly LibraryService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit') ?: null;
         $categoryId = $request->integer('category') ?: null;
         $search = trim($request->string('search')->toString());
 
-        $paginator = Book::query()
+        $paginatorQuery = Book::query()
             ->with(['unit:id,code', 'category:id,name'])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($categoryId !== null, fn (Builder $q) => $q->where('book_category_id', $categoryId))
@@ -42,7 +44,22 @@ class BookController extends Controller
                 });
             })
             ->orderBy('title')
-            ->orderBy('id')
+            ->orderBy('id');
+
+        $export = TableExport::respond(
+            $request,
+            'Katalog Buku Perpustakaan',
+            'Per '.now('Asia/Makassar')->translatedFormat('j F Y'),
+            ['No', 'Unit', 'Kode', 'Judul', 'Kategori', 'Penulis', 'Penerbit', 'Tahun', 'ISBN', 'Stok', 'Tersedia'],
+            fn (): array => TableExport::numbered((clone $paginatorQuery)->get()->map(fn (Book $b): array => [
+                $b->unit->code, $b->code, $b->title, $b->category->name, $b->author, $b->publisher, $b->publish_year, $b->isbn, $b->stock, $b->available_stock,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $paginatorQuery)
             ->paginate(25)
             ->withQueryString();
 

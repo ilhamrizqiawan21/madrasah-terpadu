@@ -6,6 +6,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -171,6 +172,7 @@ export default function StudentLeavesReport({
                 <PageHeader
                     title="Izin & Sakit Siswa"
                     description="Rekap pengajuan surat izin dan keterangan sakit siswa per unit dan periode."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

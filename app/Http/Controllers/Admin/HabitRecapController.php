@@ -11,10 +11,12 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\User;
 use App\Services\Habits\HabitRecapService;
+use App\Support\TableExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class HabitRecapController extends Controller
 {
@@ -22,7 +24,7 @@ class HabitRecapController extends Controller
         private readonly HabitRecapService $service,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -64,6 +66,22 @@ class HabitRecapController extends Controller
         $recap = $selectedClassroom !== null
             ? $this->service->recapForClassroom($selectedClassroom, $period, $month)
             : ['effective_days' => 0, 'spiritual_items' => 0, 'social_items' => 0, 'rows' => []];
+
+        if ($selectedClassroom !== null) {
+            $export = TableExport::respond(
+                $request,
+                'Rekap Mutabaah Harian',
+                'Rombel '.$selectedClassroom->name.' · '.($period === 'semester' ? 'Semester berjalan' : CarbonImmutable::parse($month.'-01')->locale('id')->translatedFormat('F Y')).' · '.$recap['effective_days'].' hari efektif',
+                ['No', 'NIS', 'Nama siswa', 'Ibadah terverifikasi', 'Target ibadah', '% ibadah', 'Sosial terverifikasi', 'Target sosial', '% sosial'],
+                fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
+                    $r['student_nis'], $r['student_name'], $r['spiritual_verified'], $r['spiritual_expected'], $r['spiritual_pct'].'%',
+                    $r['social_verified'], $r['social_expected'], $r['social_pct'].'%',
+                ], $recap['rows'])),
+            );
+            if ($export !== null) {
+                return $export;
+            }
+        }
 
         return Inertia::render('admin/habits/recap', [
             'classrooms' => $classrooms->map(fn (Classroom $c): array => [

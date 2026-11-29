@@ -9,6 +9,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { ErrorState } from '@/components/app/error-state';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -487,21 +488,26 @@ export default function ClassroomsIndex({
                     title="Kelas & Wali Kelas"
                     description="Rombel per unit dan tahun ajaran: tingkat, jurusan, kuota, dan wali kelasnya."
                     actions={
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="soft"
-                                onClick={() => window.print()}
-                            >
-                                <Printer
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Cetak daftar rombel
-                            </Button>
-                            {copyButton}
-                            {addButton}
-                        </div>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="soft"
+                                        onClick={() => window.print()}
+                                    >
+                                        <Printer
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Cetak daftar rombel
+                                    </Button>
+                                    {copyButton}
+                                    {addButton}
+                                </div>
+                            }
+                        </>
                     }
                 />
 

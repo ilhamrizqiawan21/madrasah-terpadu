@@ -19,6 +19,7 @@ use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
 use App\Support\Money;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -31,6 +32,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -91,16 +93,31 @@ class PpdbController extends Controller
 
     // ---------------------------------------------------------------- Data pendaftar
 
-    public function applicants(Request $request): Response
+    public function applicants(Request $request): Response|SymfonyResponse
     {
         [$unitId, $search] = $this->unitAndSearch($request);
         $status = $request->string('status')->toString();
         $gender = $request->string('gender')->toString();
 
-        $paginator = $this->applicantQuery($unitId, $search)
+        $base = $this->applicantQuery($unitId, $search)
             ->when(array_key_exists($status, PpdbApplicant::STATUSES), fn (Builder $q) => $q->where('status', $status))
-            ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender))
-            ->orderByDesc('id')->paginate(25)->withQueryString();
+            ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender));
+
+        $export = TableExport::respond(
+            $request,
+            'Data Pendaftar PPDB',
+            array_key_exists($status, PpdbApplicant::STATUSES) ? 'Status: '.PpdbApplicant::STATUSES[$status] : 'Semua status',
+            ['No', 'No. daftar', 'Nama', 'L/P', 'Tempat, tgl lahir', 'NISN', 'Orang tua', 'Telepon', 'Gelombang', 'Status'],
+            fn (): array => TableExport::numbered((clone $base)->with('wave:id,name')->orderBy('registration_number')->get()->map(fn (PpdbApplicant $a): array => [
+                $a->registration_number, $a->name, $a->gender, trim(($a->birth_place ?? '').', '.($a->birth_date?->format('d/m/Y') ?? ''), ', '),
+                $a->nisn, $a->father_name ?: $a->mother_name ?: $a->guardian_name, $a->parent_phone ?: $a->guardian_phone, $a->wave?->name, PpdbApplicant::STATUSES[$a->status] ?? $a->status,
+            ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $base)->orderByDesc('id')->paginate(25)->withQueryString();
 
         $waves = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->where('is_active', true)
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
@@ -152,14 +169,31 @@ class PpdbController extends Controller
 
     // ---------------------------------------------------------------- Seleksi
 
-    public function selection(Request $request): Response
+    public function selection(Request $request): Response|SymfonyResponse
     {
         [$unitId, $search] = $this->unitAndSearch($request);
         $decision = $request->string('decision')->toString();
 
-        $paginator = $this->applicantQuery($unitId, $search)
+        $base = $this->applicantQuery($unitId, $search)
             ->when(array_key_exists($decision, PpdbApplicant::DECISIONS), fn (Builder $q) => $q->where('decision', $decision))
-            ->orderBy('registration_number')->paginate(50)->withQueryString();
+            ->orderBy('registration_number');
+
+        $export = TableExport::respond(
+            $request,
+            'Hasil Seleksi PPDB',
+            array_key_exists($decision, PpdbApplicant::DECISIONS) ? PpdbApplicant::DECISIONS[$decision] : 'Semua peserta',
+            ['No', 'No. daftar', 'Nama', 'L/P', 'Nilai akademik', 'Nilai wawancara', 'Keputusan', 'Catatan'],
+            fn (): array => TableExport::numbered((clone $base)->get()->map(fn (PpdbApplicant $a): array => [
+                $a->registration_number, $a->name, $a->gender, $a->academic_score, $a->interview_score,
+                PpdbApplicant::DECISIONS[$a->decision ?? 'pending'] ?? $a->decision, $a->decision_note,
+            ])),
+            'portrait',
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $paginator = (clone $base)->paginate(50)->withQueryString();
 
         $activeYear = AcademicYear::query()->where('is_active', true)->value('id');
 

@@ -7,6 +7,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -270,18 +271,29 @@ export default function PpdbSelection({
                     title="Hasil Seleksi"
                     description={`Nilai tes akademik dan wawancara, keputusan kelulusan, lalu konversi menjadi siswa. ${readyCount} pendaftar lulus dan lunas siap dikonversi.`}
                     actions={
-                        <Button
-                            type="button"
-                            disabled={selected.length === 0}
-                            onClick={() => {
-                                convertForm.clearErrors();
-                                convertForm.setData('classroom_id', NONE);
-                                setConvertOpen(true);
-                            }}
-                        >
-                            <UserCheck className="size-4" strokeWidth={1.75} />
-                            Konversi jadi siswa ({selected.length})
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            {
+                                <Button
+                                    type="button"
+                                    disabled={selected.length === 0}
+                                    onClick={() => {
+                                        convertForm.clearErrors();
+                                        convertForm.setData(
+                                            'classroom_id',
+                                            NONE,
+                                        );
+                                        setConvertOpen(true);
+                                    }}
+                                >
+                                    <UserCheck
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Konversi jadi siswa ({selected.length})
+                                </Button>
+                            }
+                        </>
                     }
                 />
 

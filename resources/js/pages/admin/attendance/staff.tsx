@@ -5,6 +5,7 @@ import StaffAttendanceController from '@/actions/App/Http/Controllers/Admin/Staf
 import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { TimeInput } from '@/components/app/time-input';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -129,6 +130,7 @@ export default function StaffAttendanceIndex({ rows, filters }: Props) {
                 <PageHeader
                     title="Absensi Pegawai"
                     description="Rekap kehadiran harian guru dan staf madrasah."
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">

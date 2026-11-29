@@ -19,11 +19,14 @@ use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\AppTimezone;
+use App\Support\Money;
+use App\Support\TableExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Laporan operasional non-keuangan: Leger Nilai, Rekap Absensi Pegawai,
@@ -31,7 +34,7 @@ use Inertia\Response;
  */
 class OperationalReportController extends Controller
 {
-    public function ledger(Request $request): Response
+    public function ledger(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit_id') ?: null;
         $classroomId = $request->integer('classroom_id') ?: null;
@@ -125,6 +128,21 @@ class OperationalReportController extends Controller
             ];
         }
 
+        $export = TableExport::respond(
+            $request,
+            'Leger Nilai',
+            'Tahun ajaran '.($activeYear->name ?? '-').' · Semester '.$semester.($classroomId !== null ? ' · Rombel '.(collect($classrooms)->firstWhere('id', $classroomId)['name'] ?? '') : ''),
+            ['No', 'NIS', 'Nama siswa', 'Rombel', ...array_map(fn (array $s): string => (string) ($s['code'] ?: $s['name']), $subjects), 'Rata-rata', 'Rapor'],
+            fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
+                $r['nis'], $r['name'], $r['classroom_name'],
+                ...array_map(fn (array $s) => $r['scores'][$s['id']] ?? null, $subjects),
+                $r['average'], $r['rapor_published'] ? 'Terbit' : 'Belum',
+            ], $rows)),
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
         return Inertia::render('admin/reports/ledger', [
             'rows' => $rows,
             'subjects' => $subjects,
@@ -139,7 +157,7 @@ class OperationalReportController extends Controller
         ]);
     }
 
-    public function staffAttendance(Request $request): Response
+    public function staffAttendance(Request $request): Response|SymfonyResponse
     {
         $tz = AppTimezone::name();
         $today = CarbonImmutable::now($tz);
@@ -193,6 +211,21 @@ class OperationalReportController extends Controller
             ];
         }
 
+        $export = TableExport::respond(
+            $request,
+            'Rekap Absensi Pegawai',
+            'Periode '.CarbonImmutable::parse($dateFrom)->format('d/m/Y').' – '.CarbonImmutable::parse($dateTo)->format('d/m/Y'),
+            ['No', 'Nama pegawai', 'Username', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Total'],
+            fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
+                $r['name'], $r['username'], $r['present'], $r['late'], $r['leave'], $r['sick'], $r['absent'], $r['total'],
+            ], $rows)),
+            'portrait',
+            footer: fn (): array => ['', 'Jumlah', '', $totals['present'], $totals['late'], $totals['leave'], $totals['sick'], $totals['absent'], array_sum($totals)],
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
         return Inertia::render('admin/reports/staff-attendance', [
             'rows' => $rows,
             'totals' => $totals,
@@ -204,7 +237,7 @@ class OperationalReportController extends Controller
         ]);
     }
 
-    public function studentLeaves(Request $request): Response
+    public function studentLeaves(Request $request): Response|SymfonyResponse
     {
         $tz = AppTimezone::name();
         $today = CarbonImmutable::now($tz);
@@ -229,6 +262,21 @@ class OperationalReportController extends Controller
             'leave' => $allForSummary->filter(fn (LeaveRequest $l): bool => $l->type->value === 'excused')->count(),
             'approved' => $allForSummary->filter(fn (LeaveRequest $l): bool => $l->status->value === 'approved')->count(),
         ];
+
+        $export = TableExport::respond(
+            $request,
+            'Rekap Izin & Sakit Siswa',
+            'Periode '.CarbonImmutable::parse($dateFrom)->format('d/m/Y').' – '.CarbonImmutable::parse($dateTo)->format('d/m/Y'),
+            ['No', 'Unit', 'NIS', 'Nama siswa', 'Jenis', 'Mulai', 'Sampai', 'Alasan', 'Status'],
+            fn (): array => TableExport::numbered((clone $baseQuery)->orderBy('starts_on')->orderBy('id')->get()->map(fn (LeaveRequest $l): array => [
+                $l->student->unit->code, $l->student->nis, $l->student->name, $l->type->label(),
+                $l->starts_on->format('d/m/Y'), $l->ends_on->format('d/m/Y'), $l->reason, $l->status->label(),
+            ])),
+            summary: ['Total pengajuan' => (string) $summary['total'], 'Sakit' => (string) $summary['sick'], 'Izin' => (string) $summary['leave'], 'Disetujui' => (string) $summary['approved']],
+        );
+        if ($export !== null) {
+            return $export;
+        }
 
         $paginator = $baseQuery
             ->orderByDesc('starts_on')
@@ -274,7 +322,7 @@ class OperationalReportController extends Controller
         ]);
     }
 
-    public function dormitory(Request $request): Response
+    public function dormitory(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit_id') ?: null;
         $gender = $request->string('gender')->toString();
@@ -309,6 +357,21 @@ class OperationalReportController extends Controller
             ];
         })->values()->all();
 
+        $export = TableExport::respond(
+            $request,
+            'Laporan Hunian Asrama',
+            'Per '.now('Asia/Makassar')->translatedFormat('j F Y'),
+            ['No', 'Unit', 'Gedung', 'Kamar', 'Jenis', 'Kapasitas', 'Terisi', 'Sisa', 'Status'],
+            fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
+                $r['unit'], $r['building'], $r['name'], $r['gender_label'], $r['capacity'], $r['occupied'], $r['available'], $r['is_active'] ? 'Aktif' : 'Nonaktif',
+            ], $rows)),
+            'portrait',
+            footer: fn (): array => ['', 'Jumlah', '', '', '', $totalCapacity, $totalOccupied, max(0, $totalCapacity - $totalOccupied), ''],
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
         return Inertia::render('admin/reports/dormitory', [
             'rooms' => $rows,
             'summary' => [
@@ -325,7 +388,7 @@ class OperationalReportController extends Controller
         ]);
     }
 
-    public function library(Request $request): Response
+    public function library(Request $request): Response|SymfonyResponse
     {
         $unitId = $request->integer('unit_id') ?: null;
         $status = $request->string('status')->toString();
@@ -339,6 +402,26 @@ class OperationalReportController extends Controller
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->selectRaw("SUM(CASE WHEN status = 'borrowed' THEN 1 ELSE 0 END) as active_loans, COALESCE(SUM(fine_amount), 0) as total_fines")
             ->first();
+
+        $export = TableExport::respond(
+            $request,
+            'Laporan Peminjaman Perpustakaan',
+            in_array($status, ['borrowed', 'returned'], true) ? ($status === 'borrowed' ? 'Masih dipinjam' : 'Sudah kembali') : 'Semua status',
+            ['No', 'Unit', 'Kode buku', 'Judul buku', 'NIS', 'Peminjam', 'Dipinjam', 'Jatuh tempo', 'Kembali', 'Status', 'Denda'],
+            fn (): array => TableExport::numbered(BookLoan::query()
+                ->with(['unit:id,code', 'book:id,code,title', 'student:id,nis,name'])
+                ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+                ->when(in_array($status, ['borrowed', 'returned'], true), fn (Builder $q) => $q->where('status', $status))
+                ->orderBy('borrowed_on')->orderBy('id')->get()
+                ->map(fn (BookLoan $l): array => [
+                    $l->unit->code, $l->book->code, $l->book->title, $l->student->nis, $l->student->name,
+                    $l->borrowed_on->format('d/m/Y'), $l->due_on->format('d/m/Y'), $l->returned_on?->format('d/m/Y'),
+                    $l->status === 'borrowed' ? 'Dipinjam' : 'Kembali', Money::format((int) $l->fine_amount),
+                ])),
+        );
+        if ($export !== null) {
+            return $export;
+        }
 
         $paginator = BookLoan::query()
             ->with(['unit:id,code', 'book:id,code,title', 'student:id,nis,name'])

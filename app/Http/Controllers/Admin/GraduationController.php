@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\Academic\GraduationService;
 use App\Services\Documents\Letterhead;
 use App\Services\Documents\PdfRenderer;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Akademik > Kelulusan & SKL: daftar siswa tahun ajaran aktif, status lulus, dan cetak SKL.
@@ -35,14 +37,14 @@ class GraduationController extends Controller
 {
     public function __construct(private readonly GraduationService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $year = AcademicYear::query()->where('is_active', true)->first();
         $unitId = $request->integer('unit') ?: null;
         $classroomId = $request->integer('classroom') ?: null;
         $search = trim($request->string('search')->toString());
 
-        $paginator = $year === null ? null : Enrollment::query()
+        $base = $year === null ? null : Enrollment::query()
             ->with(['student:id,name,nis,unit_id', 'classroom:id,name,unit_id'])
             ->where('academic_year_id', $year->id)
             ->when($unitId !== null, fn (Builder $q) => $q->whereHas('classroom', fn (Builder $c) => $c->where('unit_id', $unitId)))
@@ -50,8 +52,34 @@ class GraduationController extends Controller
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s->whereLike('students.name', "%{$search}%")->orWhereLike('students.nis', "%{$search}%")))
             ->join('students', 'students.id', '=', 'enrollments.student_id')
             ->orderBy('students.name')->orderBy('enrollments.id')
-            ->select('enrollments.*')
-            ->paginate(50)->withQueryString();
+            ->select('enrollments.*');
+
+        if ($base !== null && $year !== null) {
+            $export = TableExport::respond(
+                $request,
+                'Daftar Kelulusan',
+                'Tahun ajaran '.$year->name,
+                ['No', 'NIS', 'Nama siswa', 'Rombel', 'Status', 'Nomor SKL'],
+                function () use ($base, $year): array {
+                    $all = (clone $base)->get();
+                    $grads = Graduation::query()->where('academic_year_id', $year->id)->whereIn('student_id', $all->pluck('student_id'))->get()->keyBy('student_id');
+
+                    return TableExport::numbered($all->map(fn (Enrollment $e): array => [
+                        $e->student->nis, $e->student->name, $e->classroom->name,
+                        match ($grads->get($e->student_id)?->status) {
+                            Graduation::PASSED => 'Lulus', Graduation::FAILED => 'Tidak lulus', default => 'Belum ditetapkan'
+                        },
+                        $grads->get($e->student_id)?->letter_number,
+                    ]));
+                },
+                'portrait',
+            );
+            if ($export !== null) {
+                return $export;
+            }
+        }
+
+        $paginator = $base === null ? null : (clone $base)->paginate(50)->withQueryString();
 
         $enrollments = $paginator === null ? [] : $paginator->items();
         $studentIds = array_map(fn (Enrollment $e): int => $e->student_id, $enrollments);

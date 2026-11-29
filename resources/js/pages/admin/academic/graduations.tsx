@@ -6,6 +6,7 @@ import GraduationController from '@/actions/App/Http/Controllers/Admin/Graduatio
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -202,6 +203,7 @@ export default function Graduations({
                 <PageHeader
                     title="Kelulusan & SKL"
                     description={`Status kelulusan siswa tahun ajaran ${yearLabel ?? 'aktif'} dan cetak Surat Keterangan Lulus. Rata-rata diambil dari nilai ujian CBT tahun ini.`}
+                    actions={<ExportButtons current />}
                 />
 
                 <div className="flex flex-wrap gap-2">

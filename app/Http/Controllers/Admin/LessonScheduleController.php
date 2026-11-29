@@ -15,14 +15,19 @@ use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleService;
+use App\Services\Documents\Letterhead;
+use App\Services\Documents\PdfRenderer;
 use App\Support\AppTimezone;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Akademik > Jam Pelajaran dan Jadwal Pelajaran Mingguan (matriks rombel × hari × slot).
@@ -82,7 +87,7 @@ class LessonScheduleController extends Controller
         return $this->done('Slot jam pelajaran dihapus.');
     }
 
-    public function schedule(Request $request): Response
+    public function schedule(Request $request): Response|SymfonyResponse
     {
         $context = SchoolContext::resolve($request->session());
         $units = Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'code', 'name']);
@@ -108,6 +113,35 @@ class LessonScheduleController extends Controller
                 'teacher_id' => $s->teacher_id, 'teacher' => $s->teacher->name,
                 'room_id' => $s->room_id, 'room' => $s->room?->name,
             ])->values()->all();
+
+        if ($classroom !== null && in_array($request->query('export'), ['pdf', 'excel'], true)) {
+            $time = fn (LessonPeriod $p): string => substr((string) $p->starts_at, 0, 5).'–'.substr((string) $p->ends_at, 0, 5);
+            $byCell = collect($cells)->keyBy(fn (array $c): string => $c['weekday'].'-'.$c['period_id']);
+            if ($request->query('export') === 'excel') {
+                return TableExport::respond(
+                    $request,
+                    'Jadwal Pelajaran '.$classroom->name,
+                    ($unit->name ?? '').' · Tahun ajaran aktif',
+                    ['No', 'Hari', 'Jam ke', 'Waktu', 'Mata pelajaran', 'Guru', 'Ruang'],
+                    fn (): array => TableExport::numbered(collect(self::WEEKDAYS)->flatMap(fn (string $day, int $num) => $periods->where('is_break', false)
+                        ->map(fn (LessonPeriod $p): ?array => ($c = $byCell->get($num.'-'.$p->id)) ? [$day, $p->name, $time($p), $c['subject'], $c['teacher'], $c['room']] : null)
+                        ->filter())->values()->all()),
+                );
+            }
+
+            return app(PdfRenderer::class)->download('jadwal-'.Str::slug($classroom->name).'.pdf', 'pdf.timetable', [
+                'kop' => app(Letterhead::class)->forUnit($unit),
+                'title' => 'Jadwal '.$classroom->name,
+                'heading' => 'Jadwal Pelajaran Rombel '.$classroom->name,
+                'subtitle' => ($unit->name ?? '').' · Tahun ajaran '.(AcademicYear::query()->find($yearId)?->name ?? ''),
+                'days' => self::WEEKDAYS,
+                'rows' => $periods->map(fn (LessonPeriod $p): array => [
+                    'label' => $p->name, 'time' => $time($p), 'is_break' => (bool) $p->is_break,
+                    'cells' => collect(self::WEEKDAYS)->mapWithKeys(fn (string $d, int $num): array => [$num => ($c = $byCell->get($num.'-'.$p->id))
+                        ? ['title' => $c['subject'], 'sub' => $c['teacher'].($c['room'] ? ' · '.$c['room'] : '')] : null])->all(),
+                ])->values()->all(),
+            ], 'a4', 'landscape');
+        }
 
         return Inertia::render('admin/academic/lesson-schedule', [
             'weekdays' => array_map(fn (int $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(self::WEEKDAYS), self::WEEKDAYS),
@@ -232,14 +266,14 @@ class LessonScheduleController extends Controller
     /**
      * Jadwal mengajar guru yang sedang masuk (tahun ajaran aktif), per hari lalu urut jam. Hanya lihat.
      */
-    public function mine(Request $request): Response
+    public function mine(Request $request): Response|SymfonyResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         $yearId = AcademicYear::query()->where('is_active', true)->value('id');
 
         $rows = $yearId === null ? collect() : LessonSchedule::query()
-            ->with(['subject:id,name', 'classroom:id,name,unit_id', 'classroom.unit:id,code', 'room:id,name', 'period:id,name,starts_at,ends_at'])
+            ->with(['subject:id,name', 'classroom:id,name,unit_id', 'classroom.unit:id,code,name,head_user_id', 'room:id,name', 'period:id,name,starts_at,ends_at'])
             ->where('teacher_id', $user->id)
             ->whereHas('classroom', fn (Builder $q) => $q->where('academic_year_id', $yearId))
             ->get()
@@ -260,6 +294,39 @@ class LessonScheduleController extends Controller
                     'room' => $s->room?->name,
                 ])->all(),
             ];
+        }
+
+        if (in_array($request->query('export'), ['pdf', 'excel'], true)) {
+            /** @var User $me */
+            $me = $request->user();
+            if ($request->query('export') === 'excel') {
+                return TableExport::respond(
+                    $request,
+                    'Jadwal Mengajar '.$me->name,
+                    'Tahun ajaran aktif',
+                    ['No', 'Hari', 'Jam ke', 'Waktu', 'Mata pelajaran', 'Rombel', 'Ruang'],
+                    fn (): array => TableExport::numbered($rows->map(fn (LessonSchedule $s): array => [
+                        self::WEEKDAYS[$s->weekday] ?? $s->weekday, $s->period->name, substr((string) $s->period->starts_at, 0, 5).'–'.substr((string) $s->period->ends_at, 0, 5),
+                        $s->subject->name, $s->classroom->name, $s->room?->name,
+                    ])->values()->all()),
+                    'portrait',
+                );
+            }
+            $slots = $rows->map(fn (LessonSchedule $s) => $s->period)->unique(fn ($p): string => $p->starts_at.'-'.$p->ends_at)->sortBy('starts_at')->values();
+
+            return app(PdfRenderer::class)->download('jadwal-mengajar.pdf', 'pdf.timetable', [
+                'kop' => app(Letterhead::class)->forUnit($rows->first()?->classroom->unit),
+                'title' => 'Jadwal mengajar '.$me->name,
+                'heading' => 'Jadwal Mengajar',
+                'subtitle' => $me->name.' · '.$rows->count().' jam pelajaran per minggu',
+                'days' => self::WEEKDAYS,
+                'withSignature' => false,
+                'rows' => $slots->map(fn ($p): array => [
+                    'label' => $p->name, 'time' => substr((string) $p->starts_at, 0, 5).'–'.substr((string) $p->ends_at, 0, 5), 'is_break' => false,
+                    'cells' => collect(self::WEEKDAYS)->mapWithKeys(fn (string $d, int $num): array => [$num => ($s = $rows->first(fn (LessonSchedule $x): bool => $x->weekday === $num && $x->period->starts_at === $p->starts_at))
+                        ? ['title' => $s->subject->name, 'sub' => $s->classroom->name.($s->room ? ' · '.$s->room->name : '')] : null])->all(),
+                ])->all(),
+            ], 'a4', 'landscape');
         }
 
         return Inertia::render('admin/academic/my-schedule', [

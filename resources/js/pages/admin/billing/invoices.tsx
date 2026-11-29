@@ -10,6 +10,7 @@ import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
 import { ErrorState } from '@/components/app/error-state';
 import { MoneyText } from '@/components/app/money-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
@@ -288,17 +289,22 @@ export default function InvoicesIndex({
                     title="Tagihan"
                     description="Daftar tagihan siswa, saringan tunggakan, dan kartu tagihan per siswa."
                     actions={
-                        canIssue ? (
-                            <Button asChild>
-                                <Link href={BillingRunController.create.url()}>
-                                    <Plus
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                    Terbitkan tagihan
-                                </Link>
-                            </Button>
-                        ) : undefined
+                        <>
+                            <ExportButtons current />
+                            {canIssue ? (
+                                <Button asChild>
+                                    <Link
+                                        href={BillingRunController.create.url()}
+                                    >
+                                        <Plus
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Terbitkan tagihan
+                                    </Link>
+                                </Button>
+                            ) : undefined}
+                        </>
                     }
                 />
 

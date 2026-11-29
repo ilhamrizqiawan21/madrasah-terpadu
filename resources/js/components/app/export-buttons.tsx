@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +13,17 @@ type ExportButtonsProps = {
     onPdf?: () => void;
     onExcel?: () => void;
     disabled?: boolean;
+    /** Pakai alamat halaman saat ini (beserta filter) + `export=pdf|excel`. */
+    current?: boolean;
+};
+
+const withExport = (url: string, format: 'pdf' | 'excel'): string => {
+    const [path, query = ''] = url.split('?');
+    const params = new URLSearchParams(query);
+    params.delete('page');
+    params.set('export', format);
+
+    return `${path}?${params.toString()}`;
 };
 
 export function ExportButtons({
@@ -20,7 +32,14 @@ export function ExportButtons({
     onPdf,
     onExcel,
     disabled = false,
+    current = false,
 }: ExportButtonsProps) {
+    const { url } = usePage();
+    if (current) {
+        pdfHref ??= withExport(url, 'pdf');
+        excelHref ??= withExport(url, 'excel');
+    }
+
     return (
         <div className="inline-flex items-center gap-1">
             {(pdfHref || onPdf) && (

@@ -19,12 +19,15 @@ use App\Services\Attendance\SubjectAttendanceService;
 use App\Support\AppTimezone;
 use App\Support\ClassroomScope;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Absensi > Absensi per Mapel.
@@ -33,7 +36,7 @@ class SubjectAttendanceController extends Controller
 {
     public function __construct(private readonly SubjectAttendanceService $service) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -119,6 +122,35 @@ class SubjectAttendanceController extends Controller
                 })
                 ->all()
             : [];
+
+        if ($selectedClassroom !== null && $selectedSubject !== null) {
+            $monthStart = CarbonImmutable::parse($date)->startOfMonth();
+            $export = TableExport::respond(
+                $request,
+                'Rekap Absensi per Mata Pelajaran',
+                "Rombel {$selectedClassroom->name} · {$selectedSubject->name} · ".$monthStart->locale('id')->translatedFormat('F Y'),
+                ['No', 'NIS', 'Nama siswa', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Pertemuan', '% hadir'],
+                function () use ($rows, $selectedClassroom, $selectedSubject, $monthStart): array {
+                    $counts = SubjectAttendance::query()
+                        ->where('classroom_id', $selectedClassroom->id)
+                        ->where('subject_id', $selectedSubject->id)
+                        ->whereBetween('attendance_date', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+                        ->get(['student_id', 'status'])
+                        ->groupBy('student_id');
+
+                    return TableExport::numbered(array_map(function (array $r) use ($counts): array {
+                        $c = $counts->get($r['student_id'], collect())->countBy(fn (SubjectAttendance $a): string => $a->status->value);
+                        $total = $c->sum();
+                        $present = (int) ($c['present'] ?? 0) + (int) ($c['late'] ?? 0);
+
+                        return [$r['nis'], $r['name'], (int) ($c['present'] ?? 0), (int) ($c['late'] ?? 0), (int) ($c['sick'] ?? 0), (int) ($c['excused'] ?? 0), (int) ($c['absent'] ?? 0), $total, $total > 0 ? round($present / $total * 100).'%' : '-'];
+                    }, $rows));
+                },
+            );
+            if ($export !== null) {
+                return $export;
+            }
+        }
 
         /** @var SubjectAttendance|null $firstExisting */
         $firstExisting = $existing->first();

@@ -6,6 +6,7 @@ import PibController from '@/actions/App/Http/Controllers/Admin/PibController';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MistakeCounterGroup } from '@/components/app/mistake-counter';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
@@ -223,60 +224,65 @@ export default function PibIndex({
                     title="Praktik ibadah (PIB)"
                     description="Penilaian praktik ibadah per rombel (nilai = 90 − jumlah kesalahan)."
                     actions={
-                        canManage ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setChapterOpen(true)}
-                                >
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Tambah bab
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={chapters.length === 0}
-                                    onClick={() => {
-                                        if (
-                                            !subchapterForm.data
-                                                .pib_chapter_id &&
-                                            chapters[0]
-                                        ) {
-                                            subchapterForm.setData(
-                                                'pib_chapter_id',
-                                                String(chapters[0].id),
-                                            );
-                                        }
-                                        setSubchapterOpen(true);
-                                    }}
-                                >
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Tambah subbab
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={allSubchapters.length === 0}
-                                    onClick={() => {
-                                        if (
-                                            !materialForm.data
-                                                .pib_subchapter_id &&
-                                            allSubchapters[0]
-                                        ) {
-                                            materialForm.setData(
-                                                'pib_subchapter_id',
-                                                String(allSubchapters[0].id),
-                                            );
-                                        }
-                                        setMaterialOpen(true);
-                                    }}
-                                >
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Tambah materi
-                                </Button>
-                            </div>
-                        ) : null
+                        <>
+                            <ExportButtons current />
+                            {canManage ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setChapterOpen(true)}
+                                    >
+                                        <Plus className="mr-2 h-4 w-4" />
+                                        Tambah bab
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={chapters.length === 0}
+                                        onClick={() => {
+                                            if (
+                                                !subchapterForm.data
+                                                    .pib_chapter_id &&
+                                                chapters[0]
+                                            ) {
+                                                subchapterForm.setData(
+                                                    'pib_chapter_id',
+                                                    String(chapters[0].id),
+                                                );
+                                            }
+                                            setSubchapterOpen(true);
+                                        }}
+                                    >
+                                        <Plus className="mr-2 h-4 w-4" />
+                                        Tambah subbab
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={allSubchapters.length === 0}
+                                        onClick={() => {
+                                            if (
+                                                !materialForm.data
+                                                    .pib_subchapter_id &&
+                                                allSubchapters[0]
+                                            ) {
+                                                materialForm.setData(
+                                                    'pib_subchapter_id',
+                                                    String(
+                                                        allSubchapters[0].id,
+                                                    ),
+                                                );
+                                            }
+                                            setMaterialOpen(true);
+                                        }}
+                                    >
+                                        <Plus className="mr-2 h-4 w-4" />
+                                        Tambah materi
+                                    </Button>
+                                </div>
+                            ) : null}
+                        </>
                     }
                 />
 

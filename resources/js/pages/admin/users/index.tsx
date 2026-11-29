@@ -19,6 +19,7 @@ import { DateInput } from '@/components/app/date-input';
 import { MoneyText } from '@/components/app/money-text';
 import { ErrorState } from '@/components/app/error-state';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -640,24 +641,29 @@ export default function StaffUsersIndex({
                     description="Buku induk pendidik dan tenaga kependidikan beserta akun masuknya."
                     actions={
                         <>
-                            <Button
-                                type="button"
-                                variant="soft"
-                                onClick={() => window.print()}
-                            >
-                                <Printer
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Cetak daftar
-                            </Button>
-                            <Button type="button" onClick={openCreate}>
-                                <UserPlus
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Tambah pegawai
-                            </Button>
+                            <ExportButtons current />
+                            {
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="soft"
+                                        onClick={() => window.print()}
+                                    >
+                                        <Printer
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Cetak daftar
+                                    </Button>
+                                    <Button type="button" onClick={openCreate}>
+                                        <UserPlus
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Tambah pegawai
+                                    </Button>
+                                </>
+                            }
                         </>
                     }
                 />

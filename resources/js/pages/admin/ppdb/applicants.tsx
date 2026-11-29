@@ -9,6 +9,7 @@ import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
@@ -326,28 +327,33 @@ export default function PpdbApplicants({
                     description="Calon siswa baru per gelombang, lengkap dengan data keluarga dan status administrasi."
                     actions={
                         <>
-                            <Button
-                                type="button"
-                                variant="soft"
-                                onClick={() => window.print()}
-                            >
-                                <Printer
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Cetak pendaftar
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={openCreate}
-                                disabled={waves.length === 0}
-                            >
-                                <UserPlus
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Tambah calon siswa
-                            </Button>
+                            <ExportButtons current />
+                            {
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="soft"
+                                        onClick={() => window.print()}
+                                    >
+                                        <Printer
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Cetak pendaftar
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        onClick={openCreate}
+                                        disabled={waves.length === 0}
+                                    >
+                                        <UserPlus
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Tambah calon siswa
+                                    </Button>
+                                </>
+                            }
                         </>
                     }
                 />
