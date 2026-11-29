@@ -161,6 +161,16 @@ export default function TeachingModules({
         );
     };
 
+    const fileLink = (r: Row) => (
+        <a
+            href={TeachingModuleController.download.url(r.id)}
+            className="inline-flex max-w-48 items-center gap-1 text-primary underline-offset-4 hover:underline"
+        >
+            <FileText className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{r.original_name}</span>
+        </a>
+    );
+
     const columns: DataTableColumn<Row>[] = [
         {
             key: 'week',
@@ -178,6 +188,9 @@ export default function TeachingModules({
                     <div className="text-xs text-muted-foreground @3xl:hidden">
                         {r.teacher}
                     </div>
+                    <div className="mt-1 text-xs @3xl:hidden">
+                        {fileLink(r)}
+                    </div>
                 </div>
             ),
         },
@@ -190,15 +203,8 @@ export default function TeachingModules({
         {
             key: 'file',
             label: 'Berkas',
-            render: (r) => (
-                <a
-                    href={TeachingModuleController.download.url(r.id)}
-                    className="inline-flex max-w-48 items-center gap-1 text-primary underline-offset-4 hover:underline"
-                >
-                    <FileText className="size-4 shrink-0" strokeWidth={1.75} />
-                    <span className="truncate">{r.original_name}</span>
-                </a>
-            ),
+            className: 'hidden @3xl:table-cell',
+            render: (r) => fileLink(r),
         },
         {
             key: 'status',
