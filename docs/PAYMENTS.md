@@ -23,6 +23,8 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 | Core API (status) | `https://api.sandbox.midtrans.com/v2/{order_id}/status` | `https://api.midtrans.com/v2/{order_id}/status` |
 | Auth              | HTTP Basic, username = Server Key, password kosong      | sama                                            |
 
+**Kerahasiaan lokasi kunci (arahan pemilik 2026-11-29).** Kunci Midtrans hanya diisi pengelola server di `.env`. Antarmuka web (termasuk Pengaturan > Payment Gateway) **tidak boleh** menyebut lokasi penyimpanan kunci, nama variabel `MIDTRANS_*`, atau potongan kunci; cukup status "Terpasang/Belum dipasang", kecocokan mode, dan hasil Tes koneksi (`GatewayHealthService`). Pesan berbahasa teknis (nama variabel) hanya di CLI `payments:check-config`.
+
 URL notifikasi diisi di dashboard Midtrans: `https://<domain>/webhooks/midtrans`. Snap JS dimuat dengan atribut `data-client-key`, hanya di halaman pembayaran, dan domainnya diizinkan di CSP.
 
 Pengecekan siap produksi (T-1404): `MIDTRANS_IS_PRODUCTION=true` **dan** Server Key berawalan `Mid-server-` (bukan `SB-Mid-server-`). Perintah `php artisan payments:check-config` menolak kombinasi yang tidak konsisten. (Aplikasi lama tertangkap memakai sandbox di produksi; ini tidak boleh terulang.)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
 use App\Exceptions\Payments\MidtransException;
 use App\Http\Controllers\Controller;
@@ -12,12 +13,15 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\User;
 use App\Services\Payments\PaymentReconciliationService;
+use App\Support\Money;
+use App\Support\TableExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Antrean bendahara "Pembayaran online" (T-705, mockup 06). Status hanya berubah lewat pemroses
@@ -33,23 +37,58 @@ class OnlinePaymentController extends Controller
         'gross_amount', 'currency', 'transaction_time', 'settlement_time', 'expiry_time', 'transaction_id',
     ];
 
+    private const array TAB_LABELS = ['review' => 'Perlu ditinjau', 'pending' => 'Menunggu bayar', 'paid' => 'Berhasil', 'closed' => 'Kedaluwarsa/Gagal'];
+
+    /** Label `payment_type` Midtrans. */
+    private const array METHOD_LABELS = [
+        'qris' => 'QRIS', 'gopay' => 'GoPay', 'shopeepay' => 'ShopeePay', 'bank_transfer' => 'Virtual Account',
+        'echannel' => 'Mandiri Bill', 'credit_card' => 'Kartu kredit', 'cstore' => 'Gerai retail',
+    ];
+
     public function __construct(
         private readonly PaymentReconciliationService $reconciliation,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|SymfonyResponse
     {
         $tab = in_array($request->string('tab')->toString(), self::TABS, true) ? $request->string('tab')->toString() : 'review';
         $search = trim($request->string('q')->toString());
         $from = $this->parseDate($request->string('from')->toString());
         $to = $this->parseDate($request->string('to')->toString());
+        $purpose = PaymentOrderPurpose::tryFrom($request->string('purpose')->toString());
+        $method = $request->string('method')->toString();
 
         $base = PaymentOrder::query()
             ->when($from !== null, fn (Builder $q) => $q->where('created_at', '>=', $from?->startOfDay()->setTimezone((string) config('app.timezone'))))
             ->when($to !== null, fn (Builder $q) => $q->where('created_at', '<=', $to?->endOfDay()->setTimezone((string) config('app.timezone'))))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
                 ->where('order_id', 'like', '%'.$search.'%')
-                ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', '%'.$search.'%'))));
+                ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', '%'.$search.'%'))))
+            ->when($purpose !== null, fn (Builder $q) => $q->where('purpose', $purpose?->value))
+            ->when($method !== '', fn (Builder $q) => $q->where('payment_type', $method));
+
+        $export = TableExport::respond(
+            $request,
+            'Laporan Pembayaran Online',
+            collect([
+                self::TAB_LABELS[$tab],
+                $purpose?->label(),
+                $from !== null || $to !== null ? 'Periode '.($from?->format('d/m/Y') ?? '…').' – '.($to?->format('d/m/Y') ?? '…') : null,
+            ])->filter()->implode(' · '),
+            ['No', 'Order', 'Waktu', 'NIS', 'Siswa', 'Jenis', 'Rincian', 'Metode', 'Nominal', 'Status', 'Kuitansi'],
+            fn (): array => TableExport::numbered($this->applyTab(clone $base, $tab)
+                ->with(['student:id,name,nis', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
+                ->orderBy('created_at')->get()
+                ->map(fn (PaymentOrder $o): array => [
+                    $o->order_id, $o->created_at->setTimezone('Asia/Makassar')->format('d/m/Y H.i'), $o->student->nis, $o->student->name,
+                    $o->purpose->label(), $o->items->pluck('description')->implode(', '), self::METHOD_LABELS[$o->payment_type] ?? $o->payment_type,
+                    Money::format($o->gross_amount), $o->status->label(), $o->payment?->receipt_number,
+                ])),
+            footer: fn (array $rows): array => ['', '', '', '', '', '', '', 'Jumlah', Money::format(array_sum(array_map(fn (array $r): int => (int) preg_replace('/\D/', '', (string) $r[8]), $rows))), '', ''],
+        );
+        if ($export !== null) {
+            return $export;
+        }
 
         $counts = [];
         foreach (self::TABS as $key) {
@@ -57,7 +96,7 @@ class OnlinePaymentController extends Controller
         }
 
         $orders = $this->applyTab(clone $base, $tab)
-            ->with(['student:id,name,nis', 'items:id,payment_order_id,description'])
+            ->with(['student:id,name,nis', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -81,11 +120,15 @@ class OnlinePaymentController extends Controller
                 ],
             ],
             'counts' => $counts,
+            'stats' => $this->stats($from, $to),
+            'methodOptions' => collect(self::METHOD_LABELS)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
             'filters' => [
                 'tab' => $tab,
                 'q' => $search,
                 'from' => $from?->toDateString(),
                 'to' => $to?->toDateString(),
+                'purpose' => $purpose?->value,
+                'method' => $method !== '' ? $method : null,
             ],
             'selected' => $selected !== null ? $this->detail($selected) : null,
         ]);
@@ -176,6 +219,9 @@ class OnlinePaymentController extends Controller
             'student_nis' => $order->student->nis,
             'summary' => $order->items->sortBy('id')->map(static fn (PaymentOrderItem $i): string => $i->description)->implode(', '),
             'gross_amount' => $order->gross_amount,
+            'student_id' => $order->student_id,
+            'payment_type_label' => $order->payment_type !== null ? (self::METHOD_LABELS[$order->payment_type] ?? $order->payment_type) : null,
+            'receipt_url' => $order->payment !== null ? route('admin.payments.receipt', $order->payment->id, absolute: false) : null,
             'status' => $order->status->value,
             'status_label' => $order->status->label(),
             'review_reason' => $order->reviewed_at === null ? $order->review_reason?->value : null,
@@ -221,6 +267,35 @@ class OnlinePaymentController extends Controller
                 'process_result' => $n->process_result,
                 'received_at' => $n->received_at->toIso8601String(),
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Ringkasan periode (bawaan: bulan berjalan) untuk kartu angka di atas daftar.
+     *
+     * @return array{label: string, paid_amount: int, paid_count: int, pending_count: int, failed_count: int, success_rate: int|null, today_amount: int}
+     */
+    private function stats(?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        $tz = 'Asia/Makassar';
+        $start = ($from ?? CarbonImmutable::now($tz)->startOfMonth())->startOfDay();
+        $end = ($to ?? CarbonImmutable::now($tz))->endOfDay();
+        $appTz = (string) config('app.timezone');
+        $period = PaymentOrder::query()->whereBetween('created_at', [$start->setTimezone($appTz), $end->setTimezone($appTz)]);
+        $paid = (clone $period)->where('status', PaymentOrderStatus::Paid->value);
+        $failed = (clone $period)->whereIn('status', [PaymentOrderStatus::Expired->value, PaymentOrderStatus::Failed->value, PaymentOrderStatus::Cancelled->value])->count();
+        $paidCount = (clone $paid)->count();
+        $today = CarbonImmutable::now($tz);
+
+        return [
+            'label' => $from === null && $to === null ? 'Bulan ini' : 'Periode terpilih',
+            'paid_amount' => (int) (clone $paid)->sum('gross_amount'),
+            'paid_count' => $paidCount,
+            'pending_count' => (clone $period)->where('status', PaymentOrderStatus::Pending->value)->count(),
+            'failed_count' => $failed,
+            'success_rate' => $paidCount + $failed > 0 ? (int) round($paidCount / ($paidCount + $failed) * 100) : null,
+            'today_amount' => (int) PaymentOrder::query()->where('status', PaymentOrderStatus::Paid->value)
+                ->whereBetween('paid_at', [$today->startOfDay()->setTimezone($appTz), $today->endOfDay()->setTimezone($appTz)])->sum('gross_amount'),
         ];
     }
 

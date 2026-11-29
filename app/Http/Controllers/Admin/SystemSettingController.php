@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Payments\GatewayHealthService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
@@ -33,22 +34,41 @@ class SystemSettingController extends Controller
         private readonly AuditLogger $auditLogger,
     ) {}
 
-    public function paymentGateway(): Response
+    public function paymentGateway(GatewayHealthService $health): Response
     {
         $isProduction = (bool) config('services.midtrans.is_production', false);
-        $serverKey = (string) config('services.midtrans.server_key', '');
-        $clientKey = (string) config('services.midtrans.client_key', '');
+        $methodLabels = [
+            'other_qris' => 'QRIS (semua e-wallet & m-banking)', 'gopay' => 'GoPay', 'shopeepay' => 'ShopeePay',
+            'bca_va' => 'Virtual Account BCA', 'bni_va' => 'Virtual Account BNI', 'bri_va' => 'Virtual Account BRI',
+            'permata_va' => 'Virtual Account Permata', 'echannel' => 'Mandiri Bill Payment',
+        ];
 
         return Inertia::render('admin/settings/payment-gateway', [
             'midtrans' => [
-                'mode' => $isProduction ? 'Produksi' : 'Sandbox (Uji Coba)',
                 'is_production' => $isProduction,
-                'server_key_configured' => $serverKey !== '',
-                'client_key_configured' => $clientKey !== '',
-                'overpayment_to_wallet' => (bool) config('sekolah.payments.overpayment_to_wallet', false),
+                'configured' => $health->isConfigured(),
+                'problems' => $health->configProblems(),
                 'webhook_url' => url('/webhooks/midtrans'),
+                'methods' => array_values(array_map(
+                    fn (string $m): string => $methodLabels[$m] ?? $m,
+                    (array) config('sekolah.payments.enabled_payments', []),
+                )),
+                'order_expiry_hours' => (int) config('sekolah.payments.order_expiry_hours', 24),
+                'min_top_up' => (int) config('sekolah.wallet.min_top_up', 10_000),
+                'max_top_up' => (int) config('sekolah.wallet.max_top_up', 1_000_000),
+                'overpayment_to_wallet' => (bool) config('sekolah.payments.overpayment_to_wallet', false),
             ],
+            'webhooks' => $health->webhookStats(),
         ]);
+    }
+
+    /** Tombol "Tes koneksi": hasilnya ditampilkan sebagai toast. */
+    public function testGateway(GatewayHealthService $health): RedirectResponse
+    {
+        $result = $health->testConnection();
+        Inertia::flash('toast', ['type' => $result['ok'] ? 'success' : 'error', 'message' => $result['message']]);
+
+        return back();
     }
 
     public function whatsapp(): Response

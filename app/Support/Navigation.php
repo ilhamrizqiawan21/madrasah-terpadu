@@ -404,7 +404,7 @@ final class Navigation
                     ['label' => 'Unit Sekolah', 'route' => 'admin.settings.units.index', 'permission' => Permission::UnitsManage->value],
                     ['label' => 'Identitas Sekolah', 'route' => 'admin.settings.identity.edit', 'permission' => $settings],
                     ['label' => 'Kop Surat', 'route' => 'admin.settings.letterhead.edit', 'permission' => $settings],
-                    ['label' => 'Midtrans', 'route' => 'admin.settings.payment-gateway', 'permission' => $settings],
+                    ['label' => 'Payment Gateway', 'route' => 'admin.settings.payment-gateway', 'permission' => $settings],
                     ['label' => 'WhatsApp', 'route' => 'admin.settings.whatsapp', 'permission' => $settings],
                     ['label' => 'Kunci Fitur', 'route' => 'admin.settings.features.edit', 'permission' => $settings],
                     ['label' => 'Log Aktivitas', 'route' => 'admin.reports.audit.index', 'permission' => Permission::AuditView->value],

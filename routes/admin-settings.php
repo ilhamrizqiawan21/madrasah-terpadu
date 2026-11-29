@@ -35,6 +35,7 @@ Route::middleware('permission:'.Permission::SettingsManage->value)
         Route::put('kunci-fitur', [FeatureFlagController::class, 'update'])->name('features.update');
 
         Route::get('payment-gateway', [SystemSettingController::class, 'paymentGateway'])->name('payment-gateway');
+        Route::post('payment-gateway/tes', [SystemSettingController::class, 'testGateway'])->middleware('throttle:6,1')->name('payment-gateway.test');
         Route::get('whatsapp', [SystemSettingController::class, 'whatsapp'])->name('whatsapp');
         Route::put('whatsapp', [SystemSettingController::class, 'updateWhatsapp'])->name('whatsapp.update');
         Route::get('cadangan', [SystemSettingController::class, 'backup'])->name('backup');

@@ -1,15 +1,28 @@
 import { Head, router } from '@inertiajs/react';
-import { CreditCard, Eye, RefreshCw, Search } from 'lucide-react';
+import {
+    CheckCircle2,
+    Clock,
+    CreditCard,
+    Eye,
+    ReceiptText,
+    RefreshCw,
+    Search,
+    TrendingUp,
+    Wallet,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import StudentProfileController from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
 import OnlinePaymentController from '@/actions/App/Http/Controllers/Admin/OnlinePaymentController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +54,9 @@ type OrderRow = {
     student_nis: string;
     summary: string;
     gross_amount: number;
+    student_id: number;
+    payment_type_label: string | null;
+    receipt_url: string | null;
     status: 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
     status_label: string;
     review_reason: string | null;
@@ -73,6 +89,18 @@ type Filters = {
     q: string;
     from: string | null;
     to: string | null;
+    purpose: string | null;
+    method: string | null;
+};
+
+type Stats = {
+    label: string;
+    paid_amount: number;
+    paid_count: number;
+    pending_count: number;
+    failed_count: number;
+    success_rate: number | null;
+    today_amount: number;
 };
 
 type Props = {
@@ -80,7 +108,11 @@ type Props = {
     counts: Record<Tab, number>;
     filters: Filters;
     selected: OrderDetail | null;
+    stats: Stats;
+    methodOptions: { value: string; label: string }[];
 };
+
+const ALL = '';
 
 type BusyKind = 'check' | 'review' | 'reconcile' | null;
 
@@ -127,6 +159,8 @@ export default function OnlinePaymentsIndex({
     counts,
     filters,
     selected,
+    stats,
+    methodOptions,
 }: Props) {
     const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState<BusyKind>(null);
@@ -143,6 +177,8 @@ export default function OnlinePaymentsIndex({
                     q: merged.q || undefined,
                     from: merged.from || undefined,
                     to: merged.to || undefined,
+                    purpose: merged.purpose || undefined,
+                    method: merged.method || undefined,
                     page: next.page && next.page > 1 ? next.page : undefined,
                     order: next.order,
                 },
@@ -196,7 +232,12 @@ export default function OnlinePaymentsIndex({
             label: 'Siswa',
             render: (row) => (
                 <div>
-                    <div className="font-medium">{row.student_name}</div>
+                    <a
+                        href={StudentProfileController.url(row.student_id)}
+                        className="font-medium hover:text-primary hover:underline"
+                    >
+                        {row.student_name}
+                    </a>
                     <div className="line-clamp-1 text-xs text-muted-foreground">
                         {row.summary}
                     </div>
@@ -208,7 +249,17 @@ export default function OnlinePaymentsIndex({
             label: 'Nominal',
             align: 'right',
             render: (row) => (
-                <MoneyText amount={row.gross_amount} className="font-medium" />
+                <div>
+                    <MoneyText
+                        amount={row.gross_amount}
+                        className="font-medium"
+                    />
+                    {row.payment_type_label && (
+                        <div className="text-xs text-muted-foreground">
+                            {row.payment_type_label}
+                        </div>
+                    )}
+                </div>
             ),
         },
         {
@@ -233,20 +284,42 @@ export default function OnlinePaymentsIndex({
             label: 'Aksi',
             align: 'center',
             render: (row) => (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Lihat detail ${row.order_id}`}
-                            onClick={() => visit({ order: row.order_id })}
-                        >
-                            <Eye className="size-4" strokeWidth={1.75} />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Lihat detail</TooltipContent>
-                </Tooltip>
+                <div className="inline-flex items-center gap-1">
+                    {row.receipt_url && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" asChild>
+                                    <a
+                                        href={row.receipt_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        aria-label={`Kuitansi ${row.order_id}`}
+                                    >
+                                        <ReceiptText
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                    </a>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Kuitansi</TooltipContent>
+                        </Tooltip>
+                    )}
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Lihat detail ${row.order_id}`}
+                                onClick={() => visit({ order: row.order_id })}
+                            >
+                                <Eye className="size-4" strokeWidth={1.75} />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Lihat detail</TooltipContent>
+                    </Tooltip>
+                </div>
             ),
         },
     ];
@@ -273,28 +346,65 @@ export default function OnlinePaymentsIndex({
                     title="Pembayaran online"
                     description="Status hanya berubah dari webhook Midtrans yang lolos verifikasi."
                     actions={
-                        <Button
-                            type="button"
-                            onClick={() =>
-                                post(
-                                    OnlinePaymentController.reconcile.url(),
-                                    'reconcile',
-                                )
-                            }
-                            disabled={busy !== null}
-                        >
-                            {busy === 'reconcile' ? (
-                                <Spinner />
-                            ) : (
-                                <RefreshCw
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                            )}
-                            Cocokkan ulang hari ini
-                        </Button>
+                        <>
+                            <ExportButtons current />
+                            <Button
+                                type="button"
+                                onClick={() =>
+                                    post(
+                                        OnlinePaymentController.reconcile.url(),
+                                        'reconcile',
+                                    )
+                                }
+                                disabled={busy !== null}
+                            >
+                                {busy === 'reconcile' ? (
+                                    <Spinner />
+                                ) : (
+                                    <RefreshCw
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                )}
+                                Cocokkan ulang hari ini
+                            </Button>
+                        </>
                     }
                 />
+
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatTile
+                        label={`Diterima · ${stats.label.toLowerCase()}`}
+                        amount={stats.paid_amount}
+                        hint={`${stats.paid_count} transaksi berhasil`}
+                        icon={Wallet}
+                        accent="teal"
+                    />
+                    <StatTile
+                        label="Diterima hari ini"
+                        amount={stats.today_amount}
+                        icon={TrendingUp}
+                        accent="blue"
+                    />
+                    <StatTile
+                        label="Menunggu dibayar"
+                        value={stats.pending_count}
+                        hint="Tautan bayar masih berlaku"
+                        icon={Clock}
+                        accent="amber"
+                    />
+                    <StatTile
+                        label="Tingkat keberhasilan"
+                        value={
+                            stats.success_rate === null
+                                ? '—'
+                                : `${stats.success_rate}%`
+                        }
+                        hint={`${stats.failed_count} kedaluwarsa/gagal`}
+                        icon={CheckCircle2}
+                        accent="violet"
+                    />
+                </div>
 
                 <nav
                     aria-label="Kelompok pembayaran online"
@@ -327,7 +437,7 @@ export default function OnlinePaymentsIndex({
 
                 <form
                     onSubmit={applyFilters}
-                    className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end"
+                    className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto] lg:items-end"
                 >
                     <div className="space-y-1.5">
                         <Label htmlFor="op-search">Cari</Label>
@@ -353,6 +463,39 @@ export default function OnlinePaymentsIndex({
                             value={to}
                             onChange={(e) => setTo(e.target.value)}
                         />
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="op-purpose">Jenis</Label>
+                        <select
+                            id="op-purpose"
+                            className="h-9 rounded-md border border-input bg-card px-3 text-sm shadow-xs"
+                            value={filters.purpose ?? ALL}
+                            onChange={(e) =>
+                                visit({ purpose: e.target.value || null })
+                            }
+                        >
+                            <option value={ALL}>Semua jenis</option>
+                            <option value="invoices">Tagihan</option>
+                            <option value="wallet_topup">Isi saldo</option>
+                        </select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="op-method">Metode</Label>
+                        <select
+                            id="op-method"
+                            className="h-9 rounded-md border border-input bg-card px-3 text-sm shadow-xs"
+                            value={filters.method ?? ALL}
+                            onChange={(e) =>
+                                visit({ method: e.target.value || null })
+                            }
+                        >
+                            <option value={ALL}>Semua metode</option>
+                            {methodOptions.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                    {m.label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     <Button type="submit" variant="outline">
                         <Search className="size-4" strokeWidth={1.75} />
@@ -489,7 +632,18 @@ function OrderSheet({
                     </DetailRow>
                     {order.receipt_number && (
                         <DetailRow label="Kuitansi">
-                            {order.receipt_number}
+                            {order.receipt_url ? (
+                                <a
+                                    href={order.receipt_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-primary underline-offset-4 hover:underline"
+                                >
+                                    {order.receipt_number}
+                                </a>
+                            ) : (
+                                order.receipt_number
+                            )}
                         </DetailRow>
                     )}
                     <DetailRow label="Batas bayar">
