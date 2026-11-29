@@ -141,11 +141,11 @@ class HabitRecapService
     private function countEffectiveDays(CarbonImmutable $from, CarbonImmutable $to, int $unitId): int
     {
         $holidayDates = SchoolHoliday::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
             ->where(function ($q) use ($unitId): void {
                 $q->where('unit_id', $unitId)->orWhereNull('unit_id');
             })
-            ->pluck('date')
+            ->pluck('holiday_date')
             ->map(static fn (mixed $d): string => $d instanceof CarbonImmutable ? $d->toDateString() : (string) $d)
             ->all();
 

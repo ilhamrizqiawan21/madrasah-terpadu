@@ -222,7 +222,7 @@ class OperationalReportController extends Controller
             ->whereDate('starts_on', '>=', $dateFrom)
             ->whereDate('starts_on', '<=', $dateTo);
 
-        $allForSummary = (clone $baseQuery)->get(['type', 'status']);
+        $allForSummary = (clone $baseQuery)->get(['student_id', 'type', 'status']);
         $summary = [
             'total' => $allForSummary->count(),
             'sick' => $allForSummary->filter(fn (LeaveRequest $l): bool => $l->type->value === 'sick')->count(),

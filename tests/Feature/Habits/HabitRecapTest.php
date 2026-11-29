@@ -11,6 +11,7 @@ use App\Models\Enrollment;
 use App\Models\FeatureFlag;
 use App\Models\HabitItem;
 use App\Models\HabitLog;
+use App\Models\SchoolHoliday;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
@@ -91,6 +92,9 @@ it('computes monthly habit recap percentages per aspect using only verified logs
         'verification' => 'rejected',
         'note' => 'Belum sesuai',
     ]);
+
+    // Hari libur di bulan itu ikut dihitung (regresi: kolom holiday_date).
+    SchoolHoliday::query()->create(['unit_id' => null, 'holiday_date' => '2026-11-17', 'title' => 'Libur', 'is_day_off' => true]);
 
     $this->actingAs($teacher)
         ->get(route('admin.habits.recap.index', [
