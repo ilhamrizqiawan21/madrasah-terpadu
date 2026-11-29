@@ -156,81 +156,85 @@ export default function AdminLeavesIndex({
             key: 'actions',
             label: 'Aksi',
             align: 'center',
-            render: (row) => (
-                <div className="inline-flex items-center gap-1">
-                    {row.attachment_url && (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    asChild
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                >
-                                    <a
-                                        href={row.attachment_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        aria-label={`Lihat lampiran ${row.student_name}`}
-                                    >
-                                        <Paperclip className="size-4" />
-                                    </a>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Lihat lampiran</TooltipContent>
-                        </Tooltip>
-                    )}
-
-                    {canManage && row.status === 'pending' && (
-                        <>
+            render: (row) =>
+                !row.attachment_url &&
+                !(canManage && row.status === 'pending') ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : (
+                    <div className="inline-flex items-center gap-1">
+                        {row.attachment_url && (
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
+                                        asChild
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="size-8 text-primary"
-                                        aria-label={`Setujui izin ${row.student_name}`}
-                                        onClick={() => {
-                                            form.reset();
-                                            setDecisionTarget({
-                                                leave: row,
-                                                approved: true,
-                                            });
-                                        }}
+                                        className="size-8"
                                     >
-                                        <Check className="size-4" />
+                                        <a
+                                            href={row.attachment_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            aria-label={`Lihat lampiran ${row.student_name}`}
+                                        >
+                                            <Paperclip className="size-4" />
+                                        </a>
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Setujui</TooltipContent>
+                                <TooltipContent>Lihat lampiran</TooltipContent>
                             </Tooltip>
+                        )}
 
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="size-8 text-destructive"
-                                        aria-label={`Tolak izin ${row.student_name}`}
-                                        onClick={() => {
-                                            form.reset();
-                                            setDecisionTarget({
-                                                leave: row,
-                                                approved: false,
-                                            });
-                                        }}
-                                    >
-                                        <X className="size-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Tolak</TooltipContent>
-                            </Tooltip>
-                        </>
-                    )}
-                </div>
-            ),
+                        {canManage && row.status === 'pending' && (
+                            <>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 text-primary"
+                                            aria-label={`Setujui izin ${row.student_name}`}
+                                            onClick={() => {
+                                                form.reset();
+                                                setDecisionTarget({
+                                                    leave: row,
+                                                    approved: true,
+                                                });
+                                            }}
+                                        >
+                                            <Check className="size-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Setujui</TooltipContent>
+                                </Tooltip>
+
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 text-destructive"
+                                            aria-label={`Tolak izin ${row.student_name}`}
+                                            onClick={() => {
+                                                form.reset();
+                                                setDecisionTarget({
+                                                    leave: row,
+                                                    approved: false,
+                                                });
+                                            }}
+                                        >
+                                            <X className="size-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Tolak</TooltipContent>
+                                </Tooltip>
+                            </>
+                        )}
+                    </div>
+                ),
         },
     ];
 
@@ -278,7 +282,11 @@ export default function AdminLeavesIndex({
                 />
 
                 <DataTable
-                    columns={columns}
+                    columns={
+                        canManage || leaves.data.some((r) => r.attachment_url)
+                            ? columns
+                            : columns.filter((c) => c.key !== 'actions')
+                    }
                     data={leaves.data}
                     rowKey={(row) => row.id}
                     pagination={{
