@@ -14,8 +14,10 @@ use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Absensi > Buku Tamu.
@@ -66,6 +68,7 @@ class GuestBookController extends Controller
                 'left_at' => $entry->left_at,
                 'notes' => $entry->notes,
                 'recorded_by' => $entry->recordedBy?->name,
+                'photo_url' => $entry->photo_path !== null ? route('admin.guest-book.photo', $entry) : null,
             ]);
 
         $units = Unit::query()
@@ -98,7 +101,7 @@ class GuestBookController extends Controller
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
-        $this->service->save(null, $this->validateEntry($request), $actor);
+        $this->service->save(null, $this->validateEntry($request), $actor, $request->file('photo'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Kunjungan tamu dicatat.']);
 
@@ -110,7 +113,7 @@ class GuestBookController extends Controller
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
-        $this->service->save($guestBookEntry, $this->validateEntry($request), $actor);
+        $this->service->save($guestBookEntry, $this->validateEntry($request), $actor, $request->file('photo'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Data kunjungan tamu diperbarui.']);
 
@@ -133,6 +136,13 @@ class GuestBookController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Jam keluar tamu dicatat.']);
 
         return back();
+    }
+
+    public function photo(GuestBookEntry $guestBookEntry): StreamedResponse
+    {
+        abort_if($guestBookEntry->photo_path === null || ! Storage::disk('local')->exists($guestBookEntry->photo_path), 404);
+
+        return Storage::disk('local')->response($guestBookEntry->photo_path);
     }
 
     public function destroy(Request $request, GuestBookEntry $guestBookEntry): RedirectResponse
@@ -170,6 +180,7 @@ class GuestBookController extends Controller
             'institution' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'purpose' => ['required', 'string', 'max:255'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
             'meet_with' => ['nullable', 'string', 'max:120'],
             'arrived_at' => ['required', 'date_format:H:i'],
             'left_at' => ['nullable', 'date_format:H:i'],
@@ -181,6 +192,7 @@ class GuestBookController extends Controller
             'institution' => 'instansi',
             'phone' => 'nomor HP',
             'purpose' => 'keperluan',
+            'photo' => 'foto tamu',
             'meet_with' => 'menemui',
             'arrived_at' => 'jam datang',
             'left_at' => 'jam keluar',

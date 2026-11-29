@@ -7,7 +7,9 @@ namespace App\Services\Attendance;
 use App\Models\GuestBookEntry;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -31,7 +33,7 @@ final class GuestBookService
      *     notes: ?string
      * }  $data
      */
-    public function save(?GuestBookEntry $entry, array $data, User $actor): GuestBookEntry
+    public function save(?GuestBookEntry $entry, array $data, User $actor, ?UploadedFile $photo = null): GuestBookEntry
     {
         if ($data['left_at'] !== null && $data['left_at'] < $data['arrived_at']) {
             throw ValidationException::withMessages([
@@ -39,11 +41,19 @@ final class GuestBookService
             ]);
         }
 
-        return DB::transaction(function () use ($entry, $data, $actor): GuestBookEntry {
+        return DB::transaction(function () use ($entry, $data, $actor, $photo): GuestBookEntry {
             $before = $entry?->only(array_keys($data));
             $entry ??= new GuestBookEntry;
 
             $entry->fill($data);
+            $oldPhoto = $entry->photo_path;
+            if ($photo !== null) {
+                $stored = Storage::disk('local')->putFile('guest-book', $photo);
+                $entry->photo_path = $stored !== false ? $stored : $oldPhoto;
+                if ($oldPhoto !== null && $oldPhoto !== $entry->photo_path) {
+                    DB::afterCommit(fn () => Storage::disk('local')->delete($oldPhoto));
+                }
+            }
             if ($before === null) {
                 $entry->recorded_by = $actor->id;
             }
@@ -95,7 +105,11 @@ final class GuestBookService
                 null,
                 $actor->id,
             );
+            $photo = $entry->photo_path;
             $entry->delete();
+            if ($photo !== null) {
+                DB::afterCommit(fn () => Storage::disk('local')->delete($photo));
+            }
         });
     }
 }

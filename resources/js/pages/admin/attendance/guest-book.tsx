@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import GuestBookController from '@/actions/App/Http/Controllers/Admin/GuestBookController';
 import type { DataTableColumn } from '@/components/app/data-table';
+import { CameraCapture } from '@/components/app/camera-capture';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { DateText } from '@/components/app/date-text';
@@ -46,6 +47,7 @@ type GuestRow = {
     left_at: string | null;
     notes: string | null;
     recorded_by: string | null;
+    photo_url: string | null;
 };
 
 type Props = {
@@ -84,6 +86,7 @@ export default function GuestBookIndex({
         arrived_at: defaults.arrived_at,
         left_at: '',
         notes: '',
+        photo: null as File | null,
     });
 
     const checkoutForm = useForm({
@@ -127,6 +130,7 @@ export default function GuestBookIndex({
             arrived_at: defaults.arrived_at,
             left_at: '',
             notes: '',
+            photo: null,
         });
         setDialogOpen(true);
     };
@@ -145,6 +149,7 @@ export default function GuestBookIndex({
             arrived_at: row.arrived_at,
             left_at: row.left_at ?? '',
             notes: row.notes ?? '',
+            photo: null,
         });
         setDialogOpen(true);
     };
@@ -154,9 +159,12 @@ export default function GuestBookIndex({
         const url = editing
             ? GuestBookController.update.url(editing.id)
             : GuestBookController.store.url();
-        const method = editing ? 'put' : 'post';
-
-        form.submit(method, url, {
+        // Unggahan foto butuh multipart: ubah data dikirim POST dengan _method=PUT.
+        form.transform((data) =>
+            editing ? { ...data, _method: 'put' } : data,
+        );
+        form.post(url, {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => setDialogOpen(false),
         });
@@ -194,17 +202,35 @@ export default function GuestBookIndex({
             key: 'visitor_name',
             label: 'Tamu',
             render: (row) => (
-                <div>
-                    <div className="font-medium text-foreground">
-                        {row.visitor_name}
-                    </div>
-                    {(row.institution || row.phone) && (
-                        <div className="text-xs text-muted-foreground">
-                            {[row.institution, row.phone]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        </div>
+                <div className="flex items-center gap-3">
+                    {row.photo_url ? (
+                        <a
+                            href={row.photo_url}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <img
+                                src={row.photo_url}
+                                alt={`Foto ${row.visitor_name}`}
+                                className="size-10 rounded-md object-cover"
+                                loading="lazy"
+                            />
+                        </a>
+                    ) : (
+                        <div className="size-10 rounded-md bg-muted" />
                     )}
+                    <div>
+                        <div className="font-medium text-foreground">
+                            {row.visitor_name}
+                        </div>
+                        {(row.institution || row.phone) && (
+                            <div className="text-xs text-muted-foreground">
+                                {[row.institution, row.phone]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </div>
+                        )}
+                    </div>
                 </div>
             ),
         },
@@ -503,6 +529,16 @@ export default function GuestBookIndex({
                             }
                         />
                         <InputError message={form.errors.notes} />
+                    </div>
+
+                    <div>
+                        <CameraCapture
+                            key={editing?.id ?? 'new'}
+                            label="Foto wajah tamu (opsional)"
+                            currentUrl={editing?.photo_url}
+                            onChange={(file) => form.setData('photo', file)}
+                        />
+                        <InputError message={form.errors.photo} />
                     </div>
                 </div>
             </FormDialog>
