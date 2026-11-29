@@ -6,19 +6,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\MemorizationKind;
 use App\Enums\Permission;
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
-use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\MemorizationMaterial;
 use App\Models\MemorizationRecord;
 use App\Models\RubricVersion;
 use App\Models\Student;
 use App\Models\Surah;
-use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\Quran\MemorizationService;
+use App\Support\ClassroomScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +37,7 @@ class MemorizationController extends Controller
         abort_unless($actor->can(Permission::QuranView->value), 403);
 
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
-        $allowedClassroomIds = $this->allowedClassroomIds($actor, $activeYear?->id);
+        $allowedClassroomIds = ClassroomScope::classroomIds($actor, $activeYear?->id);
 
         $students = $activeYear !== null
             ? Enrollment::query()
@@ -84,6 +82,7 @@ class MemorizationController extends Controller
         $recentRecords = MemorizationRecord::query()
             ->with(['student:id,nis,name', 'material:id,title'])
             ->when(in_array($requestedKind, ['quran', 'hadith', 'prayer'], true), fn ($q) => $q->where('kind', $requestedKind))
+            ->when($allowedClassroomIds !== null, fn ($q) => $q->whereIn('student_id', ClassroomScope::studentIds($actor, $activeYear?->id) ?? []))
             ->orderByDesc('recorded_on')
             ->orderByDesc('id')
             ->limit(25)
@@ -152,34 +151,10 @@ class MemorizationController extends Controller
         );
     }
 
-    /**
-     * @return list<int>|null
-     */
-    private function allowedClassroomIds(User $actor, ?int $academicYearId): ?array
-    {
-        if ($actor->hasAnyRole([Role::Admin->value, Role::UnitHead->value, Role::Counselor->value])) {
-            return null;
-        }
-
-        $homeroomIds = Classroom::query()
-            ->where('homeroom_teacher_id', $actor->id)
-            ->when($academicYearId !== null, fn ($q) => $q->where('academic_year_id', $academicYearId))
-            ->pluck('id')
-            ->all();
-
-        $assignedIds = TeachingAssignment::query()
-            ->where('user_id', $actor->id)
-            ->when($academicYearId !== null, fn ($q) => $q->where('academic_year_id', $academicYearId))
-            ->pluck('classroom_id')
-            ->all();
-
-        return array_values(array_unique(array_map('intval', array_merge($homeroomIds, $assignedIds))));
-    }
-
     private function authorizeStudent(User $actor, Student $student): void
     {
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
-        $allowedClassroomIds = $this->allowedClassroomIds($actor, $activeYearId !== null ? (int) $activeYearId : null);
+        $allowedClassroomIds = ClassroomScope::classroomIds($actor, $activeYearId !== null ? (int) $activeYearId : null);
 
         if ($allowedClassroomIds === null) {
             return;

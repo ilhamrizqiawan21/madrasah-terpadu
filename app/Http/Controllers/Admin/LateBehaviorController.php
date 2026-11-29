@@ -14,6 +14,7 @@ use App\Models\BehaviorRecord;
 use App\Models\Enrollment;
 use App\Models\PointRule;
 use App\Models\Unit;
+use App\Support\ClassroomScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +42,7 @@ class LateBehaviorController extends Controller
             ->with('student.unit:id,code,name')
             ->whereDate('school_date', $date)
             ->where('status', AttendanceStatus::Late->value)
+            ->when(($scope = ClassroomScope::studentIds($request->user(), $activeYear?->id)) !== null, fn ($q) => $q->whereIn('student_id', $scope))
             ->when($unitId !== null, function ($q) use ($unitId): void {
                 $q->whereHas('student', fn ($sq) => $sq->where('unit_id', $unitId));
             })

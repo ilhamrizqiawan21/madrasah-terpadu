@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Elearning\AssignmentService;
 use App\Services\Elearning\AssignmentSubmissionService;
 use App\Support\AppTimezone;
+use App\Support\ClassroomScope;
 use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,8 +53,12 @@ class AssignmentController extends Controller
 
         $isAdmin = $user->hasRole(Role::Admin->value);
         $isTeacher = $user->hasRole(Role::Teacher->value);
+        $scopeClassroomIds = ClassroomScope::classroomIds($user, $activeYearId !== null ? (int) $activeYearId : null);
 
         $paginator = Assignment::query()
+            ->when($scopeClassroomIds !== null, fn (Builder $q) => $q->where(fn (Builder $w) => $w
+                ->where('teacher_id', $user->id)
+                ->orWhereIn('classroom_id', $scopeClassroomIds)))
             ->with(['subject:id,unit_id,name', 'classroom:id,unit_id,name', 'teacher:id,name'])
             ->withCount([
                 'submissions as submitted_count' => fn (Builder $q) => $q->whereNotNull('submitted_at'),
@@ -101,6 +106,7 @@ class AssignmentController extends Controller
             ->with('unit:id,code')
             ->where('is_active', true)
             ->when($activeYearId !== null, fn (Builder $q) => $q->where('academic_year_id', $activeYearId))
+            ->when($scopeClassroomIds !== null, fn (Builder $q) => $q->whereIn('id', $scopeClassroomIds))
             ->orderBy('unit_id')
             ->orderBy('grade')
             ->orderBy('name')

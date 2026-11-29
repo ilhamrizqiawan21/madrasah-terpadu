@@ -17,6 +17,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\SubjectAttendanceService;
 use App\Support\AppTimezone;
+use App\Support\ClassroomScope;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +49,7 @@ class SubjectAttendanceController extends Controller
             ->where('is_active', true)
             ->when(is_int($unitId), fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when(is_int($yearId), fn (Builder $q) => $q->where('academic_year_id', $yearId))
+            ->when(($scope = ClassroomScope::classroomIds($user, is_int($yearId) ? $yearId : null)) !== null, fn (Builder $q) => $q->whereIn('id', $scope))
             ->orderBy('grade')
             ->orderBy('name')
             ->get(['id', 'unit_id', 'name', 'grade']);
@@ -169,6 +171,8 @@ class SubjectAttendanceController extends Controller
         ]);
 
         $classroom = Classroom::query()->findOrFail((int) $data['classroom_id']);
+        $scope = ClassroomScope::classroomIds($actor, $classroom->academic_year_id);
+        abort_unless($scope === null || in_array($classroom->id, $scope, true), 403);
         $subject = Subject::query()->findOrFail((int) $data['subject_id']);
 
         $entries = array_values(array_map(static fn (array $e): array => [

@@ -10,6 +10,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
+use App\Support\ClassroomScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,13 @@ final class AssignmentService
     {
         $subject = Subject::query()->findOrFail((int) $data['subject_id']);
         $classroom = Classroom::query()->findOrFail((int) $data['classroom_id']);
+
+        $scope = ClassroomScope::classroomIds($actor, $classroom->academic_year_id);
+        if ($scope !== null && ! in_array($classroom->id, $scope, true)) {
+            throw ValidationException::withMessages([
+                'classroom_id' => 'Anda hanya dapat memberi tugas ke rombel yang Anda ajar atau walikan.',
+            ]);
+        }
 
         if ($subject->unit_id !== $classroom->unit_id) {
             throw ValidationException::withMessages([

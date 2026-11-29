@@ -16,6 +16,7 @@ use App\Models\Enrollment;
 use App\Models\PointRule;
 use App\Models\User;
 use App\Services\Behavior\BehaviorRecordService;
+use App\Support\ClassroomScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,8 +41,13 @@ class BehaviorRecordController extends Controller
         $date = $request->string('date')->toString();
 
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
+        /** @var User $viewer */
+        $viewer = $request->user();
+        $scopeClassroomIds = ClassroomScope::classroomIds($viewer, $activeYear?->id);
+        $scopeStudentIds = ClassroomScope::studentIds($viewer, $activeYear?->id);
 
         $records = BehaviorRecord::query()
+            ->when($scopeStudentIds !== null, fn ($q) => $q->whereIn('student_id', $scopeStudentIds))
             ->with([
                 'student:id,nis,name,unit_id',
                 'pointRule:id,code,name,level',
@@ -91,6 +97,7 @@ class BehaviorRecordController extends Controller
                 ->with('unit:id,code')
                 ->where('academic_year_id', $activeYear->id)
                 ->where('is_active', true)
+                ->when($scopeClassroomIds !== null, fn ($q) => $q->whereIn('id', $scopeClassroomIds))
                 ->orderBy('grade')
                 ->orderBy('name')
                 ->get(['id', 'unit_id', 'grade', 'name'])
@@ -105,6 +112,7 @@ class BehaviorRecordController extends Controller
             ? Enrollment::query()
                 ->with('student:id,nis,name,unit_id')
                 ->where('academic_year_id', $activeYear->id)
+                ->when($scopeClassroomIds !== null, fn ($q) => $q->whereIn('classroom_id', $scopeClassroomIds))
                 ->get(['student_id', 'classroom_id'])
                 ->map(fn (Enrollment $e): array => [
                     'student_id' => $e->student_id,
@@ -179,6 +187,8 @@ class BehaviorRecordController extends Controller
 
         /** @var list<int> $studentIds */
         $studentIds = array_map('intval', $validated['student_ids']);
+        $allowed = ClassroomScope::studentIds($actor);
+        abort_if($allowed !== null && array_diff($studentIds, $allowed) !== [], 403, 'Siswa di luar rombel Anda.');
 
         $records = $this->service->recordMany(
             actor: $actor,

@@ -8,6 +8,7 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Assignment;
 use App\Models\User;
+use App\Support\ClassroomScope;
 
 class AssignmentPolicy
 {
@@ -35,8 +36,16 @@ class AssignmentPolicy
         return $this->update($user, $assignment);
     }
 
+    /** Guru hanya membuka tugas miliknya atau tugas di rombel yang ia ajar/walikan. */
     public function download(User $user, Assignment $assignment): bool
     {
-        return $user->can(Permission::StudentsView->value);
+        if (! $user->can(Permission::StudentsView->value)) {
+            return false;
+        }
+        $scope = ClassroomScope::classroomIds($user);
+
+        return $scope === null
+            || $assignment->teacher_id === $user->id
+            || in_array($assignment->classroom_id, $scope, true);
     }
 }

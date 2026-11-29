@@ -17,6 +17,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\DailyAttendanceService;
+use App\Support\ClassroomScope;
 use App\Support\SchoolContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ class AttendanceController extends Controller
             ->where('is_active', true)
             ->when($yearId !== null, fn ($q) => $q->where('academic_year_id', $yearId))
             ->when($unit !== null, fn ($q) => $q->where('unit_id', $unit->id))
+            ->when(($scope = ClassroomScope::classroomIds($request->user(), $yearId !== null ? (int) $yearId : null)) !== null, fn ($q) => $q->whereIn('id', $scope))
             ->orderBy('grade')
             ->orderBy('name')
             ->get(['id', 'name', 'homeroom_teacher_id', 'academic_year_id']);

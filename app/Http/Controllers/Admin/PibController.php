@@ -18,6 +18,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Quran\PibAssessmentService;
 use App\Services\Quran\PibCurriculumService;
+use App\Support\ClassroomScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -74,12 +75,13 @@ class PibController extends Controller
                 ->with('unit:id,code')
                 ->where('academic_year_id', $activeYear->id)
                 ->where('is_active', true)
+                ->when(($scope = ClassroomScope::classroomIds($actor, $activeYear->id)) !== null, fn ($q) => $q->whereIn('id', $scope))
                 ->orderBy('grade')
                 ->orderBy('name')
                 ->get(['id', 'unit_id', 'grade', 'name'])
             : collect();
 
-        $selectedClassroomId = $request->filled('classroom_id')
+        $selectedClassroomId = $request->filled('classroom_id') && $classrooms->contains('id', $request->integer('classroom_id'))
             ? $request->integer('classroom_id')
             : $classrooms->first()?->id;
 
@@ -210,6 +212,8 @@ class PibController extends Controller
         }
 
         $student = Student::query()->findOrFail((int) $validated['student_id']);
+        $allowed = ClassroomScope::studentIds($actor, $year->id);
+        abort_unless($allowed === null || in_array($student->id, $allowed, true), 403);
         $material = PibMaterial::query()->findOrFail((int) $validated['pib_material_id']);
 
         $score = $this->assessment->recordScore($actor, $student, $material, $year, (int) $validated['mistakes']);
