@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Permission;
+use App\Http\Controllers\Admin\PpdbController;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Penerimaan Siswa (PPDB): gelombang, pendaftar, seleksi + konversi jadi siswa, kasir formulir, laporan.
+*/
+Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(function (): void {
+    Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
+        Route::get('pengaturan', 'waves')->name('waves.index');
+        Route::post('pengaturan', 'storeWave')->name('waves.store');
+        Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
+        Route::delete('pengaturan/{wave}', 'destroyWave')->whereNumber('wave')->name('waves.destroy');
+
+        Route::get('pendaftar', 'applicants')->name('applicants.index');
+        Route::post('pendaftar', 'storeApplicant')->name('applicants.store');
+        Route::put('pendaftar/{applicant}', 'updateApplicant')->whereNumber('applicant')->name('applicants.update');
+        Route::delete('pendaftar/{applicant}', 'destroyApplicant')->whereNumber('applicant')->name('applicants.destroy');
+        Route::get('pendaftar/{applicant}/foto', 'photo')->whereNumber('applicant')->name('applicants.photo');
+
+        Route::get('seleksi', 'selection')->name('selection.index');
+        Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');
+        Route::post('seleksi/konversi', 'convert')->name('selection.convert');
+    });
+
+    Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value)->group(function (): void {
+        Route::get('kasir', 'cashier')->name('cashier.index');
+        Route::post('kasir/{applicant}/bayar', 'pay')->whereNumber('applicant')->name('cashier.pay');
+        Route::post('kasir/{applicant}/batal', 'cancelPayment')->whereNumber('applicant')->name('cashier.cancel');
+        Route::get('kasir/{applicant}/kuitansi', 'receipt')->whereNumber('applicant')->name('cashier.receipt');
+    });
+
+    Route::get('laporan', 'report')->middleware('permission:'.Permission::ReportsView->value)->name('report');
+});

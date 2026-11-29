@@ -1,0 +1,515 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\GuardianRelation;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\Classroom;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbWave;
+use App\Models\Student;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\Ppdb\PpdbService;
+use App\Services\Reports\ReportExportService;
+use App\Services\Settings\SettingsRepository;
+use App\Support\AppTimezone;
+use App\Support\Money;
+use App\Support\SchoolContext;
+use App\Support\Terbilang;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Penerimaan Siswa (PPDB): Pengaturan gelombang, Data Pendaftar, Hasil Seleksi, Kasir PPDB, dan laporan.
+ */
+class PpdbController extends Controller
+{
+    public function __construct(private readonly PpdbService $service) {}
+
+    // ---------------------------------------------------------------- Pengaturan gelombang
+
+    public function waves(Request $request): Response
+    {
+        $unitId = $request->integer('unit') ?: null;
+        $search = trim($request->string('search')->toString());
+        $paginator = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->withCount([
+            'applicants', 'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
+        ])
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
+            ->orderByDesc('academic_year_id')->orderBy('unit_id')->orderBy('name')
+            ->paginate(25)->withQueryString();
+
+        return Inertia::render('admin/ppdb/waves', [
+            'waves' => $this->page($paginator, fn (PpdbWave $w): array => [
+                'id' => $w->id, 'unit_id' => $w->unit_id, 'unit' => $w->unit->code, 'academic_year_id' => $w->academic_year_id,
+                'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
+                'requirements' => $w->requirements, 'is_active' => $w->is_active,
+                'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
+            ]),
+            'filters' => ['search' => $search, 'unit' => $unitId],
+            'unitOptions' => $this->unitOptions(),
+            'yearOptions' => AcademicYear::query()->orderByDesc('starts_on')->get(['id', 'name', 'is_active'])
+                ->map(fn (AcademicYear $y): array => ['value' => (string) $y->id, 'label' => $y->name.($y->is_active ? ' (aktif)' : '')])->values()->all(),
+        ]);
+    }
+
+    public function storeWave(Request $request): RedirectResponse
+    {
+        $this->service->saveWave(null, $this->waveData($request), $this->actor($request));
+
+        return $this->done('Gelombang PPDB disimpan.');
+    }
+
+    public function updateWave(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        $this->service->saveWave($wave, $this->waveData($request, $wave), $this->actor($request));
+
+        return $this->done('Gelombang PPDB diperbarui.');
+    }
+
+    public function destroyWave(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        $this->service->deleteWave($wave, $this->actor($request));
+
+        return $this->done('Gelombang PPDB dihapus.');
+    }
+
+    // ---------------------------------------------------------------- Data pendaftar
+
+    public function applicants(Request $request): Response
+    {
+        [$unitId, $search] = $this->unitAndSearch($request);
+        $status = $request->string('status')->toString();
+        $gender = $request->string('gender')->toString();
+
+        $paginator = $this->applicantQuery($unitId, $search)
+            ->when(array_key_exists($status, PpdbApplicant::STATUSES), fn (Builder $q) => $q->where('status', $status))
+            ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender))
+            ->orderByDesc('id')->paginate(25)->withQueryString();
+
+        $waves = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->where('is_active', true)
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
+
+        return Inertia::render('admin/ppdb/applicants', [
+            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
+            'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search],
+            'units' => $this->unitOptions(),
+            'waves' => $waves->map(fn (PpdbWave $w): array => [
+                'value' => (string) $w->id, 'unit_id' => $w->unit_id,
+                'label' => "{$w->unit->code} · {$w->name} · {$w->academicYear->name}".($w->form_fee > 0 ? ' · '.Money::format($w->form_fee) : ' · gratis'),
+                'requirements' => $w->requirements,
+            ])->values()->all(),
+            'statuses' => $this->options(PpdbApplicant::STATUSES),
+            'relations' => array_map(fn (GuardianRelation $r): array => ['value' => $r->value, 'label' => $r->label()], GuardianRelation::cases()),
+            'siblingOptions' => Student::query()->where('status', 'active')->when($unitId !== null, fn (Builder $q) => $q)
+                ->orderBy('name')->limit(2000)->get(['id', 'nis', 'name'])
+                ->map(fn (Student $s): array => ['value' => (string) $s->id, 'label' => "{$s->name} ({$s->nis})"])->values()->all(),
+        ]);
+    }
+
+    public function storeApplicant(Request $request): RedirectResponse
+    {
+        $this->service->saveApplicant(null, $this->applicantData($request), $request->file('photo'), $this->actor($request));
+
+        return $this->done('Calon siswa terdaftar.');
+    }
+
+    public function updateApplicant(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $this->service->saveApplicant($applicant, $this->applicantData($request, $applicant), $request->file('photo'), $this->actor($request));
+
+        return $this->done('Data pendaftar diperbarui.');
+    }
+
+    public function destroyApplicant(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $this->service->deleteApplicant($applicant, $this->actor($request));
+
+        return $this->done('Data pendaftar dihapus.');
+    }
+
+    public function photo(PpdbApplicant $applicant): StreamedResponse
+    {
+        abort_if($applicant->photo_path === null || ! Storage::disk('local')->exists($applicant->photo_path), 404);
+
+        return Storage::disk('local')->response($applicant->photo_path);
+    }
+
+    // ---------------------------------------------------------------- Seleksi
+
+    public function selection(Request $request): Response
+    {
+        [$unitId, $search] = $this->unitAndSearch($request);
+        $decision = $request->string('decision')->toString();
+
+        $paginator = $this->applicantQuery($unitId, $search)
+            ->when(array_key_exists($decision, PpdbApplicant::DECISIONS), fn (Builder $q) => $q->where('decision', $decision))
+            ->orderBy('registration_number')->paginate(50)->withQueryString();
+
+        $activeYear = AcademicYear::query()->where('is_active', true)->value('id');
+
+        return Inertia::render('admin/ppdb/selection', [
+            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
+            'filters' => ['unit_id' => $unitId, 'decision' => $decision, 'search' => $search],
+            'units' => $this->unitOptions(),
+            'decisions' => $this->options(PpdbApplicant::DECISIONS),
+            'readyCount' => PpdbApplicant::query()->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+                ->where('decision', 'passed')->where('status', PpdbApplicant::PAID)->count(),
+            'classrooms' => Classroom::query()->with('unit:id,code')->where('academic_year_id', $activeYear)->where('is_active', true)
+                ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('grade')->orderBy('name')
+                ->get(['id', 'unit_id', 'name'])->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'unit_id' => $c->unit_id, 'label' => "{$c->unit->code} · {$c->name}"])->values()->all(),
+        ]);
+    }
+
+    public function score(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $data = $request->validate([
+            'academic_score' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'interview_score' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'decision' => ['required', Rule::in(array_keys(PpdbApplicant::DECISIONS))],
+            'decision_note' => ['nullable', 'string', 'max:500'],
+        ], [], ['academic_score' => 'nilai tes akademik', 'interview_score' => 'nilai wawancara', 'decision' => 'keputusan']);
+
+        $this->service->score(
+            $applicant,
+            isset($data['academic_score']) ? (int) $data['academic_score'] : null,
+            isset($data['interview_score']) ? (int) $data['interview_score'] : null,
+            (string) $data['decision'],
+            $data['decision_note'] ?? null,
+            $this->actor($request),
+        );
+
+        return $this->done("Hasil seleksi {$applicant->name} disimpan.");
+    }
+
+    public function convert(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'applicant_ids.*' => ['integer', 'distinct'],
+            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+        ], [], ['applicant_ids' => 'pendaftar', 'classroom_id' => 'rombel']);
+
+        $result = $this->service->convert(
+            array_values(array_map('intval', $data['applicant_ids'])),
+            isset($data['classroom_id']) ? (int) $data['classroom_id'] : null,
+            $this->actor($request),
+        );
+
+        $msg = "{$result['converted']} pendaftar kini menjadi siswa aktif.";
+        if ($result['new_guardian_accounts'] > 0) {
+            $msg .= " {$result['new_guardian_accounts']} akun wali baru dibuat; cetak surat akunnya lewat menu Orang Tua / Wali (Reset kata sandi & cetak surat akun).";
+        }
+
+        return $this->done($msg);
+    }
+
+    // ---------------------------------------------------------------- Kasir
+
+    public function cashier(Request $request): Response
+    {
+        [$unitId, $search] = $this->unitAndSearch($request);
+
+        $unpaid = $this->applicantQuery($unitId, $search)->where('status', PpdbApplicant::REGISTERED)->orderBy('registration_number')->limit(30)->get();
+        $paid = PpdbApplicant::query()->with(['wave:id,name', 'feeReceiver:id,name'])->whereNotNull('fee_paid_at')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->orderByDesc('fee_paid_at')->limit(20)->get();
+
+        $tz = AppTimezone::name();
+
+        return Inertia::render('admin/ppdb/cashier', [
+            'unpaid' => $unpaid->map(fn (PpdbApplicant $a): array => [
+                'id' => $a->id, 'registration_number' => $a->registration_number, 'name' => $a->name,
+                'wave' => $a->wave->name, 'unit' => $a->unit->code, 'fee' => $a->wave->form_fee,
+            ])->values()->all(),
+            'payments' => $paid->map(fn (PpdbApplicant $a): array => [
+                'id' => $a->id, 'registration_number' => $a->registration_number, 'name' => $a->name, 'wave' => $a->wave->name,
+                'amount' => $a->fee_amount, 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
+                'received_by' => $a->feeReceiver?->name, 'can_cancel' => $a->status === PpdbApplicant::PAID,
+            ])->values()->all(),
+            'filters' => ['unit_id' => $unitId, 'search' => $search],
+            'units' => $this->unitOptions(),
+        ]);
+    }
+
+    public function pay(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $data = $request->validate(['cash_box' => ['required', Rule::in(['cash', 'bank'])]], [], ['cash_box' => 'kas penerima']);
+        $paid = $this->service->pay($applicant, (string) $data['cash_box'], $this->actor($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Biaya formulir {$paid->name} lunas."]);
+
+        return back();
+    }
+
+    public function cancelPayment(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']], [], ['reason' => 'alasan']);
+        $this->service->cancelPayment($applicant, (string) $data['reason'], $this->actor($request));
+
+        return $this->done('Pembayaran formulir dibatalkan dan dicatat entri pembalik di Buku Kas.');
+    }
+
+    public function receipt(PpdbApplicant $applicant, SettingsRepository $settings): HttpResponse
+    {
+        abort_if($applicant->fee_paid_at === null, 404);
+        $applicant->load(['wave.academicYear', 'unit', 'feeReceiver:id,name']);
+        $identity = $settings->identity();
+
+        $pdf = Pdf::loadView('pdf.ppdb-receipt', [
+            'schoolName' => $identity['foundation_name'] ?: $identity['app_name'],
+            'a' => $applicant,
+            'paidAt' => $applicant->fee_paid_at->setTimezone(AppTimezone::name()),
+            'words' => Terbilang::rupiah($applicant->fee_amount),
+        ])->setPaper('a5', 'landscape');
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="kuitansi-ppdb-'.$applicant->registration_number.'.pdf"',
+        ]);
+    }
+
+    // ---------------------------------------------------------------- Laporan
+
+    public function report(Request $request, ReportExportService $exports): Response|HttpResponse|BinaryFileResponse
+    {
+        $unitId = $request->integer('unit_id') ?: null;
+        $yearId = $request->integer('academic_year_id') ?: AcademicYear::query()->orderByDesc('starts_on')->value('id');
+
+        $waves = PpdbWave::query()->with('unit:id,code')->where('academic_year_id', $yearId)
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
+        $base = PpdbApplicant::query()->whereIn('ppdb_wave_id', $waves->pluck('id'));
+
+        $rows = $waves->map(function (PpdbWave $w): array {
+            $q = fn () => PpdbApplicant::query()->where('ppdb_wave_id', $w->id);
+
+            return [
+                'unit' => $w->unit->code, 'wave' => $w->name, 'quota' => $w->quota,
+                'registered' => $q()->count(), 'paid' => $q()->where('status', '!=', PpdbApplicant::REGISTERED)->count(),
+                'passed' => $q()->where('decision', 'passed')->count(), 'failed' => $q()->where('decision', 'failed')->count(),
+                'converted' => $q()->where('status', PpdbApplicant::CONVERTED)->count(),
+                'male' => $q()->where('gender', 'L')->count(), 'female' => $q()->where('gender', 'P')->count(),
+                'fee_total' => (int) $q()->sum('fee_amount'),
+            ];
+        })->values()->all();
+
+        $sum = fn (string $k): int => (int) array_sum(array_column($rows, $k));
+        $summary = [
+            'registered' => $sum('registered'), 'paid' => $sum('paid'), 'passed' => $sum('passed'), 'converted' => $sum('converted'),
+            'male' => $sum('male'), 'female' => $sum('female'), 'fee_total' => $sum('fee_total'), 'quota' => $sum('quota'),
+        ];
+        $ages = (clone $base)->whereNotNull('birth_date')->get(['birth_date'])
+            ->groupBy(fn (PpdbApplicant $a): string => (string) $a->birth_date?->age)->map->count()->sortKeys()->all();
+
+        $export = $request->string('export')->toString();
+        if ($export === 'pdf' || $export === 'excel') {
+            $headers = ['Unit', 'Gelombang', 'Kuota', 'Pendaftar', 'Lunas formulir', 'Lulus', 'Tidak lulus', 'Jadi siswa', 'L', 'P', 'Biaya formulir (Rp)'];
+            $table = array_values(array_map(fn (array $r): array => array_values($r), $rows));
+            $year = AcademicYear::query()->whereKey($yearId)->value('name') ?? '-';
+
+            return $export === 'excel'
+                ? $exports->toXlsxResponse('laporan-ppdb.xlsx', $headers, $table)
+                : $exports->toPdfResponse('laporan-ppdb.pdf', 'Laporan Konversi & Demografi PPDB', "Tahun ajaran {$year} · {$summary['registered']} pendaftar · {$summary['converted']} jadi siswa", $headers, $table);
+        }
+
+        return Inertia::render('admin/ppdb/report', [
+            'rows' => $rows,
+            'summary' => $summary,
+            'ages' => collect($ages)->map(fn (int $n, string $age): array => ['label' => "{$age} th", 'value' => $n])->values()->all(),
+            'filters' => ['unit_id' => $unitId, 'academic_year_id' => $yearId],
+            'units' => $this->unitOptions(),
+            'years' => AcademicYear::query()->orderByDesc('starts_on')->get(['id', 'name'])
+                ->map(fn (AcademicYear $y): array => ['value' => (string) $y->id, 'label' => $y->name])->values()->all(),
+        ]);
+    }
+
+    // ---------------------------------------------------------------- Bantuan
+
+    /**
+     * @return Builder<PpdbApplicant>
+     */
+    private function applicantQuery(?int $unitId, string $search): Builder
+    {
+        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee', 'student:id,nis'])
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
+                ->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")
+                ->orWhere('family_card_number', 'like', "%{$search}%")->orWhere('nisn', 'like', "%{$search}%")));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function applicantRow(PpdbApplicant $a): array
+    {
+        return [
+            ...$a->only(['id', 'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'religion',
+                'family_card_number', 'address', 'father_name', 'father_occupation', 'mother_name', 'mother_occupation', 'parent_phone',
+                'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'status', 'academic_score', 'interview_score',
+                'decision', 'decision_note', 'fee_amount']),
+            'birth_date' => $a->birth_date?->toDateString(),
+            'sibling_student_ids' => array_map('strval', $a->sibling_student_ids ?? []),
+            'unit' => $a->unit->code,
+            'wave' => $a->wave->name,
+            'status_label' => PpdbApplicant::STATUSES[$a->status] ?? $a->status,
+            'decision_label' => PpdbApplicant::DECISIONS[$a->decision] ?? $a->decision,
+            'average' => $a->average(),
+            'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
+            'student_nis' => $a->student?->nis,
+            'whatsapp' => $a->guardian_type === 'other' ? $a->guardian_phone : $a->parent_phone,
+            'guardian_display' => match ($a->guardian_type) {
+                'mother' => $a->mother_name,
+                'other' => $a->guardian_name,
+                default => $a->father_name,
+            },
+        ];
+    }
+
+    /**
+     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, is_active: bool}
+     */
+    private function waveData(Request $request, ?PpdbWave $wave = null): array
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', 'exists:units,id'],
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'name' => ['required', 'string', 'max:100', Rule::unique('ppdb_waves')->where('unit_id', $request->integer('unit_id'))
+                ->where('academic_year_id', $request->integer('academic_year_id'))->ignore($wave?->id)],
+            'quota' => ['required', 'integer', 'min:1', 'max:5000'],
+            'form_fee' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'requirements' => ['nullable', 'string', 'max:1000'],
+            'is_active' => ['required', Rule::in(['1', '0', 1, 0, true, false])],
+        ], [], ['unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas']);
+
+        return [
+            'unit_id' => (int) $data['unit_id'], 'academic_year_id' => (int) $data['academic_year_id'], 'name' => trim((string) $data['name']),
+            'quota' => (int) $data['quota'], 'form_fee' => (int) $data['form_fee'],
+            'requirements' => isset($data['requirements']) && trim((string) $data['requirements']) !== '' ? trim((string) $data['requirements']) : null,
+            'is_active' => in_array($data['is_active'], ['1', 1, true], true),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function applicantData(Request $request, ?PpdbApplicant $applicant = null): array
+    {
+        $data = $request->validate([
+            'ppdb_wave_id' => ['required', 'integer', 'exists:ppdb_waves,id'],
+            'registration_number' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9.\/-]+$/', Rule::unique('ppdb_applicants')->ignore($applicant?->id)],
+            'nisn' => ['nullable', 'digits:10'],
+            'name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(['L', 'P'])],
+            'birth_place' => ['nullable', 'string', 'max:60'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
+            'religion' => ['nullable', 'string', 'max:20'],
+            'family_card_number' => ['nullable', 'digits:16'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'father_name' => ['nullable', 'string', 'max:100'],
+            'father_occupation' => ['nullable', 'string', 'max:60'],
+            'mother_name' => ['nullable', 'string', 'max:100'],
+            'mother_occupation' => ['nullable', 'string', 'max:60'],
+            'parent_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ -]{8,20}$/'],
+            'guardian_type' => ['required', Rule::in(['father', 'mother', 'other'])],
+            'guardian_name' => ['nullable', 'required_if:guardian_type,other', 'string', 'max:100'],
+            'guardian_relation' => ['nullable', 'required_if:guardian_type,other', Rule::enum(GuardianRelation::class)],
+            'guardian_phone' => ['nullable', 'required_if:guardian_type,other', 'string', 'max:20', 'regex:/^[0-9+ -]{8,20}$/'],
+            'sibling_student_ids' => ['nullable', 'array', 'max:10'],
+            'sibling_student_ids.*' => ['integer', 'exists:students,id'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ], [], [
+            'ppdb_wave_id' => 'gelombang', 'registration_number' => 'nomor pendaftaran', 'name' => 'nama lengkap', 'gender' => 'jenis kelamin',
+            'birth_date' => 'tanggal lahir', 'family_card_number' => 'nomor KK', 'parent_phone' => 'nomor HP orang tua',
+            'guardian_type' => 'penanggung jawab', 'guardian_name' => 'nama wali', 'guardian_relation' => 'hubungan wali', 'guardian_phone' => 'nomor HP wali',
+        ]);
+
+        unset($data['photo']);
+        $data['sibling_student_ids'] = array_values(array_map('intval', $data['sibling_student_ids'] ?? []));
+        foreach ($data as $k => $v) {
+            if (is_string($v)) {
+                $data[$k] = trim($v) === '' ? null : trim($v);
+            }
+        }
+        if ($data['guardian_type'] !== 'other') {
+            $data['guardian_name'] = $data['guardian_relation'] = $data['guardian_phone'] = null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array{0: ?int, 1: string}
+     */
+    private function unitAndSearch(Request $request): array
+    {
+        $unitId = $request->has('unit_id')
+            ? ($request->integer('unit_id') ?: null)
+            : Unit::query()->where('code', SchoolContext::resolve($request->session())['unit'])->value('id');
+
+        return [$unitId, trim($request->string('search')->toString())];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function unitOptions(): array
+    {
+        return array_values(Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name'])
+            ->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => "{$u->code} · {$u->name}"])->all());
+    }
+
+    /**
+     * @param  array<string, string>  $map
+     * @return list<array{value: string, label: string}>
+     */
+    private function options(array $map): array
+    {
+        return array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($map), $map);
+    }
+
+    /**
+     * @template TModel
+     *
+     * @param  LengthAwarePaginator<int, TModel>  $p
+     * @param  callable(TModel): array<string, mixed>  $map
+     * @return array{data: list<array<string, mixed>>, meta: array<string, int|null>}
+     */
+    private function page(LengthAwarePaginator $p, callable $map): array
+    {
+        return [
+            'data' => array_values(array_map($map, $p->items())),
+            'meta' => ['current_page' => $p->currentPage(), 'last_page' => $p->lastPage(), 'per_page' => $p->perPage(),
+                'total' => $p->total(), 'from' => $p->firstItem(), 'to' => $p->lastItem()],
+        ];
+    }
+
+    private function done(string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    private function actor(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+}

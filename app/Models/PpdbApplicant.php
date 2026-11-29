@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * Calon siswa PPDB. Ditulis hanya lewat App\Services\Ppdb\PpdbService.
+ *
+ * Status: registered (belum bayar formulir) → paid (lunas administrasi) → converted (sudah jadi siswa).
+ * Keputusan seleksi: pending | passed | failed.
+ *
+ * @property int $id
+ * @property int $unit_id
+ * @property int $ppdb_wave_id
+ * @property string $registration_number
+ * @property string|null $nisn
+ * @property string $name
+ * @property string $gender
+ * @property string|null $birth_place
+ * @property CarbonImmutable|null $birth_date
+ * @property string|null $religion
+ * @property string|null $family_card_number
+ * @property string|null $address
+ * @property string|null $father_name
+ * @property string|null $father_occupation
+ * @property string|null $mother_name
+ * @property string|null $mother_occupation
+ * @property string|null $parent_phone
+ * @property string $guardian_type
+ * @property string|null $guardian_name
+ * @property string|null $guardian_relation
+ * @property string|null $guardian_phone
+ * @property list<int>|null $sibling_student_ids
+ * @property string|null $photo_path
+ * @property string $status
+ * @property int $fee_amount
+ * @property CarbonImmutable|null $fee_paid_at
+ * @property int|null $fee_received_by
+ * @property int|null $academic_score
+ * @property int|null $interview_score
+ * @property string $decision
+ * @property string|null $decision_note
+ * @property int|null $student_id
+ * @property CarbonImmutable|null $converted_at
+ * @property int|null $created_by
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ * @property-read Unit $unit
+ * @property-read PpdbWave $wave
+ * @property-read Student|null $student
+ * @property-read User|null $feeReceiver
+ */
+#[Fillable([
+    'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'birth_date', 'religion',
+    'family_card_number', 'address', 'father_name', 'father_occupation', 'mother_name', 'mother_occupation', 'parent_phone',
+    'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'sibling_student_ids', 'photo_path', 'created_by',
+])]
+class PpdbApplicant extends Model
+{
+    public const REGISTERED = 'registered';
+
+    public const PAID = 'paid';
+
+    public const CONVERTED = 'converted';
+
+    public const STATUSES = [
+        self::REGISTERED => 'Belum bayar formulir',
+        self::PAID => 'Lunas administrasi',
+        self::CONVERTED => 'Sudah jadi siswa',
+    ];
+
+    public const DECISIONS = ['pending' => 'Belum dinilai', 'passed' => 'Lulus seleksi', 'failed' => 'Tidak lulus'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'immutable_date',
+            'fee_paid_at' => 'immutable_datetime',
+            'converted_at' => 'immutable_datetime',
+            'sibling_student_ids' => 'array',
+            'fee_amount' => 'integer',
+            'academic_score' => 'integer',
+            'interview_score' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * @return BelongsTo<PpdbWave, $this>
+     */
+    public function wave(): BelongsTo
+    {
+        return $this->belongsTo(PpdbWave::class, 'ppdb_wave_id');
+    }
+
+    /**
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function feeReceiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'fee_received_by');
+    }
+
+    public function average(): ?float
+    {
+        if ($this->academic_score === null || $this->interview_score === null) {
+            return null;
+        }
+
+        return round(($this->academic_score + $this->interview_score) / 2, 1);
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->status !== self::REGISTERED;
+    }
+}

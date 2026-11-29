@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\Features\FeatureFlags;
 use App\Support\Navigation;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -22,35 +21,21 @@ function soonUser(RoleEnum $role): User
     return $user;
 }
 
-test('menu segera membuka halaman sedang disiapkan, bukan beranda', function (): void {
-    $this->actingAs(soonUser(RoleEnum::Admin))
-        ->get(route('admin.soon', ['module' => 'ppdb-pengaturan']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/coming-soon')
-            ->where('module.label', 'Pengaturan PPDB')
-            ->where('module.group', 'Penerimaan Siswa')
-        );
+test('semua menu sudah dibangun; slug segera PPDB lama kini 404', function (): void {
+    $items = collect(Navigation::forUser(soonUser(RoleEnum::Admin)))->flatMap(fn (array $group) => $group['items']);
+
+    expect($items->where('soon', true))->toBeEmpty()
+        ->and($items->firstWhere('label', 'Pengaturan PPDB')['href'])->toBe(route('admin.ppdb.waves.index', absolute: false));
 
     $this->actingAs(soonUser(RoleEnum::Admin))
         ->get(route('admin.soon', ['module' => 'ppdb-pendaftar']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/coming-soon')
-            ->where('module.label', 'Data Pendaftar')
-            ->where('module.group', 'Penerimaan Siswa')
-        );
+        ->assertNotFound();
 });
 
 test('modul segera yang tidak dikenal menghasilkan 404', function (): void {
     $this->actingAs(soonUser(RoleEnum::Admin))
         ->get(route('admin.soon', ['module' => 'tidak-ada']))
         ->assertNotFound();
-});
-
-test('modul segera tetap memeriksa izin peran', function (): void {
-    $this->actingAs(soonUser(RoleEnum::Teacher))
-        ->get(route('admin.soon', ['module' => 'ppdb-pendaftar']))
-        ->assertForbidden();
 });
 
 test('modul segera yang kunci fiturnya mati menghasilkan 404', function (): void {
@@ -68,7 +53,7 @@ test('item menu menandai modul yang belum dibangun dan setiap grup punya ikon', 
 
     expect(collect($groups)->pluck('icon')->filter()->count())->toBe(count($groups))
         ->and($items->firstWhere('label', 'Siswa')['soon'])->toBeFalse()
-        ->and($items->firstWhere('label', 'Pengaturan PPDB')['soon'])->toBeTrue()
+        ->and($items->firstWhere('label', 'Pengaturan PPDB')['soon'])->toBeFalse()
         ->and($items->pluck('href')->duplicates())->toBeEmpty();
 });
 

@@ -147,7 +147,7 @@ class DashboardController extends Controller
             ['cash_out', 'Kas keluar', 'Operasional, gaji, dan belanja per unit', 'admin.cash-book.index'],
             ['bos', 'Dana BOS & RKAS', 'Saldo kas BOS, termin, dan SPJ', 'admin.bos-rkas.index'],
             ['zis', 'Kas ZIS', 'Zakat, infak, dan penyalurannya', 'admin.zis.index'],
-            ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'ppdb-pendaftar'],
+            ['ppdb', 'Penerimaan PPDB', 'Pendaftar dan yang menjadi siswa', 'admin.ppdb.applicants.index'],
             ['dormitory', 'Hunian asrama', 'Keterisian kamar asrama', 'admin.dormitory.index'],
             ['assets', 'Aset & perpustakaan', 'Kondisi aset dan buku terlambat', 'admin.inventory.index'],
         ];
