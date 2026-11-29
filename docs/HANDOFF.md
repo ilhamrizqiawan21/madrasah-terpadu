@@ -38,6 +38,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Keadaan sekarang
 
+- **Reward & punishment dari SIPESAN (ADR-036, `e413388`)**: menu Kesiswaan → *Prestasi Siswa* (prestasi = poin `PRS-{tingkat}-{peringkat}`, hapus = batalkan poin) dan *Kebersihan Kelas* (nilai 4 aspek 0–25, peringkat bulanan, tombol poin kelompok `KBR-KELAS-TOP/LOW` sekali per kelas/bulan). Tugas terlambat memotong poin bertingkat `TGS-TELAT(-2/-3)`. Belum ada tes fitur.
+
 - **Portal wali dilengkapi (2026-11-29, Claude)**: Beranda punya ringkasan tagihan/saldo + kotak pintasan ke semua halaman anak (`75de469`); halaman baru Jadwal pelajaran & Agenda/Pengumuman (`a9692f6`), Layanan (antar-jemput, perpustakaan, izin pulang asrama) & Pengaduan via helpdesk (`1f1d41f`), Surat panggilan BK + pengingat di beranda (`f5acf75`). Akun uji wali: `081200000001` / `password-uji-lokal`. Belum ada tes fitur untuk halaman baru ini.
 
 - **Fase 0 & 1**: semua tugas `[x]`, plus perbaikan temuan cek UI (ADR-024, commit `1cfd189`): hapus akun sendiri dihapus, passkey dimatikan, UI auth/2FA berbahasa Indonesia, tautan & logo Laravel dibuang.
