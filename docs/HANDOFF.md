@@ -201,6 +201,11 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Ekspor baru (24 halaman) lewat `App\Support\TableExport` + `<ExportButtons current />`; jadwal rombel & jadwal mengajar = grid PDF `pdf/timetable`. Semua 48 tautan (PDF+Excel) diuji 200.
 - **Belum**: tes fitur belum dijalankan (`GraduationTest` disesuaikan ke PDF). Kop gambar belum diuji dengan unggahan nyata.
 
+## Payment Gateway & Pembayaran online (2026-11-29)
+
+- `710da6e`: halaman Payment Gateway (status siap/tidak, Tes koneksi `admin.settings.payment-gateway.test`, kesehatan webhook, metode, aturan, panduan dasbor) lewat `GatewayHealthService`; **web tidak boleh menyebut lokasi kunci** (PAYMENTS §2, arahan pemilik). Pembayaran online: kartu angka, filter jenis/metode, ekspor PDF/Excel, tautan kuitansi & profil siswa.
+- Uji Midtrans asli (T-708) ditunda pemilik: belum bisa mencoba Midtrans sungguhan. Header override Snap tetap belum terbukti.
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
