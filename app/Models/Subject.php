@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Enums\SubjectCategory;
 use Database\Factories\SubjectFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $unit_id
  * @property string $code
  * @property string $name
+ * @property SubjectCategory $category
  * @property bool $is_active
  */
 class Subject extends Model
@@ -27,10 +29,14 @@ class Subject extends Model
     /** @use HasFactory<SubjectFactory> */
     use HasFactory;
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['category' => 'national'];
+
     protected $fillable = [
         'unit_id',
         'code',
         'name',
+        'category',
         'is_active',
     ];
 
@@ -38,6 +44,7 @@ class Subject extends Model
     {
         return [
             'is_active' => 'boolean',
+            'category' => SubjectCategory::class,
         ];
     }
 

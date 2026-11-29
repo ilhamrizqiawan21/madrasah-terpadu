@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Permission;
+use App\Enums\SubjectCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SubjectRequest;
 use App\Http\Requests\Admin\UpdateSubjectStatusRequest;
@@ -44,6 +45,7 @@ class CbtSubjectController extends Controller
         $unitId = $requestedUnit?->id;
         $yearId = $requestedYear !== null ? $requestedYear->id : $context['academicYearId'];
         $search = trim((string) $request->query('search', ''));
+        $category = SubjectCategory::tryFrom((string) $request->query('category', ''));
 
         $subjects = Subject::query()
             ->visibleTo($actor)
@@ -59,6 +61,7 @@ class CbtSubjectController extends Controller
                 fn (Builder $query) => $query->whereKey([]),
                 fn (Builder $query) => $query->where('unit_id', $unitId),
             )
+            ->when($category !== null, fn (Builder $query) => $query->where('category', $category))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $inner) use ($search): void {
                     $inner->whereLike('name', "%{$search}%")
@@ -138,7 +141,9 @@ class CbtSubjectController extends Controller
                 'unit_id' => $unitId,
                 'academic_year_id' => $yearId,
                 'search' => $search,
+                'category' => $category?->value,
             ],
+            'categoryOptions' => array_map(fn (SubjectCategory $c): array => ['value' => $c->value, 'label' => $c->label()], SubjectCategory::cases()),
             'unitOptions' => $units->map(fn (Unit $unit): array => [
                 'id' => $unit->id,
                 'code' => $unit->code,
@@ -165,7 +170,7 @@ class CbtSubjectController extends Controller
     public function update(SubjectRequest $request, Subject $subject): RedirectResponse
     {
         $data = $request->subjectData();
-        $this->service->update($subject, ['code' => $data['code'], 'name' => $data['name']], $this->actor($request));
+        $this->service->update($subject, ['code' => $data['code'], 'name' => $data['name'], 'category' => $data['category']], $this->actor($request));
 
         return $this->done('success', 'Mata pelajaran berhasil diperbarui.');
     }

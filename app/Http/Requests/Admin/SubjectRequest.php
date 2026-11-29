@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\SubjectCategory;
 use App\Models\Subject;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -44,6 +45,7 @@ class SubjectRequest extends FormRequest
                     ->ignore($subject?->id),
             ],
             'name' => ['required', 'string', 'max:100'],
+            'category' => ['sometimes', Rule::enum(SubjectCategory::class)],
         ];
     }
 
@@ -56,11 +58,12 @@ class SubjectRequest extends FormRequest
             'unit_id' => 'unit',
             'code' => 'kode mapel',
             'name' => 'nama mapel',
+            'category' => 'kategori',
         ];
     }
 
     /**
-     * @return array{unit_id: int, code: string, name: string}
+     * @return array{unit_id: int, code: string, name: string, category: ?string}
      */
     public function subjectData(): array
     {
@@ -70,6 +73,7 @@ class SubjectRequest extends FormRequest
             'unit_id' => (int) ($validated['unit_id'] ?? 0),
             'code' => (string) $validated['code'],
             'name' => (string) $validated['name'],
+            'category' => isset($validated['category']) ? (string) $validated['category'] : null,
         ];
     }
 }

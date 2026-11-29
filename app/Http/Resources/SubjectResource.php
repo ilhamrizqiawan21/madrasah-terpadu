@@ -22,6 +22,8 @@ class SubjectResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'name' => $this->name,
+            'category' => $this->category->value,
+            'category_label' => $this->category->label(),
             'is_active' => $this->is_active,
             'assignments_count' => $this->whenCounted('teachingAssignments'),
             'unit' => $this->whenLoaded('unit', fn (): array => [
