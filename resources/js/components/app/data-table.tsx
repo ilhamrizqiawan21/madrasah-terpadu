@@ -60,6 +60,16 @@ const STICKY_CELL_BG =
     'bg-card group-hover:bg-[color-mix(in_oklab,var(--primary)_3%,var(--card))]';
 
 /** Arahan pemilik 2026-11-29: semua kolom rata tengah agar seragam; `align` hanya menambah angka tabular. */
+/** Kolom nama siswa tetap rata kiri (arahan pemilik). */
+const STUDENT_LABELS = new Set(['Siswa', 'Nama siswa', 'Siswa & Wali']);
+function isStudentColumn(col: { key: string; label: string }): boolean {
+    return (
+        STUDENT_LABELS.has(col.label) ||
+        col.key === 'student' ||
+        col.key === 'student_name'
+    );
+}
+
 const alignClasses: Record<'left' | 'right' | 'center', string> = {
     left: 'text-center',
     right: 'text-center tabular-nums',
@@ -116,6 +126,7 @@ export function DataTable<TData>({
                                         scope="col"
                                         className={cn(
                                             'px-3 py-2 text-center font-medium whitespace-nowrap text-muted-foreground',
+                                            isStudentColumn(col) && 'text-left',
                                             col.key === 'actions' &&
                                                 cn(
                                                     STICKY_ACTIONS,
@@ -186,9 +197,11 @@ export function DataTable<TData>({
                                               key={col.key}
                                               className={cn(
                                                   'px-3 py-2',
-                                                  alignClasses[
-                                                      col.align ?? 'left'
-                                                  ],
+                                                  isStudentColumn(col)
+                                                      ? 'text-left'
+                                                      : alignClasses[
+                                                            col.align ?? 'left'
+                                                        ],
                                                   col.key === 'actions' &&
                                                       cn(
                                                           STICKY_ACTIONS,

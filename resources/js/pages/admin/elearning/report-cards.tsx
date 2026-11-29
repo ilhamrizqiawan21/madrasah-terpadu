@@ -289,7 +289,9 @@ export default function ReportCardsIndex({
                         <table className="w-full text-sm">
                             <thead className="border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
                                 <tr>
-                                    <th className="px-4 py-3">Siswa</th>
+                                    <th className="px-4 py-3 text-left">
+                                        Siswa
+                                    </th>
                                     <th className="px-4 py-3">Rombel</th>
                                     <th className="px-4 py-3">
                                         Status E-Rapor
@@ -310,7 +312,7 @@ export default function ReportCardsIndex({
                                             key={row.student_id}
                                             className="hover:bg-muted/30"
                                         >
-                                            <td className="px-4 py-3">
+                                            <td className="px-4 py-3 text-left">
                                                 <div className="font-medium">
                                                     {row.student_name}
                                                 </div>
