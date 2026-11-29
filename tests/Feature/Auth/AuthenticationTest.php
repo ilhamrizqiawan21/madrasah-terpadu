@@ -61,7 +61,18 @@ test('users can logout', function (): void {
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('home'));
+    $response->assertRedirect(route('login'));
+
+    $this->assertGuest();
+});
+
+test('logout dari halaman Inertia memuat ulang penuh ke halaman masuk, bukan jendela situs publik', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('logout'), [], ['X-Inertia' => 'true'])
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('login'));
 
     $this->assertGuest();
 });
