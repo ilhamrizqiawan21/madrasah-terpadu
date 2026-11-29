@@ -126,7 +126,6 @@ export function DataTable<TData>({
                                         scope="col"
                                         className={cn(
                                             'px-3 py-2 text-center font-medium whitespace-nowrap text-muted-foreground',
-                                            isStudentColumn(col) && 'text-left',
                                             col.key === 'actions' &&
                                                 cn(
                                                     STICKY_ACTIONS,
