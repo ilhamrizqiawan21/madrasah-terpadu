@@ -192,6 +192,15 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Lonceng: modul ajar pending, izin pegawai pending, penilaian karakter diajukan, pengaduan terbuka.
 - U-15 ✔ (diputuskan: admin tidak mengubah langsung, periode dibuka admin per tahun ajaran, kepala hanya meninjau): menu wali kelas **Keputusan Kenaikan Kelas** (`admin.students.promotion-decisions.*`), tabel `promotion_rounds/submissions/decisions` (migrasi `100007`), Kenaikan Kelas hanya memproses rombel yang diajukan + rekap per rombel (admin: Buka periode / Buka kembali), tingkat akhir → status Kelulusan otomatis dan terkunci. Demo: periode 2026/2027 dibuka, `pratinjau.guru` wali 2-A. **Tes `PromotionDecisionTest` + penyesuaian `StudentPromotionAndMutationTest` belum dijalankan.** Deploy: `migrate --force`.
 
+## Dokumen, kop surat & ekspor (2026-11-29, arahan pemilik)
+
+- **Kop Surat** (Pengaturan > Kop Surat, `LetterheadSettingController`): mode `manual` (baris 1–3, alamat, kontak, logo kiri = logo Tampilan, logo kanan opsional, `{unit}` diganti nama unit) atau `image` (gambar kop diunggah). Jabatan penanda tangan bawaan "Kepala {unit}", nama dari `units.head_user_id` lalu akun Kepala Unit. Contoh PDF: `admin.settings.letterhead.sample`.
+- Inti: `App\Services\Documents\Letterhead` (data kop), `PdfRenderer` (nomor halaman nyata), layout `pdf/layouts/document` + partial `letterhead`, `signature`, `styles`. View composer memberi `$kop` ke semua view `pdf.*`.
+- `ReportExportService`: PDF berkop + ringkasan + baris total + tanda tangan; Excel berkop teks, judul, header bergaya, border, lebar kolom, nominal "Rp" jadi angka. Semua ekspor lama otomatis ikut.
+- Template lama dirapikan (kuitansi, voucher kas, slip gaji, kuitansi PPDB/isi saldo, izin asrama, kartu SPP, lampiran karakter, kartu siswa). SKL kini PDF (`pdf/graduation-letter`), halaman `graduation-letter.tsx` dihapus.
+- Ekspor baru (24 halaman) lewat `App\Support\TableExport` + `<ExportButtons current />`; jadwal rombel & jadwal mengajar = grid PDF `pdf/timetable`. Semua 48 tautan (PDF+Excel) diuji 200.
+- **Belum**: tes fitur belum dijalankan (`GraduationTest` disesuaikan ke PDF). Kop gambar belum diuji dengan unggahan nyata.
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.
