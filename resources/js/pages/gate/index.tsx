@@ -2,17 +2,25 @@ import { Head } from '@inertiajs/react';
 import {
     Camera,
     CameraOff,
+    Award,
+    BookOpen,
     Clock,
+    Heart,
     IdCard,
     LogOut,
+    MoonStar,
+    School,
+    Star,
     Sunrise,
     TimerOff,
+    UserCheck,
     Volume2,
     VolumeX,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import GateController from '@/actions/App/Http/Controllers/Gate/GateController';
+import { GateScenery } from '@/components/gate/gate-scenery';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import KioskLayout from '@/layouts/kiosk-layout';
@@ -67,6 +75,14 @@ type Props = {
 const TIMEZONE = 'Asia/Makassar';
 const GREETING_MS = 6000;
 const VOICE_STORAGE_KEY = 'gate-voice';
+
+const VALUES = [
+    { icon: UserCheck, title: 'Datang Tepat Waktu', note: 'Awal akhlak mulia' },
+    { icon: BookOpen, title: 'Ilmu', note: 'Bekal hidup' },
+    { icon: Heart, title: 'Akhlak', note: 'Cahaya diri' },
+    { icon: Star, title: 'Prestasi', note: 'Untuk umat' },
+    { icon: School, title: 'Madrasahku', note: 'Tempatku tumbuh' },
+] as const;
 
 const QUOTES = [
     'Datang tepat waktu adalah bagian dari akhlak mulia.',
@@ -305,7 +321,7 @@ export default function GateIndex({
 
     const focusInput = useCallback((): void => {
         if (!cameraOpen) {
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
         }
     }, [cameraOpen]);
 
@@ -428,7 +444,7 @@ export default function GateIndex({
             } finally {
                 setSubmitting(false);
                 setTokenInput('');
-                inputRef.current?.focus();
+                inputRef.current?.focus({ preventScroll: true });
             }
         },
         [showOutcome],
@@ -516,349 +532,396 @@ export default function GateIndex({
     const toneStyle = tone ? TONE_STYLES[tone] : null;
     const greeting = lastOutcome ? greetingFor(lastOutcome) : null;
 
+    const quoteLeft = QUOTES[quoteIndex % QUOTES.length];
+    const quoteRight = QUOTES[(quoteIndex + 3) % QUOTES.length];
+
     return (
         <KioskLayout
             schoolName={schoolName}
             kioskTitle="Scan Presensi Gerbang"
             operatorName={operatorName}
             hasAdminAccess={hasAdminAccess}
+            fullWidth
         >
             <Head title="Scan Presensi Gerbang" />
 
-            {/* Pita sambutan: logo, salam, jam besar */}
-            <section className="relative mb-6 overflow-hidden rounded-2xl bg-primary text-primary-foreground shadow-sm">
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 opacity-[0.08]"
-                    style={{
-                        backgroundImage:
-                            'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)',
-                        backgroundSize: '18px 18px',
-                    }}
-                />
-                <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <div className="flex items-center gap-4">
-                        {logoUrl && (
-                            <img
-                                src={logoUrl}
-                                alt=""
-                                className="size-14 rounded-xl bg-white/95 object-contain p-1.5"
-                            />
-                        )}
-                        <div>
-                            <p className="text-sm text-primary-foreground/80">
-                                {dayGreeting()}, selamat datang di
+            {/* Panggung bergambar */}
+            <section className="relative flex min-h-[calc(100svh-7rem)] flex-col overflow-hidden rounded-3xl border border-[#c9a85a]/40 shadow-md">
+                <GateScenery />
+
+                <div className="relative z-10 flex flex-1 flex-col">
+                    {/* Baris atas: identitas, hadis, jam */}
+                    <div className="grid items-start gap-4 p-5 sm:p-8 md:grid-cols-[1fr_auto_1fr]">
+                        <div className="flex items-center gap-3">
+                            <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-[#c9a85a]/70 bg-white shadow-md">
+                                {logoUrl ? (
+                                    <img
+                                        src={logoUrl}
+                                        alt=""
+                                        className="size-full object-contain p-1"
+                                    />
+                                ) : (
+                                    <School className="size-8 text-emerald-800" />
+                                )}
+                            </span>
+                            <div className="min-w-0">
+                                <p className="truncate text-2xl font-extrabold tracking-tight text-emerald-950 uppercase sm:text-3xl">
+                                    {schoolName}
+                                </p>
+                                <p className="text-xs font-semibold tracking-[0.2em] text-emerald-800/80 uppercase">
+                                    Berilmu · Berakhlak · Berprestasi
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="hidden min-w-80 rounded-t-[999px] rounded-b-2xl border border-[#c9a85a]/60 bg-[#fbf3d9]/90 px-10 pt-6 pb-4 text-center shadow-sm backdrop-blur md:block">
+                            <p
+                                lang="ar"
+                                dir="rtl"
+                                className="font-serif text-2xl leading-relaxed text-emerald-950"
+                            >
+                                طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ
                             </p>
-                            <p className="text-xl font-semibold tracking-tight sm:text-2xl">
-                                {schoolName}
+                            <p className="mt-1 text-sm text-emerald-950/80 italic">
+                                “Menuntut ilmu itu wajib bagi setiap muslim.”
+                            </p>
+                            <p className="text-xs text-emerald-950/60">
+                                (HR. Ibnu Majah)
+                            </p>
+                        </div>
+
+                        <div className="justify-self-start rounded-2xl border border-white/10 bg-emerald-950/90 px-5 py-3 text-white shadow-lg backdrop-blur md:justify-self-end">
+                            <p className="text-sm text-white/80 capitalize">
+                                {dateLabel}
+                            </p>
+                            <p
+                                className="font-mono text-4xl font-bold tracking-tight tabular-nums"
+                                aria-live="off"
+                            >
+                                {clock}
+                                <span className="ml-2 align-middle text-xs font-semibold text-amber-300">
+                                    WITA
+                                </span>
                             </p>
                         </div>
                     </div>
-                    <div className="sm:text-right">
-                        <p
-                            className="font-mono text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl"
-                            aria-live="off"
+
+                    {/* Baris tengah: kutipan kiri, kartu utama, kutipan kanan */}
+                    <div className="grid flex-1 items-center gap-6 px-5 pb-6 sm:px-8 lg:grid-cols-[13rem_minmax(0,1fr)_13rem]">
+                        <QuoteBubble icon={MoonStar} text={quoteLeft} />
+
+                        <div
+                            className={cn(
+                                'relative mx-auto flex min-h-[24rem] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border bg-linear-to-b shadow-2xl backdrop-blur transition-colors duration-300',
+                                toneStyle
+                                    ? `${toneStyle.panel} border-white`
+                                    : 'border-white from-white/95 to-white/90',
+                            )}
+                            aria-live="polite"
                         >
-                            {clock}
-                            <span className="ml-2 align-middle text-sm font-medium text-primary-foreground/70">
-                                WITA
-                            </span>
-                        </p>
-                        <p className="text-sm text-primary-foreground/80 capitalize">
-                            {dateLabel}
-                        </p>
+                            {lastOutcome === null || greeting === null ? (
+                                <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+                                    <div className="relative grid size-32 place-items-center">
+                                        <span className="absolute inset-0 rounded-full bg-emerald-500/20 motion-safe:animate-ping motion-safe:[animation-duration:2.2s]" />
+                                        <span className="absolute inset-3 rounded-full bg-emerald-500/10" />
+                                        <span className="relative grid size-20 place-items-center rounded-2xl border-2 border-emerald-700 bg-emerald-50 text-emerald-800 shadow-md">
+                                            <IdCard
+                                                className="size-10"
+                                                strokeWidth={1.5}
+                                            />
+                                        </span>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <p className="text-sm font-medium text-emerald-700">
+                                            {dayGreeting()}, selamat datang di{' '}
+                                            {schoolName}
+                                        </p>
+                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                                            Silakan tempelkan kartu santri
+                                        </h2>
+                                        <p className="text-slate-600">
+                                            Tempelkan kartu RFID pada sensor
+                                            atau arahkan QR ke kamera gerbang.
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap justify-center gap-2 text-sm">
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">
+                                            <Sunrise className="size-4" />
+                                            {stats.on_time} tepat waktu
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
+                                            <Clock className="size-4" />
+                                            {stats.late} terlambat
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 font-semibold text-sky-900">
+                                            <LogOut className="size-4" />
+                                            {stats.check_out} pulang
+                                        </span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div
+                                    key={outcomeKey}
+                                    className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-8 text-center motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-95 motion-safe:fade-in"
+                                >
+                                    {lastOutcome.student ? (
+                                        <div className="relative">
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'absolute -inset-3 rounded-[2rem] opacity-40 motion-safe:animate-ping motion-safe:[animation-duration:1.6s] motion-safe:[animation-iteration-count:2]',
+                                                    toneStyle?.bar,
+                                                )}
+                                            />
+                                            <Avatar
+                                                name={lastOutcome.student.name}
+                                                photoUrl={
+                                                    lastOutcome.student
+                                                        .photo_url
+                                                }
+                                                className={cn(
+                                                    'relative size-44 rounded-[1.75rem] text-6xl shadow-xl ring-4 ring-offset-4 ring-offset-white',
+                                                    toneStyle?.ring,
+                                                )}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <span className="grid size-28 place-items-center rounded-3xl bg-red-100 text-red-700">
+                                            <TimerOff
+                                                className="size-12"
+                                                strokeWidth={1.5}
+                                            />
+                                        </span>
+                                    )}
+
+                                    <div className="space-y-2">
+                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                                            {greeting.title}
+                                        </h2>
+                                        {greeting.body && (
+                                            <p className="mx-auto max-w-lg text-lg text-slate-600">
+                                                {greeting.body}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {lastOutcome.student && (
+                                        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                                            <span
+                                                className={cn(
+                                                    'rounded-full px-3 py-1 font-semibold',
+                                                    toneStyle?.chip,
+                                                )}
+                                            >
+                                                {lastOutcome.message}
+                                            </span>
+                                            <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
+                                                {lastOutcome.student.classroom}{' '}
+                                                · {lastOutcome.student.unit}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-slate-600 tabular-nums">
+                                                <Clock
+                                                    className="size-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                {lastOutcome.time_label} WITA
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {lastOutcome && toneStyle && (
+                                <span
+                                    key={`bar-${outcomeKey}`}
+                                    aria-hidden="true"
+                                    className={cn(
+                                        'absolute bottom-0 left-0 h-1.5 w-full origin-left',
+                                        toneStyle.bar,
+                                    )}
+                                    style={{
+                                        animation: `gate-countdown ${GREETING_MS}ms linear forwards`,
+                                    }}
+                                />
+                            )}
+                        </div>
+
+                        <QuoteBubble icon={Award} text={quoteRight} />
                     </div>
+
+                    {/* Pita nilai */}
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-3 border-t-4 border-[#c9a85a] bg-emerald-950/95 px-5 py-4 text-white sm:grid-cols-3 lg:grid-cols-5 lg:px-10">
+                        {VALUES.map(({ icon: Icon, title, note }) => (
+                            <li key={title} className="flex items-center gap-3">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-800 text-amber-300">
+                                    <Icon className="size-5" />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-sm font-semibold">
+                                        {title}
+                                    </span>
+                                    <span className="block truncate text-xs text-white/70">
+                                        {note}
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             </section>
 
-            <div className="grid gap-6 lg:grid-cols-12">
-                {/* Panggung scan */}
-                <section className="space-y-4 lg:col-span-8">
-                    <div
-                        className={cn(
-                            'relative flex min-h-[26rem] flex-col overflow-hidden rounded-2xl border bg-linear-to-b shadow-xs transition-colors duration-300',
-                            toneStyle
-                                ? `${toneStyle.panel} border-transparent`
-                                : 'border-border from-card to-card',
-                        )}
-                        aria-live="polite"
+            {/* Panel operator: masukan scanner + riwayat */}
+            <div className="mt-6 grid gap-6 lg:grid-cols-12">
+                <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-5">
+                    <h2 className="text-sm font-semibold">Panel petugas</h2>
+                    <form
+                        onSubmit={handleFormSubmit}
+                        className="flex flex-wrap gap-2"
                     >
-                        {lastOutcome === null || greeting === null ? (
-                            <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-10 text-center">
-                                <div className="relative grid size-32 place-items-center">
-                                    <span className="absolute inset-0 rounded-full bg-primary/15 motion-safe:animate-ping motion-safe:[animation-duration:2.2s]" />
-                                    <span className="absolute inset-3 rounded-full bg-primary/10" />
-                                    <span className="relative grid size-20 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-                                        <IdCard
-                                            className="size-10"
-                                            strokeWidth={1.5}
-                                        />
-                                    </span>
-                                </div>
-                                <div className="space-y-2">
-                                    <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                                        Tempelkan kartu atau tunjukkan QR
-                                    </h2>
-                                    <p className="text-muted-foreground">
-                                        Kehadiranmu langsung tercatat dan wali
-                                        mendapat kabar.
-                                    </p>
-                                </div>
-                                <p
-                                    key={quoteIndex}
-                                    className="max-w-md rounded-full bg-primary/5 px-4 py-2 text-sm text-primary italic motion-safe:animate-in motion-safe:duration-700 motion-safe:fade-in"
-                                >
-                                    “{QUOTES[quoteIndex]}”
+                        <Input
+                            ref={inputRef}
+                            type="text"
+                            value={tokenInput}
+                            onChange={(e) => setTokenInput(e.target.value)}
+                            onBlur={() => {
+                                window.setTimeout(focusInput, 120);
+                            }}
+                            placeholder="Menunggu kartu RFID / scanner QR…"
+                            aria-label="Token kartu QR atau UID RFID"
+                            autoComplete="off"
+                            disabled={submitting}
+                            className="h-12 min-w-56 flex-1 text-base"
+                        />
+                        <Button
+                            type="submit"
+                            disabled={submitting || !tokenInput.trim()}
+                            className="min-h-12 px-5"
+                        >
+                            Proses
+                        </Button>
+                    </form>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant={cameraOpen ? 'secondary' : 'outline'}
+                            className="min-h-11 gap-2"
+                            onClick={() => setCameraOpen((open) => !open)}
+                        >
+                            {cameraOpen ? (
+                                <CameraOff className="size-4" />
+                            ) : (
+                                <Camera className="size-4" />
+                            )}
+                            {cameraOpen ? 'Tutup kamera' : 'Kamera QR'}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11 gap-2"
+                            aria-pressed={voiceOn}
+                            onClick={toggleVoice}
+                        >
+                            {voiceOn ? (
+                                <Volume2 className="size-4" />
+                            ) : (
+                                <VolumeX className="size-4" />
+                            )}
+                            {voiceOn ? 'Suara sambutan aktif' : 'Suara mati'}
+                        </Button>
+                    </div>
+
+                    {cameraOpen && (
+                        <div className="space-y-2">
+                            <video
+                                ref={videoRef}
+                                muted
+                                playsInline
+                                className="aspect-video w-full rounded-xl bg-black object-cover"
+                            />
+                            {cameraError && (
+                                <p className="text-sm text-destructive">
+                                    {cameraError}
                                 </p>
-                            </div>
-                        ) : (
-                            <div
-                                key={outcomeKey}
-                                className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-10 text-center motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-95 motion-safe:fade-in"
-                            >
-                                {lastOutcome.student ? (
-                                    <Avatar
-                                        name={lastOutcome.student.name}
-                                        photoUrl={lastOutcome.student.photo_url}
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                <section className="rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-7">
+                    <h2 className="mb-3 text-sm font-semibold">
+                        Scan terakhir hari ini
+                    </h2>
+                    {recentScans.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            Belum ada scan hari ini.
+                        </p>
+                    ) : (
+                        <ul className="grid gap-2 sm:grid-cols-2">
+                            {recentScans.map((item, index) => {
+                                const itemTone =
+                                    TONE_STYLES[toneOf(item.result)];
+
+                                return (
+                                    <li
+                                        key={item.id}
                                         className={cn(
-                                            'size-40 rounded-3xl text-5xl shadow-lg ring-4 ring-offset-4 ring-offset-card',
-                                            toneStyle?.ring,
+                                            'flex items-center gap-3 rounded-xl border border-border p-2',
+                                            index === 0 &&
+                                                'bg-muted/60 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in motion-safe:slide-in-from-top-2',
                                         )}
-                                    />
-                                ) : (
-                                    <span className="grid size-28 place-items-center rounded-3xl bg-red-100 text-red-700">
-                                        <TimerOff
-                                            className="size-12"
-                                            strokeWidth={1.5}
+                                    >
+                                        <Avatar
+                                            name={item.student_name}
+                                            photoUrl={item.photo_url}
+                                            className="size-10 rounded-full text-sm"
                                         />
-                                    </span>
-                                )}
-
-                                <div className="space-y-2">
-                                    <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                                        {greeting.title}
-                                    </h2>
-                                    {greeting.body && (
-                                        <p className="mx-auto max-w-lg text-lg text-muted-foreground">
-                                            {greeting.body}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {lastOutcome.student && (
-                                    <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium">
+                                                {item.student_name}
+                                            </p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {item.classroom} ·{' '}
+                                                {item.time_label} WITA
+                                            </p>
+                                        </div>
                                         <span
                                             className={cn(
-                                                'rounded-full px-3 py-1 font-semibold',
-                                                toneStyle?.chip,
+                                                'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+                                                itemTone.chip,
                                             )}
                                         >
-                                            {lastOutcome.message}
+                                            {item.result_label}
                                         </span>
-                                        <span className="rounded-full bg-muted px-3 py-1 text-muted-foreground">
-                                            {lastOutcome.student.classroom} ·{' '}
-                                            {lastOutcome.student.unit}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-muted-foreground tabular-nums">
-                                            <Clock
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            {lastOutcome.time_label} WITA
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {lastOutcome && toneStyle && (
-                            <span
-                                key={`bar-${outcomeKey}`}
-                                aria-hidden="true"
-                                className={cn(
-                                    'absolute bottom-0 left-0 h-1.5 w-full origin-left',
-                                    toneStyle.bar,
-                                )}
-                                style={{
-                                    animation: `gate-countdown ${GREETING_MS}ms linear forwards`,
-                                }}
-                            />
-                        )}
-                    </div>
-
-                    {/* Masukan scanner + kontrol */}
-                    <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
-                        <form
-                            onSubmit={handleFormSubmit}
-                            className="flex flex-wrap gap-2"
-                        >
-                            <Input
-                                ref={inputRef}
-                                type="text"
-                                value={tokenInput}
-                                onChange={(e) => setTokenInput(e.target.value)}
-                                onBlur={() => {
-                                    window.setTimeout(focusInput, 120);
-                                }}
-                                placeholder="Menunggu kartu RFID / scanner QR…"
-                                aria-label="Token kartu QR atau UID RFID"
-                                autoComplete="off"
-                                disabled={submitting}
-                                className="h-12 min-w-56 flex-1 text-base"
-                            />
-                            <Button
-                                type="submit"
-                                disabled={submitting || !tokenInput.trim()}
-                                className="min-h-12 px-5"
-                            >
-                                Proses
-                            </Button>
-                            <Button
-                                type="button"
-                                variant={cameraOpen ? 'secondary' : 'outline'}
-                                className="min-h-12 gap-2"
-                                onClick={() => setCameraOpen((open) => !open)}
-                            >
-                                {cameraOpen ? (
-                                    <CameraOff className="size-4" />
-                                ) : (
-                                    <Camera className="size-4" />
-                                )}
-                                {cameraOpen ? 'Tutup kamera' : 'Kamera QR'}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="min-h-12 gap-2"
-                                aria-pressed={voiceOn}
-                                onClick={toggleVoice}
-                            >
-                                {voiceOn ? (
-                                    <Volume2 className="size-4" />
-                                ) : (
-                                    <VolumeX className="size-4" />
-                                )}
-                                {voiceOn ? 'Suara aktif' : 'Suara mati'}
-                            </Button>
-                        </form>
-
-                        {cameraOpen && (
-                            <div className="space-y-2">
-                                <video
-                                    ref={videoRef}
-                                    muted
-                                    playsInline
-                                    className="aspect-video w-full rounded-xl bg-black object-cover"
-                                />
-                                {cameraError && (
-                                    <p className="text-sm text-destructive">
-                                        {cameraError}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
                 </section>
-
-                {/* Ringkasan hari ini + riwayat */}
-                <aside className="space-y-4 lg:col-span-4">
-                    <dl className="grid grid-cols-3 gap-3">
-                        {(
-                            [
-                                {
-                                    key: 'on_time',
-                                    label: 'Tepat waktu',
-                                    icon: Sunrise,
-                                    cls: 'bg-emerald-50 text-emerald-800',
-                                },
-                                {
-                                    key: 'late',
-                                    label: 'Terlambat',
-                                    icon: Clock,
-                                    cls: 'bg-amber-50 text-amber-900',
-                                },
-                                {
-                                    key: 'check_out',
-                                    label: 'Pulang',
-                                    icon: LogOut,
-                                    cls: 'bg-sky-50 text-sky-900',
-                                },
-                            ] as const
-                        ).map(({ key, label, icon: Icon, cls }) => (
-                            <div
-                                key={key}
-                                className={cn('rounded-2xl p-3 shadow-xs', cls)}
-                            >
-                                <dt className="flex items-center gap-1.5 text-xs font-medium">
-                                    <Icon
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                    {label}
-                                </dt>
-                                <dd
-                                    key={stats[key]}
-                                    className="mt-1 text-3xl font-bold tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-90"
-                                >
-                                    {stats[key]}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-
-                    <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-                        <h2 className="mb-3 text-sm font-semibold">
-                            Scan terakhir hari ini
-                        </h2>
-                        {recentScans.length === 0 ? (
-                            <p className="py-8 text-center text-sm text-muted-foreground">
-                                Belum ada scan hari ini.
-                            </p>
-                        ) : (
-                            <ul className="space-y-2">
-                                {recentScans.map((item, index) => {
-                                    const itemTone =
-                                        TONE_STYLES[toneOf(item.result)];
-
-                                    return (
-                                        <li
-                                            key={item.id}
-                                            className={cn(
-                                                'flex items-center gap-3 rounded-xl p-2',
-                                                index === 0 &&
-                                                    'bg-muted/60 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in motion-safe:slide-in-from-top-2',
-                                            )}
-                                        >
-                                            <Avatar
-                                                name={item.student_name}
-                                                photoUrl={item.photo_url}
-                                                className="size-10 rounded-full text-sm"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <p className="truncate text-sm font-medium">
-                                                    {item.student_name}
-                                                </p>
-                                                <p className="truncate text-xs text-muted-foreground">
-                                                    {item.classroom} ·{' '}
-                                                    {item.time_label} WITA
-                                                </p>
-                                            </div>
-                                            <span
-                                                className={cn(
-                                                    'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
-                                                    itemTone.chip,
-                                                )}
-                                            >
-                                                {item.result_label}
-                                            </span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </section>
-                </aside>
             </div>
         </KioskLayout>
+    );
+}
+
+function QuoteBubble({
+    icon: Icon,
+    text,
+}: {
+    icon: typeof Award;
+    text: string;
+}) {
+    return (
+        <figure className="hidden rounded-t-[999px] rounded-b-3xl border border-[#c9a85a]/60 bg-[#fffaf0]/85 px-5 pt-8 pb-6 text-center shadow-md backdrop-blur lg:block">
+            <Icon
+                className="mx-auto mb-3 size-6 text-amber-600"
+                aria-hidden="true"
+            />
+            <blockquote
+                key={text}
+                className="text-sm leading-relaxed font-semibold text-emerald-950 motion-safe:animate-in motion-safe:duration-700 motion-safe:fade-in"
+            >
+                “{text}”
+            </blockquote>
+        </figure>
     );
 }

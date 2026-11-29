@@ -332,3 +332,40 @@
         animation: none !important;
     }
 }
+
+/* Gerak halus latar layar gerbang. */
+@keyframes gate-drift {
+    from {
+        transform: translateX(-40px);
+    }
+    to {
+        transform: translateX(60px);
+    }
+}
+
+@keyframes gate-sway {
+    from {
+        transform: rotate(-2deg);
+    }
+    to {
+        transform: rotate(2deg);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .gate-drift {
+        animation: gate-drift 38s ease-in-out infinite alternate;
+    }
+    .gate-drift-slow {
+        animation-duration: 55s;
+    }
+    .gate-sway {
+        transform-box: fill-box;
+        transform-origin: top left;
+        animation: gate-sway 5s ease-in-out infinite alternate;
+    }
+    .gate-sway-alt {
+        transform-origin: top right;
+        animation-delay: -2.5s;
+    }
+}

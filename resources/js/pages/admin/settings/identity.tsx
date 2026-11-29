@@ -75,7 +75,9 @@ export default function IdentitySettings({ identity }: { identity: Identity }) {
 
             <form onSubmit={submit} className="space-y-6" noValidate>
                 <div className="grid gap-2">
-                    <Label htmlFor="identity-app-name">Nama aplikasi</Label>
+                    <Label htmlFor="identity-app-name">
+                        Nama sekolah / aplikasi
+                    </Label>
                     <Input
                         id="identity-app-name"
                         value={form.data.app_name}
@@ -86,6 +88,10 @@ export default function IdentitySettings({ identity }: { identity: Identity }) {
                         required
                         aria-invalid={Boolean(form.errors.app_name)}
                     />
+                    <p className="text-xs text-muted-foreground">
+                        Mis. MI Darul Istiqomah. Tampil di menu, layar sambutan
+                        gerbang, kasir, dan kop dokumen.
+                    </p>
                     <InputError message={form.errors.app_name} />
                 </div>
 

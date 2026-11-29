@@ -11,6 +11,8 @@ type Props = PropsWithChildren<{
     kioskTitle: string;
     operatorName: string;
     hasAdminAccess?: boolean;
+    /** Isi memakai lebar layar penuh (layar kiosk bergambar). */
+    fullWidth?: boolean;
 }>;
 
 export default function KioskLayout({
@@ -19,6 +21,7 @@ export default function KioskLayout({
     kioskTitle,
     operatorName,
     hasAdminAccess = false,
+    fullWidth = false,
 }: Props) {
     const [online, setOnline] = useState<boolean>(() =>
         typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -114,7 +117,13 @@ export default function KioskLayout({
                 </div>
             </header>
 
-            <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+            <main
+                className={
+                    fullWidth
+                        ? 'w-full flex-1 p-3 sm:p-4'
+                        : 'mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6'
+                }
+            >
                 {children}
             </main>
         </div>
