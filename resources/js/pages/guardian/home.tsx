@@ -1,9 +1,19 @@
 import { Head, Link } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
 import {
+    BookOpen,
+    CalendarCheck,
     CalendarOff,
     ChevronRight,
+    ClipboardList,
     Download,
     FilePlus2,
+    FileText,
+    GraduationCap,
+    HeartHandshake,
+    ListChecks,
+    ShieldCheck,
+    Wallet,
     X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -116,6 +126,24 @@ type Home = {
               room: string | null;
           }[]
         | null;
+    money: {
+        billing: { remaining: number; count: number; href: string } | null;
+        wallet: { balance: number; is_frozen: boolean; href: string } | null;
+    };
+    shortcuts: { key: string; label: string; href: string }[];
+};
+
+const shortcutIcon: Record<string, LucideIcon> = {
+    wallet: Wallet,
+    report_cards: FileText,
+    assignments: ClipboardList,
+    exams: GraduationCap,
+    attendance: CalendarCheck,
+    leave: FilePlus2,
+    quran: BookOpen,
+    habits: ListChecks,
+    behavior: ShieldCheck,
+    character: HeartHandshake,
 };
 
 type Props = { home: Home | null };
@@ -257,6 +285,34 @@ export default function GuardianHome({ home }: Props) {
 
             <div className="space-y-4">
                 <ChildHeader student={student} />
+
+                <MoneySummary money={home.money} />
+
+                {home.shortcuts.length > 0 && (
+                    <nav
+                        aria-label="Menu anak"
+                        className="grid grid-cols-4 gap-2 rounded-xl border border-border bg-card p-3 shadow-xs"
+                    >
+                        {home.shortcuts.map((item) => {
+                            const Icon = shortcutIcon[item.key] ?? FileText;
+
+                            return (
+                                <Link
+                                    key={item.key}
+                                    href={item.href}
+                                    className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center text-xs text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <Icon className="size-4" aria-hidden />
+                                    </span>
+                                    <span className="leading-tight">
+                                        {item.label}
+                                    </span>
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                )}
 
                 {exam_eligibility && (
                     <section
@@ -783,5 +839,68 @@ function BehaviorCard({
                 </div>
             )}
         </Card>
+    );
+}
+
+function MoneySummary({ money }: { money: Home['money'] }) {
+    const { billing, wallet } = money;
+
+    if (!billing && !wallet) {
+        return null;
+    }
+
+    return (
+        <div
+            className={cn(
+                'grid gap-3',
+                billing && wallet ? 'grid-cols-2' : 'grid-cols-1',
+            )}
+        >
+            {billing && (
+                <Link
+                    href={billing.href}
+                    className="rounded-xl border border-border bg-card p-3 shadow-xs transition-colors hover:bg-muted/50"
+                >
+                    <span className="text-xs text-muted-foreground">
+                        Sisa tagihan
+                    </span>
+                    <p
+                        className={cn(
+                            'mt-0.5 text-base font-semibold',
+                            billing.remaining > 0
+                                ? 'text-destructive'
+                                : 'text-success',
+                        )}
+                    >
+                        {billing.remaining > 0 ? (
+                            <MoneyText amount={billing.remaining} />
+                        ) : (
+                            'Lunas'
+                        )}
+                    </p>
+                    <span className="text-xs text-muted-foreground">
+                        {billing.count > 0
+                            ? `${billing.count} tagihan belum lunas`
+                            : 'Tidak ada tagihan terbuka'}
+                    </span>
+                </Link>
+            )}
+            {wallet && (
+                <Link
+                    href={wallet.href}
+                    className="rounded-xl border border-border bg-card p-3 shadow-xs transition-colors hover:bg-muted/50"
+                >
+                    <span className="text-xs text-muted-foreground">
+                        Saldo dompet
+                    </span>
+                    <p className="mt-0.5 text-base font-semibold text-foreground">
+                        <MoneyText amount={wallet.balance} />
+                    </p>
+                    <span className="text-xs text-muted-foreground">
+                        {wallet.is_frozen ? 'Dompet dibekukan' : 'Jajan kantin'}
+                    </span>
+                </Link>
+            )}
+        </div>
     );
 }

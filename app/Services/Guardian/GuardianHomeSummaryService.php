@@ -29,6 +29,7 @@ use App\Models\LessonSchedule;
 use App\Models\PointEntry;
 use App\Models\SchoolHoliday;
 use App\Models\Student;
+use App\Models\Wallet;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
@@ -55,7 +56,9 @@ use Illuminate\Support\Facades\Route;
  *     exams: ?array{upcoming: list<array{id: int, title: string, subject: string, status: string, opens_at: string, closes_at: string}>, latest_result: ?array{title: string, subject: string, score: int, computed_at: string}, href: string},
  *     exam_eligibility: ?array{period_name: string, delivery_label: string, starts_on: string, total_amount: int, invoices: list<array{id: int, description: string, remaining: int, due_date: string}>, href: string},
  *     lesson_schedule: ?list<array{period: string, starts_at: string, ends_at: string, subject: string, teacher: string, room: ?string}>,
- *     cards: list<array{key: string, priority: int, title: string, summary: string, tone: string, href: ?string}>
+ *     cards: list<array{key: string, priority: int, title: string, summary: string, tone: string, href: ?string}>,
+ *     money: array{billing: ?array{remaining: int, count: int, href: string}, wallet: ?array{balance: int, is_frozen: bool, href: string}},
+ *     shortcuts: list<array{key: string, label: string, href: string}>
  * }
  */
 final class GuardianHomeSummaryService
@@ -145,7 +148,77 @@ final class GuardianHomeSummaryService
                 ? $this->lessonScheduleToday($enrollment->classroom_id, $now)
                 : null,
             'cards' => $todayRecord !== null ? [$this->attendanceCard($student, $todayRecord)] : [],
+            'money' => $this->money($student),
+            'shortcuts' => $this->shortcuts($student),
         ];
+    }
+
+    /**
+     * Ringkasan uang anak: sisa tagihan dan saldo dompet kantin.
+     *
+     * @return array{billing: ?array{remaining: int, count: int, href: string}, wallet: ?array{balance: int, is_frozen: bool, href: string}}
+     */
+    private function money(Student $student): array
+    {
+        $billing = null;
+
+        if ($this->features->enabled(Feature::Billing)) {
+            $open = Invoice::query()
+                ->where('student_id', $student->id)
+                ->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+                ->get(['id', 'amount', 'adjustment_total', 'paid_total']);
+
+            $billing = [
+                'remaining' => (int) $open->sum(fn (Invoice $invoice): int => $invoice->remaining()),
+                'count' => $open->count(),
+                'href' => route('guardian.billing'),
+            ];
+        }
+
+        $wallet = null;
+
+        if ($this->features->enabled(Feature::Wallet)) {
+            $row = Wallet::query()->where('student_id', $student->id)->first(['balance', 'is_frozen']);
+            $wallet = [
+                'balance' => (int) ($row->balance ?? 0),
+                'is_frozen' => (bool) ($row->is_frozen ?? false),
+                'href' => route('guardian.students.wallet.index', ['student' => $student->id]),
+            ];
+        }
+
+        return ['billing' => $billing, 'wallet' => $wallet];
+    }
+
+    /**
+     * Pintasan ke semua halaman anak yang fiturnya aktif.
+     *
+     * @return list<array{key: string, label: string, href: string}>
+     */
+    private function shortcuts(Student $student): array
+    {
+        $param = ['student' => $student->id];
+        $items = [
+            ['wallet', 'Dompet', Feature::Wallet, 'guardian.students.wallet.index'],
+            ['report_cards', 'Rapor', Feature::ReportCards, 'guardian.students.report-cards.index'],
+            ['assignments', 'Tugas & PR', Feature::Assignments, 'guardian.students.assignments.index'],
+            ['exams', 'Nilai ujian', Feature::Cbt, 'guardian.students.exams.index'],
+            ['attendance', 'Presensi', Feature::Attendance, 'guardian.students.attendance.index'],
+            ['leave', 'Ajukan izin', Feature::Attendance, 'guardian.students.leave.create'],
+            ['quran', 'Hafalan', Feature::Quran, 'guardian.students.quran.index'],
+            ['habits', 'Pembiasaan', Feature::Habits, 'guardian.students.habits.index'],
+            ['behavior', 'Perilaku', Feature::Behavior, 'guardian.students.behavior.index'],
+            ['character', 'Karakter', Feature::Attitude, 'guardian.students.character.index'],
+        ];
+
+        $out = [];
+
+        foreach ($items as [$key, $label, $feature, $route]) {
+            if ($this->features->enabled($feature)) {
+                $out[] = ['key' => $key, 'label' => $label, 'href' => route($route, $param)];
+            }
+        }
+
+        return $out;
     }
 
     private function todayRecord(Student $student, CarbonImmutable $now): ?AttendanceDay
