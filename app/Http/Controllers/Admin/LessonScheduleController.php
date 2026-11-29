@@ -15,6 +15,7 @@ use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleService;
+use App\Support\AppTimezone;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -226,5 +227,45 @@ class LessonScheduleController extends Controller
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    /**
+     * Jadwal mengajar guru yang sedang masuk (tahun ajaran aktif), per hari lalu urut jam. Hanya lihat.
+     */
+    public function mine(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id');
+
+        $rows = $yearId === null ? collect() : LessonSchedule::query()
+            ->with(['subject:id,name', 'classroom:id,name,unit_id', 'classroom.unit:id,code', 'room:id,name', 'period:id,name,starts_at,ends_at'])
+            ->where('teacher_id', $user->id)
+            ->whereHas('classroom', fn (Builder $q) => $q->where('academic_year_id', $yearId))
+            ->get()
+            ->sortBy(fn (LessonSchedule $s): string => $s->weekday.'-'.$s->period->starts_at);
+
+        $days = [];
+        foreach (self::WEEKDAYS as $num => $label) {
+            $days[] = [
+                'weekday' => $num,
+                'label' => $label,
+                'lessons' => $rows->where('weekday', $num)->values()->map(fn (LessonSchedule $s): array => [
+                    'period' => $s->period->name,
+                    'starts_at' => substr($s->period->starts_at, 0, 5),
+                    'ends_at' => substr($s->period->ends_at, 0, 5),
+                    'subject' => $s->subject->name,
+                    'classroom' => $s->classroom->name,
+                    'unit' => $s->classroom->unit->code,
+                    'room' => $s->room?->name,
+                ])->all(),
+            ];
+        }
+
+        return Inertia::render('admin/academic/my-schedule', [
+            'days' => $days,
+            'totalLessons' => $rows->count(),
+            'today' => (int) now(AppTimezone::name())->isoWeekday(),
+        ]);
     }
 }

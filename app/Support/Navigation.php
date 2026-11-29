@@ -24,6 +24,7 @@ use App\Services\Features\FeatureFlags;
  *     query?: array<string, string>,
  *     feature?: Feature,
  *     soon?: string,
+ *     hide_for?: string,
  *     description?: string,
  *     plan?: string,
  * }
@@ -57,6 +58,11 @@ final class Navigation
                 }
 
                 if (isset($item['feature']) && ! $flags->enabled($item['feature'])) {
+                    continue;
+                }
+
+                // Item versi pribadi (mis. Jadwal Mengajar Saya) disembunyikan bagi yang memegang versi kelolanya.
+                if (isset($item['hide_for']) && $user->can($item['hide_for'])) {
                     continue;
                 }
 
@@ -187,6 +193,7 @@ final class Navigation
                     ['label' => 'Mata Pelajaran', 'route' => 'admin.cbt.subjects.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Tujuan Pembelajaran', 'route' => 'admin.learning-objectives.index', 'permission' => Permission::ClassroomsManage->value],
                     ['label' => 'Jadwal Pelajaran', 'route' => 'admin.lesson-schedules.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
+                    ['label' => 'Jadwal Mengajar Saya', 'route' => 'admin.lesson-schedules.mine', 'permission' => Permission::CbtTeach->value, 'feature' => Feature::LessonSchedule, 'hide_for' => Permission::ClassroomsManage->value],
                     ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],

@@ -7,6 +7,7 @@ use App\Enums\Role as RoleEnum;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Support\Navigation;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -44,4 +45,19 @@ test('guru hanya melihat Kalender Sekolah, tidak mengubahnya', function (): void
         ->assertInertia(fn (Assert $page) => $page->where('canManage', false));
     $this->actingAs($teacher)->post(route('admin.attendance.calendar.store'), ['holiday_date' => '2026-12-25', 'title' => 'Libur'])
         ->assertForbidden();
+});
+
+test('guru melihat Jadwal Mengajar Saya; admin tetap memakai matriks Jadwal Pelajaran', function (): void {
+    $admin = roleUser(RoleEnum::Admin);
+    app(FeatureFlags::class)->update([Feature::LessonSchedule->value => true], $admin);
+    $teacher = roleUser(RoleEnum::Teacher);
+
+    $this->actingAs($teacher)->get(route('admin.lesson-schedules.mine'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('admin/academic/my-schedule')->has('days', 6)->where('totalLessons', 0));
+    $this->actingAs($teacher)->get(route('admin.lesson-schedules.index'))->assertForbidden();
+
+    $labels = fn (User $u): array => collect(Navigation::forUser($u))->flatMap(fn (array $g) => array_column($g['items'], 'label'))->all();
+    expect($labels($teacher))->toContain('Jadwal Mengajar Saya')->not->toContain('Jadwal Pelajaran')
+        ->and($labels($admin))->toContain('Jadwal Pelajaran')->not->toContain('Jadwal Mengajar Saya');
 });

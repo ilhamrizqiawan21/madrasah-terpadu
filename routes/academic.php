@@ -45,6 +45,11 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::delete('{id}', 'destroy')->whereNumber('id')->name('destroy');
     });
 
+// Jadwal mengajar guru sendiri (lihat saja).
+Route::middleware(['permission:'.Permission::CbtTeach->value, 'feature:'.Feature::LessonSchedule->value])
+    ->get('akademik/jadwal-saya', [LessonScheduleController::class, 'mine'])
+    ->name('lesson-schedules.mine');
+
 // Jam Pelajaran & Jadwal Pelajaran Mingguan (kunci fitur lesson_schedule).
 Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'.Feature::LessonSchedule->value])
     ->prefix('akademik')
