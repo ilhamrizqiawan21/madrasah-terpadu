@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Feature;
+use App\Enums\Role as RoleEnum;
+use App\Models\CashAccount;
+use App\Models\Journal;
+use App\Models\LedgerAccount;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\Accounting\LedgerAccountService;
+use App\Services\Accounting\LedgerReportService;
+use App\Services\Features\FeatureFlags;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->treasurer = User::factory()->create();
+    $this->treasurer->assignRole(RoleEnum::Treasurer->value);
+    app(FeatureFlags::class)->update([Feature::CashBook->value => true], $this->treasurer);
+    $this->unit = Unit::factory()->create(['code' => 'MI']);
+    $this->grant = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Hibah', 'direction' => 'in', 'is_active' => true]);
+    $this->power = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Listrik', 'direction' => 'out', 'is_active' => true]);
+    $this->today = now('Asia/Makassar')->toDateString();
+    $this->ids = app(LedgerAccountService::class)->ensureDefaults($this->unit->id);
+
+    $this->actingAs($this->treasurer)->post(route('admin.external-income.store'), [
+        'cash_account_id' => $this->grant->id, 'counterparty' => 'Mitra', 'cash_box' => 'bank',
+        'amount' => 1_000_000, 'entry_date' => $this->today, 'description' => 'Hibah masuk',
+    ])->assertSessionHasNoErrors();
+    $this->actingAs($this->treasurer)->post(route('admin.cash-book.expense'), [
+        'unit_id' => $this->unit->id, 'cash_account_id' => $this->power->id, 'funding_account_id' => $this->grant->id,
+        'cash_box' => 'cash', 'amount' => 300_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
+    ])->assertSessionHasNoErrors();
+});
+
+test('transaksi kas diturunkan menjadi jurnal berpasangan dan laporan seimbang', function (): void {
+    $report = app(LedgerReportService::class);
+
+    $sheet = $report->balanceSheet($this->unit->id, $this->today);
+    expect($sheet['total_assets'])->toBe(700_000)
+        ->and($sheet['earnings'])->toBe(700_000)
+        ->and($sheet['difference'])->toBe(0);
+
+    $pl = $report->profitLoss($this->unit->id, $this->today, $this->today);
+    expect($pl['total_income'])->toBe(1_000_000)
+        ->and($pl['total_expense'])->toBe(300_000)
+        ->and($pl['net'])->toBe(700_000);
+});
+
+test('pemetaan memindahkan transaksi ke akun yang dipilih dan bisa dikembalikan ke bawaan', function (): void {
+    $spp = LedgerAccount::query()->create(['unit_id' => $this->unit->id, 'code' => '4-110', 'name' => 'Pendapatan Hibah', 'type' => 'income', 'is_active' => true]);
+
+    $this->actingAs($this->treasurer)->put(route('admin.ledger-mappings.update', $this->grant), ['ledger_account_id' => $spp->id])
+        ->assertSessionHasNoErrors();
+    $pl = app(LedgerReportService::class)->profitLoss($this->unit->id, $this->today, $this->today);
+    expect(collect($pl['income'])->pluck('name')->all())->toBe(['Pendapatan Hibah']);
+
+    $this->actingAs($this->treasurer)->put(route('admin.ledger-mappings.update', $this->grant), ['ledger_account_id' => null])
+        ->assertSessionHasNoErrors();
+    $pl = app(LedgerReportService::class)->profitLoss($this->unit->id, $this->today, $this->today);
+    expect(collect($pl['income'])->pluck('name')->all())->toBe(['Pendapatan Lain-lain']);
+
+    // Akun Kas/Bank tidak boleh jadi lawan pemetaan.
+    $this->actingAs($this->treasurer)->put(route('admin.ledger-mappings.update', $this->grant), ['ledger_account_id' => $this->ids['kas']])
+        ->assertSessionHasErrors('ledger_account_id');
+});
+
+test('jurnal manual harus seimbang, ikut ke neraca, dan dikoreksi lewat jurnal pembalik', function (): void {
+    $payload = fn (array $lines): array => [
+        'unit_id' => $this->unit->id, 'entry_date' => $this->today, 'description' => 'Saldo awal kas', 'lines' => $lines,
+    ];
+
+    $this->actingAs($this->treasurer)->post(route('admin.journals.store'), $payload([
+        ['ledger_account_id' => $this->ids['kas'], 'debit' => 500_000, 'credit' => 0],
+        ['ledger_account_id' => $this->ids['equity'], 'debit' => 0, 'credit' => 400_000],
+    ]))->assertSessionHasErrors('lines');
+    expect(Journal::query()->count())->toBe(0);
+
+    $this->actingAs($this->treasurer)->post(route('admin.journals.store'), $payload([
+        ['ledger_account_id' => $this->ids['kas'], 'debit' => 500_000, 'credit' => 0],
+        ['ledger_account_id' => $this->ids['equity'], 'debit' => 0, 'credit' => 500_000],
+    ]))->assertSessionHasNoErrors();
+
+    $journal = Journal::query()->firstOrFail();
+    expect($journal->number)->toStartWith('JU/');
+    $sheet = app(LedgerReportService::class)->balanceSheet($this->unit->id, $this->today);
+    expect($sheet['total_assets'])->toBe(1_200_000)->and($sheet['difference'])->toBe(0);
+
+    $this->actingAs($this->treasurer)->post(route('admin.journals.reverse', $journal), ['reason' => 'Salah input'])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($this->treasurer)->post(route('admin.journals.reverse', $journal), ['reason' => 'Lagi'])
+        ->assertSessionHasErrors('reason');
+    $sheet = app(LedgerReportService::class)->balanceSheet($this->unit->id, $this->today);
+    expect($sheet['total_assets'])->toBe(700_000);
+});
+
+test('halaman pembukuan terbuka, bisa diekspor, dan hanya untuk peran yang berhak', function (): void {
+    $this->actingAs($this->treasurer);
+    foreach (['admin.ledger-accounts.index', 'admin.ledger-mappings.index', 'admin.journals.index', 'admin.ledger-report.index', 'admin.profit-loss.index', 'admin.balance-sheet.index'] as $name) {
+        $this->get(route($name, ['unit' => $this->unit->id]))->assertOk();
+    }
+
+    $this->get(route('admin.ledger-report.index', ['unit' => $this->unit->id, 'account' => $this->ids['kas']]))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/accounting/ledger-report')->where('ledger.opening', 0)->has('ledger.rows', 1));
+
+    foreach (['admin.ledger-report.index', 'admin.profit-loss.index', 'admin.balance-sheet.index', 'admin.ledger-accounts.index', 'admin.journals.index'] as $name) {
+        foreach (['pdf', 'excel'] as $format) {
+            $this->get(route($name, ['unit' => $this->unit->id, 'export' => $format]))->assertOk();
+        }
+    }
+
+    $teacher = User::factory()->create();
+    $teacher->assignRole(RoleEnum::Teacher->value);
+    $this->actingAs($teacher)->get(route('admin.journals.index'))->assertForbidden();
+    $this->actingAs($teacher)->post(route('admin.journals.store'), [])->assertForbidden();
+});
+
+test('akun bawaan tidak bisa dihapus dan akun yang sudah dipetakan tidak bisa dihapus', function (): void {
+    $this->actingAs($this->treasurer)->delete(route('admin.ledger-accounts.destroy', $this->ids['kas']))->assertSessionHasErrors('master');
+
+    $acc = LedgerAccount::query()->create(['unit_id' => $this->unit->id, 'code' => '4-120', 'name' => 'Pendapatan Sewa', 'type' => 'income', 'is_active' => true]);
+    $this->actingAs($this->treasurer)->put(route('admin.ledger-mappings.update', $this->grant), ['ledger_account_id' => $acc->id]);
+    $this->actingAs($this->treasurer)->delete(route('admin.ledger-accounts.destroy', $acc))->assertSessionHasErrors('master');
+    expect(LedgerAccount::query()->whereKey($acc->id)->exists())->toBeTrue();
+});

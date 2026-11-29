@@ -10,6 +10,9 @@ use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
 use App\Http\Controllers\Admin\Accounting\FinanceReportController;
+use App\Http\Controllers\Admin\Accounting\JournalController;
+use App\Http\Controllers\Admin\Accounting\LedgerAccountController;
+use App\Http\Controllers\Admin\Accounting\LedgerReportController;
 use App\Http\Controllers\Admin\Accounting\PayrollController;
 use App\Http\Controllers\Admin\Accounting\ZisController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +30,28 @@ Route::prefix('akuntansi')
 
             Route::get('alokasi-dana', 'allocations')->name('cash-allocations.index');
             Route::put('alokasi-dana/{account}', 'updateAllocation')->whereNumber('account')->name('cash-allocations.update');
+        });
+
+        // Pembukuan berpasangan (ADR-037).
+        Route::controller(LedgerAccountController::class)->group(function (): void {
+            Route::get('akun-rekening', 'index')->name('ledger-accounts.index');
+            Route::post('akun-rekening', 'store')->name('ledger-accounts.store');
+            Route::put('akun-rekening/{account}', 'update')->whereNumber('account')->name('ledger-accounts.update');
+            Route::delete('akun-rekening/{account}', 'destroy')->whereNumber('account')->name('ledger-accounts.destroy');
+            Route::get('pemetaan-akun', 'mappings')->name('ledger-mappings.index');
+            Route::put('pemetaan-akun/{account}', 'updateMapping')->whereNumber('account')->name('ledger-mappings.update');
+        });
+
+        Route::controller(JournalController::class)->group(function (): void {
+            Route::get('jurnal', 'index')->name('journals.index');
+            Route::post('jurnal', 'store')->name('journals.store');
+            Route::post('jurnal/{journal}/koreksi', 'reverse')->whereNumber('journal')->name('journals.reverse');
+        });
+
+        Route::controller(LedgerReportController::class)->group(function (): void {
+            Route::get('laporan-akuntansi', 'trialBalance')->name('ledger-report.index');
+            Route::get('laba-rugi', 'profitLoss')->name('profit-loss.index');
+            Route::get('neraca', 'balanceSheet')->name('balance-sheet.index');
         });
 
         Route::controller(CashBookController::class)->group(function (): void {

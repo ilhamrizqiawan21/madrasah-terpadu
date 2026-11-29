@@ -475,3 +475,18 @@ Menggantikan butir latar hangat di ADR-027.
 2. **Kebersihan kelas** dinilai per kelas per tanggal (`class_cleanliness_scores`): lantai, sampah, rak, penataan masing-masing 0–25, total 0–100. Peringkat bulanan menampilkan rata-rata per kelas.
 3. **Reward/punishment kelompok**: petugas menekan "Beri poin" pada kelas terbersih (aturan `KBR-KELAS-TOP`, kebaikan) atau terkotor (`KBR-KELAS-LOW`, pelanggaran) untuk satu bulan; semua siswa kelas itu mendapat catatan. Sekali per kelas per bulan per jenis (`class_cleanliness_awards`).
 4. Aturan poin khas madrasah dari SIPESAN ditambahkan: `PL-ALAT-SHOLAT`, `PL-JUZ-AMMA`.
+
+## ADR-037 — Pembukuan berpasangan (debit/kredit) di atas Buku Kas Umum (Diterima, 2026-11-29; permintaan klien, rekaman menu "Keuangan (Akuntansi)")
+
+**Konteks:** klien menunjukkan modul akuntansi aplikasi lain: Akun Rekening, Pemetaan Akun Biaya, Jurnal Pembukuan, Laporan Akuntansi (neraca saldo + buku besar), Laba Rugi, Neraca. Buku Kas Umum (ADR-030) tetap menjadi sumber tunggal transaksi uang.
+
+**Keputusan (dipilih pemilik: lapisan baru, Buku Kas tidak diubah):**
+
+1. Tidak ada tabel jurnal untuk transaksi kas. `LedgerReportService` menurunkan jurnal dari `cash_entries` saat laporan dibuat: kas masuk = debit Kas/Bank, kredit akun pos; kas keluar = debit akun pos, kredit Kas/Bank. Entri pembalik sudah berarah terbalik, jadi koreksi otomatis konsisten. Mengubah pemetaan langsung berlaku ke seluruh riwayat (tidak ada data ganda yang bisa selisih).
+2. Tabel baru: `ledger_accounts` (bagan akun per unit; jenis aset/kewajiban/ekuitas/pendapatan/beban; akun bawaan ber-`system_key`), `ledger_mappings` (pos kas → akun; tanpa baris = akun bawaan), `journals` + `journal_lines` (jurnal manual untuk saldo awal/penyesuaian, harus seimbang, append-only, koreksi = jurnal pembalik `JU/YYYY/MM/id`).
+3. Akun bawaan per unit (dibuat otomatis): 1-100 Kas, 1-110 Bank, 2-100 Titipan Saldo Kantin, 2-200 Dana ZIS, 3-100 Ekuitas & Saldo Awal, 4-100 Pendapatan Tagihan, 4-300 Pendapatan BOS, 4-900 Pendapatan Lain, 5-200 Beban Gaji, 5-300 Beban BOS, 5-900 Beban Lain. Pos sistem dipetakan otomatis (saldo kantin dan ZIS = kewajiban, bukan pendapatan; tagihan dan PPDB = 4-100).
+4. Kas/Bank tidak bisa dipilih sebagai tujuan pemetaan. Akun bawaan tidak bisa dihapus/dinonaktifkan; akun yang sudah dipakai tidak bisa dihapus atau diubah jenisnya.
+5. Neraca: laba berjalan = seluruh pendapatan − beban sampai tanggal itu (belum ada tutup buku tahunan). Selisih aset − (kewajiban + ekuitas) ditampilkan sebagai pemeriksaan.
+6. Penulis tunggal `JournalService` dan `LedgerAccountService`; izin `cash_book.manage`, kunci fitur `cash_book`. Semua laporan punya ekspor PDF/Excel (`?export=`).
+
+**Belum:** penyusutan aset, tutup buku tahunan, penjualan kantin/koperasi sebagai pendapatan (mengikuti Buku Kas: uangnya tercatat sebagai titipan saldo atau saat tagihan dibayar).

@@ -227,6 +227,10 @@ Arahan pemilik 2026-11-29: **semua grup menu kini dipegang Claude** (tugas Gemin
 - Surat panggilan orang tua: PDF `pdf/guardian-summons`, nomor `001/BK/<unit>/<tahun>`.
 - Catatan seeder izin: peran lama hanya menerima izin BARU; perubahan izin lama butuh migrasi data (`2026_11_29_100009`). Demo: `CounselingDemoSeeder`.
 
+## Pembukuan berpasangan (Claude/Antigravity, 2026-11-29, ADR-037)
+
+Permintaan klien dari rekaman menu "Keuangan (Akuntansi)": grup Akuntansi & Kas kini punya **Akun Rekening, Pemetaan Akun Biaya, Jurnal Pembukuan, Laporan Akuntansi (neraca saldo + buku besar), Laporan Laba Rugi, Neraca**. Lapisan di atas Buku Kas: jurnal transaksi kas diturunkan saat laporan dibuat (`LedgerReportService`), jurnal manual di `journals`/`journal_lines` (seimbang, koreksi = pembalik). Migrasi `2026_11_29_100013`; tes `tests/Feature/Accounting/LedgerTest.php` (5 lulus), Larastan 0 di kode baru. **Belum dicek di browser.** Deploy: `migrate --force` (akun bawaan dibuat otomatis saat halaman dibuka). Belum: tutup buku tahunan, penyusutan.
+
 ## Sedang dikerjakan
 
 Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, `composer check`, push.

@@ -322,6 +322,12 @@ final class Navigation
                     ['label' => 'RKAS BOS', 'route' => 'admin.bos-rkas.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'BKU BOS', 'route' => 'admin.bos-bku.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Alokasi Dana', 'route' => 'admin.cash-allocations.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Akun Rekening', 'route' => 'admin.ledger-accounts.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Pemetaan Akun Biaya', 'route' => 'admin.ledger-mappings.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Jurnal Pembukuan', 'route' => 'admin.journals.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Laporan Akuntansi', 'route' => 'admin.ledger-report.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Laporan Laba Rugi', 'route' => 'admin.profit-loss.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Neraca', 'route' => 'admin.balance-sheet.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                 ],
             ],
             [
