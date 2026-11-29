@@ -10,6 +10,7 @@ use App\Enums\BehaviorRecordStatus;
 use App\Enums\CharacterReviewStatus;
 use App\Enums\ExamResultStatus;
 use App\Enums\Feature;
+use App\Enums\InvoiceStatus;
 use App\Enums\PointCategory;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
@@ -19,6 +20,7 @@ use App\Models\Enrollment;
 use App\Models\ExamResult;
 use App\Models\Guardian;
 use App\Models\HabitLog;
+use App\Models\Invoice;
 use App\Models\Student;
 use App\Services\Character\CharacterReportService;
 use App\Services\Features\FeatureFlags;
@@ -84,6 +86,77 @@ final class StudentProfileService
             'quran' => $this->features->enabled(Feature::Quran) ? $this->memorization->progressForStudent($student, $year) : null,
             'character' => $this->features->enabled(Feature::Attitude) ? $this->characterSection($student) : null,
             'exams' => $this->features->enabled(Feature::Cbt) ? $this->exams($student) : null,
+            'family' => [
+                'family_card_number' => $student->family_card_number,
+                'religion' => $student->religion,
+                'father_name' => $student->father_name,
+                'father_occupation' => $student->father_occupation,
+                'mother_name' => $student->mother_name,
+                'mother_occupation' => $student->mother_occupation,
+            ],
+            'siblings' => $this->siblings($student),
+        ];
+    }
+
+    /**
+     * Saudara = siswa lain yang berbagi wali (menggantikan "Tambah Kerabat" manual aplikasi lama).
+     *
+     * @return list<array{id: int, name: string, nis: string, unit: string, status: string}>
+     */
+    private function siblings(Student $student): array
+    {
+        $guardianIds = $student->guardians->pluck('id')->all();
+        if ($guardianIds === []) {
+            return [];
+        }
+
+        return array_values(Student::query()
+            ->with('unit:id,code')
+            ->whereKeyNot($student->id)
+            ->whereHas('guardians', fn ($q) => $q->whereIn('guardians.id', $guardianIds))
+            ->orderBy('name')
+            ->limit(10)
+            ->get(['id', 'unit_id', 'name', 'nis', 'status'])
+            ->map(fn (Student $s): array => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'nis' => $s->nis,
+                'unit' => $s->unit->code,
+                'status' => $s->status->label(),
+            ])
+            ->all());
+    }
+
+    /**
+     * Rincian tagihan siswa (tab "Rincian Biaya & Status Tagihan" aplikasi lama). Tagihan batal tidak dihitung.
+     *
+     * @return array{total: int, paid: int, remaining: int, items: list<array{id: int, description: string, due_date: string, amount: int, paid: int, remaining: int, status: string, status_label: string}>}
+     */
+    public function billing(Student $student): array
+    {
+        $invoices = Invoice::query()
+            ->where('student_id', $student->id)
+            ->where('status', '!=', InvoiceStatus::Cancelled->value)
+            ->orderByDesc('due_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $items = $invoices->map(fn (Invoice $i): array => [
+            'id' => $i->id,
+            'description' => $i->description,
+            'due_date' => $i->due_date->toDateString(),
+            'amount' => $i->amount + $i->adjustment_total,
+            'paid' => $i->paid_total,
+            'remaining' => $i->remaining(),
+            'status' => $i->status->value,
+            'status_label' => $i->status->label(),
+        ]);
+
+        return [
+            'total' => (int) $items->sum('amount'),
+            'paid' => (int) $items->sum('paid'),
+            'remaining' => (int) $items->sum('remaining'),
+            'items' => array_values($items->take(24)->all()),
         ];
     }
 
