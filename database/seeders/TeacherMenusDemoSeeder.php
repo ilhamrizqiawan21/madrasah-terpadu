@@ -67,6 +67,9 @@ class TeacherMenusDemoSeeder extends Seeder
 {
     private const string TAG = '[Demo Guru]';
 
+    /** Kunci pencarian kolom date: SQLite menyimpannya `Y-m-d H:i:s`, MariaDB tetap cocok dengan format ini. */
+    private const string DATE_KEY = 'Y-m-d 00:00:00';
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -207,7 +210,7 @@ class TeacherMenusDemoSeeder extends Seeder
             }
             RoomBooking::query()->firstOrCreate(
                 ['user_id' => $teacher->id, 'purpose' => $purpose],
-                ['room_id' => $room->id, 'used_on' => $now->addDays($days)->toDateString(), 'starts_at' => $start, 'ends_at' => $end],
+                ['room_id' => $room->id, 'used_on' => $now->addDays($days)->format(self::DATE_KEY), 'starts_at' => $start, 'ends_at' => $end],
             );
         }
     }
@@ -411,7 +414,7 @@ class TeacherMenusDemoSeeder extends Seeder
                 continue;
             }
             LeaveRequest::query()->firstOrCreate(
-                ['student_id' => $student->id, 'starts_on' => $now->addDays($from)->toDateString()],
+                ['student_id' => $student->id, 'starts_on' => $now->addDays($from)->format(self::DATE_KEY)],
                 [
                     'requested_by' => $teacher->id,
                     'type' => $type,
@@ -426,7 +429,7 @@ class TeacherMenusDemoSeeder extends Seeder
 
         foreach ([[5, 5, 'leave', 'Mengikuti KKG guru MI tingkat kabupaten.', 'pending'], [-9, -9, 'sick', 'Periksa gigi.', 'approved']] as [$from, $to, $type, $reason, $status]) {
             StaffLeaveRequest::query()->firstOrCreate(
-                ['user_id' => $teacher->id, 'starts_on' => $now->addDays($from)->toDateString()],
+                ['user_id' => $teacher->id, 'starts_on' => $now->addDays($from)->format(self::DATE_KEY)],
                 [
                     'type' => $type,
                     'ends_on' => $now->addDays($to)->toDateString(),
@@ -458,7 +461,7 @@ class TeacherMenusDemoSeeder extends Seeder
             foreach ($slots->where('weekday', $day->dayOfWeekIso) as $slot) {
                 foreach ($students->values() as $s => $student) {
                     SubjectAttendance::query()->firstOrCreate(
-                        ['classroom_id' => $classroom->id, 'subject_id' => $slot->subject_id, 'student_id' => $student->id, 'attendance_date' => $day->toDateString()],
+                        ['classroom_id' => $classroom->id, 'subject_id' => $slot->subject_id, 'student_id' => $student->id, 'attendance_date' => $day->format(self::DATE_KEY)],
                         ['lesson_period_id' => $slot->lesson_period_id, 'status' => $statuses[($s * 3 + $d) % count($statuses)], 'recorded_by' => $teacher->id],
                     );
                 }
@@ -484,7 +487,7 @@ class TeacherMenusDemoSeeder extends Seeder
             $score = 65 + ($s * 9) % 33;
             $passed = $score >= 75;
             MemorizationRecord::query()->firstOrCreate(
-                ['student_id' => $student->id, 'kind' => MemorizationKind::Quran->value, 'teacher_id' => $teacher->id, 'recorded_on' => $now->subDays($s % 6)->toDateString()],
+                ['student_id' => $student->id, 'kind' => MemorizationKind::Quran->value, 'teacher_id' => $teacher->id, 'recorded_on' => $now->subDays($s % 6)->format(self::DATE_KEY)],
                 [
                     'rubric_version_id' => $rubric?->id,
                     'type' => 'ziyadah',
@@ -543,9 +546,12 @@ class TeacherMenusDemoSeeder extends Seeder
                 $day = $now->subDays($d);
                 $verified = $d >= 2;
                 foreach ($items as $i => $item) {
-                    HabitLog::query()->firstOrCreate(
-                        ['student_id' => $student->id, 'habit_item_id' => $item->id, 'log_date' => $day->toDateString()],
-                        [
+                    // whereDate: SQLite menyimpan kolom date sebagai `Y-m-d H:i:s`, firstOrCreate tidak akan cocok.
+                    if (HabitLog::query()->where('student_id', $student->id)->where('habit_item_id', $item->id)->whereDate('log_date', $day->toDateString())->exists()) {
+                        continue;
+                    }
+                    HabitLog::query()->create(
+                        ['student_id' => $student->id, 'habit_item_id' => $item->id, 'log_date' => $day->toDateString(),
                             'done' => ($s + $d + $i) % 6 !== 0,
                             'submitted_by' => $guardianId,
                             'submitted_at' => $day->setTime(20, 0),
@@ -575,7 +581,7 @@ class TeacherMenusDemoSeeder extends Seeder
                 }
                 [$h, $m] = explode(':', $times[($s + $d) % count($times)]);
                 AttendanceDay::query()->updateOrCreate(
-                    ['student_id' => $student->id, 'school_date' => $day->toDateString()],
+                    ['student_id' => $student->id, 'school_date' => $day->format(self::DATE_KEY)],
                     ['status' => AttendanceStatus::Late->value, 'decided_by' => AttendanceDecider::Scan->value, 'checked_in_at' => $day->setTime((int) $h, (int) $m)],
                 );
             }

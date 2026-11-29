@@ -14,6 +14,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Dormitory\DormitoryService;
 use App\Support\AppTimezone;
+use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -106,7 +107,7 @@ class DormitoryController extends Controller
             ->all();
 
         return Inertia::render('admin/dormitory/index', [
-            'rooms' => $rooms,
+            'rooms' => Paginated::props($rooms),
             'units' => $units,
             'availableStudents' => $availableStudents,
             'today' => now(AppTimezone::name())->toDateString(),

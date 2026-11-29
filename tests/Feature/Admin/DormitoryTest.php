@@ -113,5 +113,6 @@ test('admin dapat mengelola kamar asrama dan penempatan siswa serta menolak mele
             ->component('admin/dormitory/index')
             ->where('rooms.data.0.name', 'Kamar Putra 01')
             ->where('rooms.data.0.occupied', 1)
+            ->where('rooms.meta.total', 1)
         );
 });

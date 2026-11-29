@@ -25,6 +25,17 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 2026-11-29 · Gemini — Semua halaman "Segera" (selain **PPDB**, **Website Sekolah**, dan **Koperasi**) selesai: **Jam Absensi** (`a58c5c8`), **Kartu RFID & Cetak Kartu Siswa** (`1491c70`), **Daftar Surat, Hafalan Hadits & Doa** (`f4a50d2`), **Izin Pulang Asrama** (`a05e2ad`), **Pengaduan** (`d3aeda2`), **Inventaris & Perpustakaan** (`5bef0be`), **Antar-Jemput** (`b957d66`), **Laporan Operasional Non-Keuangan** (`7598244`), serta **Pengaturan Midtrans, WhatsApp, Cadangan Data & Impor Data**. Phase 7 Midtrans tetap seperti tercatat di bawah (T-708 dilewati).
 
+## Data dummy semua menu (Claude, 2026-11-29)
+
+`.env` lokal sekarang memakai **SQLite** (`database/database.sqlite`), bukan MariaDB. Semua tabel bisnis sudah berisi. Urutan seeder (semua menolak jalan di produksi, aman diulang):
+
+1. `DemoSeeder` (akun `*.uji`, sandi `password-uji-lokal`) → 2. `LegacyMenusDemoSeeder` → 3. **`ModulesDemoSeeder`** (baru) → 4. `DEMO_TEACHER=guru.uji php artisan db:seed --class=TeacherMenusDemoSeeder` (butuh jadwal dari langkah 3) → 5. `WebsiteDemoSeeder` → 6. `php artisan queue:work --queue=notifications --stop-when-empty` (isi lonceng notifikasi).
+
+- `ModulesDemoSeeder` menyalakan semua kunci fitur dan mengisi: jadwal pelajaran MI, anggota/presensi ekskul, TP, kelulusan 6-A, jenis tagihan + penerbitan Jul–Des + keringanan + pembayaran (pola lunas/menunggak), bukti transfer menunggu, periode ujian + syarat + dispensasi, saldo & jajan kantin, Buku Kas (pemasukan/pengeluaran + alokasi dana), BOS 2 tahap + RKAS + BKU, ZIS, gaji Sep–Okt dibayar (dari pos "Subsidi yayasan") + Nov draf, koperasi, pesanan Midtrans (tanpa memanggil Midtrans), presensi/izin/denda pegawai + log biometrik, asrama + izin pulang, buku tamu, pengaduan, inventaris, perpustakaan, antar-jemput, PPDB 2027/2028, menu website, keputusan kenaikan kelas 2-A.
+- Transaksi uang lewat service dengan `Carbon::setTestNow` (waktu dimundurkan) agar kuitansi, saldo, dan Buku Kas konsisten.
+- Perbaikan: halaman Asrama putih (rooms tanpa `meta` → `Paginated::props`); Laporan Hafalan 500 karena target hafalan lokal id 1 berformat `surah_from/surah_to` (format sah: `surah, ayah_from, ayah_to`), datanya dibetulkan langsung di SQLite.
+- `TeacherMenusDemoSeeder`: kunci pencarian kolom `date` memakai format `Y-m-d 00:00:00` (SQLite menyimpan date sebagai datetime; sebelumnya gagal unik saat diulang). PHPStan seeder ini masih 3 galat lama (`env()`, `list<int>`, perbandingan selalu benar), bukan dari perubahan ini.
+
 ## Keadaan sekarang
 
 - **Fase 0 & 1**: semua tugas `[x]`, plus perbaikan temuan cek UI (ADR-024, commit `1cfd189`): hapus akun sendiri dihapus, passkey dimatikan, UI auth/2FA berbahasa Indonesia, tautan & logo Laravel dibuang.
