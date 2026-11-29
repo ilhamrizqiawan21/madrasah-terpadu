@@ -233,6 +233,8 @@ Audit paritas menu selesai termasuk PPDB. Berikutnya: cek browser halaman baru, 
 
 ## Langkah berikutnya
 
+- **Sebelum penyerahan (arahan pemilik 2026-11-29):** kerjakan daftar kesiapan produksi di `docs/TODO.md` Fase 14, terutama T-1415 (tes fitur baru + `composer check`), T-1416 (mode keamanan produksi), T-1417 (uji nyata HP/RFID/Midtrans), T-1420 (pilot), bersama T-1402–T-1414 yang masih terbuka.
+
 0. **Sesi berikutnya (arahan pemilik 2026-11-29): grafik & warna aksen untuk menu non-keuangan** (ADR-032, komponen sudah ada: `StatTile`, `PageHeader icon/accent`, `ChartCard`, `ColumnChart`, `LineChart`, `ProgressBars`):
     - ~~Laporan Absensi Siswa~~ selesai: `StatTile` per status, tren % hadir harian (`LineChart format="percent"`), komposisi per rombel (`StackedBars` baru), input tanggal kini `DateInput`. Data dari `AttendanceReportService::charts()`. Dicek di browser lokal; tes ditambah asersi tapi belum dijalankan.
     - ~~Laporan Poin BK~~ selesai: `StatTile`, kolom poin kebaikan vs pelanggaran (per hari ≤ 31 hari, selain itu per bulan), 5 pelanggaran terbanyak; tanggal kini `DateInput`. Data dari `BehaviorReportService::charts()`. Dicek di browser lokal; asersi tes ditambah, belum dijalankan.

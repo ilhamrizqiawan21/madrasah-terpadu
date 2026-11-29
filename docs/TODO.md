@@ -287,6 +287,12 @@ Semua laporan: filter unit/rombel/periode, paginasi layar, ekspor PDF & Excel ic
 - [ ] **T-1412 UAT per peran** (P0) — KP: skrip UAT untuk admin, bendahara, guru, BK, wali kelas, petugas gerbang, kasir, wali; klien menandatangani hasil.
 - [ ] **T-1413 Dokumen serah terima** (P0) — KP: `docs/handover/` berisi panduan admin, panduan bendahara, panduan wali (singkat, bergambar tangkapan layar asli), catatan akses server (disimpan terpisah, **tidak** di repo), prosedur backup/restore.
 - [ ] **T-1414 Deploy produksi** (P0) — Ref: DEPLOYMENT. KP: semua langkah DEPLOYMENT §2–7; transaksi nyata nominal kecil bersama bendahara; rekonsiliasi lulus.
+- [ ] **T-1415 Tes fitur 2026-11-29 + `composer check` hijau** (P0, sebelum penyerahan) — KP: tes fitur untuk portal wali baru (beranda pintasan & ringkasan uang, jadwal, agenda, layanan, pengaduan, surat panggilan BK + IDOR wali), penalti tugas terlambat bertingkat `TGS-TELAT(-2/-3)` (sekali per tugas), prestasi berpoin (hapus = batal poin), kebersihan kelas (poin kelompok sekali per kelas/bulan); lalu `composer check` dan `composer check:mysql` lulus.
+- [ ] **T-1416 Mode keamanan produksi** (P0) — KP: nyalakan `REQUIRE_TWO_FACTOR`/`TWO_FACTOR_ENABLED` minimal untuk admin & bendahara (ADR-025/026), `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`; data demo & akun uji (`password-uji-lokal`) tidak ikut ke produksi.
+- [ ] **T-1417 Uji nyata di HP & perangkat** (P0) — KP: staging HTTPS dengan worker + scheduler; push notifikasi wali diterima di Android (PWA terpasang) dan iPhone iOS ≥ 16.4; reader RFID fisik di gerbang; Midtrans sandbox ujung-ke-ujung (T-708).
+- [ ] **T-1418 Pemantauan error & uptime** (P1) — KP: pelacak error (mis. Sentry) dan pemantau uptime `/up` aktif; galat produksi memberi tahu pengembang.
+- [ ] **T-1419 Legal & privasi data anak** (P1) — KP: isi Kebijakan Privasi, Refund, dan Syarat & Ketentuan di situs disesuaikan UU PDP (data anak, persetujuan wali); disetujui yayasan.
+- [ ] **T-1420 Pilot 2–4 minggu** (P0) — KP: dipakai guru, kasir, dan wali sungguhan di sekolah klien sebelum Midtrans produksi; temuan dicatat & diperbaiki; lalu lanjut T-1412 UAT dan T-1414.
 
 ---
 
