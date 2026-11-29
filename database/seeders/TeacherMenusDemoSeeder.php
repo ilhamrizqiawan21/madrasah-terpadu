@@ -454,6 +454,10 @@ class TeacherMenusDemoSeeder extends Seeder
     private function seedMemorization(User $teacher, Classroom $classroom, Collection $students, AcademicYear $year, CarbonImmutable $now): void
     {
         $rubric = RubricVersion::query()->orderByDesc('id')->first();
+        // Form setoran hanya muncul bila ada rubrik terbit; di produksi admin yang menerbitkan.
+        if ($rubric !== null && ! RubricVersion::query()->whereNotNull('published_at')->exists()) {
+            $rubric->forceFill(['published_at' => $now->subWeek()])->save();
+        }
         $hadith = MemorizationMaterial::query()->where('kind', MemorizationKind::Hadith->value)->orderBy('id')->get();
         $prayer = MemorizationMaterial::query()->where('kind', MemorizationKind::Prayer->value)->orderBy('id')->get();
         $surahs = [114, 113, 112, 111, 110];
