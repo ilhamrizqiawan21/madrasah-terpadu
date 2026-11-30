@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ClipboardCheck,
+    FileSpreadsheet,
     Lock,
     LockOpen,
     Printer,
@@ -21,6 +22,12 @@ import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -286,6 +293,52 @@ export default function ReportClassHomeroom({
                                         />
                                         Pengaturan cetak
                                     </Button>
+                                )}
+                                {rows.length > 0 && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline">
+                                                <FileSpreadsheet
+                                                    className="size-4"
+                                                    strokeWidth={1.75}
+                                                />
+                                                Leger
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            {(['pdf', 'excel'] as const).map(
+                                                (format) => (
+                                                    <DropdownMenuItem
+                                                        key={format}
+                                                        asChild
+                                                    >
+                                                        <a
+                                                            href={ReportClassController.ledger.url(
+                                                                classroomId,
+                                                                {
+                                                                    query: {
+                                                                        term,
+                                                                        format,
+                                                                    },
+                                                                },
+                                                            )}
+                                                            target={
+                                                                format === 'pdf'
+                                                                    ? '_blank'
+                                                                    : undefined
+                                                            }
+                                                            rel="noreferrer"
+                                                        >
+                                                            Leger{' '}
+                                                            {format === 'pdf'
+                                                                ? 'PDF'
+                                                                : 'Excel'}
+                                                        </a>
+                                                    </DropdownMenuItem>
+                                                ),
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 )}
                                 {rows.length > 0 && (
                                     <Button asChild variant="soft">

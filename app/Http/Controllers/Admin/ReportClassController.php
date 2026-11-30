@@ -11,7 +11,9 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Documents\PdfRenderer;
 use App\Services\ReportGrades\HomeroomReportService;
+use App\Services\ReportGrades\LedgerService;
 use App\Services\ReportGrades\ReportCardBuilder;
 use App\Services\ReportGrades\ReportPrintService;
 use App\Support\SchoolContext;
@@ -34,6 +36,8 @@ class ReportClassController extends Controller
         private readonly HomeroomReportService $service,
         private readonly ReportPrintService $printing,
         private readonly ReportCardBuilder $builder,
+        private readonly LedgerService $ledgers,
+        private readonly PdfRenderer $pdf,
     ) {}
 
     public function index(Request $request): Response
@@ -144,6 +148,24 @@ class ReportClassController extends Controller
         $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Rapor_{$term->value}_{$classroom->name}".($studentId !== null ? "_{$studentId}" : '_semua'));
 
         return $this->printing->render($classroom, $term, $studentId)->stream("{$name}.pdf");
+    }
+
+    /** Leger nilai rombel (T-1806): `format=pdf` (landscape) atau `format=excel`. */
+    public function ledger(Request $request, Classroom $classroom): HttpResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'format' => ['required', Rule::in(['pdf', 'excel'])],
+        ]);
+        $ledger = $this->ledgers->build($classroom, ReportTerm::from($data['term']));
+        $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Leger_{$ledger['term_code']}_{$classroom->name}");
+
+        if ($data['format'] === 'excel') {
+            return response()->download($this->ledgers->excel($ledger), "{$name}.xlsx")->deleteFileAfterSend();
+        }
+
+        return $this->pdf->download("{$name}.pdf", 'pdf.report-ledger', $this->ledgers->pdfData($classroom, $ledger), 'a4', 'landscape', true, true);
     }
 
     public function updateSettings(Request $request, Classroom $classroom): RedirectResponse

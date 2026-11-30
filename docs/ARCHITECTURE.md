@@ -147,6 +147,14 @@ Rincian, status, dan skenario uji: `PAYMENTS.md`. Ringkasnya:
 5. Selesai oleh siswa, admin, atau job `CloseExpiredExamSessions` (tiap menit) → `ScoreExamSession` di antrean → `exam_results`.
 6. Monitor admin: polling 5 detik, satu kueri agregat per ujian. WebSocket hanya lewat ADR baru.
 
+## 8c. Alur: e-rapor format RDM (ADR-043)
+
+1. Guru (penugasan sendiri, `TeachingAssignmentPolicy::editGrades`) mengisi lingkup materi + nilai sumatif, tes STS, tes SAS/SAT di `admin.report-grades.show` → `GradeEntryService` (hanya sel berubah, upsert, audit).
+2. `GradeSheetBuilder` menghitung nilai rapor (`App\Domain\Grading`: BCMath, bobot per penugasan, predikat dari KKTP, deskripsi gaya RDM); dipakai halaman, ekspor, cetak, dan leger.
+3. Guru mengunduh **format template RDM** (`RdmTemplateExport`, tata letak di `config/rdm.php`) untuk disalin ke template dari RDM, lalu **mengirim** nilai (`grade_submissions`; terkunci sampai `grades.manage` membuka).
+4. Wali kelas (`ClassroomPolicy::manageReport`) di `admin.report-classes.index`: S/I/A terisi dari `attendance_days`, catatan, **kunci** bila semua mapel terkirim (`report_locks`).
+5. Cetak `pdf.report-card-rdm` (`ReportCardBuilder` + `ReportPrintService`), leger (`LedgerService`). **Terbitkan** hanya rapor STS → `report_cards` (`sts-odd`/`sts-even`) → portal wali yang ada. Rapor SAS/SAT resmi tetap dari RDM lewat unggah PDF (T-1604).
+
 ## 9. Keamanan
 
 - **Autentikasi**: Fortify; login dengan username / no. HP / NIS; rate limit 5/menit per identitas+IP; sesi diregenerasi; `EnsureActiveUser`; 2FA wajib untuk `admin` dan `bendahara` (T-104).

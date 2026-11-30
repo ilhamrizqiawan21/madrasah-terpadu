@@ -214,7 +214,7 @@ final class HomeroomReportService
     public function assignments(Classroom $classroom): Collection
     {
         return TeachingAssignment::query()
-            ->with(['subject:id,name,category,report_group,report_position', 'teacher:id,name'])
+            ->with(['subject:id,code,name,category,report_group,report_position', 'teacher:id,name'])
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)
             ->get()
