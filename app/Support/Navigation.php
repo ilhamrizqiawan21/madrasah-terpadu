@@ -249,6 +249,7 @@ final class Navigation
                     ['label' => 'PIN Ujian Siswa', 'route' => 'admin.cbt.pins.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Pantau Ujian', 'route' => 'admin.cbt.monitor-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Hasil Ujian', 'route' => 'admin.cbt.results-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
+                    ['section' => 'Rapor', 'label' => 'Penilaian Rapor', 'route' => 'admin.report-grades.index', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards],
                     ['label' => 'E-Rapor', 'route' => 'admin.report-cards.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::ReportCards, 'not_for' => [Role::Counselor->value]],
                 ],
             ],

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Penugasan guru × mapel × rombel × tahun ajaran (T-1501).
@@ -73,6 +74,14 @@ class TeachingAssignment extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    /**
+     * @return HasMany<AssessmentScope, $this>
+     */
+    public function assessmentScopes(): HasMany
+    {
+        return $this->hasMany(AssessmentScope::class);
     }
 
     /**

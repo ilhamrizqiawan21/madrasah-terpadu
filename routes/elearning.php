@@ -6,6 +6,7 @@ use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AssignmentController;
 use App\Http\Controllers\Admin\ReportCardController;
+use App\Http\Controllers\Admin\ReportGradeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,4 +35,22 @@ Route::middleware(['permission:'.Permission::StudentsView->value, 'feature:'.Fea
         Route::patch('e-rapor/{reportCard}/terbit', 'togglePublish')->whereNumber('reportCard')->name('report-cards.publish');
         Route::delete('e-rapor/{reportCard}', 'destroy')->whereNumber('reportCard')->name('report-cards.destroy');
         Route::get('e-rapor/{reportCard}/unduh', 'download')->whereNumber('reportCard')->name('report-cards.download');
+    });
+
+// Penilaian rapor format RDM (ADR-043, T-1802). Akses per penugasan diperiksa TeachingAssignmentPolicy.
+Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/penilaian-rapor')
+    ->name('report-grades.')
+    ->controller(ReportGradeController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('{assignment}', 'show')->whereNumber('assignment')->name('show');
+        Route::put('{assignment}/pengaturan', 'updateConfig')->whereNumber('assignment')->name('config.update');
+        Route::post('{assignment}/lingkup-materi', 'storeScope')->whereNumber('assignment')->name('scopes.store');
+        Route::put('{assignment}/lingkup-materi/{scope}', 'updateScope')->whereNumber(['assignment', 'scope'])->name('scopes.update');
+        Route::delete('{assignment}/lingkup-materi/{scope}', 'destroyScope')->whereNumber(['assignment', 'scope'])->name('scopes.destroy');
+        Route::put('{assignment}/nilai', 'updateScores')->whereNumber('assignment')->middleware('throttle:60,1')->name('scores.update');
+        Route::put('{assignment}/deskripsi/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
+        Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
+        Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
     });
