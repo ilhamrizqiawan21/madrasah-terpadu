@@ -520,6 +520,37 @@ Menggantikan butir latar hangat di ADR-027.
 5. Cek status `/ppdb/cek` dengan nomor pendaftaran + tanggal lahir (`throttle:10,1`), hanya menampilkan nama, gelombang, status administrasi, dan hasil seleksi.
 6. Kontak: WhatsApp sekolah (Website › SEO) dan WhatsApp + nama narahubung **panitia PPDB** (`ppdb.whatsapp`, `ppdb.contact_name`, diatur di Penerimaan Siswa › Pengaturan PPDB).
 
-**Belum:** unggah berkas persyaratan dan pembayaran formulir lewat Midtrans.
+**Belum:** pembayaran formulir lewat Midtrans (lihat ADR-041). Unggah berkas persyaratan: ADR-040.
 
 **Pelaksanaan (2026-11-30):** migrasi `2026_11_30_100000`; `PpdbWave::publicStatus`, `PpdbService::publicWaves/isOpen/registerOnline`; `SitePpdbController` (rute `site.ppdb.*`: `/ppdb`, `/ppdb/daftar`, `/ppdb/daftar/berhasil`, `/ppdb/cek`); `SiteContent::shared()` (data layout bersama, kini juga dipakai `SiteController`) menambah tautan menu **PPDB** bila ada gelombang terbuka dan belum ada tautan `/ppdb` buatan admin; tampilan `resources/views/site/ppdb/*` + bagian beranda; `/ppdb` masuk sitemap. Tes: `tests/Feature/Website/PpdbSiteTest.php`.
+
+## ADR-040 — Unggah berkas persyaratan dari formulir PPDB online (Diterima, 2026-11-30; disetujui pemilik)
+
+**Konteks:** ADR-039 menyisakan unggah berkas persyaratan. Sebelumnya berkas hanya diserahkan saat daftar ulang.
+
+**Keputusan:**
+
+1. Formulir `/ppdb/daftar` menerima **opsional** paling banyak **5 berkas** (`PpdbApplicantDocument::MAX_FILES`), **PDF/JPG/PNG**, masing-masing **≤ 5 MB**. Tidak wajib: berkas tetap boleh diserahkan saat daftar ulang.
+2. Disimpan di disk **privat** (`local`, folder `ppdb/documents`), tabel `ppdb_applicant_documents` (nama asli, path, MIME hasil deteksi isi, ukuran). Tidak pernah tersedia lewat URL publik.
+3. Panitia (izin `students.manage`) membukanya di Pendaftar PPDB › ubah pendaftar, lewat `admin.ppdb.applicants.document` (binding berjenjang: berkas harus milik pendaftar di URL; `nosniff`). Daftar pendaftar menampilkan jumlah berkas.
+4. Menghapus pendaftar ikut menghapus berkasnya. Bila pendaftaran gagal (validasi, gelombang tutup, duplikat), berkas yang sudah tersimpan dihapus.
+5. Pemeriksaan jumlah/jenis/ukuran juga dijalankan di browser sebelum kirim. Bila kiriman melampaui `post_max_size` PHP, tampil halaman galat 413 berbahasa Indonesia.
+
+**Syarat server:** Nginx `client_max_body_size 32M` (sebelumnya 5M di DEPLOYMENT §3), PHP `upload_max_filesize` ≥ 5M dan `post_max_size` ≥ 32M (5 × 5 MB + pas foto 3 MB). Halaman 413 berbahasa Indonesia hanya tampil bila PHP yang menolak; bila Nginx yang menolak, yang tampil halaman 413 Nginx. Server uji ini (Apache + PHP 8.3) memakai 20M/25M: kiriman penuh 5 berkas besar sekaligus bisa ditolak dengan 413; naikkan `post_max_size` ke 32M bila perlu.
+
+## ADR-041 — Bayar biaya formulir PPDB lewat Midtrans (Usulan, 2026-11-30; menunggu keputusan pemilik)
+
+**Konteks:** ADR-039 menyisakan pembayaran formulir online. `PAYMENTS.md` §1.1 membatasi Midtrans untuk `invoices` dan `wallet_topup`, dan `payment_orders.student_id`/`guardian_id` wajib, padahal pendaftar PPDB belum punya keduanya. Jadi fitur ini mengubah aturan pembayaran dan skema, dan sesuai AI_RULES §9 butuh keputusan pemilik dulu.
+
+**Usulan rancangan:**
+
+1. Tujuan baru `purpose=ppdb_fee`, `order_id` berawalan **`PPD-`** + ULID (tidak bentrok dengan `INV-`/`TOP-` dan order aplikasi lama). `PAYMENTS.md` §1 dan §2a diperbarui.
+2. Skema: `payment_orders.student_id` dan `guardian_id` jadi nullable, tambah `ppdb_applicant_id` nullable. CHECK di level service: tepat satu pemilik sesuai `purpose`.
+3. Membuat order: dari halaman sukses daftar dan halaman cek status (setelah nomor pendaftaran + tanggal lahir cocok), hanya bila status `registered` dan `form_fee > 0`. `gross_amount` = `ppdb_waves.form_fee` dari DB. Satu order `pending` aktif per pendaftar. `customer_details` = nama + HP orang tua dari isian. `callbacks.finish` ke `/ppdb/cek`.
+4. Webhook: alur §4 yang sama (signature → Get Status → cocokkan nominal → `MidtransStatusMapper`). Saat `paid`: panggil jalur kasir yang sudah ada (`PpdbService`, entri Buku Kas pos "Pendaftaran PPDB", kas `bank`), status pendaftar `paid`, kuitansi dengan penerima "Midtrans". Bila kasir sudah menerima tunai lebih dulu → `review_reason=overpaid`, bendahara mengembalikan manual (sama dengan U-05).
+5. Pembatalan bayar formulir di Kasir PPDB untuk pembayaran Midtrans ditolak (refund lewat dashboard Midtrans, ikuti tabel §4: `needs_review`).
+6. Tes: skenario §6 yang relevan (1, 2, 4, 5, 6, 7, 8, 9, 10, 12) untuk `ppdb_fee`. Uji sandbox T-708 untuk `PPD-` sebelum dinyalakan, termasuk header `X-Override-Notification`.
+
+**Opsi lain:** (a) tetap bayar di kantor saja (sekarang); (b) transfer manual + unggah bukti, diverifikasi kasir (tanpa Midtrans, tanpa ubah PAYMENTS.md).
+
+**Rekomendasi arsitek:** rancangan di atas bila sekolah ingin pendaftar dari luar kota bisa bayar tanpa datang; bila tidak, opsi (a).

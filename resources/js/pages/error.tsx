@@ -14,6 +14,11 @@ const MESSAGES: Record<number, { title: string; description: string }> = {
         description:
             'Alamat yang Anda buka tidak ada, sudah dipindahkan, atau modulnya sedang dimatikan.',
     },
+    413: {
+        title: 'Berkas terlalu besar',
+        description:
+            'Total berkas yang dikirim melebihi batas server. Kembali, kecilkan atau kurangi berkas, lalu kirim ulang.',
+    },
     419: {
         title: 'Sesi berakhir',
         description:

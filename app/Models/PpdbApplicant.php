@@ -6,8 +6,10 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -53,6 +55,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read Collection<int, PpdbApplicantDocument> $documents
  * @property-read Unit $unit
  * @property-read PpdbWave $wave
  * @property-read Student|null $student
@@ -113,6 +116,14 @@ class PpdbApplicant extends Model
     public function wave(): BelongsTo
     {
         return $this->belongsTo(PpdbWave::class, 'ppdb_wave_id');
+    }
+
+    /**
+     * @return HasMany<PpdbApplicantDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(PpdbApplicantDocument::class)->orderBy('id');
     }
 
     /**

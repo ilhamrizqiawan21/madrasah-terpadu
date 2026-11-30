@@ -6,6 +6,7 @@ use App\Enums\Role as RoleEnum;
 use App\Enums\SettingKey;
 use App\Models\AcademicYear;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
 use App\Models\Unit;
 use App\Models\User;
@@ -139,4 +140,49 @@ test('admin mengatur tanggal gelombang dan kontak panitia; kontak tampil di hala
 
     auth()->logout();
     $this->get('/ppdb')->assertSee('Panitia PPDB: Ustadzah Rina')->assertSee('https://wa.me/6281234567890', false);
+});
+
+test('berkas persyaratan: tersimpan privat, dibuka admin, terikat pendaftarnya, terhapus bersama pendaftar', function (): void {
+    Storage::fake('local');
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    $wave = publicWave();
+
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [
+        UploadedFile::fake()->create('kk.pdf', 800, 'application/pdf'),
+        UploadedFile::fake()->image('akta.jpg'),
+    ]]))->assertSessionHasNoErrors();
+    $this->get(route('site.ppdb.registered'))->assertSee('2 berkas persyaratan diterima');
+
+    $applicant = PpdbApplicant::query()->sole();
+    $docs = $applicant->documents;
+    expect($docs)->toHaveCount(2)->and($docs[0]->original_name)->toBe('kk.pdf')->and($docs[1]->mime_type)->toBe('image/jpeg');
+    Storage::disk('local')->assertExists($docs->pluck('path')->all());
+
+    $this->actingAs($admin)->get(route('admin.ppdb.applicants.document', [$applicant, $docs[1]]))->assertOk()->assertHeader('content-type', 'image/jpeg');
+    $this->actingAs($admin)->get(route('admin.ppdb.applicants.index'))->assertInertia(fn ($page) => $page->where('applicants.data.0.documents.0.name', 'kk.pdf'));
+
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['name' => 'Calon Dua']))->assertSessionHasNoErrors();
+    $other = PpdbApplicant::query()->where('name', 'Calon Dua')->sole();
+    $this->actingAs($admin)->get(route('admin.ppdb.applicants.document', [$other, $docs[0]]))->assertNotFound();
+    auth()->logout();
+    $this->get(route('admin.ppdb.applicants.document', [$applicant, $docs[0]]))->assertRedirect(route('login'));
+
+    $this->actingAs($admin)->delete(route('admin.ppdb.applicants.destroy', $applicant))->assertSessionHasNoErrors();
+    expect(PpdbApplicantDocument::query()->count())->toBe(0);
+    Storage::disk('local')->assertMissing($docs->pluck('path')->all());
+});
+
+test('berkas persyaratan ditolak: lebih dari batas jumlah, jenis bukan PDF/JPG/PNG, atau lebih dari 5 MB', function (): void {
+    Storage::fake('local');
+    $wave = publicWave();
+    $many = array_map(fn (int $i) => UploadedFile::fake()->create("b{$i}.pdf", 10, 'application/pdf'), range(1, PpdbApplicantDocument::MAX_FILES + 1));
+
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => $many]))->assertSessionHasErrors('documents');
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [UploadedFile::fake()->create('x.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]]))->assertSessionHasErrors('documents.0');
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [UploadedFile::fake()->create('besar.pdf', 6000, 'application/pdf')]]))->assertSessionHasErrors('documents.0');
+
+    expect(PpdbApplicant::query()->count())->toBe(0);
+    expect(Storage::disk('local')->allFiles())->toBe([]);
 });

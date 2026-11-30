@@ -9,6 +9,7 @@
                 <p class="text-ink-soft">Nomor pendaftaran {{ $result['name'] }}</p>
                 <p class="mt-1 text-4xl font-extrabold tracking-tight tabular-nums text-primary">{{ $result['registration_number'] }}</p>
                 <p class="mt-3 text-ink-soft">{{ $result['unit'] }}, {{ $result['wave'] }}</p>
+                <p class="mt-3 text-sm text-ink-soft">{{ ($result['documents'] ?? 0) > 0 ? $result['documents'].' berkas persyaratan diterima. Bawa dokumen aslinya saat daftar ulang.' : 'Berkas persyaratan diserahkan saat daftar ulang.' }}</p>
                 <p class="mt-5 rounded-xl bg-primary-soft p-4 text-sm">Catat atau foto nomor ini. Nomor ini dipakai untuk membayar formulir dan mengecek hasil seleksi.</p>
             </div>
 

@@ -47,6 +47,22 @@
                 @include('site.ppdb.partials.field', ['name' => 'photo', 'label' => 'Pas foto', 'type' => 'file', 'accept' => 'image/jpeg,image/png,image/webp', 'hint' => 'JPG, PNG, atau WEBP, paling besar 3 MB. Boleh menyusul saat daftar ulang.', 'class' => 'sm:col-span-2'])
             </fieldset>
 
+            <fieldset class="grid gap-3">
+                <legend class="mb-1 text-xl font-bold">Berkas persyaratan</legend>
+                @php
+                    $docErrors = collect($errors->get('documents.*'))->flatten()->merge($errors->get('documents'))->unique()->values();
+                    $requirements = $waves->pluck('requirements')->filter()->unique();
+                @endphp
+                <p class="text-ink-soft">Boleh diunggah sekarang atau diserahkan saat daftar ulang. Foto dokumen dengan jelas, satu berkas per dokumen.@if ($requirements->count() === 1) Yang diminta: {{ \Illuminate\Support\Str::of($requirements->first())->replaceMatches('/\R+/', ', ') }}.@endif</p>
+                <label for="documents" class="text-sm font-semibold">Pilih berkas</label>
+                <input id="documents" name="documents[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="site-input" data-documents
+                       aria-describedby="documents-hint{{ $docErrors->isNotEmpty() ? ' documents-error' : '' }}" @if ($docErrors->isNotEmpty()) aria-invalid="true" @endif>
+                <p id="documents-hint" class="text-sm text-ink-soft">PDF, JPG, atau PNG. Paling banyak {{ \App\Models\PpdbApplicantDocument::MAX_FILES }} berkas, masing-masing paling besar 5 MB.</p>
+                <p data-documents-status class="text-sm text-ink-soft" aria-live="polite"></p>
+                @if ($docErrors->isNotEmpty())<p id="documents-error" class="text-sm font-medium text-danger">{{ $docErrors->implode(' ') }}</p>@endif
+                @if ($errors->any())<p class="text-sm text-ink-soft">Berkas yang tadi dipilih perlu dipilih ulang.</p>@endif
+            </fieldset>
+
             <fieldset class="grid gap-5 sm:grid-cols-2">
                 <legend class="mb-1 text-xl font-bold">Orang tua</legend>
                 @include('site.ppdb.partials.field', ['name' => 'father_name', 'label' => 'Nama ayah', 'max' => 100, 'required' => true])
@@ -87,6 +103,29 @@
             var type = box.querySelector('[name="guardian_type"]'), other = box.querySelector('[data-guardian-other]');
             var sync = function () { other.style.display = type.value === 'other' ? '' : 'none'; };
             type.addEventListener('change', sync); sync();
+        })();
+        (function () {
+            // Cegah kiriman yang pasti ditolak server: jumlah, jenis, dan ukuran berkas.
+            var input = document.querySelector('[data-documents]'); if (!input) return;
+            var status = document.querySelector('[data-documents-status]'), form = input.form;
+            var maxFiles = {{ \App\Models\PpdbApplicantDocument::MAX_FILES }}, maxBytes = {{ \App\Models\PpdbApplicantDocument::MAX_KB }} * 1024;
+            var problem = function () {
+                var files = Array.prototype.slice.call(input.files || []);
+                if (files.length > maxFiles) return 'Paling banyak ' + maxFiles + ' berkas. Anda memilih ' + files.length + '.';
+                for (var i = 0; i < files.length; i++) {
+                    if (!/\.(pdf|jpe?g|png)$/i.test(files[i].name)) return files[i].name + ': harus PDF, JPG, atau PNG.';
+                    if (files[i].size > maxBytes) return files[i].name + ': lebih dari 5 MB.';
+                }
+                return '';
+            };
+            var check = function () {
+                var p = problem(), n = (input.files || []).length;
+                input.setCustomValidity(p);
+                status.textContent = p || (n ? n + ' berkas dipilih.' : '');
+                status.className = p ? 'text-sm font-medium text-danger' : 'text-sm text-ink-soft';
+            };
+            input.addEventListener('change', check);
+            form.addEventListener('submit', function (e) { check(); if (problem()) { e.preventDefault(); input.focus(); } });
         })();
     </script>
 @endsection

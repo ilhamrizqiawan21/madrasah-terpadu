@@ -31,7 +31,7 @@ Hak akses: pemilik berkas user deploy; `storage/` dan `bootstrap/cache/` dapat d
 
 - Root `public/`, `try_files $uri $uri/ /index.php?$query_string;`
 - HTTPS wajib (Certbot) + redirect HTTP → HTTPS. Web Push dan kamera **hanya** jalan di HTTPS.
-- `client_max_body_size 5M;`
+- `client_max_body_size 32M;` (formulir PPDB online: pas foto 3 MB + 5 berkas persyaratan × 5 MB, ADR-040). Sejalan dengan itu, PHP: `upload_max_filesize = 5M`, `post_max_size = 32M`.
 - `public/sw.js` disajikan dengan `Cache-Control: no-cache` dan `Service-Worker-Allowed: /`.
 - Blokir akses ke berkas tersembunyi (`location ~ /\.(?!well-known) { deny all; }`).
 

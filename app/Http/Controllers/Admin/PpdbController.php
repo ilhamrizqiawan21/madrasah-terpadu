@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\Unit;
@@ -192,6 +193,17 @@ class PpdbController extends Controller
         abort_if($applicant->photo_path === null || ! Storage::disk('local')->exists($applicant->photo_path), 404);
 
         return Storage::disk('local')->response($applicant->photo_path);
+    }
+
+    /** Berkas persyaratan dari formulir online (ADR-040). PDF dibuka di tab, gambar ditampilkan. */
+    public function document(PpdbApplicant $applicant, PpdbApplicantDocument $document): StreamedResponse
+    {
+        abort_unless(Storage::disk('local')->exists($document->path), 404);
+
+        return Storage::disk('local')->response($document->path, $document->original_name, [
+            'Content-Type' => $document->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     // ---------------------------------------------------------------- Seleksi
@@ -406,7 +418,7 @@ class PpdbController extends Controller
      */
     private function applicantQuery(?int $unitId, string $search): Builder
     {
-        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee', 'student:id,nis'])
+        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee', 'student:id,nis', 'documents'])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
                 ->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")
@@ -431,6 +443,10 @@ class PpdbController extends Controller
             'decision_label' => PpdbApplicant::DECISIONS[$a->decision] ?? $a->decision,
             'average' => $a->average(),
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
+            'documents' => $a->relationLoaded('documents') ? $a->documents->map(fn (PpdbApplicantDocument $d): array => [
+                'id' => $d->id, 'name' => $d->original_name, 'size' => $d->size,
+                'url' => route('admin.ppdb.applicants.document', [$a, $d]),
+            ])->values()->all() : [],
             'student_nis' => $a->student?->nis,
             'whatsapp' => $a->guardian_type === 'other' ? $a->guardian_phone : $a->parent_phone,
             'guardian_display' => match ($a->guardian_type) {

@@ -37,6 +37,8 @@ final class PpdbService
 
     private const PHOTO_DIR = 'ppdb/photos';
 
+    private const DOCUMENT_DIR = 'ppdb/documents';
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly CashLedgerService $ledger,
@@ -156,13 +158,29 @@ final class PpdbService
      * transaksi, agar pendaftaran tidak lolos tepat saat kuota penuh atau batas tanggal lewat.
      *
      * @param  array<string, mixed>  $data  isian formulir publik (sudah divalidasi)
+     * @param  list<UploadedFile>  $documents  berkas persyaratan (ADR-040, sudah divalidasi)
      */
-    public function registerOnline(array $data, ?UploadedFile $photo): PpdbApplicant
+    public function registerOnline(array $data, ?UploadedFile $photo, array $documents = []): PpdbApplicant
     {
-        $path = $photo !== null ? Storage::disk('local')->putFile(self::PHOTO_DIR, $photo) : false;
+        $disk = Storage::disk('local');
+        $path = $photo !== null ? $disk->putFile(self::PHOTO_DIR, $photo) : false;
+        $stored = [];
 
         try {
-            return DB::transaction(function () use ($data, $path): PpdbApplicant {
+            foreach ($documents as $file) {
+                $docPath = $disk->putFile(self::DOCUMENT_DIR, $file);
+                if ($docPath === false) {
+                    throw ValidationException::withMessages(['documents' => 'Berkas persyaratan gagal disimpan. Coba kirim ulang.']);
+                }
+                $stored[] = [
+                    'path' => $docPath,
+                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 150),
+                    'mime_type' => (string) $file->getMimeType(),
+                    'size' => (int) $file->getSize(),
+                ];
+            }
+
+            return DB::transaction(function () use ($data, $path, $stored): PpdbApplicant {
                 $wave = PpdbWave::query()->with('unit')->whereKey((int) $data['ppdb_wave_id'])->lockForUpdate()->first();
                 if ($wave === null || ! $this->isOpen($wave)) {
                     throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran untuk gelombang ini sudah ditutup.']);
@@ -186,15 +204,16 @@ final class PpdbService
                     'photo_path' => $path !== false ? $path : null,
                     'created_by' => null,
                 ])->save();
+                foreach ($stored as $doc) {
+                    $applicant->documents()->create($doc);
+                }
 
-                $this->audit->record('ppdb.applicant_registered_online', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name]);
+                $this->audit->record('ppdb.applicant_registered_online', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name, 'documents' => count($stored)]);
 
                 return $applicant->setRelation('wave', $wave);
             });
         } catch (\Throwable $e) {
-            if ($path !== false) {
-                Storage::disk('local')->delete($path);
-            }
+            $disk->delete([...($path !== false ? [$path] : []), ...array_column($stored, 'path')]);
             throw $e;
         }
     }
@@ -204,12 +223,10 @@ final class PpdbService
         if ($applicant->status !== PpdbApplicant::REGISTERED || $applicant->fee_paid_at !== null) {
             throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
         }
-        $photo = $applicant->photo_path;
+        $files = [...($applicant->photo_path !== null ? [$applicant->photo_path] : []), ...$applicant->documents()->pluck('path')->all()];
         $this->audit->record('ppdb.applicant_deleted', $applicant, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name], null, $actor->id);
         $applicant->delete();
-        if ($photo !== null) {
-            Storage::disk('local')->delete($photo);
-        }
+        Storage::disk('local')->delete($files);
     }
 
     /**

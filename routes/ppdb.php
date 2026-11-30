@@ -22,6 +22,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::put('pendaftar/{applicant}', 'updateApplicant')->whereNumber('applicant')->name('applicants.update');
         Route::delete('pendaftar/{applicant}', 'destroyApplicant')->whereNumber('applicant')->name('applicants.destroy');
         Route::get('pendaftar/{applicant}/foto', 'photo')->whereNumber('applicant')->name('applicants.photo');
+        Route::get('pendaftar/{applicant}/berkas/{document}', 'document')->whereNumber(['applicant', 'document'])->scopeBindings()->name('applicants.document');
 
         Route::get('seleksi', 'selection')->name('selection.index');
         Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');

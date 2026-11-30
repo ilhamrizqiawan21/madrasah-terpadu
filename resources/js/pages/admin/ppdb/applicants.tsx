@@ -61,6 +61,7 @@ type Applicant = {
     unit: string;
     wave: string;
     photo_url: string | null;
+    documents: { id: number; name: string; size: number; url: string }[];
     student_nis: string | null;
     whatsapp: string | null;
     guardian_display: string | null;
@@ -243,6 +244,9 @@ export default function PpdbApplicants({
                         <div className="text-xs text-muted-foreground tabular-nums">
                             {a.registration_number} · {a.unit} · {a.wave}
                             {a.source === 'online' ? ' · daftar online' : ''}
+                            {a.documents.length > 0
+                                ? ` · ${a.documents.length} berkas`
+                                : ''}
                         </div>
                     </div>
                 </div>
@@ -667,6 +671,36 @@ export default function PpdbApplicants({
                         />
                         <InputError message={form.errors.photo} />
                     </Section>
+
+                    {editing && editing.documents.length > 0 && (
+                        <Section title="7. Berkas persyaratan dari formulir online">
+                            <ul className="divide-y rounded-md border">
+                                {editing.documents.map((d) => (
+                                    <li
+                                        key={d.id}
+                                        className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                                    >
+                                        <span className="min-w-0 truncate">
+                                            {d.name}
+                                        </span>
+                                        <span className="flex shrink-0 items-center gap-3">
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {formatFileSize(d.size)}
+                                            </span>
+                                            <a
+                                                href={d.url}
+                                                target="_blank"
+                                                rel="noopener"
+                                                className="font-medium text-primary hover:underline"
+                                            >
+                                                Buka
+                                            </a>
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Section>
+                    )}
                 </div>
             </FormDialog>
         </StaffLayout>
@@ -718,3 +752,9 @@ function SimpleSelect({
 }
 
 PpdbApplicants.layout = (page: ReactNode) => page;
+
+function formatFileSize(bytes: number): string {
+    return bytes >= 1048576
+        ? `${(bytes / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`
+        : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}

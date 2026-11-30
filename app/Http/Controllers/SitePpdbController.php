@@ -6,12 +6,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\GuardianRelation;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Website\SiteContent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -59,7 +61,8 @@ class SitePpdbController extends Controller
         }
 
         $data = $this->registrationData($request);
-        $applicant = $this->ppdb->registerOnline($data, $request->file('photo'));
+        $documents = array_values(array_filter((array) $request->file('documents', []), fn (mixed $f): bool => $f instanceof UploadedFile));
+        $applicant = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
 
         return redirect()->route('site.ppdb.registered')->with('ppdb_registered', [
             'registration_number' => $applicant->registration_number,
@@ -68,12 +71,13 @@ class SitePpdbController extends Controller
             'unit' => $applicant->wave->unit->name,
             'form_fee' => $applicant->wave->form_fee,
             'paid' => $applicant->status === PpdbApplicant::PAID,
+            'documents' => count($documents),
         ]);
     }
 
     public function registered(Request $request): View|RedirectResponse
     {
-        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool}|null $result */
+        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool, documents: int}|null $result */
         $result = $request->session()->get('ppdb_registered');
         if ($result === null) {
             return redirect()->route('site.ppdb.index');
@@ -155,10 +159,16 @@ class SitePpdbController extends Controller
             'guardian_relation' => ['nullable', 'required_if:guardian_type,other', Rule::enum(GuardianRelation::class)],
             'guardian_phone' => ['nullable', 'required_if:guardian_type,other', ...$phone],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'documents' => ['nullable', 'array', 'max:'.PpdbApplicantDocument::MAX_FILES],
+            'documents.*' => ['file', 'mimes:'.implode(',', PpdbApplicantDocument::MIMES), 'max:'.PpdbApplicantDocument::MAX_KB],
             'consent' => ['accepted'],
         ], [
             'ppdb_wave_id.in' => 'Pendaftaran untuk gelombang ini sudah ditutup.',
             'consent.accepted' => 'Centang persetujuan pemrosesan data untuk melanjutkan.',
+            'documents.max' => 'Paling banyak '.PpdbApplicantDocument::MAX_FILES.' berkas persyaratan.',
+            'documents.*.mimes' => 'Berkas persyaratan harus PDF, JPG, atau PNG.',
+            'documents.*.max' => 'Setiap berkas persyaratan paling besar 5 MB.',
+            'documents.*.uploaded' => 'Berkas persyaratan gagal diunggah. Pastikan ukurannya tidak lebih dari 5 MB.',
         ], [
             'ppdb_wave_id' => 'gelombang', 'name' => 'nama lengkap', 'gender' => 'jenis kelamin', 'birth_place' => 'tempat lahir',
             'birth_date' => 'tanggal lahir', 'family_card_number' => 'nomor KK', 'address' => 'alamat', 'father_name' => 'nama ayah',
@@ -166,7 +176,7 @@ class SitePpdbController extends Controller
             'guardian_name' => 'nama wali', 'guardian_relation' => 'hubungan wali', 'guardian_phone' => 'nomor HP wali', 'photo' => 'foto',
         ]);
 
-        unset($data['photo'], $data['consent']);
+        unset($data['photo'], $data['documents'], $data['consent']);
         foreach ($data as $k => $v) {
             if (is_string($v)) {
                 $data[$k] = trim($v) === '' ? null : trim($v);

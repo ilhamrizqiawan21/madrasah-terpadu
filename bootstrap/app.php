@@ -66,7 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // memakai halaman debug pengembang saat APP_DEBUG=true.
         $exceptions->respond(function (SymfonyResponse $response, Throwable $e, Request $request): SymfonyResponse {
             $status = $response->getStatusCode();
-            $handled = [403, 404, 419, 429, 500, 503];
+            $handled = [403, 404, 413, 419, 429, 500, 503];
 
             if ($request->expectsJson() || ! in_array($status, $handled, true) || ($status === 500 && config('app.debug'))) {
                 return $response;
