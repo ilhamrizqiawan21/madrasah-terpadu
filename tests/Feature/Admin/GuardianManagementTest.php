@@ -453,7 +453,7 @@ test('admin menonaktifkan akun wali alih-alih menghapus dan dapat mengaktifkanny
         ->assertRedirect();
 
     expect($guardian->user->fresh()->is_active)->toBeTrue();
-    // Sejak ADR-039 hapus tersedia, tetapi ditolak selama wali masih terhubung ke siswa.
+    // Sejak ADR-042 hapus tersedia, tetapi ditolak selama wali masih terhubung ke siswa.
     $this->actingAs($admin)->delete(route('admin.guardians.destroy', $guardian))->assertSessionHasErrors('delete');
 });
 

@@ -555,8 +555,6 @@ Menggantikan butir latar hangat di ADR-027.
 
 **Rekomendasi arsitek:** rancangan di atas bila sekolah ingin pendaftar dari luar kota bisa bayar tanpa datang; bila tidak, opsi (a).
 
-### U-16 — Fitur aplikasi jadwal-sekolah dibawa ke jadwal pelajaran (Usulan, 2026-11-30; permintaan klien)
-
 ### U-16 — Fitur aplikasi jadwal-sekolah dibawa ke jadwal pelajaran (Diputuskan 2026-11-30: diterima; impor `.jadwal` tidak, guru tak tersedia = peringatan, penanda tangan = kepala sekolah)
 
 **Konteks:** klien meminta fitur aplikasi desktop `jadwal-sekolah` (Electron, offline, satu berkas `.jadwal`, hanya-baca bagi kita) diterapkan di sini. Jadwal pelajaran di aplikasi ini masih kerangka (T-1602): jam pelajaran per unit yang sama untuk semua hari, Senin–Sabtu tetap, plot sel per sel lewat form per rombel, satu guru per sel, cek bentrok guru di server, PDF per rombel & per guru, Excel daftar datar. `jadwal-sekolah` **tidak** punya penyusun otomatis; kekuatannya ada pada cara menyusun manual yang cepat dengan pemeriksaan langsung.
@@ -581,6 +579,6 @@ Menggantikan butir latar hangat di ADR-027.
 
 **Paket:** P-22 di `docs/TODO.md` (Fase 17, T-1701–T-1708). Selesai 2026-11-30. Penyimpangan kecil: pola hari sekolah tidak memakai kolom baru `school_days`, tetapi akhir pekan di Kalender Sekolah (satu sumber dengan presensi).
 
-## ADR-039 — Siswa dan wali bisa dihapus (Diterima, 2026-11-30; arahan pemilik)
+## ADR-042 — Siswa dan wali bisa dihapus (Diterima, 2026-11-30; arahan pemilik)
 
 Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = soft delete, sama dengan Guru & Staf: riwayat presensi, nilai, dan keuangan tetap tersimpan dan tercatat di audit. Penjaga: siswa ditolak bila masih ada saldo kantin atau tagihan belum lunas, dan kartu presensinya dicabut. Wali ditolak selama masih terhubung ke siswa; akun loginnya ikut dinonaktifkan dan dihapus kecuali akun itu juga akun staf.

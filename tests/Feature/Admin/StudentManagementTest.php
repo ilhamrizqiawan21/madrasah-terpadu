@@ -392,7 +392,7 @@ test('admin menonaktifkan siswa alih-alih menghapus dan dapat mengaktifkannya ke
     expect($student->fresh()->status)->toBe(StudentStatus::Active)
         ->and(AuditLog::query()->where('subject_type', Student::class)->where('action', 'status_changed')->count())->toBe(2);
 
-    // Sejak ADR-039 siswa bisa dihapus (soft delete); rincian di StudentAndGuardianDeleteTest.
+    // Sejak ADR-042 siswa bisa dihapus (soft delete); rincian di StudentAndGuardianDeleteTest.
     $this->actingAs($admin)
         ->delete('/admin/siswa/'.$student->id)
         ->assertSessionHasNoErrors();
