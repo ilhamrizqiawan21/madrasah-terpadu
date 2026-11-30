@@ -1,14 +1,26 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ClipboardCheck, Lock, LockOpen, Save } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    ClipboardCheck,
+    Lock,
+    LockOpen,
+    Printer,
+    Save,
+    Send,
+    Settings2,
+} from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import ReportClassController from '@/actions/App/Http/Controllers/Admin/ReportClassController';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
+import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -19,6 +31,11 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -52,7 +69,16 @@ type Props = {
     rows: Row[];
     range: { from: string; to: string } | null;
     lock: { locked_at: string; by: string } | null;
-    can: { edit: boolean; unlock: boolean };
+    printSettings: PrintSettings | null;
+    can: { edit: boolean; unlock: boolean; settings: boolean };
+};
+
+type PrintSettings = {
+    title: string;
+    place: string;
+    printed_on: string;
+    paper: string;
+    show_parent_response: boolean;
 };
 
 type Draft = Record<number, Counts & { note: string }>;
@@ -81,6 +107,7 @@ export default function ReportClassHomeroom({
     rows,
     range,
     lock,
+    printSettings,
     can,
 }: Props) {
     const current = terms.find((t) => t.value === term) ?? terms[0];
@@ -93,6 +120,66 @@ export default function ReportClassHomeroom({
     useEffect(() => setDraft(draftFrom(rows)), [rows]);
 
     const pending = subjects.filter((s) => !s.submitted);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [publishOpen, setPublishOpen] = useState(false);
+    const settingsForm = useForm({
+        term,
+        title: printSettings?.title ?? '',
+        place: printSettings?.place ?? '',
+        printed_on: printSettings?.printed_on ?? '',
+        paper: printSettings?.paper ?? 'a4',
+        show_parent_response: printSettings?.show_parent_response ?? true,
+    });
+
+    const printUrl = (studentId?: number): string =>
+        classroomId === null
+            ? '#'
+            : ReportClassController.print.url(classroomId, {
+                  query: { term, student_id: studentId },
+              });
+
+    const openSettings = (): void => {
+        settingsForm.clearErrors();
+        settingsForm.setData({
+            term,
+            title: printSettings?.title ?? '',
+            place: printSettings?.place ?? '',
+            printed_on: printSettings?.printed_on ?? '',
+            paper: printSettings?.paper ?? 'a4',
+            show_parent_response: printSettings?.show_parent_response ?? true,
+        });
+        setSettingsOpen(true);
+    };
+
+    const submitSettings = (event: FormEvent): void => {
+        event.preventDefault();
+
+        if (classroomId === null) {
+            return;
+        }
+
+        settingsForm.put(
+            ReportClassController.updateSettings.url(classroomId),
+            { preserveScroll: true, onSuccess: () => setSettingsOpen(false) },
+        );
+    };
+
+    const publish = (): void => {
+        if (classroomId === null) {
+            return;
+        }
+
+        router.post(
+            ReportClassController.publish.url(classroomId),
+            { term },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => setPublishOpen(false),
+            },
+        );
+    };
     const unsaved = useMemo(() => rows.filter((r) => !r.saved).length, [rows]);
 
     const visit = (query: { classroom_id?: number; term?: Term }): void =>
@@ -188,6 +275,46 @@ export default function ReportClassHomeroom({
                     actions={
                         classroomId !== null && (
                             <div className="flex flex-wrap gap-2">
+                                {can.settings && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={openSettings}
+                                    >
+                                        <Settings2
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Pengaturan cetak
+                                    </Button>
+                                )}
+                                {rows.length > 0 && (
+                                    <Button asChild variant="soft">
+                                        <a
+                                            href={printUrl()}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            <Printer
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Cetak semua
+                                        </a>
+                                    </Button>
+                                )}
+                                {lock !== null &&
+                                    can.edit &&
+                                    term === 'mid' && (
+                                        <Button
+                                            onClick={() => setPublishOpen(true)}
+                                        >
+                                            <Send
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Terbitkan ke wali
+                                        </Button>
+                                    )}
                                 {lock === null && can.edit && (
                                     <Button onClick={() => setConfirm('lock')}>
                                         <Lock
@@ -396,6 +523,9 @@ export default function ReportClassHomeroom({
                                                 <th className="min-w-80 px-3 py-2">
                                                     Catatan wali kelas
                                                 </th>
+                                                <th className="w-16 px-2 py-2">
+                                                    Rapor
+                                                </th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -476,6 +606,33 @@ export default function ReportClassHomeroom({
                                                             }
                                                         />
                                                     </td>
+                                                    <td className="px-2 py-2 text-center">
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    asChild
+                                                                    size="icon"
+                                                                    variant="ghost"
+                                                                >
+                                                                    <a
+                                                                        href={printUrl(
+                                                                            r.student_id,
+                                                                        )}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                        aria-label={`Cetak rapor ${r.name}`}
+                                                                    >
+                                                                        <Printer className="size-4" />
+                                                                    </a>
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                Cetak rapor
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -506,6 +663,97 @@ export default function ReportClassHomeroom({
                 loading={busy}
                 onConfirm={toggleLock}
             />
+            <ConfirmDialog
+                open={publishOpen}
+                onOpenChange={setPublishOpen}
+                title="Terbitkan rapor STS ke wali?"
+                description="PDF rapor tiap siswa disimpan di E-Rapor dan bisa diunduh wali di portal. Rapor yang sudah terbit akan diganti."
+                confirmLabel="Terbitkan"
+                loading={busy}
+                onConfirm={publish}
+            />
+
+            <FormDialog
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                title={`Pengaturan cetak rapor ${current.code}`}
+                description="Berlaku untuk semua rombel di unit ini pada semester ini."
+                onSubmit={submitSettings}
+                processing={settingsForm.processing}
+            >
+                <div className="space-y-2">
+                    <Label htmlFor="ps-title">Judul rapor</Label>
+                    <Input
+                        id="ps-title"
+                        value={settingsForm.data.title}
+                        onChange={(e) =>
+                            settingsForm.setData('title', e.target.value)
+                        }
+                    />
+                    <InputError message={settingsForm.errors.title} />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                        <Label htmlFor="ps-place">Tempat</Label>
+                        <Input
+                            id="ps-place"
+                            value={settingsForm.data.place}
+                            onChange={(e) =>
+                                settingsForm.setData('place', e.target.value)
+                            }
+                        />
+                        <InputError message={settingsForm.errors.place} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="ps-date">Tanggal rapor</Label>
+                        <DateInput
+                            id="ps-date"
+                            value={settingsForm.data.printed_on}
+                            onChange={(e) =>
+                                settingsForm.setData(
+                                    'printed_on',
+                                    e.target.value,
+                                )
+                            }
+                        />
+                        <InputError message={settingsForm.errors.printed_on} />
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="ps-paper">Ukuran kertas</Label>
+                    <Select
+                        value={settingsForm.data.paper}
+                        onValueChange={(v) => settingsForm.setData('paper', v)}
+                    >
+                        <SelectTrigger id="ps-paper">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="a4">
+                                A4 (210 × 297 mm)
+                            </SelectItem>
+                            <SelectItem value="f4">
+                                F4 (215 × 330 mm)
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="ps-parent"
+                        checked={settingsForm.data.show_parent_response}
+                        onCheckedChange={(checked) =>
+                            settingsForm.setData(
+                                'show_parent_response',
+                                checked === true,
+                            )
+                        }
+                    />
+                    <Label htmlFor="ps-parent">
+                        Tampilkan kotak tanggapan orang tua/wali
+                    </Label>
+                </div>
+            </FormDialog>
         </StaffLayout>
     );
 }

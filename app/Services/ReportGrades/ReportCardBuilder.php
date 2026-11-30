@@ -1,0 +1,283 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\ReportGrades;
+
+use App\Enums\CharacterReviewStatus;
+use App\Enums\ReportTerm;
+use App\Enums\Semester;
+use App\Enums\SubjectCategory;
+use App\Models\AcademicYear;
+use App\Models\CharacterReview;
+use App\Models\Classroom;
+use App\Models\ExtracurricularMember;
+use App\Models\PromotionDecision;
+use App\Models\ReportPrintSetting;
+use App\Models\StaffProfile;
+use App\Models\Student;
+use App\Models\StudentAchievement;
+use App\Models\TeachingAssignment;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\Academic\LessonScheduleExport;
+use App\Services\Character\CharacterReportService;
+use App\Services\Documents\Letterhead;
+use App\Services\Settings\SettingsRepository;
+use App\Support\AppTimezone;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * Data cetak rapor format RDM (ADR-043, T-1805): halaman 1 nilai + capaian kompetensi,
+ * halaman 2 kokurikuler, ekstrakurikuler, prestasi, ketidakhadiran, catatan, kenaikan, tanda tangan.
+ */
+final class ReportCardBuilder
+{
+    public function __construct(
+        private readonly GradeSheetBuilder $sheets,
+        private readonly HomeroomReportService $homeroom,
+        private readonly Letterhead $letterhead,
+        private readonly SettingsRepository $settings,
+        private readonly CharacterReportService $character,
+        private readonly LessonScheduleExport $schedules,
+    ) {}
+
+    /**
+     * Pengaturan cetak tersimpan atau bawaan.
+     *
+     * @return array{title: string, place: string, printed_on: string, paper: string, show_parent_response: bool}
+     */
+    public function settings(Classroom $classroom, ReportTerm $term): array
+    {
+        $stored = ReportPrintSetting::query()
+            ->where('unit_id', $classroom->unit_id)
+            ->where('academic_year_id', $classroom->academic_year_id)
+            ->where('term', $term->value)
+            ->first();
+
+        return [
+            'title' => $stored->title ?? self::defaultTitle($term),
+            'place' => $stored->place ?? ($this->settings->identity()['city'] ?? ''),
+            'printed_on' => ($stored->printed_on ?? CarbonImmutable::now(AppTimezone::name()))->toDateString(),
+            'paper' => $stored->paper ?? 'a4',
+            'show_parent_response' => $stored->show_parent_response ?? true,
+        ];
+    }
+
+    public static function defaultTitle(ReportTerm $term): string
+    {
+        return $term === ReportTerm::Mid ? 'LAPORAN HASIL SUMATIF TENGAH SEMESTER' : 'LAPORAN HASIL BELAJAR';
+    }
+
+    /** Fase Kurikulum Merdeka dari tingkat kelas (1–2 A, 3–4 B, 5–6 C, 7–9 D, 10 E, 11–12 F). */
+    public static function phase(string $grade): string
+    {
+        $level = (int) preg_replace('/\D/', '', $grade);
+
+        return match (true) {
+            $level <= 0 => '-',
+            $level <= 2 => 'A',
+            $level <= 4 => 'B',
+            $level <= 6 => 'C',
+            $level <= 9 => 'D',
+            $level === 10 => 'E',
+            default => 'F',
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function build(Classroom $classroom, ReportTerm $term, ?int $onlyStudentId = null): array
+    {
+        $classroom->loadMissing(['unit', 'academicYear', 'homeroomTeacher:id,name']);
+        /** @var Unit $unit */
+        $unit = $classroom->unit;
+        /** @var AcademicYear $year */
+        $year = $classroom->academicYear;
+        $settings = $this->settings($classroom, $term);
+
+        $assignments = $this->homeroom->assignments($classroom)
+            ->sortBy(fn (TeachingAssignment $a): string => sprintf(
+                '%d %05d %s',
+                $a->subject->category === SubjectCategory::Local ? 1 : 0,
+                $a->subject->report_position,
+                mb_strtoupper($a->subject->name),
+            ))
+            ->values();
+        $sheets = [];
+        foreach ($assignments as $assignment) {
+            foreach ($this->sheets->build($assignment, $term)['students'] as $row) {
+                $sheets[$assignment->id][$row['student_id']] = ['score' => $row['report_score'], 'description' => $row['description']];
+            }
+        }
+
+        $students = $this->homeroom->students($classroom)
+            ->when($onlyStudentId !== null, fn (Collection $c) => $c->where('id', $onlyStudentId))
+            ->values();
+        $ids = array_values($students->map(fn (Student $s): int => $s->id)->all());
+        $records = collect($this->homeroom->rows($classroom, $term))->keyBy('student_id');
+
+        $extracurriculars = ExtracurricularMember::query()
+            ->with('extracurricular:id,name')
+            ->whereIn('student_id', $ids)
+            ->where('academic_year_id', $year->id)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('student_id');
+        $achievements = StudentAchievement::query()
+            ->whereIn('student_id', $ids)
+            ->where('academic_year_id', $year->id)
+            ->orderBy('achieved_on')
+            ->get()
+            ->groupBy('student_id');
+        $character = $this->characterRows($classroom, $term);
+        $promotions = $term === ReportTerm::Final && $year->semester === Semester::Genap
+            ? PromotionDecision::query()->where('classroom_id', $classroom->id)->whereIn('student_id', $ids)->pluck('decision', 'student_id')
+            : collect();
+
+        $homeroomTeacher = $classroom->homeroomTeacher;
+        $kop = $this->letterhead->forUnit($unit);
+
+        return [
+            'kop' => $kop,
+            'settings' => $settings,
+            'printedOn' => CarbonImmutable::parse($settings['printed_on'])->translatedFormat('j F Y'),
+            'school' => ['name' => $unit->name, 'address' => $kop['address']],
+            'classroom' => ['name' => $classroom->name, 'phase' => self::phase($classroom->grade)],
+            'semester' => $year->semester->label(),
+            'yearName' => $year->name,
+            'termCode' => $term->code($year->semester),
+            'homeroom' => ['name' => $homeroomTeacher?->name, 'nip' => $homeroomTeacher === null ? null : $this->nip($homeroomTeacher)],
+            'head' => ['title' => $kop['signer_title'], 'name' => $kop['signer_name'], 'nip' => $this->schedules->headNip($unit)],
+            'students' => array_values($students->map(fn (Student $s): array => [
+                'name' => $s->name,
+                'nis' => $s->nis,
+                'nisn' => $s->nisn,
+                'subjects' => $this->subjectRows($assignments, $sheets, $s->id),
+                'attendance' => $records->get($s->id) ?? ['sick' => 0, 'permit' => 0, 'absent' => 0, 'note' => ''],
+                'extracurriculars' => ($extracurriculars->get($s->id) ?? collect())->map(fn (ExtracurricularMember $m): array => [
+                    'name' => $m->extracurricular->name,
+                    'grade' => $m->grade,
+                    'notes' => $m->notes,
+                ])->values()->all(),
+                'achievements' => ($achievements->get($s->id) ?? collect())->map(fn (StudentAchievement $a): array => [
+                    'title' => $a->title,
+                    'level' => $a->level,
+                    'rank' => $a->rank,
+                    'organizer' => $a->organizer,
+                ])->values()->all(),
+                'character' => $character[$s->id] ?? [],
+                'promotion' => $this->promotionText($promotions->get($s->id), $classroom->grade),
+            ])->all()),
+        ];
+    }
+
+    /**
+     * Mapel dengan `report_group` sama dicetak sebagai baris induk bernomor + sub-mapel A., B., ...
+     *
+     * @param  Collection<int, TeachingAssignment>  $assignments
+     * @param  array<int, array<int, array{score: int|null, description: string|null}>>  $sheets
+     * @return list<array{number: string, letter: string|null, name: string, score: int|null, description: string|null, header: bool}>
+     */
+    private function subjectRows(Collection $assignments, array $sheets, int $studentId): array
+    {
+        $rows = [];
+        $number = 0;
+        $groups = [];
+
+        foreach ($assignments as $assignment) {
+            $group = $assignment->subject->report_group;
+            $score = $sheets[$assignment->id][$studentId]['score'] ?? null;
+            $description = $sheets[$assignment->id][$studentId]['description'] ?? null;
+
+            if ($group === null || $group === '') {
+                $rows[] = ['number' => (string) ++$number, 'letter' => null, 'name' => $assignment->subject->name, 'score' => $score, 'description' => $description, 'header' => false];
+
+                continue;
+            }
+
+            if (! isset($groups[$group])) {
+                $groups[$group] = 0;
+                $rows[] = ['number' => (string) ++$number, 'letter' => null, 'name' => $group, 'score' => null, 'description' => null, 'header' => true];
+            }
+            $rows[] = ['number' => '', 'letter' => chr(65 + $groups[$group]++).'.', 'name' => $assignment->subject->name, 'score' => $score, 'description' => $description, 'header' => false];
+        }
+
+        // Sub-mapel diletakkan tepat di bawah induknya walau urutan cetaknya terpisah.
+        $ordered = [];
+        foreach ($rows as $row) {
+            if ($row['letter'] !== null) {
+                continue;
+            }
+            $ordered[] = $row;
+            if ($row['header']) {
+                foreach ($rows as $child) {
+                    if ($child['letter'] !== null && $this->groupOf($assignments, $child['name']) === $row['name']) {
+                        $ordered[] = $child;
+                    }
+                }
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * @param  Collection<int, TeachingAssignment>  $assignments
+     */
+    private function groupOf(Collection $assignments, string $subjectName): ?string
+    {
+        return $assignments->first(fn (TeachingAssignment $a): bool => $a->subject->name === $subjectName)?->subject->report_group;
+    }
+
+    /**
+     * Penilaian kokurikuler (ADR-029) hanya dicetak di rapor akhir dan bila sudah disetujui.
+     *
+     * @return array<int, list<array{name: string, level: string|null, level_label: string, description: string|null}>>
+     */
+    private function characterRows(Classroom $classroom, ReportTerm $term): array
+    {
+        if ($term !== ReportTerm::Final) {
+            return [];
+        }
+
+        $review = CharacterReview::query()
+            ->where('classroom_id', $classroom->id)
+            ->where('academic_year_id', $classroom->academic_year_id)
+            ->where('status', CharacterReviewStatus::Approved->value)
+            ->first();
+
+        if ($review === null) {
+            return [];
+        }
+
+        $rows = [];
+        foreach ($this->character->rows($review) as $row) {
+            $rows[$row['student_id']] = $row['dimensions'];
+        }
+
+        return $rows;
+    }
+
+    private function promotionText(?string $decision, string $grade): ?string
+    {
+        $level = (int) preg_replace('/\D/', '', $grade);
+
+        return match ($decision) {
+            'promote' => $level > 0 ? 'Naik ke kelas '.($level + 1) : 'Naik kelas',
+            'retain' => $level > 0 ? "Tinggal di kelas {$level}" : 'Tinggal kelas',
+            'graduate' => 'Lulus',
+            'not_graduate' => 'Tidak lulus',
+            default => null,
+        };
+    }
+
+    private function nip(User $user): ?string
+    {
+        $nip = StaffProfile::query()->where('user_id', $user->id)->value('nip');
+
+        return is_string($nip) && $nip !== '' ? $nip : null;
+    }
+}

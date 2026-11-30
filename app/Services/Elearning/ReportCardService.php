@@ -39,6 +39,37 @@ final class ReportCardService
             throw new \RuntimeException('Gagal menyimpan berkas PDF rapor.');
         }
 
+        return $this->persist($actor, $student, $academicYear, $semester, $storedPath, $publishNow);
+    }
+
+    /**
+     * Simpan PDF yang dibuat aplikasi (rapor STS format RDM, ADR-043) seperti PDF unggahan.
+     */
+    public function storeGenerated(
+        User $actor,
+        Student $student,
+        AcademicYear $academicYear,
+        string $semester,
+        string $pdf,
+        bool $publishNow = true,
+    ): ReportCard {
+        $storedPath = "report-cards/{$academicYear->id}/{$semester}/{$student->id}-".Str::uuid().'.pdf';
+
+        if (! Storage::disk('local')->put($storedPath, $pdf)) {
+            throw new \RuntimeException('Gagal menyimpan berkas PDF rapor.');
+        }
+
+        return $this->persist($actor, $student, $academicYear, $semester, $storedPath, $publishNow);
+    }
+
+    private function persist(
+        User $actor,
+        Student $student,
+        AcademicYear $academicYear,
+        string $semester,
+        string $storedPath,
+        bool $publishNow,
+    ): ReportCard {
         try {
             return DB::transaction(function () use ($actor, $student, $academicYear, $semester, $storedPath, $publishNow): ReportCard {
                 $existing = ReportCard::query()

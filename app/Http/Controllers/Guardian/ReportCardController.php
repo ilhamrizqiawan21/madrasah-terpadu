@@ -36,7 +36,12 @@ class ReportCardController extends Controller
                     'id' => $card->id,
                     'academic_year_name' => $card->academicYear->name,
                     'semester' => $card->semester,
-                    'semester_label' => $card->semester === 'odd' ? 'Ganjil' : 'Genap',
+                    'semester_label' => match ($card->semester) {
+                        'sts-odd' => 'Ganjil (STS)',
+                        'sts-even' => 'Genap (STS)',
+                        'odd' => 'Ganjil',
+                        default => 'Genap',
+                    },
                     'published_at' => $card->published_at?->setTimezone($tz)->toIso8601String(),
                     'download_url' => URL::temporarySignedRoute(
                         'guardian.students.report-cards.download',

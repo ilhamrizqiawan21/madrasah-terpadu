@@ -12,6 +12,8 @@ use App\Models\Classroom;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\ReportGrades\HomeroomReportService;
+use App\Services\ReportGrades\ReportCardBuilder;
+use App\Services\ReportGrades\ReportPrintService;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * E-Learning > Rapor Kelas (ADR-043, T-1804): wali kelas memantau kiriman nilai,
@@ -27,7 +30,11 @@ use Inertia\Response;
  */
 class ReportClassController extends Controller
 {
-    public function __construct(private readonly HomeroomReportService $service) {}
+    public function __construct(
+        private readonly HomeroomReportService $service,
+        private readonly ReportPrintService $printing,
+        private readonly ReportCardBuilder $builder,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -59,9 +66,11 @@ class ReportClassController extends Controller
             'rows' => $classroom !== null ? $this->service->rows($classroom, $term) : [],
             'range' => $classroom !== null ? array_map(fn ($d): string => $d->toDateString(), $this->service->attendanceRange($classroom, $term)) : null,
             'lock' => $lock === null ? null : ['locked_at' => $lock->locked_at->toIso8601String(), 'by' => $lock->locker->name],
+            'printSettings' => $classroom !== null ? $this->builder->settings($classroom, $term) : null,
             'can' => [
                 'edit' => $classroom !== null && $user->can('manageReport', $classroom),
                 'unlock' => $classroom !== null && $user->can('unlockReport', $classroom),
+                'settings' => $user->can(Permission::GradesManage->value),
             ],
         ]);
     }
@@ -113,6 +122,60 @@ class ReportClassController extends Controller
         $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
         $this->service->unlock($this->user($request), $classroom, ReportTerm::from($data['term']));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Kunci rapor rombel dibuka.']);
+
+        return back();
+    }
+
+    /** PDF rapor format RDM untuk satu siswa (`student_id`) atau seluruh rombel. */
+    public function print(Request $request, Classroom $classroom): HttpResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'student_id' => ['nullable', 'integer'],
+        ]);
+        $term = ReportTerm::from($data['term']);
+        $studentId = isset($data['student_id']) ? (int) $data['student_id'] : null;
+
+        if ($studentId !== null && ! $this->service->students($classroom)->contains('id', $studentId)) {
+            abort(404);
+        }
+
+        $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Rapor_{$term->value}_{$classroom->name}".($studentId !== null ? "_{$studentId}" : '_semua'));
+
+        return $this->printing->render($classroom, $term, $studentId)->stream("{$name}.pdf");
+    }
+
+    public function updateSettings(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('unlockReport', $classroom);
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'title' => ['required', 'string', 'max:150'],
+            'place' => ['nullable', 'string', 'max:60'],
+            'printed_on' => ['nullable', 'date'],
+            'paper' => ['required', Rule::in(['a4', 'f4'])],
+            'show_parent_response' => ['required', 'boolean'],
+        ], [], ['title' => 'judul rapor', 'place' => 'tempat', 'printed_on' => 'tanggal rapor', 'paper' => 'ukuran kertas']);
+
+        $this->printing->saveSettings($this->user($request), $classroom, ReportTerm::from($data['term']), [
+            'title' => mb_strtoupper(trim((string) $data['title'])),
+            'place' => isset($data['place']) ? trim((string) $data['place']) : null,
+            'printed_on' => $data['printed_on'] ?? null,
+            'paper' => (string) $data['paper'],
+            'show_parent_response' => (bool) $data['show_parent_response'],
+        ]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengaturan cetak disimpan untuk semua rombel di unit ini.']);
+
+        return back();
+    }
+
+    public function publish(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
+        $count = $this->printing->publish($this->user($request), $classroom, ReportTerm::from($data['term']));
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Rapor {$count} siswa diterbitkan ke portal wali."]);
 
         return back();
     }

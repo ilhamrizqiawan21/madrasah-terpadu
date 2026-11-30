@@ -67,4 +67,7 @@ Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::G
         Route::put('{classroom}/kehadiran', 'updateRecords')->whereNumber('classroom')->name('records.update');
         Route::post('{classroom}/kunci', 'lock')->whereNumber('classroom')->name('lock');
         Route::delete('{classroom}/kunci', 'unlock')->whereNumber('classroom')->name('unlock');
+        Route::get('{classroom}/cetak', 'print')->whereNumber('classroom')->name('print');
+        Route::put('{classroom}/pengaturan-cetak', 'updateSettings')->whereNumber('classroom')->name('settings.update');
+        Route::post('{classroom}/terbitkan', 'publish')->whereNumber('classroom')->middleware('throttle:6,1')->name('publish');
     });
