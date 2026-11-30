@@ -1058,10 +1058,12 @@ class ModulesDemoSeeder extends Seeder
         $service = app(PpdbService::class);
         $next = AcademicYear::query()->firstOrCreate(['name' => '2027/2028', 'semester' => 'ganjil'], ['starts_on' => '2027-07-12', 'ends_on' => '2027-12-18', 'is_active' => false]);
         $unit = $this->unit('MI');
+        // Masa pendaftaran relatif ke hari seeder dijalankan, agar PPDB tampil terbuka di situs demo (ADR-039).
+        $period = ['opens_on' => now()->startOfMonth()->toDateString(), 'closes_on' => now()->addMonths(4)->endOfMonth()->toDateString()];
         $wave1 = PpdbWave::query()->create(['unit_id' => $unit->id, 'academic_year_id' => $next->id, 'name' => 'Gelombang 1', 'quota' => 56, 'form_fee' => 150_000,
-            'requirements' => "Fotokopi akta kelahiran\nFotokopi kartu keluarga\nPas foto 3x4 (2 lembar)\nUsia minimal 6 tahun per 1 Juli 2027", 'is_active' => true]);
+            'requirements' => "Fotokopi akta kelahiran\nFotokopi kartu keluarga\nPas foto 3x4 (2 lembar)\nUsia minimal 6 tahun per 1 Juli 2027", ...$period, 'is_active' => true]);
         PpdbWave::query()->create(['unit_id' => $this->unit('RA')->id, 'academic_year_id' => $next->id, 'name' => 'Gelombang 1 RA', 'quota' => 30, 'form_fee' => 100_000,
-            'requirements' => "Fotokopi akta kelahiran\nFotokopi kartu keluarga", 'is_active' => true]);
+            'requirements' => "Fotokopi akta kelahiran\nFotokopi kartu keluarga", ...$period, 'is_active' => true]);
 
         $names = [['Ahmad Fauzan', 'L'], ['Nayla Putri Ramadhani', 'P'], ['Muhammad Rizky', 'L'], ['Zahra Aulia', 'P'], ['Fathir Al-Ghifari', 'L'],
             ['Khumaira Salsabila', 'P'], ['Arkan Maulana', 'L'], ['Syifa Nur Azizah', 'P'], ['Daffa Pratama', 'L'], ['Alesha Kirana', 'P']];

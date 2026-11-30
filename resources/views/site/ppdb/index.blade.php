@@ -37,7 +37,14 @@
                                     @if ($wave->requirements)
                                         <div class="sm:col-span-2">
                                             <dt class="text-sm text-ink-soft">Berkas yang dibawa saat daftar ulang</dt>
-                                            <dd class="mt-0.5">{{ $wave->requirements }}</dd>
+                                            @php $items = array_values(array_filter(array_map('trim', preg_split('/\R/', $wave->requirements) ?: []))); @endphp
+                                            <dd class="mt-0.5">
+                                                @if (count($items) > 1)
+                                                    <ul class="list-disc space-y-1 pl-5">@foreach ($items as $item)<li>{{ $item }}</li>@endforeach</ul>
+                                                @else
+                                                    {{ $wave->requirements }}
+                                                @endif
+                                            </dd>
                                         </div>
                                     @endif
                                 </dl>
