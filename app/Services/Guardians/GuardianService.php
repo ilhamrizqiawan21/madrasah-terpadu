@@ -18,6 +18,7 @@ use App\Support\InitialPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Satu-satunya penulis wali dan hubungan wali–anak (T-206).
@@ -247,6 +248,32 @@ final class GuardianService
         });
 
         return $password;
+    }
+
+    /**
+     * Hapus wali (arahan pemilik 2026-11-30): soft delete. Ditolak selama masih terhubung ke siswa
+     * agar tidak ada siswa yang kehilangan wali tanpa sengaja. Akun login wali ikut dinonaktifkan dan dihapus,
+     * kecuali akun itu juga akun staf.
+     */
+    public function delete(Guardian $guardian, User $actor): void
+    {
+        $linked = $guardian->students()->pluck('name');
+        if ($linked->isNotEmpty()) {
+            throw ValidationException::withMessages(['delete' => "{$guardian->name} masih menjadi wali dari ".$linked->take(3)->implode(', ').($linked->count() > 3 ? ' dan lainnya' : '').'. Lepaskan dari siswa dulu, atau hapus siswanya.']);
+        }
+
+        DB::transaction(function () use ($guardian, $actor): void {
+            $before = $guardian->only(['name', 'phone', 'relation']);
+            $before['relation'] = $guardian->relation->value;
+            $user = $guardian->user;
+            $guardian->delete();
+            if (! $this->isSharedStaffAccount($user)) {
+                $user->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
+                $user->delete();
+            }
+
+            $this->auditLogger->record(action: 'deleted', subject: $guardian, before: $before, userId: $actor->id);
+        });
     }
 
     public function isSharedStaffAccount(User $user): bool

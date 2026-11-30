@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace App\Services\Students;
 
+use App\Enums\InvoiceStatus;
 use App\Enums\StudentStatus;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Enrollment;
+use App\Models\Invoice;
 use App\Models\Student;
+use App\Models\StudentCard;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -136,6 +141,32 @@ final class StudentService
         }
 
         return $student;
+    }
+
+    /**
+     * Hapus siswa (arahan pemilik 2026-11-30): soft delete, riwayat presensi/nilai/keuangan tetap tersimpan.
+     * Ditolak bila masih ada uang yang belum beres: saldo kantin atau tagihan belum lunas.
+     */
+    public function delete(Student $student, User $actor): void
+    {
+        $balance = (int) Wallet::query()->where('student_id', $student->id)->value('balance');
+        if ($balance !== 0) {
+            throw ValidationException::withMessages(['delete' => "{$student->name} masih punya saldo kantin Rp ".number_format($balance, 0, ',', '.').'. Kembalikan atau habiskan saldo dulu.']);
+        }
+        $open = Invoice::query()->where('student_id', $student->id)->whereIn('status', [InvoiceStatus::Unpaid, InvoiceStatus::Partial])->count();
+        if ($open > 0) {
+            throw ValidationException::withMessages(['delete' => "{$student->name} masih punya {$open} tagihan belum lunas. Lunasi atau batalkan tagihannya dulu."]);
+        }
+
+        DB::transaction(function () use ($student, $actor): void {
+            $before = $student->only(['nis', 'nisn', 'name', 'unit_id', 'status']);
+            $before['status'] = $student->status->value;
+            // Kartu presensi tidak boleh lagi dikenali gerbang.
+            StudentCard::query()->where('student_id', $student->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            $student->delete();
+
+            $this->auditLogger->record(action: 'deleted', subject: $student, before: $before, userId: $actor->id);
+        });
     }
 
     public function setStatus(Student $student, StudentStatus $status, User $actor): Student

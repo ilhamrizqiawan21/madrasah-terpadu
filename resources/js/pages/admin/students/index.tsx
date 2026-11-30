@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import ClassroomController from '@/actions/App/Http/Controllers/Admin/ClassroomController';
 import ReportCardController from '@/actions/App/Http/Controllers/Admin/ReportCardController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
@@ -274,6 +275,16 @@ export default function StudentsIndex({
     const [editing, setEditing] = useState<Student | null>(null);
     const [formOpen, setFormOpen] = useState(false);
     const [viewing, setViewing] = useState<Student | null>(null);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
+    const destroyRow = (url: string, id: number) => {
+        setDeletingId(id);
+        router.delete(url, {
+            preserveScroll: true,
+            onError: (errors) =>
+                toast.error(Object.values(errors)[0] ?? 'Data gagal dihapus.'),
+            onFinish: () => setDeletingId(null),
+        });
+    };
     const [statusTarget, setStatusTarget] = useState<Student | null>(null);
     const [acting, setActing] = useState(false);
     const [preview, setPreview] = useState<string | null>(null);
@@ -657,6 +668,20 @@ export default function StudentsIndex({
                         itemName={student.name}
                         onView={() => setViewing(student)}
                         onEdit={canManage ? () => openEdit(student) : undefined}
+                        onDelete={
+                            canManage
+                                ? () =>
+                                      destroyRow(
+                                          StudentController.destroy.url(
+                                              student.id,
+                                          ),
+                                          student.id,
+                                      )
+                                : undefined
+                        }
+                        deleting={deletingId === student.id}
+                        deleteTitle={`Hapus data ${student.name}?`}
+                        deleteDescription="Siswa hilang dari daftar dan kartu presensinya tidak berlaku lagi. Riwayat presensi, nilai, dan pembayaran tetap tersimpan. Tidak bisa dihapus bila masih ada saldo kantin atau tagihan belum lunas."
                     >
                         <DropdownMenu>
                             <Tooltip>

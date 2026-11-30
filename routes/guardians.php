@@ -21,6 +21,7 @@ Route::prefix('wali')
         Route::post('/', 'store')->name('store');
         Route::put('{guardian}', 'update')->whereNumber('guardian')->name('update');
         Route::patch('{guardian}/status', 'updateStatus')->whereNumber('guardian')->name('status.update');
+        Route::delete('{guardian}', 'destroy')->whereNumber('guardian')->name('destroy');
         Route::post('{guardian}/reset-kata-sandi', 'resetPassword')->whereNumber('guardian')->name('password.reset');
         Route::post('{guardian}/notifikasi-uji', 'sendTestNotification')
             ->whereNumber('guardian')

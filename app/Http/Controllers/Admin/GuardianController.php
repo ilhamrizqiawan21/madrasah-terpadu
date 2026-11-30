@@ -237,6 +237,16 @@ class GuardianController extends Controller
         return back();
     }
 
+    public function destroy(Request $request, Guardian $guardian): RedirectResponse
+    {
+        Gate::authorize('delete', $guardian);
+        $this->service->delete($guardian, $this->actor($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Data wali {$guardian->name} dihapus."]);
+
+        return back();
+    }
+
     public function resetPassword(Request $request, Guardian $guardian): RedirectResponse
     {
         Gate::authorize('update', $guardian);

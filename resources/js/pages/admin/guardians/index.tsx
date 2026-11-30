@@ -321,6 +321,16 @@ export default function GuardiansIndex({
     letter,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
+    const destroyRow = (url: string, id: number) => {
+        setDeletingId(id);
+        router.delete(url, {
+            preserveScroll: true,
+            onError: (errors) =>
+                toast.error(Object.values(errors)[0] ?? 'Data gagal dihapus.'),
+            onFinish: () => setDeletingId(null),
+        });
+    };
     const [loading, setLoading] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
     const [editing, setEditing] = useState<Guardian | null>(null);
@@ -710,6 +720,15 @@ export default function GuardiansIndex({
                 <RowActions
                     itemName={guardian.name}
                     onEdit={() => openEdit(guardian)}
+                    onDelete={() =>
+                        destroyRow(
+                            GuardianController.destroy.url(guardian.id),
+                            guardian.id,
+                        )
+                    }
+                    deleting={deletingId === guardian.id}
+                    deleteTitle={`Hapus data wali ${guardian.name}?`}
+                    deleteDescription="Data wali dan akun loginnya dihapus. Hanya bisa bila wali ini sudah tidak terhubung ke siswa mana pun."
                 >
                     {canSendTestNotification &&
                         guardian.is_active &&

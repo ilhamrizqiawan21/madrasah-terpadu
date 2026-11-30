@@ -29,6 +29,11 @@ class GuardianPolicy
         return $actor->can(Permission::GuardiansManage->value);
     }
 
+    public function delete(User $actor, Guardian $guardian): bool
+    {
+        return $this->update($actor, $guardian);
+    }
+
     public function sendTestNotification(User $actor): bool
     {
         return $actor->hasRole(Role::Admin->value);

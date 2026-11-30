@@ -580,3 +580,7 @@ Menggantikan butir latar hangat di ADR-027.
 **Jawaban pemilik (2026-11-30):** (a) tidak perlu impor: instansi baru, belum ada jadwal lama; (b) cukup **peringatan**; (c) penanda tangan = **kepala sekolah** unit (nama + NIP dari pengaturan unit).
 
 **Paket:** P-22 di `docs/TODO.md` (Fase 17, T-1701–T-1708). Selesai 2026-11-30. Penyimpangan kecil: pola hari sekolah tidak memakai kolom baru `school_days`, tetapi akhir pekan di Kalender Sekolah (satu sumber dengan presensi).
+
+## ADR-039 — Siswa dan wali bisa dihapus (Diterima, 2026-11-30; arahan pemilik)
+
+Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = soft delete, sama dengan Guru & Staf: riwayat presensi, nilai, dan keuangan tetap tersimpan dan tercatat di audit. Penjaga: siswa ditolak bila masih ada saldo kantin atau tagihan belum lunas, dan kartu presensinya dicabut. Wali ditolak selama masih terhubung ke siswa; akun loginnya ikut dinonaktifkan dan dihapus kecuali akun itu juga akun staf.

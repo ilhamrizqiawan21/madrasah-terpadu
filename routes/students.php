@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Siswa + enrollment (T-205). Dimuat di dalam grup /admin pada routes/web.php.
-| Lihat: students.view; tulis: students.manage. Tidak ada rute hapus: siswa dinonaktifkan.
+| Lihat: students.view; tulis: students.manage. Hapus = soft delete (arahan pemilik 2026-11-30), riwayat tetap ada.
 */
 Route::prefix('siswa')
     ->name('students.')
@@ -31,6 +31,7 @@ Route::prefix('siswa')
             Route::post('/', 'store')->name('store');
             Route::put('{student}', 'update')->whereNumber('student')->name('update');
             Route::patch('{student}/status', 'updateStatus')->whereNumber('student')->name('status.update');
+            Route::delete('{student}', 'destroy')->whereNumber('student')->name('destroy');
 
             Route::post('kartu/cetak', [StudentCardController::class, 'printClassroom'])
                 ->name('cards.print-classroom');

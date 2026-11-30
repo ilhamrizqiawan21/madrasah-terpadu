@@ -26,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -192,6 +193,14 @@ class StudentController extends Controller
         $this->service->setStatus($student, $status, $this->actor($request));
 
         return $this->done("Status {$student->name} menjadi {$status->label()}.");
+    }
+
+    public function destroy(Request $request, Student $student): RedirectResponse
+    {
+        Gate::authorize('delete', $student);
+        $this->service->delete($student, $this->actor($request));
+
+        return $this->done("Data {$student->name} dihapus.");
     }
 
     /**
