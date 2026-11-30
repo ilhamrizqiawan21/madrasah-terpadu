@@ -233,12 +233,14 @@ test('impor soal dari word membaca pilihan ganda, essay, teks arab, dan menolak 
     $path = sys_get_temp_dir().'/cbt_questions_test.docx';
     $zip = new ZipArchive;
     $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-    $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    // Struktur minimal .docx yang dikenali libmagic sebagai Word (bukan sekadar zip), seperti berkas buatan Word asli.
+    $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    $zip->addFromString('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
     $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body.'</w:body></w:document>');
     $zip->close();
 
     $uploaded = new UploadedFile($path, 'soal.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
-    $this->actingAs($admin)->post(route('admin.cbt.questions.import', $exam), ['file' => $uploaded])->assertRedirect();
+    $this->actingAs($admin)->post(route('admin.cbt.questions.import', $exam), ['file' => $uploaded])->assertSessionHasNoErrors()->assertRedirect();
     @unlink($path);
 
     $questions = $exam->questions()->with('options')->orderBy('id')->get();
