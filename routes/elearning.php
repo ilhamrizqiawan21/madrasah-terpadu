@@ -53,4 +53,5 @@ Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::G
         Route::put('{assignment}/deskripsi/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
         Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
         Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
+        Route::get('{assignment}/ekspor-rdm', 'exportRdm')->whereNumber('assignment')->name('export-rdm');
     });

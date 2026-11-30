@@ -1,5 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import {
+    FileSpreadsheet,
     LockOpen,
     Pencil,
     Plus,
@@ -19,6 +20,12 @@ import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -439,6 +446,44 @@ export default function ReportGradeSheet({
                     description={`${assignment.teacher} · ${assignment.academic_year}`}
                     actions={
                         <div className="flex flex-wrap gap-2">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="soft">
+                                        <FileSpreadsheet
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Format RDM
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={ReportGradeController.exportRdm.url(
+                                                assignment.id,
+                                                { query: { jenis: 'sumatif' } },
+                                            )}
+                                        >
+                                            Nilai sumatif (sheet SUM)
+                                        </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <a
+                                            href={ReportGradeController.exportRdm.url(
+                                                assignment.id,
+                                                {
+                                                    query: {
+                                                        jenis: 'tes',
+                                                        term,
+                                                    },
+                                                },
+                                            )}
+                                        >
+                                            Nilai tes {current.code}
+                                        </a>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                             {can.edit && (
                                 <Button variant="outline" onClick={openConfig}>
                                     <Settings2

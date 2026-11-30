@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\ReportGrades\GradeEntryService;
 use App\Services\ReportGrades\GradeSheetBuilder;
+use App\Services\ReportGrades\RdmTemplateExport;
 use App\Support\Paginated;
 use App\Support\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * E-Learning > Penilaian Rapor (ADR-043, T-1802): guru mengisi nilai sumatif LM, tes STS,
@@ -38,6 +40,7 @@ class ReportGradeController extends Controller
     public function __construct(
         private readonly GradeSheetBuilder $sheets,
         private readonly GradeEntryService $entries,
+        private readonly RdmTemplateExport $rdm,
     ) {}
 
     public function index(Request $request): Response
@@ -245,6 +248,28 @@ class ReportGradeController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Kiriman nilai dibuka kembali.']);
 
         return back();
+    }
+
+    /**
+     * Unduh nilai dalam tata letak template RDM (T-1803): `jenis=sumatif` (sheet SUM n)
+     * atau `jenis=tes` (sheet STS/SAS/SAT sesuai `term`).
+     */
+    public function exportRdm(Request $request, TeachingAssignment $assignment): BinaryFileResponse
+    {
+        Gate::authorize('viewGrades', $assignment);
+        $data = $request->validate([
+            'jenis' => ['required', Rule::in(['sumatif', 'tes'])],
+            'term' => ['required_if:jenis,tes', Rule::enum(ReportTerm::class)],
+        ]);
+        $assignment->load(['subject:id,name', 'classroom:id,name']);
+        $term = ReportTerm::tryFrom((string) ($data['term'] ?? '')) ?? ReportTerm::Mid;
+
+        [$path, $kind] = $data['jenis'] === 'sumatif'
+            ? [$this->rdm->summative($assignment), 'Sumatif']
+            : [$this->rdm->test($assignment, $term), $this->rdm->code($assignment, $term)];
+        $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "RDM_{$kind}_{$assignment->classroom->name}_{$assignment->subject->name}");
+
+        return response()->download($path, "{$name}.xlsx")->deleteFileAfterSend();
     }
 
     /**

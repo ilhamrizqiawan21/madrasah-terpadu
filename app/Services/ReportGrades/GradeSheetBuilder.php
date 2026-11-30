@@ -8,7 +8,6 @@ use App\Domain\Grading\AchievementResolver;
 use App\Domain\Grading\CompetencyDescriber;
 use App\Domain\Grading\GradeCalculator;
 use App\Enums\ReportTerm;
-use App\Enums\Semester;
 use App\Enums\StudentStatus;
 use App\Models\AssessmentScope;
 use App\Models\CompetencyOverride;
@@ -36,8 +35,7 @@ final class GradeSheetBuilder
     public function build(TeachingAssignment $assignment, ReportTerm $term): array
     {
         $config = $this->config($assignment);
-        $semester = $assignment->academicYear()->value('semester');
-        $testCode = $term->code(is_string($semester) ? Semester::tryFrom($semester) : null);
+        $testCode = $term->code($assignment->academicYear()->firstOrFail()->semester);
         $weights = $this->weights($config, $term);
 
         $scopes = AssessmentScope::query()
