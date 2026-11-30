@@ -136,14 +136,15 @@ class LessonScheduleController extends Controller
         $applies = fn (int $day, LessonPeriod $p): bool => in_array($p->id, $dayPeriodIds->get($day, []), true);
 
         $cells = $classroom === null ? [] : LessonSchedule::query()
-            ->with(['subject:id,name,code', 'teacher:id,name', 'room:id,name'])
+            ->with(['subject:id,name,code', 'teachers:id,name', 'room:id,name'])
             ->where('classroom_id', $classroom->id)
             ->orderBy('weekday')->orderBy('lesson_period_id')
             ->get()
             ->map(fn (LessonSchedule $s): array => [
                 'weekday' => $s->weekday, 'period_id' => $s->lesson_period_id,
                 'subject_id' => $s->subject_id, 'subject' => $s->subject->name,
-                'teacher_id' => $s->teacher_id, 'teacher' => $s->teacher->name,
+                'teacher_id' => $s->teacher_id, 'teacher' => $s->teachers->pluck('name')->implode(', '),
+                'co_teacher_ids' => $s->teachers->pluck('id')->map(fn (mixed $id): int => (int) $id)->reject(fn (int $id): bool => $id === $s->teacher_id)->values()->all(),
                 'room_id' => $s->room_id, 'room' => $s->room?->name,
             ])->values()->all();
 
@@ -210,13 +211,17 @@ class LessonScheduleController extends Controller
             'lesson_period_id' => ['required', 'integer'],
             'subject_id' => ['required', 'integer'],
             'teacher_id' => ['required', 'integer'],
+            'co_teacher_ids' => ['array', 'max:4'],
+            'co_teacher_ids.*' => ['integer', 'distinct'],
             'room_id' => ['nullable', 'integer'],
-        ], [], ['subject_id' => 'mata pelajaran', 'teacher_id' => 'guru pengampu', 'room_id' => 'ruangan', 'lesson_period_id' => 'slot jam']);
+        ], [], ['subject_id' => 'mata pelajaran', 'teacher_id' => 'guru pengampu', 'co_teacher_ids' => 'guru pendamping', 'room_id' => 'ruangan', 'lesson_period_id' => 'slot jam']);
 
         $classroom = Classroom::query()->findOrFail((int) $data['classroom_id']);
         $period = LessonPeriod::query()->where('unit_id', $classroom->unit_id)->findOrFail((int) $data['lesson_period_id']);
         Subject::query()->where('unit_id', $classroom->unit_id)->findOrFail((int) $data['subject_id']);
-        User::query()->role(Role::Teacher->value)->where('is_active', true)->findOrFail((int) $data['teacher_id']);
+        $teacherIds = array_values(array_unique([(int) $data['teacher_id'], ...array_map(intval(...), $data['co_teacher_ids'] ?? [])]));
+        $validTeachers = User::query()->role(Role::Teacher->value)->where('is_active', true)->whereIn('id', $teacherIds)->count();
+        abort_unless($validTeachers === count($teacherIds), 404);
         $roomId = isset($data['room_id']) ? (int) $data['room_id'] : null;
         if ($roomId !== null) {
             Room::query()->whereHas('building', fn (Builder $q) => $q->where('unit_id', $classroom->unit_id))->findOrFail($roomId);
@@ -229,10 +234,11 @@ class LessonScheduleController extends Controller
             ->where('academic_year_id', $classroom->academic_year_id)
             ->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
 
-        $this->service->plot([$classroom->id, ...$parallel], (int) $data['weekday'], $period, (int) $data['subject_id'], (int) $data['teacher_id'], $roomId, $this->actor($request));
+        $this->service->plot([$classroom->id, ...$parallel], (int) $data['weekday'], $period, (int) $data['subject_id'], $teacherIds, $roomId, $this->actor($request));
 
         // U-16: guru di jam "tidak bisa" tetap disimpan, tetapi diberi peringatan.
-        if (app(TeacherAvailabilityService::class)->isUnavailable((int) $data['teacher_id'], (int) $data['weekday'], $period->id)) {
+        $availability = app(TeacherAvailabilityService::class);
+        if (collect($teacherIds)->contains(fn (int $id): bool => $availability->isUnavailable($id, (int) $data['weekday'], $period->id))) {
             Inertia::flash('toast', ['type' => 'warning', 'message' => 'Jadwal tersimpan, tetapi guru ini ditandai tidak bisa mengajar di jam tersebut.']);
 
             return back();
@@ -326,7 +332,7 @@ class LessonScheduleController extends Controller
 
         $rows = $yearId === null ? collect() : LessonSchedule::query()
             ->with(['subject:id,name', 'classroom:id,name,unit_id', 'classroom.unit:id,code,name,head_user_id', 'room:id,name', 'period:id,name,starts_at,ends_at'])
-            ->where('teacher_id', $user->id)
+            ->whereHas('teachers', fn (Builder $q) => $q->whereKey($user->id))
             ->whereHas('classroom', fn (Builder $q) => $q->where('academic_year_id', $yearId))
             ->get()
             ->sortBy(fn (LessonSchedule $s): string => $s->weekday.'-'.$s->period->starts_at);

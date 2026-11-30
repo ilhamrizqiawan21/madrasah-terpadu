@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
+use App\Models\Building;
 use App\Models\Classroom;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
+use App\Models\Room;
 use App\Models\Subject;
 use App\Models\TeacherUnavailability;
 use App\Models\TeachingAssignment;
@@ -174,4 +176,39 @@ test('T-1703: target jam per minggu pada penugasan', function (): void {
         'academic_year_id' => $this->year->id, 'periods_per_week' => 5,
     ])->assertSessionHasNoErrors();
     expect(TeachingAssignment::query()->where('classroom_id', $this->b->id)->value('periods_per_week'))->toBe(5);
+});
+
+test('T-1704: team teaching dicek bentrok untuk semua guru, bentrok ruang ditolak', function (): void {
+    $co = User::factory()->create(['name' => 'Bu Siti']);
+    $co->assignRole(RoleEnum::Teacher->value);
+    $c = Classroom::factory()->for($this->unit)->for($this->year)->create(['grade' => '2', 'name' => '2-A']);
+    $building = Building::query()->create(['unit_id' => $this->unit->id, 'code' => 'GA', 'name' => 'Gedung A']);
+    $lab = Room::query()->create(['building_id' => $building->id, 'code' => 'LAB1', 'name' => 'Lab IPA']);
+    $plot = fn (Classroom $k, array $extra) => $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), [
+        'classroom_id' => $k->id, 'weekday' => 1, 'lesson_period_id' => $this->period->id, 'subject_id' => $this->subject->id, ...$extra,
+    ]);
+
+    $plot($this->a, ['teacher_id' => $this->teacher->id, 'co_teacher_ids' => [$co->id], 'room_id' => $lab->id])->assertSessionHasNoErrors();
+    $cell = LessonSchedule::query()->sole();
+    expect($cell->teacher_id)->toBe($this->teacher->id)
+        ->and($cell->teachers->pluck('id')->all())->toBe([$this->teacher->id, $co->id]);
+
+    // Guru pendamping juga tidak boleh di rombel lain pada jam yang sama.
+    $other = User::factory()->create();
+    $other->assignRole(RoleEnum::Teacher->value);
+    $plot($c, ['teacher_id' => $co->id])->assertSessionHasErrors('teacher_id');
+
+    // Ruang yang sama ditolak; tanpa ruang boleh.
+    $plot($c, ['teacher_id' => $other->id, 'room_id' => $lab->id])->assertSessionHasErrors('room_id');
+    $plot($c, ['teacher_id' => $other->id])->assertSessionHasNoErrors();
+
+    // Mengganti sel menghapus guru pendamping lama; jadwal saya ikut menampilkan sel team teaching.
+    $this->actingAs($co)->get(route('admin.lesson-schedules.mine'))
+        ->assertInertia(fn (Assert $page) => $page->where('totalLessons', 1));
+    $plot($this->a, ['teacher_id' => $this->teacher->id])->assertSessionHasNoErrors();
+    expect($cell->refresh()->teachers->pluck('id')->all())->toBe([$this->teacher->id]);
+
+    // Penulis langsung (seeder) tetap tercatat di tabel guru.
+    $direct = LessonSchedule::query()->create(['classroom_id' => $this->b->id, 'weekday' => 2, 'lesson_period_id' => $this->period->id, 'subject_id' => $this->subject->id, 'teacher_id' => $other->id]);
+    expect($direct->teachers->pluck('id')->all())->toBe([$other->id]);
 });

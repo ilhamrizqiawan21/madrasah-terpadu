@@ -37,6 +37,7 @@ type Cell = {
     subject: string;
     teacher_id: number;
     teacher: string;
+    co_teacher_ids: number[];
     room_id: number | null;
     room: string | null;
 };
@@ -84,7 +85,9 @@ export default function LessonSchedule(props: Props) {
         teacher_id: '',
         room_id: NONE,
         parallel_ids: [] as string[],
+        co_teacher_ids: [] as string[],
     });
+    const [showCoTeachers, setShowCoTeachers] = useState(false);
 
     const cellAt = (weekday: number, periodId: number) =>
         cells.find((c) => c.weekday === weekday && c.period_id === periodId);
@@ -103,7 +106,9 @@ export default function LessonSchedule(props: Props) {
             teacher_id: existing ? String(existing.teacher_id) : '',
             room_id: existing?.room_id ? String(existing.room_id) : NONE,
             parallel_ids: [],
+            co_teacher_ids: (existing?.co_teacher_ids ?? []).map(String),
         });
+        setShowCoTeachers((existing?.co_teacher_ids.length ?? 0) > 0);
         setTarget({ weekday, period, existing });
     };
 
@@ -114,6 +119,9 @@ export default function LessonSchedule(props: Props) {
         }
         form.transform((d) => ({
             ...d,
+            co_teacher_ids: d.co_teacher_ids.filter(
+                (id) => id !== d.teacher_id,
+            ),
             room_id: d.room_id === NONE ? null : d.room_id,
             classroom_id: classroomId,
             weekday: target.weekday,
@@ -452,6 +460,57 @@ export default function LessonSchedule(props: Props) {
                     (v) => form.setData('teacher_id', v),
                     teacherOptions,
                     form.errors.teacher_id,
+                )}
+                {showCoTeachers ? (
+                    <fieldset className="grid gap-2">
+                        <legend className="mb-1 text-sm font-medium">
+                            Guru pendamping (team teaching)
+                        </legend>
+                        <div className="grid max-h-40 gap-2 overflow-y-auto sm:grid-cols-2">
+                            {teacherOptions
+                                .filter((o) => o.value !== form.data.teacher_id)
+                                .map((o) => (
+                                    <label
+                                        key={o.value}
+                                        className="flex items-center gap-2 text-sm"
+                                    >
+                                        <Checkbox
+                                            checked={form.data.co_teacher_ids.includes(
+                                                o.value,
+                                            )}
+                                            onCheckedChange={(c) =>
+                                                form.setData(
+                                                    'co_teacher_ids',
+                                                    c === true
+                                                        ? [
+                                                              ...form.data
+                                                                  .co_teacher_ids,
+                                                              o.value,
+                                                          ]
+                                                        : form.data.co_teacher_ids.filter(
+                                                              (x) =>
+                                                                  x !== o.value,
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                        {o.label}
+                                    </label>
+                                ))}
+                        </div>
+                        <InputError message={form.errors.co_teacher_ids} />
+                    </fieldset>
+                ) : (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="justify-self-start"
+                        onClick={() => setShowCoTeachers(true)}
+                    >
+                        <Plus className="size-4" strokeWidth={1.75} />
+                        Tambah guru pendamping
+                    </Button>
                 )}
                 {selectField(
                     'plot-room',

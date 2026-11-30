@@ -8,6 +8,7 @@ use App\Enums\LessonPeriodKind;
 use App\Models\Classroom;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
+use App\Models\LessonScheduleTeacher;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\SchoolCalendarService;
@@ -157,35 +158,64 @@ final class LessonScheduleService
 
     /**
      * Mengisi satu sel jadwal untuk rombel utama dan rombel paralel yang digabung.
+     * Guru (semua, termasuk team teaching) dan ruang tidak boleh dipakai rombel lain pada hari & slot yang sama.
      *
      * @param  list<int>  $classroomIds
+     * @param  list<int>  $teacherIds  guru utama lebih dulu
      */
-    public function plot(array $classroomIds, int $weekday, LessonPeriod $period, int $subjectId, int $teacherId, ?int $roomId, User $actor): void
+    public function plot(array $classroomIds, int $weekday, LessonPeriod $period, int $subjectId, array $teacherIds, ?int $roomId, User $actor): void
     {
         $classroomIds = array_values(array_unique($classroomIds));
+        $teacherIds = array_values(array_unique($teacherIds));
+        if ($teacherIds === []) {
+            throw ValidationException::withMessages(['teacher_id' => 'Pilih guru pengampu.']);
+        }
         $this->assertPlottable($period->unit, $weekday, $period);
 
-        DB::transaction(function () use ($classroomIds, $weekday, $period, $subjectId, $teacherId, $roomId, $actor): void {
-            $clash = LessonSchedule::query()
-                ->with('classroom:id,name')
-                ->where('teacher_id', $teacherId)
+        DB::transaction(function () use ($classroomIds, $weekday, $period, $subjectId, $teacherIds, $roomId, $actor): void {
+            $teacherClash = LessonScheduleTeacher::query()
+                ->with(['teacher:id,name', 'schedule.classroom:id,name'])
+                ->whereIn('user_id', $teacherIds)
                 ->where('weekday', $weekday)
                 ->where('lesson_period_id', $period->id)
-                ->whereNotIn('classroom_id', $classroomIds)
+                ->whereHas('schedule', fn ($q) => $q->whereNotIn('classroom_id', $classroomIds))
                 ->lockForUpdate()
                 ->first();
 
-            if ($clash !== null) {
+            if ($teacherClash !== null) {
                 throw ValidationException::withMessages([
-                    'teacher_id' => "Guru ini sudah mengajar {$clash->classroom->name} pada hari dan jam yang sama. Gabungkan sebagai kelas paralel bila memang bersamaan.",
+                    'teacher_id' => "{$teacherClash->teacher->name} sudah mengajar {$teacherClash->schedule->classroom->name} pada hari dan jam yang sama. Gabungkan sebagai kelas paralel bila memang bersamaan.",
                 ]);
             }
 
+            if ($roomId !== null) {
+                $roomClash = LessonSchedule::query()
+                    ->with(['classroom:id,name', 'room:id,name'])
+                    ->where('room_id', $roomId)
+                    ->where('weekday', $weekday)
+                    ->where('lesson_period_id', $period->id)
+                    ->whereNotIn('classroom_id', $classroomIds)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($roomClash !== null) {
+                    throw ValidationException::withMessages([
+                        'room_id' => "Ruang {$roomClash->room?->name} sudah dipakai {$roomClash->classroom->name} pada hari dan jam yang sama.",
+                    ]);
+                }
+            }
+
             foreach ($classroomIds as $classroomId) {
-                LessonSchedule::query()->updateOrCreate(
+                $cell = LessonSchedule::query()->updateOrCreate(
                     ['classroom_id' => $classroomId, 'weekday' => $weekday, 'lesson_period_id' => $period->id],
-                    ['subject_id' => $subjectId, 'teacher_id' => $teacherId, 'room_id' => $roomId],
+                    ['subject_id' => $subjectId, 'teacher_id' => $teacherIds[0], 'room_id' => $roomId],
                 );
+                LessonScheduleTeacher::query()->where('lesson_schedule_id', $cell->id)->delete();
+                foreach ($teacherIds as $teacherId) {
+                    LessonScheduleTeacher::query()->create([
+                        'lesson_schedule_id' => $cell->id, 'user_id' => $teacherId, 'weekday' => $weekday, 'lesson_period_id' => $period->id,
+                    ]);
+                }
             }
 
             $this->audit->record('lesson_schedule.plotted', Classroom::class, null, [
@@ -193,7 +223,7 @@ final class LessonScheduleService
                 'weekday' => $weekday,
                 'lesson_period_id' => $period->id,
                 'subject_id' => $subjectId,
-                'teacher_id' => $teacherId,
+                'teacher_ids' => $teacherIds,
                 'room_id' => $roomId,
             ], $actor->id);
         });
