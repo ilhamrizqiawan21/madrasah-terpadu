@@ -39,6 +39,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MySQL membuang indeks FK room_id bawaan setelah indeks gabungan dibuat; kembalikan dulu sebelum membuang.
+        Schema::table('lesson_schedules', function (Blueprint $table): void {
+            $table->index('room_id');
+        });
         Schema::table('lesson_schedules', function (Blueprint $table): void {
             $table->dropIndex(['room_id', 'weekday', 'lesson_period_id']);
         });
