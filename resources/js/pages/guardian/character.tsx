@@ -88,7 +88,7 @@ export default function GuardianCharacter({ student, reports }: Props) {
                                             </p>
                                         </div>
                                         {dimension.description && (
-                                            <p className="text-[15px] leading-relaxed">
+                                            <p className="text-base leading-relaxed">
                                                 {dimension.description}
                                             </p>
                                         )}

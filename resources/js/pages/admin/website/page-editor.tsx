@@ -365,7 +365,7 @@ export default function WebsitePageEditor({
                     </div>
                 </div>
 
-                <div className="grid gap-4 grid-cols-1 xl:grid-cols-[27rem_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-[27rem_minmax(0,1fr)]">
                     <section className="min-w-0 space-y-3">
                         <div
                             className="flex gap-1 rounded-lg bg-muted p-1 text-sm"

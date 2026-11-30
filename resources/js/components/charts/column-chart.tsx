@@ -59,7 +59,7 @@ export function ColumnChart({
                         className="absolute inset-x-0 border-t border-border"
                         style={{ bottom: 24 + (t / top) * plotH }}
                     >
-                        <span className="absolute -top-2 -left-12 w-10 text-right text-[10px] text-muted-foreground tabular-nums">
+                        <span className="absolute -top-2 -left-12 w-10 text-right text-xs text-muted-foreground tabular-nums">
                             {fmtAxis(t)}
                         </span>
                     </div>
@@ -106,7 +106,7 @@ export function ColumnChart({
                         <span
                             key={d.label}
                             className={cn(
-                                'flex-1 truncate text-center text-[10px] text-muted-foreground',
+                                'flex-1 truncate text-center text-xs text-muted-foreground',
                                 data.length > 12 && i % 2 === 1 && 'invisible',
                             )}
                         >

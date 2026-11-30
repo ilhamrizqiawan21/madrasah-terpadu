@@ -3,6 +3,7 @@ import { CalendarCheck, UserPlus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import ExtracurricularController from '@/actions/App/Http/Controllers/Admin/ExtracurricularController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
 import { ExportButtons } from '@/components/app/export-buttons';
@@ -11,7 +12,6 @@ import { RowActions } from '@/components/app/row-actions';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -488,9 +488,8 @@ export default function ExtracurricularMembers(props: Props) {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="grid gap-2">
                         <Label htmlFor="met-on">Tanggal pertemuan</Label>
-                        <Input
+                        <DateInput
                             id="met-on"
-                            type="date"
                             value={attendanceForm.data.met_on}
                             max={today()}
                             onChange={(e) =>

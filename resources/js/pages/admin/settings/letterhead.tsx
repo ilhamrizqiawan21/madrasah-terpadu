@@ -339,12 +339,12 @@ export default function LetterheadSettings({
                                             </div>
                                         )}
                                         {d.address && (
-                                            <div className="text-xs text-neutral-600">
+                                            <div className="text-xs text-muted-foreground">
                                                 {d.address}
                                             </div>
                                         )}
                                         {d.contact && (
-                                            <div className="text-xs text-neutral-600">
+                                            <div className="text-xs text-muted-foreground">
                                                 {d.contact}
                                             </div>
                                         )}

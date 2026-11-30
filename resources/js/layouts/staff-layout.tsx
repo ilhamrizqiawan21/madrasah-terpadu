@@ -245,6 +245,29 @@ function NavGroup({
     const Icon = groupIcons[group.icon ?? ''] ?? Package;
     const groupActive = group.items.some((item) => isActive(item.href));
 
+    // Pengaturan punya sub-navigasi sendiri di halamannya (SettingsShell), jadi di sidebar
+    // cukup satu tautan agar daftar yang sama tidak muncul dua kali.
+    if (group.key === 'pengaturan') {
+        return (
+            <SidebarMenuItem>
+                <SidebarMenuButton
+                    asChild
+                    tooltip={group.label}
+                    isActive={groupActive}
+                    className={activeButtonClass}
+                >
+                    <Link
+                        href={group.items[0].href}
+                        aria-current={groupActive ? 'page' : undefined}
+                    >
+                        <Icon strokeWidth={1.75} />
+                        <span>{group.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        );
+    }
+
     if (state === 'collapsed' && !isMobile) {
         return (
             <SidebarMenuItem>
@@ -360,7 +383,7 @@ function SoonTag({ inverted = false }: { inverted?: boolean }) {
     return (
         <span
             className={cn(
-                'ml-auto shrink-0 rounded px-1.5 py-px text-[10px] font-medium',
+                'ml-auto shrink-0 rounded px-1.5 py-px text-xs font-medium',
                 inverted
                     ? 'bg-sidebar-foreground/10 text-sidebar-foreground/70'
                     : 'bg-muted text-muted-foreground',
@@ -535,7 +558,7 @@ function AttentionBell() {
                     <Bell className="size-5" strokeWidth={1.75} />
                     {total > 0 && (
                         <span
-                            className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-attention px-1 text-[11px] font-semibold text-accent-attention-foreground tabular-nums ring-2 ring-card"
+                            className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-attention px-1 text-xs font-semibold text-accent-attention-foreground tabular-nums ring-2 ring-card"
                             aria-hidden
                         >
                             {total > 99 ? '99+' : total}

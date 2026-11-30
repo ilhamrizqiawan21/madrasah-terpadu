@@ -54,8 +54,8 @@ type DataTableProps<TData> = {
 /** Kolom aksi tetap terlihat di kanan saat tabel lebar digulir ke samping (layar sedang/kecil). */
 const STICKY_ACTIONS =
     'sticky right-0 z-[1] border-l border-border/70 shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)]';
-/** Warna latar padat yang sama dengan tint header/hover, agar kolom menempel tidak tembus. */
-const STICKY_HEAD_BG = 'bg-[color-mix(in_oklab,var(--primary)_4%,var(--card))]';
+/** Latar padat sama dengan --table-header, agar kolom menempel tidak tembus. */
+const STICKY_HEAD_BG = 'bg-table-header';
 const STICKY_CELL_BG =
     'bg-card group-hover:bg-[color-mix(in_oklab,var(--primary)_3%,var(--card))]';
 
@@ -116,7 +116,7 @@ export function DataTable<TData>({
             <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
                 <table className="w-full border-collapse text-sm">
                     <thead>
-                        <tr className="border-b border-border bg-primary/[0.04]">
+                        <tr className="border-b border-border">
                             {columns.map((col) => {
                                 const isSorted = sort?.key === col.key;
 
@@ -125,7 +125,7 @@ export function DataTable<TData>({
                                         key={col.key}
                                         scope="col"
                                         className={cn(
-                                            'px-3 py-2 text-center font-medium whitespace-nowrap text-muted-foreground',
+                                            'px-3 py-2 text-center font-semibold whitespace-nowrap text-table-header-foreground',
                                             col.key === 'actions' &&
                                                 cn(
                                                     STICKY_ACTIONS,

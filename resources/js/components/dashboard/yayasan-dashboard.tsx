@@ -853,7 +853,7 @@ function TrendChart({ trend }: { trend: YayasanDashboardData['trend'] }) {
                                     }}
                                 />
                             </div>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                                 {MONTHS[m.month - 1]}
                             </span>
                         </div>

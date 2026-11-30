@@ -189,9 +189,7 @@ export default function RfidCardsIndex({
                         onClick={() => openRegister(row)}
                     >
                         <CreditCard className="size-4" strokeWidth={1.75} />
-                        {row.rfid_issued_at
-                            ? 'Ganti RFID'
-                            : 'Aktifkan RFID'}
+                        {row.rfid_issued_at ? 'Ganti RFID' : 'Aktifkan RFID'}
                     </Button>
                     {row.rfid_issued_at && (
                         <Button

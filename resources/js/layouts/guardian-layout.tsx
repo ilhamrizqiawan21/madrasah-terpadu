@@ -165,7 +165,7 @@ export default function GuardianLayout({
                         >
                             <Bell className="size-5" strokeWidth={1.75} />
                             {unreadNotifications > 0 && (
-                                <span className="absolute top-1.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                                <span className="absolute top-1.5 right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums">
                                     {unreadNotifications > 99
                                         ? '99+'
                                         : unreadNotifications}

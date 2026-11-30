@@ -815,7 +815,7 @@ function TrendPanel({
                                     <div className="text-center leading-tight">
                                         <p
                                             className={cn(
-                                                'text-[11px] text-muted-foreground',
+                                                'text-xs text-muted-foreground',
                                                 isToday &&
                                                     'font-semibold text-foreground',
                                             )}
@@ -824,7 +824,7 @@ function TrendPanel({
                                                 ? 'Hari ini'
                                                 : weekdayFormatter.format(date)}
                                         </p>
-                                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                                        <p className="text-xs text-muted-foreground tabular-nums">
                                             {dayFormatter.format(date)}
                                         </p>
                                     </div>
@@ -1343,7 +1343,7 @@ function FoundationRow({
                                     {status.label}
                                 </StatusBadge>
                             </div>
-                            <p className="mt-1.5 text-[11px] text-muted-foreground">
+                            <p className="mt-1.5 text-xs text-muted-foreground">
                                 {status.note}
                             </p>
                         </li>

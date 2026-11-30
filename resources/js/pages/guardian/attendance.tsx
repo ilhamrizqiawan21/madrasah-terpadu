@@ -78,11 +78,11 @@ function badgeForStatus(
 function cellTone(day: CalendarDay): string {
     switch (day.status) {
         case 'present':
-            return 'border-emerald-300 bg-emerald-50 text-emerald-900';
+            return 'border-success/40 bg-success/10 text-foreground';
         case 'late':
         case 'excused':
         case 'sick':
-            return 'border-amber-300 bg-amber-50 text-amber-900';
+            return 'border-warning/40 bg-warning/10 text-foreground';
         case 'absent':
             return 'border-destructive/40 bg-destructive/10 text-destructive';
         default:
@@ -298,7 +298,7 @@ export default function GuardianAttendance({
                                             {day.day}
                                         </span>
                                         {day.status && (
-                                            <span className="truncate text-[10px] leading-tight">
+                                            <span className="truncate text-xs leading-tight">
                                                 {day.status_label}
                                             </span>
                                         )}

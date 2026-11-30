@@ -108,12 +108,12 @@ const UNIT_STORAGE_KEY = 'canteen-pos-unit';
 
 // Warna petak menu per kategori, agar daftar menu mudah dipindai mata.
 const CATEGORY_COLORS = [
-    'bg-emerald-100 text-emerald-800',
-    'bg-amber-100 text-amber-800',
-    'bg-sky-100 text-sky-800',
-    'bg-rose-100 text-rose-800',
-    'bg-violet-100 text-violet-800',
-    'bg-lime-100 text-lime-800',
+    'bg-tint-teal text-tint-teal-foreground',
+    'bg-tint-amber text-tint-amber-foreground',
+    'bg-tint-blue text-tint-blue-foreground',
+    'bg-tint-magenta text-tint-magenta-foreground',
+    'bg-tint-violet text-tint-violet-foreground',
+    'bg-tint-orange text-tint-orange-foreground',
 ];
 
 function categoryColor(categoryId: number): string {
@@ -1199,7 +1199,7 @@ export default function CanteenPosIndex({
                     {stage === 'done' && receipt && (
                         <>
                             <div className="flex justify-center pt-2">
-                                <span className="grid size-20 place-items-center rounded-full bg-emerald-100 text-emerald-600 motion-safe:animate-in motion-safe:duration-500 motion-safe:zoom-in-50">
+                                <span className="grid size-20 place-items-center rounded-full bg-success/15 text-success motion-safe:animate-in motion-safe:duration-500 motion-safe:zoom-in-50">
                                     <CheckCircle2
                                         className="size-11"
                                         strokeWidth={1.75}

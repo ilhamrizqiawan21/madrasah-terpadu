@@ -3,6 +3,7 @@ import { Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import AuditLogController from '@/actions/App/Http/Controllers/Admin/AuditLogController';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -13,7 +14,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -171,15 +171,13 @@ export default function AuditLogPage({
                         </SelectContent>
                     </Select>
 
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_from}
                         onChange={(e) => visit({ date_from: e.target.value })}
                         className="w-[160px]"
                         aria-label="Dari tanggal"
                     />
-                    <Input
-                        type="date"
+                    <DateInput
                         value={filters.date_to}
                         onChange={(e) => visit({ date_to: e.target.value })}
                         className="w-[160px]"

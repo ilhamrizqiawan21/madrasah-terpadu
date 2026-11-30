@@ -780,7 +780,7 @@ function ExamsCard({ exams }: { exams: NonNullable<Home['exams']> }) {
                     {exams.upcoming.map((exam) => (
                         <li key={exam.id} className="flex items-center gap-3">
                             <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-border bg-background py-1.5 leading-tight">
-                                <span className="text-[11px] text-muted-foreground">
+                                <span className="text-xs text-muted-foreground">
                                     {weekdayFormatter.format(
                                         new Date(exam.opens_at),
                                     )}
