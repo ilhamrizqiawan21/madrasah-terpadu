@@ -85,7 +85,7 @@ final class PromotionDecisionService
             ->get()
             ->keyBy('student_id');
 
-        return Enrollment::query()
+        return array_values(Enrollment::query()
             ->with('student:id,nis,name,status')
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)
@@ -105,7 +105,7 @@ final class PromotionDecisionService
                     'saved' => $d !== null,
                 ];
             })
-            ->all();
+            ->all());
     }
 
     /**
@@ -235,7 +235,7 @@ final class PromotionDecisionService
             ->groupBy('classroom_id')
             ->pluck('n', 'classroom_id');
 
-        return $classrooms->map(function (Classroom $c) use ($submissions, $decisions, $sizes): array {
+        return array_values($classrooms->map(function (Classroom $c) use ($submissions, $decisions, $sizes): array {
             $rows = $decisions->get($c->id, collect());
             $counts = array_fill_keys(array_keys(PromotionDecision::LABELS), 0);
             foreach ($rows as $d) {
@@ -252,11 +252,11 @@ final class PromotionDecisionService
                 'submitted' => $submittedAt !== null,
                 'submitted_at' => $submittedAt?->toIso8601String(),
                 'counts' => $counts,
-                'notes' => $rows->filter(fn (PromotionDecision $d): bool => $d->note !== null)
+                'notes' => array_values($rows->filter(fn (PromotionDecision $d): bool => $d->note !== null)
                     ->map(fn (PromotionDecision $d): array => ['name' => $d->student->name, 'decision' => PromotionDecision::LABELS[$d->decision], 'note' => (string) $d->note])
-                    ->values()->all(),
+                    ->all()),
             ];
-        })->all();
+        })->all());
     }
 
     /** @return array<int, string> student_id => keputusan, hanya untuk rombel yang sudah diajukan */

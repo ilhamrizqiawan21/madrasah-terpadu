@@ -89,12 +89,12 @@ class GuardianController extends Controller
         $export = TableExport::respond(
             $request,
             'Daftar Orang Tua / Wali',
-            ($unit?->name ?? '').' · '.($status === 'active' ? 'Akun aktif' : ($status === 'inactive' ? 'Akun nonaktif' : 'Semua akun')),
+            ($unit->name ?? '').' · '.($status === 'active' ? 'Akun aktif' : ($status === 'inactive' ? 'Akun nonaktif' : 'Semua akun')),
             ['No', 'Nama', 'Hubungan', 'Telepon', 'Alamat', 'Anak (rombel)', 'Akun'],
             fn (): array => TableExport::numbered((clone $guardiansQuery)->get()->map(fn (Guardian $g): array => [
-                $g->name, $g->relation?->label(), $g->phone, $g->address,
+                $g->name, $g->relation->label(), $g->phone, $g->address,
                 $g->students->map(fn ($s): string => $s->name.(($c = $s->enrollments->first()?->classroom?->name) ? " ({$c})" : ''))->implode(', '),
-                $g->user?->is_active ? 'Aktif' : 'Nonaktif',
+                $g->user->is_active ? 'Aktif' : 'Nonaktif',
             ])),
         );
         if ($export !== null) {

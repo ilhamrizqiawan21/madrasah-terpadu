@@ -23,6 +23,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-11-30 · Claude — Audit menu keuangan + pembersihan: tes keuangan hijau, sapuan HTTP 140 halaman/ekspor semua 200 (admin); bendahara hanya 403 di Jejak Audit & Payment Gateway (sesuai rancangan). Seluruh suite Pest hijau (jalankan per folder; `memory_limit` phpunit kini 1G), PHPStan 0 galat, Pint hijau. Perbaikan: 4 izin yang tidak tampil di katalog Hak Akses (`PermissionCatalog`), `GuardianSummonsService` (controller tanpa `DB`), env demo seeder dipindah ke `config/sekolah.php` (`demo.*`), 8 tes usang disesuaikan (guru dibatasi rombelnya, kop surat menggeser baris Excel, logo/favicon via `asset()`). Tidak ada temuan terbuka.
+
 2026-11-29 · Gemini — Perbaikan tautan menu & blok landing page (`SiteContent::siteUrl`, `layout.blade.php`, `post.blade.php`, `site/partials/*`, `ModulesDemoSeeder::websiteMenus`, plus data `website_menus` di SQLite lokal): tautan internal kini mengikuti awalan subdirektori (`url('/')`) dan menu bawaan seeder tidak lagi mengarah ke `/profil`, `/profil/*`, atau `/ppdb` yang 404. Tes Website 12 lulus, Pint & PHPStan `SiteContent` bersih.
 
 2026-11-29 · Copilot — Pemeriksaan rute publik: seluruh 605 rute terdaftar dan handler-nya valid; tes Website 11 lulus. Domain `ilham.didzacorp.com` masih menyajikan portofolio pribadi dari DocumentRoot induk, bukan `madrasah-terpadu/public`; `/agenda` dan rute publik sejenis menghasilkan 404 Apache. Jangan ubah vhost sebelum pemilik menentukan host/path tujuan karena akan mengganti situs portofolio.

@@ -85,7 +85,11 @@ final class Letterhead
         ];
     }
 
-    /** Baris teks kop untuk lembar Excel (tanpa gambar). @return list<string> */
+    /**
+     * Baris teks kop untuk lembar Excel (tanpa gambar).
+     *
+     * @return list<string>
+     */
     public function textLines(?Unit $unit = null): array
     {
         $kop = $this->forUnit($unit);

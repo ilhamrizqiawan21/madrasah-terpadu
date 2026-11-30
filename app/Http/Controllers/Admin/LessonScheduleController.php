@@ -133,7 +133,7 @@ class LessonScheduleController extends Controller
                 'kop' => app(Letterhead::class)->forUnit($unit),
                 'title' => 'Jadwal '.$classroom->name,
                 'heading' => 'Jadwal Pelajaran Rombel '.$classroom->name,
-                'subtitle' => ($unit->name ?? '').' · Tahun ajaran '.(AcademicYear::query()->find($yearId)?->name ?? ''),
+                'subtitle' => ($unit->name ?? '').' · Tahun ajaran '.(AcademicYear::query()->whereKey($yearId)->value('name') ?? ''),
                 'days' => self::WEEKDAYS,
                 'rows' => $periods->map(fn (LessonPeriod $p): array => [
                     'label' => $p->name, 'time' => $time($p), 'is_break' => (bool) $p->is_break,

@@ -49,14 +49,13 @@ final class ClassroomScope
             return null;
         }
 
-        return Enrollment::query()
+        return array_values(Enrollment::query()
             ->whereIn('classroom_id', $classroomIds)
             ->when($academicYearId !== null, fn ($q) => $q->where('academic_year_id', $academicYearId))
             ->pluck('student_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private static function activeYearId(): ?int

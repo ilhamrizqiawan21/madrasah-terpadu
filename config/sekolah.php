@@ -24,6 +24,12 @@ return [
         'two_factor_enabled' => (bool) env('TWO_FACTOR_ENABLED', false),
     ],
 
+    // Akun yang dipakai seeder demo lokal (DemoSeeder tidak berjalan di produksi).
+    'demo' => [
+        'counselor' => env('DEMO_COUNSELOR', 'bk.uji'),
+        'teacher' => env('DEMO_TEACHER', 'pratinjau.guru'),
+    ],
+
     'attendance' => [
         // Default gate times per unit, overridable in Pengaturan > Presensi.
         'defaults' => [

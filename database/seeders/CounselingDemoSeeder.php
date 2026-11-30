@@ -32,7 +32,7 @@ class CounselingDemoSeeder extends Seeder
             throw new RuntimeException('CounselingDemoSeeder dilarang berjalan di produksi.');
         }
 
-        $counselor = User::query()->where('username', (string) env('DEMO_COUNSELOR', 'bk.uji'))->firstOrFail();
+        $counselor = User::query()->where('username', (string) config('sekolah.demo.counselor'))->firstOrFail();
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
         $students = Enrollment::query()->where('academic_year_id', $year->id)->orderBy('id')->limit(8)->pluck('student_id');
         $now = CarbonImmutable::now('Asia/Makassar');
@@ -75,9 +75,11 @@ class CounselingDemoSeeder extends Seeder
             );
         }
 
-        $followup = DisciplineFollowup::query()->where('status', 'open')->orderBy('id')->first();
+        $openFollowups = DisciplineFollowup::query()->where('status', 'open')->orderBy('id');
+        $followupStudentId = (clone $openFollowups)->value('student_id');
+        $followupId = (clone $openFollowups)->value('id');
         $targets = array_filter([
-            [$followup?->student_id ?? $students[0], $followup?->id, 'Pembinaan kedisiplinan siswa'],
+            [$followupStudentId ?? $students[0], $followupId, 'Pembinaan kedisiplinan siswa'],
             [$students[1] ?? null, null, 'Konsultasi perkembangan belajar siswa'],
         ], fn (array $t): bool => $t[0] !== null);
         foreach ($targets as $i => [$studentId, $followupId, $subject]) {

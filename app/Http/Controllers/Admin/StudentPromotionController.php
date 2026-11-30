@@ -68,7 +68,7 @@ class StudentPromotionController extends Controller
         $targetClassroomId = $request->integer('target_classroom_id') ?: $targetClassrooms->first()?->id;
 
         $candidates = [];
-        $sourceClassroom = $sourceClassroomId ? Classroom::query()->find($sourceClassroomId) : null;
+        $sourceClassroom = $sourceClassroomId ? Classroom::query()->find((int) $sourceClassroomId) : null;
         // U-15: keputusan wali kelas (hanya bila rombel sudah diajukan).
         $decided = $sourceClassroom !== null ? $this->decisions->submittedDecisions($sourceClassroom) : [];
 
@@ -100,7 +100,7 @@ class StudentPromotionController extends Controller
         }
 
         return Inertia::render('admin/students/promotions', [
-            'canManage' => $request->user()?->can(Permission::StudentsManage->value) ?? false,
+            'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'filters' => [
                 'unit_id' => $unitId,
                 'source_year_id' => $sourceYearId,
@@ -185,5 +185,13 @@ class StudentPromotionController extends Controller
             'target_year_id' => $data['target_year_id'],
             'target_classroom_id' => $data['target_classroom_id'] ?? null,
         ]);
+    }
+
+    private function actor(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

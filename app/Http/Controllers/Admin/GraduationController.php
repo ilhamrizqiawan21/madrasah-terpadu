@@ -54,7 +54,7 @@ class GraduationController extends Controller
             ->orderBy('students.name')->orderBy('enrollments.id')
             ->select('enrollments.*');
 
-        if ($base !== null && $year !== null) {
+        if ($base !== null) {
             $export = TableExport::respond(
                 $request,
                 'Daftar Kelulusan',
@@ -106,7 +106,7 @@ class GraduationController extends Controller
 
         return Inertia::render('admin/academic/graduations', [
             'yearLabel' => $year?->label(),
-            'canManage' => $request->user()?->can(Permission::StudentsManage->value) ?? false,
+            'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'rows' => [
                 'data' => array_values(array_map(function (Enrollment $e) use ($graduations, $averages, $lockedIds): array {
                     $g = $graduations->get($e->student_id);

@@ -88,7 +88,7 @@ class StaffUserController extends Controller
             ['No', 'Nama', 'NIP', 'Unit', 'Jabatan', 'Peran', 'Status kepegawaian', 'Wali kelas', 'Akun'],
             fn (): array => TableExport::numbered((clone $usersQuery)->get()->map(fn (User $u): array => [
                 $u->name, $u->staffProfile?->nip, $u->staffProfile?->unit?->code, $u->staffProfile?->position,
-                $u->roles->map(fn ($r): string => Role::tryFrom($r->name)?->label() ?? $r->name)->implode(', '),
+                $u->roles->pluck('name')->map(fn (string $name): string => Role::tryFrom($name)?->label() ?? $name)->implode(', '),
                 $u->staffProfile?->employment_status?->label(),
                 $u->homeroomClassrooms->pluck('name')->implode(', '),
                 $u->is_active ? 'Aktif' : 'Nonaktif',

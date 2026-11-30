@@ -16,15 +16,14 @@ use App\Models\GuardianSummons;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Counseling\GuardianSummonsService;
 use App\Services\Documents\Letterhead;
 use App\Services\Documents\PdfRenderer;
 use App\Support\TableExport;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -36,7 +35,10 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class CounselingController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly GuardianSummonsService $summonses,
+    ) {}
 
     public function index(Request $request): Response|SymfonyResponse
     {
@@ -105,7 +107,7 @@ class CounselingController extends Controller
 
         return Inertia::render('admin/behavior/counseling', [
             'tab' => $tab,
-            'canManage' => $request->user()?->can(Permission::CounselingManage->value) ?? false,
+            'canManage' => $this->actor($request)->can(Permission::CounselingManage->value),
             'sessions' => [
                 'data' => $sessions->getCollection()->map(fn (CounselingSession $c): array => [
                     'id' => $c->id,
@@ -199,21 +201,7 @@ class CounselingController extends Controller
         ], [], ['student_id' => 'siswa', 'subject' => 'perihal', 'meeting_date' => 'tanggal pertemuan', 'meeting_time' => 'jam', 'place' => 'tempat']);
 
         $student = Student::query()->with('unit:id,code')->findOrFail((int) $data['student_id']);
-        $summons = DB::transaction(function () use ($data, $student, $request): GuardianSummons {
-            $yearNo = now('Asia/Makassar')->year;
-            $count = GuardianSummons::query()->whereYear('created_at', $yearNo)->lockForUpdate()->count();
-
-            return GuardianSummons::query()->create([
-                'student_id' => $student->id,
-                'discipline_followup_id' => $data['discipline_followup_id'] ?? null,
-                'letter_number' => sprintf('%03d/BK/%s/%d', $count + 1, $student->unit->code ?? 'SKL', $yearNo),
-                'subject' => $data['subject'],
-                'meeting_at' => CarbonImmutable::parse($data['meeting_date'].' '.$data['meeting_time'], 'Asia/Makassar'),
-                'place' => $data['place'],
-                'note' => $data['note'] ?? null,
-                'issued_by' => $this->actor($request)->id,
-            ]);
-        });
+        $summons = $this->summonses->issue($student, $data, $this->actor($request)->id);
         $this->audit->record('guardian_summons.issued', $summons, null, ['letter_number' => $summons->letter_number], $this->actor($request)->id);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Surat panggilan {$summons->letter_number} dibuat."]);
@@ -255,8 +243,8 @@ class CounselingController extends Controller
         $classroomIds = $year === null ? [] : Classroom::query()->where('homeroom_teacher_id', $user->id)->where('academic_year_id', $year->id)->pluck('id')->all();
         abort_if($classroomIds === [], 403, 'Catatan konseling hanya untuk BK, kepala, dan wali kelas.');
 
-        return Enrollment::query()->whereIn('classroom_id', $classroomIds)->where('academic_year_id', $year?->id)
-            ->pluck('student_id')->map(fn ($id): int => (int) $id)->all();
+        return array_values(Enrollment::query()->whereIn('classroom_id', $classroomIds)->where('academic_year_id', $year->id)
+            ->pluck('student_id')->map(fn ($id): int => (int) $id)->all());
     }
 
     /**
@@ -282,7 +270,7 @@ class CounselingController extends Controller
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * @return list<array{value: string, label: string, classroom_id: int}>
      */
     private function studentOptions(?AcademicYear $year): array
     {
@@ -290,15 +278,14 @@ class CounselingController extends Controller
             return [];
         }
 
-        return Enrollment::query()
+        return array_values(Enrollment::query()
             ->with(['student:id,nis,name,status', 'classroom:id,name'])
             ->where('academic_year_id', $year->id)
             ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
             ->get()
             ->sortBy(fn (Enrollment $e): string => $e->student->name)
             ->map(fn (Enrollment $e): array => ['value' => (string) $e->student_id, 'label' => "{$e->student->name} · {$e->classroom->name} · {$e->student->nis}", 'classroom_id' => $e->classroom_id])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -307,7 +294,7 @@ class CounselingController extends Controller
      */
     private function options(array $map): array
     {
-        return array_values(array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($map), $map));
+        return array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($map), $map);
     }
 
     private function done(string $message): RedirectResponse

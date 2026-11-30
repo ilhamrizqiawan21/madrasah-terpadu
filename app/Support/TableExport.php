@@ -36,7 +36,7 @@ final class TableExport
             return null;
         }
 
-        $data = array_values($rows());
+        $data = $rows();
         $totals = $footer !== null ? $footer($data) : null;
         $filename = Str::slug($title).'-'.now('Asia/Makassar')->format('Ymd-His');
         $service = app(ReportExportService::class);

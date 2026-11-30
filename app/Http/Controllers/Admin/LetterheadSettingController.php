@@ -16,7 +16,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -117,7 +116,9 @@ class LetterheadSettingController extends Controller
 
         $settings->setMany($values, $actor);
         $obsolete = array_values(array_filter($obsolete, fn (mixed $p): bool => is_string($p) && $p !== ''));
-        DB::afterCommit(fn () => $obsolete === [] ? null : Storage::disk(IdentitySettingsService::DISK)->delete($obsolete));
+        if ($obsolete !== []) {
+            Storage::disk(IdentitySettingsService::DISK)->delete($obsolete);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Kop surat disimpan dan dipakai di semua dokumen.']);
 

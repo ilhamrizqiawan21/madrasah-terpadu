@@ -128,7 +128,7 @@ class SubjectAttendanceController extends Controller
             $export = TableExport::respond(
                 $request,
                 'Rekap Absensi per Mata Pelajaran',
-                "Rombel {$selectedClassroom->name} · {$selectedSubject->name} · ".$monthStart->locale('id')->translatedFormat('F Y'),
+                "Rombel {$selectedClassroom->name} · {$selectedSubject->name} · ".$monthStart->translatedFormat('F Y'),
                 ['No', 'NIS', 'Nama siswa', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Pertemuan', '% hadir'],
                 function () use ($rows, $selectedClassroom, $selectedSubject, $monthStart): array {
                     $counts = SubjectAttendance::query()

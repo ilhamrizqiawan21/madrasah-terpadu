@@ -76,7 +76,7 @@ class TeacherMenusDemoSeeder extends Seeder
             throw new RuntimeException('TeacherMenusDemoSeeder dilarang berjalan di produksi.');
         }
 
-        $username = (string) env('DEMO_TEACHER', 'pratinjau.guru');
+        $username = (string) config('sekolah.demo.teacher');
         $teacher = User::query()->where('username', $username)->first()
             ?? throw new RuntimeException("Akun guru {$username} tidak ditemukan.");
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
@@ -165,7 +165,7 @@ class TeacherMenusDemoSeeder extends Seeder
             ->whereIn('subject_id', $subjectIds)
             ->update(['teacher_id' => $teacher->id]);
 
-        return $subjectIds;
+        return array_values($subjectIds);
     }
 
     private function seedTeachingModules(User $teacher, Classroom $classroom, AcademicYear $year, CarbonImmutable $now): void
@@ -403,6 +403,7 @@ class TeacherMenusDemoSeeder extends Seeder
      */
     private function seedLeaves(User $teacher, Collection $students, CarbonImmutable $now): void
     {
+        /** @var list<array{int, string, int, int, string, string}> $plans */
         $plans = [
             [0, 'sick', 0, 1, 'Demam sejak semalam, sudah ke puskesmas.', 'pending'],
             [3, 'excused', 1, 1, 'Menghadiri pernikahan kakak di Kendari.', 'pending'],

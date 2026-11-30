@@ -228,6 +228,6 @@ class HelpdeskController extends Controller
             return null;
         }
 
-        return (int) ($user->staffProfile?->unit_id ?? -1);
+        return (int) ($user->staffProfile()->value('unit_id') ?? -1);
     }
 }

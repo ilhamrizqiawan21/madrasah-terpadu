@@ -79,7 +79,7 @@ class AttendanceReportController extends Controller
                 ->where('is_active', true)
                 ->when($activeYearId !== null, fn ($q) => $q->where('academic_year_id', $activeYearId))
                 ->when($filters['unit_id'] !== null, fn ($q) => $q->where('unit_id', $filters['unit_id']))
-                ->when(($homeroom = $this->homeroomIds($request->user())) !== null, fn ($q) => $q->whereIn('id', $homeroom))
+                ->when(($homeroom = $this->homeroomIds($this->actor($request))) !== null, fn ($q) => $q->whereIn('id', $homeroom))
                 ->orderBy('grade')
                 ->orderBy('name')
                 ->get(['id', 'unit_id', 'name'])
@@ -159,13 +159,13 @@ class AttendanceReportController extends Controller
             return null;
         }
 
-        return Classroom::query()
+        return array_values(Classroom::query()
             ->where('homeroom_teacher_id', $actor->id)
             ->whereIn('academic_year_id', AcademicYear::query()->where('is_active', true)->select('id'))
             ->orderBy('name')
             ->pluck('id')
             ->map(fn ($id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /** Wali kelas selalu dikunci ke rombel perwaliannya. */
@@ -254,5 +254,13 @@ class AttendanceReportController extends Controller
             $r['absent'],
             $r['attendance_pct'],
         ], $rows);
+    }
+
+    private function actor(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

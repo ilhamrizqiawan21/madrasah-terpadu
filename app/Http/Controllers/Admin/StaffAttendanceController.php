@@ -53,7 +53,7 @@ class StaffAttendanceController extends Controller
         $export = TableExport::respond(
             $request,
             'Absensi Pegawai Harian',
-            CarbonImmutable::parse($workDate)->locale('id')->translatedFormat('l, j F Y'),
+            CarbonImmutable::parse($workDate)->translatedFormat('l, j F Y'),
             ['No', 'Nama', 'Username', 'Status', 'Masuk', 'Pulang', 'Sumber', 'Catatan'],
             function () use ($staffQuery, $workDate, $tz, $statusLabels): array {
                 $staff = (clone $staffQuery)->get();

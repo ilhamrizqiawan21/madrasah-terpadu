@@ -67,7 +67,7 @@ class StudentMutationController extends Controller
             MutationType::tryFrom($type)?->label() ?? 'Semua jenis mutasi',
             ['No', 'Tanggal', 'NIS', 'Nama siswa', 'Unit', 'Jenis', 'Sekolah asal/tujuan', 'Alasan', 'Dicatat oleh'],
             fn (): array => TableExport::numbered((clone $query)->get()->map(fn (StudentMutation $m): array => [
-                $m->mutated_on->format('d/m/Y'), $m->student->nis, $m->student->name, $m->student->unit->code, $m->type->label(), $m->school_name, $m->reason, $m->recorder?->name,
+                $m->mutated_on->format('d/m/Y'), $m->student->nis, $m->student->name, $m->student->unit->code, $m->type->label(), $m->school_name, $m->reason, $m->recorder->name,
             ])),
         );
         if ($export !== null) {

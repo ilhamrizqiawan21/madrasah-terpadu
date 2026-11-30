@@ -139,13 +139,13 @@ class LearningObjectiveController extends Controller
             return null;
         }
 
-        return TeachingAssignment::query()
+        return array_values(TeachingAssignment::query()
             ->where('user_id', $user->id)
             ->whereIn('academic_year_id', AcademicYear::query()->where('is_active', true)->select('id'))
             ->distinct()
             ->pluck('subject_id')
             ->map(fn ($id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     private function authorizeSubject(Request $request, int $subjectId): void

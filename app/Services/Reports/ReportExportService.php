@@ -92,7 +92,7 @@ class ReportExportService
         $rowNo = 0;
         $merge = function () use (&$rowNo, $options, $lastCol): void {
             if ($lastCol > 0) {
-                $options->mergeCells(0, $rowNo, $lastCol, $rowNo);
+                $options->mergeCells(0, max(1, $rowNo), $lastCol, max(1, $rowNo));
             }
         };
 

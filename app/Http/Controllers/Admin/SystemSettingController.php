@@ -18,7 +18,6 @@ use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -145,14 +144,12 @@ class SystemSettingController extends Controller
         $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         Storage::disk('local')->put($filename, is_string($json) ? $json : '{}');
 
-        DB::transaction(function () use ($filename, $actor): void {
-            $this->auditLogger->record(
-                action: 'created_backup',
-                subject: Setting::class,
-                after: ['file' => basename($filename)],
-                userId: $actor->id,
-            );
-        });
+        $this->auditLogger->record(
+            action: 'created_backup',
+            subject: Setting::class,
+            after: ['file' => basename($filename)],
+            userId: $actor->id,
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Cadangan snapshot berhasil dibuat.']);
 

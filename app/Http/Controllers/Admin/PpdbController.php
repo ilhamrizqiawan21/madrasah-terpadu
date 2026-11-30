@@ -110,7 +110,7 @@ class PpdbController extends Controller
             ['No', 'No. daftar', 'Nama', 'L/P', 'Tempat, tgl lahir', 'NISN', 'Orang tua', 'Telepon', 'Gelombang', 'Status'],
             fn (): array => TableExport::numbered((clone $base)->with('wave:id,name')->orderBy('registration_number')->get()->map(fn (PpdbApplicant $a): array => [
                 $a->registration_number, $a->name, $a->gender, trim(($a->birth_place ?? '').', '.($a->birth_date?->format('d/m/Y') ?? ''), ', '),
-                $a->nisn, $a->father_name ?: $a->mother_name ?: $a->guardian_name, $a->parent_phone ?: $a->guardian_phone, $a->wave?->name, PpdbApplicant::STATUSES[$a->status] ?? $a->status,
+                $a->nisn, $a->father_name ?: $a->mother_name ?: $a->guardian_name, $a->parent_phone ?: $a->guardian_phone, $a->wave->name, PpdbApplicant::STATUSES[$a->status] ?? $a->status,
             ])),
         );
         if ($export !== null) {

@@ -132,7 +132,7 @@ class PibController extends Controller
                 $request,
                 'Nilai Praktik Ibadah (PIB)',
                 'Rombel '.$exportClassroom->name.' · Tahun ajaran '.$activeYear->name,
-                ['No', 'NIS', 'Nama siswa', ...($materials = PibMaterial::query()->orderBy('pib_subchapter_id')->orderBy('sort_order')->get(['id', 'name']))->pluck('name')->all(), 'Rata-rata'],
+                ['No', 'NIS', 'Nama siswa', ...array_values(($materials = PibMaterial::query()->orderBy('pib_subchapter_id')->orderBy('sort_order')->get(['id', 'name']))->pluck('name')->all()), 'Rata-rata'],
                 function () use ($exportClassroom, $activeYear, $materials): array {
                     $enrolled = Enrollment::query()->with('student:id,nis,name')->where('classroom_id', $exportClassroom->id)->where('academic_year_id', $activeYear->id)->get()
                         ->sortBy(fn (Enrollment $e): string => $e->student->name);

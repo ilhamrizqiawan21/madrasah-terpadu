@@ -61,7 +61,7 @@ class ClassroomController extends Controller
         $export = TableExport::respond(
             $request,
             'Daftar Rombel & Wali Kelas',
-            trim(($requestedUnit->name ?? '').' · Tahun ajaran '.($years->firstWhere('id', $yearId)?->name ?? '-'), ' ·'),
+            trim(($requestedUnit->name ?? '').' · Tahun ajaran '.($years->where('id', $yearId)->pluck('name')->first() ?? '-'), ' ·'),
             ['No', 'Tingkat', 'Rombel', 'Jurusan', 'Wali kelas', 'Kapasitas', 'Siswa aktif', 'Status'],
             function () use ($classrooms): array {
                 $all = (clone $classrooms)->get();

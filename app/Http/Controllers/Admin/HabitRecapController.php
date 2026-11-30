@@ -71,7 +71,7 @@ class HabitRecapController extends Controller
             $export = TableExport::respond(
                 $request,
                 'Rekap Mutabaah Harian',
-                'Rombel '.$selectedClassroom->name.' · '.($period === 'semester' ? 'Semester berjalan' : CarbonImmutable::parse($month.'-01')->locale('id')->translatedFormat('F Y')).' · '.$recap['effective_days'].' hari efektif',
+                'Rombel '.$selectedClassroom->name.' · '.($period === 'semester' ? 'Semester berjalan' : CarbonImmutable::parse($month.'-01')->translatedFormat('F Y')).' · '.$recap['effective_days'].' hari efektif',
                 ['No', 'NIS', 'Nama siswa', 'Ibadah terverifikasi', 'Target ibadah', '% ibadah', 'Sosial terverifikasi', 'Target sosial', '% sosial'],
                 fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
                     $r['student_nis'], $r['student_name'], $r['spiritual_verified'], $r['spiritual_expected'], $r['spiritual_pct'].'%',
