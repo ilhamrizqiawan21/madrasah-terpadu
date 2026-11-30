@@ -42,7 +42,7 @@ it('records behavior for multiple students simultaneously, snapshots points, and
 
     $unit = Unit::factory()->create(['code' => 'MI']);
     $year = AcademicYear::factory()->create(['is_active' => true]);
-    $classroom = Classroom::factory()->create(['unit_id' => $unit->id, 'academic_year_id' => $year->id]);
+    $classroom = Classroom::factory()->create(['unit_id' => $unit->id, 'academic_year_id' => $year->id, 'homeroom_teacher_id' => $guru->id]);
 
     $students = Student::factory()->count(2)->create(['unit_id' => $unit->id]);
     foreach ($students as $student) {
@@ -105,7 +105,9 @@ it('allows bk/admin to void a behavior record and restores the point balance via
 
     $unit = Unit::factory()->create();
     $year = AcademicYear::factory()->create(['is_active' => true]);
+    $classroom = Classroom::factory()->create(['unit_id' => $unit->id, 'academic_year_id' => $year->id, 'homeroom_teacher_id' => $guru->id]);
     $student = Student::factory()->create(['unit_id' => $unit->id]);
+    Enrollment::factory()->create(['student_id' => $student->id, 'classroom_id' => $classroom->id, 'academic_year_id' => $year->id]);
     $rule = PointRule::factory()->create([
         'unit_id' => $unit->id,
         'category' => PointCategory::GoodDeed,

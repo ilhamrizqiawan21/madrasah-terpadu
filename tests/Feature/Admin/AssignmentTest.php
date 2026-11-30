@@ -25,11 +25,11 @@ beforeEach(function (): void {
 test('guru dapat membuat, mengubah, dan menghapus tugasnya sendiri serta ditolak mengedit tugas guru lain', function (): void {
     $mi = Unit::factory()->create(['code' => 'MI']);
     $year = AcademicYear::factory()->active()->create();
-    $classroom = Classroom::factory()->for($mi)->for($year)->create(['name' => '4-A']);
     $subject = Subject::factory()->for($mi)->create(['name' => 'Matematika']);
 
     $teacher1 = User::factory()->create();
     $teacher1->assignRole(RoleEnum::Teacher->value);
+    $classroom = Classroom::factory()->for($mi)->for($year)->create(['name' => '4-A', 'homeroom_teacher_id' => $teacher1->id]);
 
     $teacher2 = User::factory()->create();
     $teacher2->assignRole(RoleEnum::Teacher->value);

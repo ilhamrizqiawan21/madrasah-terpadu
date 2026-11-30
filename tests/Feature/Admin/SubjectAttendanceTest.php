@@ -34,7 +34,7 @@ test('peran tanpa izin presensi ditolak 403 di absensi per mapel', function (): 
 test('guru dapat menyimpan dan memperbarui absensi per mapel dan menolak siswa luar rombel', function (): void {
     $unit = Unit::factory()->create(['code' => 'MI', 'is_active' => true]);
     $year = AcademicYear::factory()->create(['is_active' => true]);
-    $classroom = Classroom::factory()->create(['unit_id' => $unit->id, 'academic_year_id' => $year->id, 'is_active' => true]);
+    $classroom = Classroom::factory()->create(['unit_id' => $unit->id, 'academic_year_id' => $year->id, 'is_active' => true, 'homeroom_teacher_id' => $this->teacher->id]);
     $subject = Subject::query()->create(['unit_id' => $unit->id, 'code' => 'IPA', 'name' => 'IPA', 'is_active' => true]);
 
     $student = Student::factory()->for($unit)->create(['status' => StudentStatus::Active]);

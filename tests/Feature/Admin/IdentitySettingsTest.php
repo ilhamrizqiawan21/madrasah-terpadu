@@ -313,7 +313,7 @@ test('aset branding yang tidak dikenal atau belum diunggah menghasilkan 404', fu
 });
 
 test('halaman memakai favicon unggahan, dan favicon bawaan bila belum ada', function (): void {
-    $this->get(route('login'))->assertSee('href="/favicon.ico"', false);
+    $this->get(route('login'))->assertSee('href="'.asset('favicon.ico').'"', false);
 
     $this->actingAs(identityAdmin())->post(route('admin.settings.appearance.update'), [
         'favicon' => UploadedFile::fake()->image('favicon.png', 64, 64),
@@ -322,7 +322,7 @@ test('halaman memakai favicon unggahan, dan favicon bawaan bila belum ada', func
 
     $this->get(route('login'))
         ->assertSee('/branding/favicon?v=', false)
-        ->assertDontSee('href="/favicon.ico"', false);
+        ->assertDontSee('href="'.asset('favicon.ico').'"', false);
 });
 
 test('props branding bersama memakai identitas tersimpan', function (): void {
@@ -335,5 +335,5 @@ test('props branding bersama memakai identitas tersimpan', function (): void {
         ->assertInertia(fn (Assert $page) => $page
             ->where('branding.appName', 'Aplikasi Uji')
             ->where('branding.foundationName', 'Yayasan Uji')
-            ->where('branding.logoUrl', null));
+            ->where('branding.logoUrl', asset('logo.png')));
 });

@@ -61,10 +61,15 @@ it('authorizes reports.view and matches daily, monthly, student counts plus PDF 
         'decided_by' => AttendanceDecider::Manual,
     ]);
 
-    // Unauthorized role (teacher does not have reports.view; gate officer does not have admin area)
-    $this->actingAs($teacher)
+    // Guru tanpa perwalian tidak punya reports.view; wali kelas boleh melihat rombelnya sendiri
+    $outsider = User::factory()->create();
+    $outsider->assignRole(Role::Teacher->value);
+    $this->actingAs($outsider)
         ->get(route('admin.reports.index'))
         ->assertForbidden();
+    $this->actingAs($teacher)
+        ->get(route('admin.reports.index'))
+        ->assertOk();
 
     // Daily mode
     $this->actingAs($admin)

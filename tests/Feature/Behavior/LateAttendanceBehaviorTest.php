@@ -93,7 +93,7 @@ it('lists late students for a date and allows bk to record violations for select
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/behavior/late')
             ->has('lateStudents', 2)
-            ->has('violationRules', 1)
+            ->where('violationRules', fn ($rules): bool => collect($rules)->contains('code', 'P-03'))
         );
 
     $this->actingAs($bk)

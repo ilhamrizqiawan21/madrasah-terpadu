@@ -164,6 +164,9 @@ test('ekspor pdf dan excel daftar kelayakan ujian menetralkan formula injection'
     }
     $reader->close();
 
-    // Baris 0 = header, baris 1 = siswa -> nama berawalan '=' harus dinetralkan dengan tanda kutip tunggal
-    expect($cells[1][1])->toBe("'=CMD(\"calc\")");
+    // Kop surat menambah baris di atas header, jadi cari baris siswa lewat NIS.
+    // Nama berawalan '=' harus dinetralkan dengan tanda kutip tunggal.
+    $row = collect($cells)->first(fn (array $cells): bool => ($cells[0] ?? null) === '1009');
+    expect($row)->not->toBeNull()
+        ->and($row[1])->toBe("'=CMD(\"calc\")");
 });
