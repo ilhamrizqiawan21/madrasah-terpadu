@@ -413,3 +413,31 @@ Tambah `kind string` (`qr|rfid`). Untuk `rfid`, `token_hash` = SHA-256 dari UID 
 ### `dorm_rooms`, `dorm_placements` (T-1606)
 
 `dorm_rooms`: `unit_id null`, `name`, `gender` (`male|female`), `capacity smallint`, `is_active`. `dorm_placements`: `student_id`, `dorm_room_id`, `starts_on`, `ends_on null`. Satu penempatan aktif per siswa.
+
+## M. E-Rapor format RDM (ADR-043, T-1801)
+
+`term` di semua tabel = `ReportTerm` (`mid` = STS, `final` = SAS/SAT). Semester = baris `academic_years` milik rombel penugasan. Ditulis lewat service `App\Services\ReportGrades\*` dengan `AuditLogger`.
+
+### `grading_configs`
+
+`teaching_assignment_id` unik (cascade), `kktp tinyint` (70), bobot `mid_weight_summative` (50), `mid_weight_test` (50), `final_weight_summative` (50), `final_weight_mid_test` (0), `final_weight_final_test` (50). Baris tidak ada = bawaan `GradingConfig::DEFAULTS`.
+
+### `assessment_scopes`, `summative_scores`
+
+`assessment_scopes`: `teaching_assignment_id` (restrict), `sequence` (unik per penugasan; = sheet `SUM n` di RDM), `learning_objective_id null` (TP asal), `summary string(500)`, `kktp tinyint`, `include_in_mid bool` (dihitung di rapor STS). `summative_scores`: `assessment_scope_id` (cascade), `student_id`, `score decimal(5,2) null` (kosong ≠ 0). Unik (`assessment_scope_id`,`student_id`).
+
+### `test_scores`
+
+`teaching_assignment_id`, `student_id`, `term`, `score decimal(5,2) null`. Unik (`teaching_assignment_id`,`student_id`,`term`).
+
+### `grade_submissions`, `competency_overrides`
+
+`grade_submissions`: `teaching_assignment_id`, `term`, `submitted_by → users`, `submitted_at`; unik (`teaching_assignment_id`,`term`); dibuka kembali = baris dihapus + audit. `competency_overrides`: `teaching_assignment_id`, `student_id`, `term`, `description string(300)`, `updated_by null`; unik per tiga kolom pertama.
+
+### `report_homeroom_records`, `report_locks`, `report_print_settings`
+
+`report_homeroom_records`: `classroom_id`, `student_id`, `term`, `sick`/`permit`/`absent smallint`, `note text null`, `updated_by null`; unik (`classroom_id`,`student_id`,`term`). `report_locks`: `classroom_id`, `term`, `locked_by`, `locked_at`; unik (`classroom_id`,`term`). `report_print_settings`: `unit_id`, `academic_year_id`, `term`, `title`, `place null`, `printed_on date null`, `paper` (`a4|f4`), `show_parent_response bool`; unik per tiga kolom pertama.
+
+### Tambahan `subjects`
+
+`report_group string(100) null` (induk mapel di rapor, mis. Pendidikan Agama Islam) dan `report_position smallint` (urutan cetak).

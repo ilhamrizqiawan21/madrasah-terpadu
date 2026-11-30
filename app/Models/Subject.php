@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $code
  * @property string $name
  * @property SubjectCategory $category
+ * @property string|null $report_group Induk mapel di rapor (mis. Pendidikan Agama Islam); mapel segrup dicetak sebagai A., B., ...
+ * @property int $report_position Urutan cetak di rapor dan leger.
  * @property bool $is_active
  */
 class Subject extends Model
@@ -37,6 +39,8 @@ class Subject extends Model
         'code',
         'name',
         'category',
+        'report_group',
+        'report_position',
         'is_active',
     ];
 
@@ -44,6 +48,7 @@ class Subject extends Model
     {
         return [
             'is_active' => 'boolean',
+            'report_position' => 'integer',
             'category' => SubjectCategory::class,
         ];
     }

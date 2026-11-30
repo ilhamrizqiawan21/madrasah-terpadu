@@ -70,6 +70,11 @@ enum Permission: string
     case CbtTeach = 'cbt.teach';
     case CbtManage = 'cbt.manage';
 
+    // E-Rapor format RDM (ADR-043)
+    case GradesView = 'grades.view';
+    case GradesInput = 'grades.input';
+    case GradesManage = 'grades.manage';
+
     case ReportsView = 'reports.view';
     case AuditView = 'audit.view';
 
@@ -127,6 +132,9 @@ enum Permission: string
             self::CbtView => 'Lihat mapel, penugasan, dan ujian CBT',
             self::CbtTeach => 'Kelola ujian dan soal pada penugasan sendiri',
             self::CbtManage => 'Kelola mapel, penugasan guru, dan semua ujian CBT',
+            self::GradesView => 'Lihat nilai rapor',
+            self::GradesInput => 'Isi nilai rapor',
+            self::GradesManage => 'Kelola semua nilai rapor & kunci',
             self::ReportsView => 'Lihat dan ekspor laporan',
             self::AuditView => 'Lihat jejak audit',
         };

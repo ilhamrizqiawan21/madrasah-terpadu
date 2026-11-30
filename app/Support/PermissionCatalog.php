@@ -37,6 +37,8 @@ final class PermissionCatalog
             ['label' => 'E-Learning', 'rows' => [
                 self::row('Ujian milik sendiri', P::CbtView, P::CbtTeach),
                 self::row('Semua ujian, mapel & penugasan guru', null, P::CbtManage),
+                self::row('Nilai rapor mapel yang diajar', P::GradesView, P::GradesInput),
+                self::row('Semua nilai rapor, buka kunci & pengaturan cetak', null, P::GradesManage),
             ]],
             ['label' => 'Absensi', 'rows' => [
                 self::row('Kehadiran & izin siswa', P::AttendanceView, P::AttendanceManage),

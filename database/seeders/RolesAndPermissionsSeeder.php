@@ -80,6 +80,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::AttitudeLock,
                 PermissionEnum::CbtView,
                 PermissionEnum::CbtTeach,
+                PermissionEnum::GradesView,
+                PermissionEnum::GradesInput,
                 PermissionEnum::TeachingModulesUpload,
                 PermissionEnum::RoomsBook,
             ],
@@ -109,6 +111,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::AttitudeView,
                 PermissionEnum::AttitudeApprove,
                 PermissionEnum::CbtView,
+                PermissionEnum::GradesView,
+                PermissionEnum::GradesManage,
                 PermissionEnum::ReportsView,
             ],
             RoleEnum::GateOfficer->value => [
