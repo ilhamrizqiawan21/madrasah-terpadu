@@ -7,6 +7,7 @@ namespace App\Services\Website;
 use App\Enums\Role;
 use App\Enums\SettingKey;
 use App\Enums\StudentStatus;
+use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
@@ -16,11 +17,13 @@ use App\Models\WebsiteGalleryItem;
 use App\Models\WebsiteMenu;
 use App\Models\WebsitePage;
 use App\Models\WebsitePost;
+use App\Services\Ppdb\PpdbService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\Branding;
 use App\Support\ThemeColor;
 use App\Support\Website\PrayerTimes;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 use IntlDateFormatter;
 
@@ -36,7 +39,85 @@ final class SiteContent
     /** @var array<string, string> */
     private const ARABIC_NAMES = ['Subuh' => 'الصبح', 'Terbit' => 'الشروق', 'Zuhur' => 'الظهر', 'Asar' => 'العصر', 'Magrib' => 'المغرب', 'Isya' => 'العشاء'];
 
-    public function __construct(private readonly SettingsRepository $settings) {}
+    /** @var Collection<int, PpdbWave>|null */
+    private ?Collection $ppdbWaves = null;
+
+    public function __construct(
+        private readonly SettingsRepository $settings,
+        private readonly PpdbService $ppdb,
+    ) {}
+
+    /**
+     * Data yang dipakai layout situs di setiap halaman.
+     *
+     * @return array{site: array<string, mixed>, seo: array<string, mixed>, menu: list<array<string, mixed>>, policies: list<array{label: string, url: string}>}
+     */
+    public function shared(): array
+    {
+        return [
+            'site' => $this->identity(),
+            'seo' => $this->seo(),
+            'menu' => $this->withPpdbLink($this->menu()),
+            'policies' => $this->policyLinks(),
+        ];
+    }
+
+    /**
+     * Gelombang PPDB yang sedang atau akan dibuka (ADR-039). Kuota tidak ikut ditampilkan di situs.
+     *
+     * @return Collection<int, PpdbWave>
+     */
+    public function ppdbWaves(): Collection
+    {
+        return $this->ppdbWaves ??= $this->ppdb->publicWaves();
+    }
+
+    /**
+     * @return Collection<int, PpdbWave>
+     */
+    public function openPpdbWaves(): Collection
+    {
+        $today = $this->ppdb->today();
+
+        return $this->ppdbWaves()->filter(fn (PpdbWave $w): bool => $w->publicStatus((int) $w->getAttribute('passed_count'), $today) === PpdbWave::STATUS_OPEN)->values();
+    }
+
+    /**
+     * Kontak panitia PPDB untuk situs (ADR-039 butir 6).
+     *
+     * @return array{name: string|null, phone: string|null, whatsapp_url: string|null}
+     */
+    public function ppdbContact(): array
+    {
+        $phone = $this->text(SettingKey::PpdbWhatsapp);
+
+        return ['name' => $this->text(SettingKey::PpdbContactName), 'phone' => $phone, 'whatsapp_url' => $this->whatsappUrl($phone)];
+    }
+
+    /**
+     * Tautan PPDB di menu situs hanya selama ada gelombang yang terbuka, dan tidak dobel bila admin sudah menambahkannya.
+     *
+     * @param  list<array<string, mixed>>  $menu
+     * @return list<array<string, mixed>>
+     */
+    private function withPpdbLink(array $menu): array
+    {
+        $url = self::siteUrl('/ppdb');
+        foreach ($menu as $item) {
+            $children = is_array($item['children'] ?? null) ? $item['children'] : [];
+            foreach ([$item, ...$children] as $link) {
+                if (is_array($link) && is_string($link['url'] ?? null) && rtrim($link['url'], '/') === $url) {
+                    return $menu;
+                }
+            }
+        }
+        if ($this->openPpdbWaves()->isEmpty()) {
+            return $menu;
+        }
+        $menu[] = ['label' => 'PPDB', 'url' => $url, 'new_tab' => false, 'children' => []];
+
+        return $menu;
+    }
 
     /**
      * @return array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp_url: string|null, primary: string, units: list<string>}

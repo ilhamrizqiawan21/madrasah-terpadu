@@ -32,6 +32,7 @@
     /* Emas: aksen tunggal. gold untuk latar gelap, gold-ink untuk teks di latar terang (kontras AA). */
     --color-gold: #d8ab45;
     --color-gold-ink: #85630f;
+    --color-danger: #b42318;
 
     --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -256,4 +257,30 @@ body {
 
 .prose-invert a {
     color: var(--color-gold);
+}
+
+/* Formulir situs publik (PPDB): satu gaya isian untuk semua input. */
+.site-input {
+    display: block;
+    width: 100%;
+    min-height: 2.875rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-line);
+    background: white;
+    padding: 0.625rem 0.875rem;
+    font-size: 1rem;
+    color: var(--color-ink);
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+
+.site-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-line);
+}
+
+.site-input[aria-invalid='true'] {
+    border-color: var(--color-danger);
 }

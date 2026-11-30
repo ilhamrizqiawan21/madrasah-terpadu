@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\GuardianRelation;
+use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -44,8 +45,9 @@ class PpdbController extends Controller
 
     // ---------------------------------------------------------------- Pengaturan gelombang
 
-    public function waves(Request $request): Response
+    public function waves(Request $request, SettingsRepository $settings): Response
     {
+        $today = $this->service->today();
         $unitId = $request->integer('unit') ?: null;
         $search = trim($request->string('search')->toString());
         $paginator = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->withCount([
@@ -61,8 +63,16 @@ class PpdbController extends Controller
                 'id' => $w->id, 'unit_id' => $w->unit_id, 'unit' => $w->unit->code, 'academic_year_id' => $w->academic_year_id,
                 'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
                 'requirements' => $w->requirements, 'is_active' => $w->is_active,
+                'opens_on' => $w->opens_on?->toDateString(), 'closes_on' => $w->closes_on?->toDateString(),
+                'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
                 'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
             ]),
+            'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
+            'contact' => [
+                'contact_name' => (string) ($settings->get(SettingKey::PpdbContactName) ?? ''),
+                'whatsapp' => (string) ($settings->get(SettingKey::PpdbWhatsapp) ?? ''),
+                'school_whatsapp' => (string) ($settings->get(SettingKey::SiteWhatsapp) ?? ''),
+            ],
             'filters' => ['search' => $search, 'unit' => $unitId],
             'unitOptions' => $this->unitOptions(),
             'yearOptions' => AcademicYear::query()->orderByDesc('starts_on')->get(['id', 'name', 'is_active'])
@@ -82,6 +92,23 @@ class PpdbController extends Controller
         $this->service->saveWave($wave, $this->waveData($request, $wave), $this->actor($request));
 
         return $this->done('Gelombang PPDB diperbarui.');
+    }
+
+    /** Kontak panitia PPDB yang tampil di situs publik (ADR-039). */
+    public function updateContact(Request $request, SettingsRepository $settings): RedirectResponse
+    {
+        $data = $request->validate([
+            'contact_name' => ['nullable', 'string', 'max:60'],
+            'whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]*$/'],
+        ], [], ['contact_name' => 'nama narahubung', 'whatsapp' => 'nomor WhatsApp panitia']);
+
+        $clean = fn (mixed $v): ?string => is_string($v) && trim($v) !== '' ? trim($v) : null;
+        $settings->setMany([
+            SettingKey::PpdbContactName->value => $clean($data['contact_name'] ?? null),
+            SettingKey::PpdbWhatsapp->value => $clean($data['whatsapp'] ?? null),
+        ], $this->actor($request));
+
+        return $this->done('Kontak panitia PPDB disimpan.');
     }
 
     public function destroyWave(Request $request, PpdbWave $wave): RedirectResponse
@@ -395,7 +422,7 @@ class PpdbController extends Controller
             ...$a->only(['id', 'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'religion',
                 'family_card_number', 'address', 'father_name', 'father_occupation', 'mother_name', 'mother_occupation', 'parent_phone',
                 'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'status', 'academic_score', 'interview_score',
-                'decision', 'decision_note', 'fee_amount']),
+                'decision', 'decision_note', 'fee_amount', 'source']),
             'birth_date' => $a->birth_date?->toDateString(),
             'sibling_student_ids' => array_map('strval', $a->sibling_student_ids ?? []),
             'unit' => $a->unit->code,
@@ -415,7 +442,7 @@ class PpdbController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, is_active: bool}
+     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, is_active: bool}
      */
     private function waveData(Request $request, ?PpdbWave $wave = null): array
     {
@@ -427,13 +454,17 @@ class PpdbController extends Controller
             'quota' => ['required', 'integer', 'min:1', 'max:5000'],
             'form_fee' => ['required', 'integer', 'min:0', 'max:100000000'],
             'requirements' => ['nullable', 'string', 'max:1000'],
+            'opens_on' => ['nullable', 'date_format:Y-m-d'],
+            'closes_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:opens_on'],
             'is_active' => ['required', Rule::in(['1', '0', 1, 0, true, false])],
-        ], [], ['unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas']);
+        ], [], ['unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas', 'opens_on' => 'tanggal buka', 'closes_on' => 'tanggal tutup']);
 
         return [
             'unit_id' => (int) $data['unit_id'], 'academic_year_id' => (int) $data['academic_year_id'], 'name' => trim((string) $data['name']),
             'quota' => (int) $data['quota'], 'form_fee' => (int) $data['form_fee'],
             'requirements' => isset($data['requirements']) && trim((string) $data['requirements']) !== '' ? trim((string) $data['requirements']) : null,
+            'opens_on' => isset($data['opens_on']) ? (string) $data['opens_on'] : null,
+            'closes_on' => isset($data['closes_on']) ? (string) $data['closes_on'] : null,
             'is_active' => in_array($data['is_active'], ['1', 1, true], true),
         ];
     }

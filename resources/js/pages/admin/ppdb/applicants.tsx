@@ -37,6 +37,7 @@ type Applicant = {
     unit_id: number;
     ppdb_wave_id: number;
     registration_number: string;
+    source: 'office' | 'online';
     nisn: string | null;
     name: string;
     gender: string;
@@ -241,6 +242,7 @@ export default function PpdbApplicants({
                         <div className="font-medium">{a.name}</div>
                         <div className="text-xs text-muted-foreground tabular-nums">
                             {a.registration_number} · {a.unit} · {a.wave}
+                            {a.source === 'online' ? ' · daftar online' : ''}
                         </div>
                     </div>
                 </div>

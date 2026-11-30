@@ -15,6 +15,7 @@ use App\Http\Controllers\Gate\GateController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SitePpdbController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,16 @@ Route::controller(SiteController::class)->name('site.')->group(function (): void
     Route::get('unduhan', 'downloads')->name('downloads');
     Route::get('unduhan/{download}/berkas', 'download')->whereNumber('download')->middleware('throttle:60,1')->name('download');
     Route::get('sitemap.xml', 'sitemap')->name('sitemap');
+});
+
+// PPDB di situs publik (ADR-039).
+Route::controller(SitePpdbController::class)->prefix('ppdb')->name('site.ppdb.')->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::get('daftar', 'create')->name('create');
+    Route::post('daftar', 'store')->middleware('throttle:5,1')->name('store');
+    Route::get('daftar/berhasil', 'registered')->name('registered');
+    Route::get('cek', 'check')->name('check');
+    Route::post('cek', 'lookup')->middleware('throttle:10,1')->name('lookup');
 });
 
 Route::get('branding/{asset}', BrandingAssetController::class)

@@ -20,6 +20,8 @@ use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -43,7 +45,7 @@ final class PpdbService
     ) {}
 
     /**
-     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, is_active: bool}  $data
+     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, is_active: bool}  $data
      */
     public function saveWave(?PpdbWave $wave, array $data, User $actor): PpdbWave
     {
@@ -51,13 +53,47 @@ final class PpdbService
             if ($wave !== null && $wave->applicants()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
                 throw ValidationException::withMessages(['unit_id' => 'Unit dan tahun ajaran tidak bisa diubah setelah ada pendaftar.']);
             }
-            $before = $wave?->only(['name', 'quota', 'form_fee', 'is_active']);
+            $fields = ['name', 'quota', 'form_fee', 'opens_on', 'closes_on', 'is_active'];
+            $before = $wave?->only($fields);
             $wave ??= new PpdbWave;
             $wave->fill($data)->save();
-            $this->audit->record($before === null ? 'ppdb.wave_created' : 'ppdb.wave_updated', $wave, $before, $wave->only(['name', 'quota', 'form_fee', 'is_active']), $actor->id);
+            $this->audit->record($before === null ? 'ppdb.wave_created' : 'ppdb.wave_updated', $wave, $before, $wave->only($fields), $actor->id);
 
             return $wave;
         });
+    }
+
+    /**
+     * Gelombang aktif yang sedang dibuka atau akan dibuka, untuk situs publik (ADR-039).
+     * Gelombang yang kuotanya penuh atau lewat batas tanggal tidak ikut.
+     *
+     * @return Collection<int, PpdbWave>
+     */
+    public function publicWaves(): Collection
+    {
+        $today = $this->today();
+
+        return PpdbWave::query()->with(['unit:id,code,name', 'academicYear:id,name'])->where('is_active', true)
+            ->withCount(['applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed')])
+            ->orderBy('unit_id')->orderBy('name')->get()
+            ->filter(fn (PpdbWave $w): bool => in_array(
+                $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
+                [PpdbWave::STATUS_OPEN, PpdbWave::STATUS_UPCOMING],
+                true,
+            ))
+            ->values();
+    }
+
+    public function isOpen(PpdbWave $wave): bool
+    {
+        $passed = PpdbApplicant::query()->where('ppdb_wave_id', $wave->id)->where('decision', 'passed')->count();
+
+        return $wave->publicStatus($passed, $this->today()) === PpdbWave::STATUS_OPEN;
+    }
+
+    public function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now(AppTimezone::name())->startOfDay();
     }
 
     public function deleteWave(PpdbWave $wave, User $actor): void
@@ -113,6 +149,54 @@ final class PpdbService
 
             return $applicant;
         });
+    }
+
+    /**
+     * Pendaftaran mandiri dari situs publik (ADR-039). Gelombang dikunci lalu diperiksa ulang di dalam
+     * transaksi, agar pendaftaran tidak lolos tepat saat kuota penuh atau batas tanggal lewat.
+     *
+     * @param  array<string, mixed>  $data  isian formulir publik (sudah divalidasi)
+     */
+    public function registerOnline(array $data, ?UploadedFile $photo): PpdbApplicant
+    {
+        $path = $photo !== null ? Storage::disk('local')->putFile(self::PHOTO_DIR, $photo) : false;
+
+        try {
+            return DB::transaction(function () use ($data, $path): PpdbApplicant {
+                $wave = PpdbWave::query()->with('unit')->whereKey((int) $data['ppdb_wave_id'])->lockForUpdate()->first();
+                if ($wave === null || ! $this->isOpen($wave)) {
+                    throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran untuk gelombang ini sudah ditutup.']);
+                }
+
+                $name = (string) preg_replace('/\s+/', ' ', trim((string) $data['name']));
+                $duplicate = PpdbApplicant::query()->where('ppdb_wave_id', $wave->id)
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                    ->whereDate('birth_date', (string) $data['birth_date'])
+                    ->exists();
+                if ($duplicate) {
+                    throw ValidationException::withMessages(['name' => 'Calon siswa dengan nama dan tanggal lahir ini sudah terdaftar di gelombang ini. Hubungi panitia PPDB bila lupa nomor pendaftaran.']);
+                }
+
+                $applicant = new PpdbApplicant;
+                $applicant->fill([...array_intersect_key($data, array_flip($applicant->getFillable())), 'name' => $name, 'unit_id' => $wave->unit_id, 'ppdb_wave_id' => $wave->id]);
+                $applicant->forceFill([
+                    'registration_number' => $this->nextNumber($wave),
+                    'status' => $wave->form_fee === 0 ? PpdbApplicant::PAID : PpdbApplicant::REGISTERED,
+                    'source' => PpdbApplicant::SOURCE_ONLINE,
+                    'photo_path' => $path !== false ? $path : null,
+                    'created_by' => null,
+                ])->save();
+
+                $this->audit->record('ppdb.applicant_registered_online', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name]);
+
+                return $applicant->setRelation('wave', $wave);
+            });
+        } catch (\Throwable $e) {
+            if ($path !== false) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
     }
 
     public function deleteApplicant(PpdbApplicant $applicant, User $actor): void

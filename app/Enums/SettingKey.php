@@ -32,6 +32,8 @@ enum SettingKey: string
     case SiteBingVerification = 'website.bing_verification';
     case SiteAnalyticsId = 'website.ga4_id';
     case SiteWhatsapp = 'website.whatsapp';
+    case PpdbContactName = 'ppdb.contact_name';
+    case PpdbWhatsapp = 'ppdb.whatsapp';
     case LetterheadMode = 'letterhead.mode';
     case LetterheadImagePath = 'letterhead.image_path';
     case LetterheadLine1 = 'letterhead.line1';
@@ -67,6 +69,8 @@ enum SettingKey: string
             self::SiteBingVerification => 'Kode verifikasi Bing',
             self::SiteAnalyticsId => 'ID Google Analytics 4',
             self::SiteWhatsapp => 'Nomor WhatsApp situs',
+            self::PpdbContactName => 'Narahubung panitia PPDB',
+            self::PpdbWhatsapp => 'WhatsApp panitia PPDB',
             self::LetterheadMode => 'Jenis kop surat',
             self::LetterheadImagePath => 'Gambar kop surat',
             self::LetterheadLine1 => 'Kop baris 1',

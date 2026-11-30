@@ -506,3 +506,20 @@ Menggantikan butir latar hangat di ADR-027.
 **Dampak keamanan:** token yang bisa dibaca ulang hanya dengan APP_KEY. Risikonya setara dengan kartu fisik yang difoto. Penggantian tetap tersedia bila kartu bocor atau hilang.
 
 **Pelaksanaan (2026-11-29):** kolom `student_cards.token_encrypted` (migrasi `2026_11_29_100014`); `StudentCardService::qrTokenForPrint` (dipakai PDF), `issueQr` = ganti kartu (hanya mencabut QR), `registerRfid` hanya mencabut RFID, `revokeActive(?kind)`, `findRevokedByRawToken`, `rfidUidFromScan`. Kode penolakan gerbang: `revoked_card` (beserta pemilik kartu) dan `unregistered_card` (beserta `linkable_uid` bila petugas punya `students.manage`). Rute `gate.students.search` dan `gate.cards.link`. Relasi `Student::activeCard` diganti `activeCards`. Hari libur: kartu tetap dikenali, scan dicatat di log, pesan menyebut liburnya ("Hari Minggu" / "Libur: <judul>"), dan layar gerbang menampilkan spanduk libur (`SchoolCalendarService::holidayLabel`). QR cetak diperbesar 25 mm dengan zona tenang 3 modul; pembaca kamera memakai resolusi 1280×720 dan area dekode lebih besar.
+
+## ADR-039 — PPDB di situs publik: informasi dan pendaftaran online (Diterima, 2026-11-30; arahan pemilik)
+
+**Konteks:** ADR-034 menyisakan pendaftaran mandiri dari situs publik. Landing page belum menampilkan apa pun tentang PPDB, dan tautan `/ppdb` sempat dibuang karena 404.
+
+**Keputusan:**
+
+1. `ppdb_waves` mendapat `opens_on` dan `closes_on` (boleh kosong). Gelombang **terbuka untuk publik** bila aktif, tanggal hari ini (WITA) ada di rentang itu, dan jumlah keputusan **lulus** belum mencapai kuota. Jadi saat kuota terpenuhi di Hasil Seleksi, pendaftaran online **tertutup otomatis**. Pengecekan diulang di dalam transaksi dengan mengunci baris gelombang.
+2. **Kuota tidak ditampilkan** di situs (arahan pemilik). Yang tampil: unit, nama gelombang, tahun ajaran, biaya formulir, syarat berkas, batas tanggal.
+3. Beranda menampilkan bagian "Penerimaan Siswa Baru" dan menu situs mendapat tautan **PPDB**, keduanya hanya bila ada gelombang yang terbuka. Halaman `/ppdb` selalu ada (menampilkan "belum dibuka" bila tidak ada gelombang).
+4. Formulir `/ppdb/daftar` menulis lewat `PpdbService::registerOnline` (nomor pendaftaran, status, dan aturan biaya sama dengan pendaftaran di kantor). Kolom baru `ppdb_applicants.source` (`office`/`online`). Pengaman: persetujuan pemrosesan data, honeypot, `throttle:5,1`, dan penolakan nama + tanggal lahir yang sama di gelombang yang sama. Biaya formulir tetap dibayar di Kasir PPDB.
+5. Cek status `/ppdb/cek` dengan nomor pendaftaran + tanggal lahir (`throttle:10,1`), hanya menampilkan nama, gelombang, status administrasi, dan hasil seleksi.
+6. Kontak: WhatsApp sekolah (Website › SEO) dan WhatsApp + nama narahubung **panitia PPDB** (`ppdb.whatsapp`, `ppdb.contact_name`, diatur di Penerimaan Siswa › Pengaturan PPDB).
+
+**Belum:** unggah berkas persyaratan dan pembayaran formulir lewat Midtrans.
+
+**Pelaksanaan (2026-11-30):** migrasi `2026_11_30_100000`; `PpdbWave::publicStatus`, `PpdbService::publicWaves/isOpen/registerOnline`; `SitePpdbController` (rute `site.ppdb.*`: `/ppdb`, `/ppdb/daftar`, `/ppdb/daftar/berhasil`, `/ppdb/cek`); `SiteContent::shared()` (data layout bersama, kini juga dipakai `SiteController`) menambah tautan menu **PPDB** bila ada gelombang terbuka dan belum ada tautan `/ppdb` buatan admin; tampilan `resources/views/site/ppdb/*` + bagian beranda; `/ppdb` masuk sitemap. Tes: `tests/Feature/Website/PpdbSiteTest.php`.

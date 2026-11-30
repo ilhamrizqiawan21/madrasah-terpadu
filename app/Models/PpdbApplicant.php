@@ -40,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property list<int>|null $sibling_student_ids
  * @property string|null $photo_path
  * @property string $status
+ * @property string $source office | online
  * @property int $fee_amount
  * @property CarbonImmutable|null $fee_paid_at
  * @property int|null $fee_received_by
@@ -69,6 +70,10 @@ class PpdbApplicant extends Model
     public const PAID = 'paid';
 
     public const CONVERTED = 'converted';
+
+    public const SOURCE_OFFICE = 'office';
+
+    public const SOURCE_ONLINE = 'online';
 
     public const STATUSES = [
         self::REGISTERED => 'Belum bayar formulir',

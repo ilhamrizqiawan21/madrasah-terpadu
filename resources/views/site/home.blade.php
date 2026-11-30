@@ -28,6 +28,35 @@
         </section>
     @endif
 
+    @if ($ppdbWaves->isNotEmpty())
+        <section aria-labelledby="ppdb-judul" class="mx-auto max-w-7xl px-5 pt-16 lg:px-8 lg:pt-20">
+            <div class="motif relative overflow-hidden rounded-[1.75rem] bg-night p-7 text-white sm:p-10">
+                <div class="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+                    <div>
+                        <p class="text-sm font-semibold text-gold">Pendaftaran dibuka</p>
+                        <h2 id="ppdb-judul" class="mt-2 text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.06] tracking-[-0.03em]">Penerimaan Siswa Baru</h2>
+                        <p class="mt-3 max-w-md text-white/80">Daftar online dari rumah, lalu selesaikan biaya formulir di kantor sekolah.</p>
+                        <div class="mt-6 flex flex-wrap items-center gap-4">
+                            <a href="{{ route('site.ppdb.create') }}" class="inline-flex items-center justify-center rounded-full bg-gold px-5 py-3 font-semibold text-night transition hover:brightness-105">Daftar sekarang</a>
+                            <a href="{{ route('site.ppdb.index') }}" class="font-semibold text-white/90 hover:text-white hover:underline">Syarat dan alur</a>
+                        </div>
+                    </div>
+                    <ul class="grid gap-3">
+                        @foreach ($ppdbWaves->take(4) as $wave)
+                            <li class="rounded-2xl bg-white/8 p-5 ring-1 ring-white/12">
+                                <p class="font-semibold">{{ $wave->unit->name }}, {{ $wave->name }}</p>
+                                <p class="mt-1 text-sm text-white/75">
+                                    Tahun ajaran {{ $wave->academicYear->name }}.
+                                    @include('site.ppdb.partials.wave-dates', ['wave' => $wave])
+                                </p>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @include('site.partials.blocks', ['blocks' => $blocks, 'skipFirstHero' => true])
 
     @if ($posts->isNotEmpty() || $events->isNotEmpty())

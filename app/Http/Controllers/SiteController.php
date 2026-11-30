@@ -41,6 +41,7 @@ class SiteController extends Controller
                 ->orderBy('starts_on')->limit(4)->get(),
             'photos' => WebsiteGalleryItem::query()->where('type', WebsiteGalleryItem::TYPE_PHOTO)->latest()->limit(5)->get(),
             'downloads' => WebsiteDownload::query()->where('is_published', true)->latest()->limit(4)->get(),
+            'ppdbWaves' => $this->site->openPpdbWaves(),
             'meta' => ['title' => null, 'description' => $home?->meta_description],
         ] + $this->shared());
     }
@@ -135,7 +136,7 @@ class SiteController extends Controller
         foreach (WebsitePage::query()->where('is_published', true)->where('slug', '!=', WebsitePage::HOME_SLUG)->pluck('slug') as $slug) {
             $urls[] = url('/'.$slug);
         }
-        foreach (['/berita', '/agenda', '/galeri', '/unduhan'] as $path) {
+        foreach (['/berita', '/agenda', '/galeri', '/unduhan', '/ppdb'] as $path) {
             $urls[] = url($path);
         }
         foreach (WebsitePost::query()->published()->pluck('slug') as $slug) {
@@ -153,11 +154,6 @@ class SiteController extends Controller
      */
     private function shared(): array
     {
-        return [
-            'site' => $this->site->identity(),
-            'seo' => $this->site->seo(),
-            'menu' => $this->site->menu(),
-            'policies' => $this->site->policyLinks(),
-        ];
+        return $this->site->shared();
     }
 }

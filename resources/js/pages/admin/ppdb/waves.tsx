@@ -1,11 +1,20 @@
+import { useForm } from '@inertiajs/react';
+import { Phone } from 'lucide-react';
+import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
+import { FormDialog } from '@/components/app/form-dialog';
 import type { MasterOption } from '@/components/app/master-crud-page';
 import {
     MasterCrudPage,
     masterLayout,
 } from '@/components/app/master-crud-page';
+import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
-import { formatRupiah } from '@/lib/format';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { formatDate, formatRupiah } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
 type Wave = {
@@ -19,12 +28,25 @@ type Wave = {
     form_fee: number;
     requirements: string | null;
     is_active: boolean;
+    opens_on: string | null;
+    closes_on: string | null;
+    public_status: PublicStatus;
     applicants_count: number;
     passed_count: number;
 };
 
+type PublicStatus = 'open' | 'upcoming' | 'ended' | 'full' | 'closed';
+
+type Contact = {
+    contact_name: string;
+    whatsapp: string;
+    school_whatsapp: string;
+};
+
 type Props = {
     waves: PaginatedResource<Wave>;
+    publicStatuses: Record<PublicStatus, string>;
+    contact: Contact;
     filters: { search: string; unit: number | null };
     unitOptions: MasterOption[];
     yearOptions: MasterOption[];
@@ -42,8 +64,95 @@ const WAVE_NAMES: MasterOption[] = [
     },
 ];
 
+const STATUS_VARIANT: Record<PublicStatus, StatusBadgeVariant> = {
+    open: 'success',
+    upcoming: 'default',
+    ended: 'muted',
+    full: 'warning',
+    closed: 'muted',
+};
+
+function period(w: Wave): string {
+    if (w.opens_on && w.closes_on) {
+        return `${formatDate(w.opens_on)} – ${formatDate(w.closes_on)}`;
+    }
+    if (w.opens_on) {
+        return `Mulai ${formatDate(w.opens_on)}`;
+    }
+    if (w.closes_on) {
+        return `Sampai ${formatDate(w.closes_on)}`;
+    }
+
+    return 'Tanpa batas tanggal';
+}
+
+function ContactDialog({ contact }: { contact: Contact }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({
+        contact_name: contact.contact_name,
+        whatsapp: contact.whatsapp,
+    });
+
+    return (
+        <>
+            <Button variant="outline" onClick={() => setOpen(true)}>
+                <Phone />
+                Kontak panitia
+            </Button>
+            <FormDialog
+                open={open}
+                onOpenChange={setOpen}
+                title="Kontak panitia PPDB"
+                description={
+                    contact.school_whatsapp
+                        ? `Tampil di situs bersama WhatsApp sekolah ${contact.school_whatsapp}.`
+                        : 'Tampil di halaman PPDB situs sekolah.'
+                }
+                processing={form.processing}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.put(PpdbController.updateContact.url(), {
+                        preserveScroll: true,
+                        onSuccess: () => setOpen(false),
+                    });
+                }}
+            >
+                <div className="grid gap-2">
+                    <Label htmlFor="contact_name">Nama narahubung</Label>
+                    <Input
+                        id="contact_name"
+                        value={form.data.contact_name}
+                        maxLength={60}
+                        onChange={(e) =>
+                            form.setData('contact_name', e.target.value)
+                        }
+                    />
+                    <InputError message={form.errors.contact_name} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ppdb_whatsapp">
+                        Nomor WhatsApp panitia
+                    </Label>
+                    <Input
+                        id="ppdb_whatsapp"
+                        inputMode="tel"
+                        value={form.data.whatsapp}
+                        maxLength={20}
+                        onChange={(e) =>
+                            form.setData('whatsapp', e.target.value)
+                        }
+                    />
+                    <InputError message={form.errors.whatsapp} />
+                </div>
+            </FormDialog>
+        </>
+    );
+}
+
 export default function PpdbWaves({
     waves,
+    publicStatuses,
+    contact,
     filters,
     unitOptions,
     yearOptions,
@@ -64,6 +173,7 @@ export default function PpdbWaves({
                     options: unitOptions,
                 },
             ]}
+            headerActions={<ContactDialog contact={contact} />}
             searchPlaceholder="Cari nama gelombang"
             urls={{
                 index: PpdbController.waves.url(),
@@ -122,14 +232,23 @@ export default function PpdbWaves({
                     ),
                 },
                 {
+                    key: 'opens_on',
+                    label: 'Masa pendaftaran',
+                    className: 'hidden @2xl:table-cell',
+                    render: (w) => (
+                        <span className="text-sm tabular-nums">
+                            {period(w)}
+                        </span>
+                    ),
+                },
+                {
                     key: 'is_active',
                     label: 'Status',
-                    render: (w) =>
-                        w.is_active ? (
-                            <StatusBadge variant="success">Dibuka</StatusBadge>
-                        ) : (
-                            <StatusBadge variant="muted">Ditutup</StatusBadge>
-                        ),
+                    render: (w) => (
+                        <StatusBadge variant={STATUS_VARIANT[w.public_status]}>
+                            {publicStatuses[w.public_status]}
+                        </StatusBadge>
+                    ),
                 },
             ]}
             fields={[
@@ -175,6 +294,16 @@ export default function PpdbWaves({
                     wide: true,
                 },
                 {
+                    key: 'opens_on',
+                    label: 'Tanggal buka',
+                    type: 'date',
+                },
+                {
+                    key: 'closes_on',
+                    label: 'Tanggal tutup',
+                    type: 'date',
+                },
+                {
                     key: 'is_active',
                     label: 'Status pendaftaran',
                     type: 'select',
@@ -194,6 +323,8 @@ export default function PpdbWaves({
                 quota: '100',
                 form_fee: '250000',
                 requirements: 'Kartu Keluarga, Akta Lahir, Ijazah/SKL',
+                opens_on: '',
+                closes_on: '',
                 is_active: '1',
             }}
             toForm={(w) => ({
@@ -203,6 +334,8 @@ export default function PpdbWaves({
                 quota: String(w.quota),
                 form_fee: String(w.form_fee),
                 requirements: w.requirements ?? '',
+                opens_on: w.opens_on ?? '',
+                closes_on: w.closes_on ?? '',
                 is_active: w.is_active ? '1' : '0',
             })}
             emptyDescription="Buat gelombang pendaftaran agar calon siswa bisa didaftarkan."

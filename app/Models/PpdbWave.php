@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,21 +21,41 @@ use Illuminate\Support\Carbon;
  * @property int $quota
  * @property int $form_fee
  * @property string|null $requirements
+ * @property CarbonImmutable|null $opens_on
+ * @property CarbonImmutable|null $closes_on
  * @property bool $is_active
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Unit $unit
  * @property-read AcademicYear $academicYear
  */
-#[Fillable(['unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements', 'is_active'])]
+#[Fillable(['unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements', 'opens_on', 'closes_on', 'is_active'])]
 class PpdbWave extends Model
 {
+    public const STATUS_OPEN = 'open';
+
+    public const STATUS_UPCOMING = 'upcoming';
+
+    public const STATUS_ENDED = 'ended';
+
+    public const STATUS_FULL = 'full';
+
+    public const STATUS_CLOSED = 'closed';
+
+    public const PUBLIC_STATUSES = [
+        self::STATUS_OPEN => 'Dibuka',
+        self::STATUS_UPCOMING => 'Belum dibuka',
+        self::STATUS_ENDED => 'Lewat batas tanggal',
+        self::STATUS_FULL => 'Kuota penuh',
+        self::STATUS_CLOSED => 'Ditutup',
+    ];
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['quota' => 'integer', 'form_fee' => 'integer', 'is_active' => 'boolean'];
+        return ['quota' => 'integer', 'form_fee' => 'integer', 'is_active' => 'boolean', 'opens_on' => 'immutable_date', 'closes_on' => 'immutable_date'];
     }
 
     /**
@@ -59,6 +80,21 @@ class PpdbWave extends Model
     public function applicants(): HasMany
     {
         return $this->hasMany(PpdbApplicant::class);
+    }
+
+    /**
+     * Status pendaftaran untuk publik (ADR-039). $passed = jumlah keputusan lulus di gelombang ini.
+     * Kuota penuh menutup pendaftaran otomatis, meski gelombang masih aktif.
+     */
+    public function publicStatus(int $passed, CarbonImmutable $today): string
+    {
+        return match (true) {
+            ! $this->is_active => self::STATUS_CLOSED,
+            $this->opens_on !== null && $today->lt($this->opens_on) => self::STATUS_UPCOMING,
+            $this->closes_on !== null && $today->gt($this->closes_on) => self::STATUS_ENDED,
+            $passed >= $this->quota => self::STATUS_FULL,
+            default => self::STATUS_OPEN,
+        };
     }
 
     public function label(): string
