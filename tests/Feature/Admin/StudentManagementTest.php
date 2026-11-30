@@ -392,9 +392,11 @@ test('admin menonaktifkan siswa alih-alih menghapus dan dapat mengaktifkannya ke
     expect($student->fresh()->status)->toBe(StudentStatus::Active)
         ->and(AuditLog::query()->where('subject_type', Student::class)->where('action', 'status_changed')->count())->toBe(2);
 
+    // Sejak ADR-039 siswa bisa dihapus (soft delete); rincian di StudentAndGuardianDeleteTest.
     $this->actingAs($admin)
         ->delete('/admin/siswa/'.$student->id)
-        ->assertStatus(405);
+        ->assertSessionHasNoErrors();
+    expect(Student::onlyTrashed()->count())->toBe(1);
 });
 
 test('foto siswa dikompres ke JPEG paling besar 300 KB dan 600 px di disk privat', function (): void {
