@@ -36,6 +36,8 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 #### Rilis 1.1 — pelengkap
 
+**P-22 Jadwal pelajaran lanjutan** (jalur B, risiko S, T-1701–T-1708, Fase 17; menunggu U-16 diterima).
+
 P-13 Pelengkap (T-208, T-209, T-405) · P-18 Penilaian karakter (T-1201–T-1204, ADR-029) · P-19 Laporan non-keuangan (Fase 13 bagian presensi, BK, hafalan, pembiasaan).
 
 #### Rilis peralihan — saat klien memindahkan uang ke aplikasi ini
@@ -324,3 +326,18 @@ Semua tugas di fase ini **[KERANGKA]**: tabel + Service + CRUD dasar (kit T-112)
 - [x] **T-1604 E-rapor (unggah PDF)** [KERANGKA] (P1) [UI] — KP: wali kelas/admin mengunggah PDF rapor per siswa per semester; terbit → wali dapat mengunduh lewat URL bertanda tangan. Kunci `report_cards`. ✅ 2026-11-28 — Bukti: `database/migrations/2026_11_28_000031_create_report_cards_table.php`, `app/Services/Elearning/ReportCardService.php`, `app/Http/Controllers/Admin/ReportCardController.php`, `app/Http/Controllers/Guardian/ReportCardController.php`, `resources/js/pages/admin/elearning/report-cards.tsx`, `resources/js/pages/guardian/report-cards.tsx`, `tests/Feature/Admin/ReportCardTest.php` + `tests/Feature/Navigation` (24 tes/434 asersi ✔, Larastan 0, `tsc` ✔, `vp check` ✔, `npm run build` ✔).
 - [ ] **T-1605 Buku kas sederhana** [KERANGKA] (P1) [UI] — KP: kategori kas per unit; entri masuk/keluar append-only (koreksi = pembalik); saldo berjalan per unit. Hanya bendahara/admin. Kunci `cash_book`.
 - [x] **T-1606 Asrama** [KERANGKA] (P2) [UI] — KP: kamar (kapasitas, gender) dan penempatan siswa; tolak penempatan melebihi kapasitas. Kunci `dormitory` (bawaan nonaktif sampai klien mengonfirmasi cakupan). ✅ 2026-11-28 — Bukti: `database/migrations/2026_11_28_000033_create_dormitory_tables.php`, `DormitoryRoom`, `DormitoryPlacement`, `DormitoryService`, `Admin\DormitoryController`, `routes/dormitory.php`, `admin/dormitory/index.tsx`, `tests/Feature/Admin/DormitoryTest.php` + `ComingSoonTest` (9 tes/65 asersi ✔, `vp check` ✔, `npm run build` ✔).
+
+---
+
+## Fase 17 — Jadwal pelajaran lanjutan (U-16, dari aplikasi jadwal-sekolah)
+
+Menunggu U-16 diterima. Bergantung T-1602. Rujukan alur (hanya-baca): `C:\laragon\www\jadwal-sekolah` (`src/core/checker.ts`, `components/grid/ScheduleGridView.vue`, `src/main/pdf-template.ts`). Semua di balik kunci `lesson_schedule`.
+
+- [ ] **T-1701 Struktur waktu per hari** (P1) [UI] — KP: `lesson_periods.kind` (lesson/break/ceremony/worship, migrasi dari `is_break`) + `weekday` nullable; `school_days` per unit; preset jenjang RA/MI/MTs. Tes: jam khusus hari menggantikan jam umum di hari itu; hari nonaktif tidak bisa diplot; slot non-`lesson` tidak bisa diisi mapel.
+- [ ] **T-1702 Ketersediaan guru** (P1) [UI] — KP: tabel `teacher_unavailabilities`; matriks hari × jam yang bisa diklik di halaman guru/jadwal. Tes: otorisasi; isolasi unit; plot di jam tak tersedia tersimpan + menghasilkan peringatan.
+- [ ] **T-1703 Target jam per penugasan** (P1) [UI] — KP: `teaching_assignments.periods_per_week` nullable, diisi di form penugasan. Tes: validasi 0..40; nilai kosong = tidak diperiksa.
+- [ ] **T-1704 Team teaching & bentrok ruang** (P1) — KP: pivot `lesson_schedule_teachers` (migrasi data `teacher_id`); bentrok dicek untuk semua guru di sel; bentrok ruang ditolak (kecuali gabungan kelas paralel). Tes: bentrok guru kedua ditolak; bentrok ruang ditolak; data lama tetap tampil.
+- [ ] **T-1705 Pemeriksa jadwal** (P1) — KP: `LessonScheduleChecker` murni → daftar masalah (galat/peringatan/info): bentrok guru, bentrok ruang, guru tak tersedia, beban kurang/lebih, sisa jam per penugasan. Kueri konstan per unit. Tes unit per jenis masalah; tes tanpa N+1.
+- [ ] **T-1706 Editor matriks semua rombel** (P1) [UI] — KP: halaman per unit, tab hari, baris jam × kolom rombel; combobox ketik-untuk-cari penugasan; navigasi keyboard; Delete = kosongkan; panel masalah (klik → loncat ke sel) + sisa jam; tiap simpan mengembalikan masalah terbaru. Ikuti `docs/DESIGN.md` + skill `antislop-ui`. Tes: plot/kosongkan lewat endpoint matriks; otorisasi; respons memuat masalah.
+- [ ] **T-1707 Cetak induk & rekap beban** (P1) [UI] — KP: PDF + Excel matriks semua rombel × hari, dan rekap beban per guru dengan kop unit + blok tanda tangan pejabat (pengaturan per unit: nama, NIP, jabatan); pratinjau PDF di tab baru. Tes: isi rekap = jumlah jam terpasang; Excel menetralkan formula.
+- [ ] **T-1708 Urungkan/ulangi & warna mapel** (P2) [UI] — KP: riwayat aksi per sesi editor (≥ 50 langkah) diputar ulang lewat endpoint yang sama; warna per mapel di matriks. Tes: urungkan plot = kosongkan sel; ulangi memulihkan.

@@ -554,3 +554,27 @@ Menggantikan butir latar hangat di ADR-027.
 **Opsi lain:** (a) tetap bayar di kantor saja (sekarang); (b) transfer manual + unggah bukti, diverifikasi kasir (tanpa Midtrans, tanpa ubah PAYMENTS.md).
 
 **Rekomendasi arsitek:** rancangan di atas bila sekolah ingin pendaftar dari luar kota bisa bayar tanpa datang; bila tidak, opsi (a).
+
+### U-16 — Fitur aplikasi jadwal-sekolah dibawa ke jadwal pelajaran (Usulan, 2026-11-30; permintaan klien)
+
+**Konteks:** klien meminta fitur aplikasi desktop `jadwal-sekolah` (Electron, offline, satu berkas `.jadwal`, hanya-baca bagi kita) diterapkan di sini. Jadwal pelajaran di aplikasi ini masih kerangka (T-1602): jam pelajaran per unit yang sama untuk semua hari, Senin–Sabtu tetap, plot sel per sel lewat form per rombel, satu guru per sel, cek bentrok guru di server, PDF per rombel & per guru, Excel daftar datar. `jadwal-sekolah` **tidak** punya penyusun otomatis; kekuatannya ada pada cara menyusun manual yang cepat dengan pemeriksaan langsung.
+
+**Usulan (yang diambil):**
+
+1. **Struktur waktu per hari.** `lesson_periods` mendapat `kind` (`lesson`, `break`, `ceremony`, `worship`; menggantikan `is_break`) dan `weekday` nullable (null = berlaku tiap hari; berisi = khusus hari itu, mis. Jumat lebih pendek). Pola hari sekolah per unit (`school_days`, subset 1–7) menggantikan Senin–Sabtu tetap. Preset per jenjang (RA/MI/MTs) sebagai tombol "isi dari preset" di halaman Jam Pelajaran, bukan wizard terpisah.
+2. **Ketersediaan guru.** Tabel `teacher_unavailabilities` (guru, unit, hari, jam pelajaran). Diisi lewat matriks hari × jam yang bisa diklik. Menempatkan guru di jam tak tersedia **boleh** tetapi menjadi peringatan (sekolah kadang terpaksa); bentrok guru tetap **ditolak**.
+3. **Target jam per minggu.** Kolom `periods_per_week` (nullable) di `teaching_assignments`. Pemeriksa menghitung jam terpasang vs target per penugasan → peringatan beban kurang/lebih + daftar sisa jam.
+4. **Team teaching.** Pivot `lesson_schedule_teachers`; `teacher_id` lama dimigrasikan ke pivot. Cek bentrok memeriksa semua guru di sel. (Penggabungan kelas paralel yang sudah ada tetap; konsepnya berbeda.)
+5. **Bentrok ruang ditolak.** Kolom `room_id` sudah ada tetapi tidak pernah dicek: satu ruang tidak boleh dipakai dua rombel pada hari & jam yang sama (kecuali gabungan kelas paralel).
+6. **Pemeriksa jadwal (`LessonScheduleChecker`).** Satu service murni yang mengembalikan daftar masalah bertingkat (galat/peringatan/info): bentrok guru, bentrok ruang, guru tak tersedia, beban kurang/lebih, mapel tanpa penugasan. Server tetap sumber kebenaran; tiap simpan sel mengembalikan daftar masalah terbaru, jadi tidak ada logika ganda di klien.
+7. **Editor matriks semua rombel.** Halaman baru per unit: tab per hari, baris = jam, kolom = rombel. Sel diisi lewat combobox ketik-untuk-cari atas penugasan rombel itu (kode guru/mapel), navigasi panah/Tab/Enter, Delete = kosongkan. Panel samping: daftar masalah (klik → loncat ke sel) + sisa jam per penugasan. Form per rombel yang lama tetap ada.
+8. **Cetak induk.** PDF & Excel: (a) matriks semua rombel × semua hari; (b) rekap beban mengajar per guru dengan blok tanda tangan pejabat (nama + NIP, pengaturan per unit) di bawah kop unit. Pratinjau PDF di tab baru sebelum unduh.
+9. **Pelengkap (P2):** urungkan/ulangi per sesi editor (riwayat aksi di klien, diputar ulang lewat endpoint plot/kosongkan yang sama); warna per mapel di matriks.
+
+**Tidak diambil:** simpan otomatis & cadangan berkas, cek kode asing/ganda (kebutuhan aplikasi berbasis berkas dan kode yang diketik bebas); penyusun otomatis (tidak ada di kedua aplikasi; usulkan terpisah bila klien meminta); impor berkas `.jadwal` (tanyakan klien apakah jadwal lama perlu dipindahkan, bila ya cukup satu perintah artisan sekali jalan).
+
+**Batas:** jadwal tetap per tahun ajaran (lewat rombel); jadwal per semester tidak diambil kecuali klien memintanya.
+
+**Pertanyaan untuk klien:** (a) perlukah impor jadwal dari berkas `.jadwal` yang sudah ada? (b) guru di jam tak tersedia: cukup peringatan, atau ditolak? (c) siapa pejabat penanda tangan cetak jadwal (kepala madrasah per unit?).
+
+**Paket:** P-22 di `docs/TODO.md` (Fase 17, T-1701–T-1708).
