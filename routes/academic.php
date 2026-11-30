@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\GraduationController;
 use App\Http\Controllers\Admin\LearningObjectiveController;
 use App\Http\Controllers\Admin\LessonScheduleController;
 use App\Http\Controllers\Admin\RoomBookingController;
+use App\Http\Controllers\Admin\TeacherAvailabilityController;
 use App\Http\Controllers\Admin\TeachingModuleController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,15 @@ Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'
         Route::get('jadwal', 'schedule')->name('lesson-schedules.index');
         Route::post('jadwal', 'plot')->name('lesson-schedules.plot');
         Route::post('jadwal/kosongkan', 'clear')->name('lesson-schedules.clear');
+    });
+
+// Ketersediaan guru (U-16 / T-1702).
+Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'.Feature::LessonSchedule->value])
+    ->prefix('akademik/ketersediaan-guru')
+    ->controller(TeacherAvailabilityController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('teacher-availability.index');
+        Route::put('/', 'update')->name('teacher-availability.update');
     });
 
 // Ekstrakurikuler, Anggota & Nilai Ekskul.

@@ -9,6 +9,8 @@ use App\Models\Classroom;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
 use App\Models\Subject;
+use App\Models\TeacherUnavailability;
+use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
@@ -112,4 +114,64 @@ test('T-1701: preset jenjang hanya untuk unit kosong', function (): void {
 
     $teacher = $this->teacher;
     $this->actingAs($teacher)->post(route('admin.lesson-periods.preset'), ['unit_id' => $empty->id, 'preset' => 'mi'])->assertForbidden();
+});
+
+test('T-1702: ketersediaan guru disimpan per unit dan menjadi peringatan saat diplot', function (): void {
+    $other = Unit::factory()->create(['code' => 'RA']);
+    $otherPeriod = LessonPeriod::query()->create(['unit_id' => $other->id, 'name' => 'JP 1', 'starts_at' => '07:30', 'ends_at' => '08:00', 'sort_order' => 1]);
+
+    $this->actingAs($this->teacher)->get(route('admin.teacher-availability.index'))->assertForbidden();
+
+    // Slot dari unit lain ditolak.
+    $this->actingAs($this->admin)->put(route('admin.teacher-availability.update'), [
+        'unit_id' => $this->unit->id, 'teacher_id' => $this->teacher->id,
+        'slots' => [['weekday' => 1, 'lesson_period_id' => $otherPeriod->id]],
+    ])->assertSessionHasErrors('slots');
+
+    $this->actingAs($this->admin)->put(route('admin.teacher-availability.update'), [
+        'unit_id' => $this->unit->id, 'teacher_id' => $this->teacher->id,
+        'slots' => [['weekday' => 1, 'lesson_period_id' => $this->period->id], ['weekday' => 1, 'lesson_period_id' => $this->period->id]],
+    ])->assertSessionHasNoErrors();
+    expect(TeacherUnavailability::query()->count())->toBe(1);
+
+    $this->actingAs($this->admin)->get(route('admin.teacher-availability.index', ['unit' => $this->unit->id, 'teacher' => $this->teacher->id]))
+        ->assertInertia(fn (Assert $page) => $page->component('admin/academic/teacher-availability')
+            ->where('blocked', ['1-'.$this->period->id])->has('days', 5));
+
+    // Plot di jam tak tersedia tetap tersimpan, dengan toast peringatan.
+    $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), [
+        'classroom_id' => $this->a->id, 'weekday' => 1, 'lesson_period_id' => $this->period->id,
+        'subject_id' => $this->subject->id, 'teacher_id' => $this->teacher->id,
+    ])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'warning');
+    expect(LessonSchedule::query()->count())->toBe(1);
+
+    // Kosongkan semua.
+    $this->actingAs($this->admin)->put(route('admin.teacher-availability.update'), [
+        'unit_id' => $this->unit->id, 'teacher_id' => $this->teacher->id, 'slots' => [],
+    ])->assertSessionHasNoErrors();
+    expect(TeacherUnavailability::query()->count())->toBe(0);
+});
+
+test('T-1703: target jam per minggu pada penugasan', function (): void {
+    $assignment = TeachingAssignment::query()->create([
+        'user_id' => $this->teacher->id, 'subject_id' => $this->subject->id, 'classroom_id' => $this->a->id, 'academic_year_id' => $this->year->id,
+    ]);
+    expect($assignment->refresh()->periods_per_week)->toBeNull();
+
+    $this->actingAs($this->admin)->patch(route('admin.cbt.assignments.load.update', $assignment), ['periods_per_week' => 41])
+        ->assertSessionHasErrors('periods_per_week');
+    $this->actingAs($this->admin)->patch(route('admin.cbt.assignments.load.update', $assignment), ['periods_per_week' => 4])
+        ->assertSessionHasNoErrors();
+    expect($assignment->refresh()->periods_per_week)->toBe(4);
+    $this->actingAs($this->admin)->patch(route('admin.cbt.assignments.load.update', $assignment), ['periods_per_week' => null]);
+    expect($assignment->refresh()->periods_per_week)->toBeNull();
+
+    $this->actingAs($this->teacher)->patch(route('admin.cbt.assignments.load.update', $assignment), ['periods_per_week' => 2])->assertForbidden();
+
+    // Dibuat sekaligus dari form penugasan.
+    $this->actingAs($this->admin)->post(route('admin.cbt.assignments.store'), [
+        'user_id' => $this->teacher->id, 'subject_id' => $this->subject->id, 'classroom_id' => $this->b->id,
+        'academic_year_id' => $this->year->id, 'periods_per_week' => 5,
+    ])->assertSessionHasNoErrors();
+    expect(TeachingAssignment::query()->where('classroom_id', $this->b->id)->value('periods_per_week'))->toBe(5);
 });

@@ -29,7 +29,7 @@ final class TeachingAssignmentService
     }
 
     /**
-     * @param  array{user_id: int, subject_id: int, classroom_id: int, academic_year_id: int}  $data
+     * @param  array{user_id: int, subject_id: int, classroom_id: int, academic_year_id: int, periods_per_week: int|null}  $data
      */
     public function create(array $data, User $actor): TeachingAssignment
     {
@@ -44,6 +44,25 @@ final class TeachingAssignmentService
             );
 
             return $assignment;
+        });
+    }
+
+    /**
+     * Mengubah target jam per minggu (T-1703). Null = tidak diperiksa.
+     */
+    public function updateLoad(TeachingAssignment $assignment, ?int $periodsPerWeek, User $actor): void
+    {
+        DB::transaction(function () use ($assignment, $periodsPerWeek, $actor): void {
+            $before = $assignment->periods_per_week;
+            $assignment->update(['periods_per_week' => $periodsPerWeek]);
+
+            $this->auditLogger->record(
+                action: 'load_updated',
+                subject: $assignment,
+                before: ['periods_per_week' => $before],
+                after: ['periods_per_week' => $periodsPerWeek],
+                userId: $actor->id,
+            );
         });
     }
 

@@ -34,6 +34,7 @@ class TeachingAssignmentRequest extends FormRequest
                 },
             ],
             'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')],
+            'periods_per_week' => ['nullable', 'integer', 'between:0,40'],
             'subject_id' => [
                 'required',
                 'integer',
@@ -83,11 +84,12 @@ class TeachingAssignmentRequest extends FormRequest
             'academic_year_id' => 'tahun ajaran',
             'subject_id' => 'mata pelajaran',
             'classroom_id' => 'rombel',
+            'periods_per_week' => 'jam per minggu',
         ];
     }
 
     /**
-     * @return array{user_id: int, subject_id: int, classroom_id: int, academic_year_id: int}
+     * @return array{user_id: int, subject_id: int, classroom_id: int, academic_year_id: int, periods_per_week: int|null}
      */
     public function assignmentData(): array
     {
@@ -98,6 +100,7 @@ class TeachingAssignmentRequest extends FormRequest
             'subject_id' => (int) $validated['subject_id'],
             'classroom_id' => (int) $validated['classroom_id'],
             'academic_year_id' => (int) $validated['academic_year_id'],
+            'periods_per_week' => isset($validated['periods_per_week']) ? (int) $validated['periods_per_week'] : null,
         ];
     }
 }

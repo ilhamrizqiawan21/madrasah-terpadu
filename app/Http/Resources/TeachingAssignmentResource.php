@@ -20,6 +20,7 @@ class TeachingAssignmentResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'periods_per_week' => $this->periods_per_week,
             'teacher' => $this->whenLoaded('teacher', fn (): array => [
                 'id' => $this->teacher->id,
                 'name' => $this->teacher->name,

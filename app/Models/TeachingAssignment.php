@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $subject_id
  * @property int $classroom_id
  * @property int $academic_year_id
+ * @property int|null $periods_per_week Target jam pelajaran per minggu (null = tidak diperiksa).
  */
 class TeachingAssignment extends Model
 {
@@ -31,7 +32,16 @@ class TeachingAssignment extends Model
         'subject_id',
         'classroom_id',
         'academic_year_id',
+        'periods_per_week',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['periods_per_week' => 'integer'];
+    }
 
     /**
      * @return BelongsTo<User, $this>

@@ -19,17 +19,22 @@ return new class extends Migration
 
         DB::table('lesson_periods')->where('is_break', true)->update(['kind' => 'break']);
 
+        // Indeks baru dibuat dulu: MySQL butuh indeks berawalan unit_id untuk foreign key sebelum yang lama dibuang.
+        Schema::table('lesson_periods', function (Blueprint $table): void {
+            $table->unique(['unit_id', 'weekday', 'name']);
+        });
         Schema::table('lesson_periods', function (Blueprint $table): void {
             $table->dropUnique(['unit_id', 'name']);
-            $table->unique(['unit_id', 'weekday', 'name']);
         });
     }
 
     public function down(): void
     {
         Schema::table('lesson_periods', function (Blueprint $table): void {
-            $table->dropUnique(['unit_id', 'weekday', 'name']);
             $table->unique(['unit_id', 'name']);
+        });
+        Schema::table('lesson_periods', function (Blueprint $table): void {
+            $table->dropUnique(['unit_id', 'weekday', 'name']);
         });
 
         Schema::table('lesson_periods', function (Blueprint $table): void {

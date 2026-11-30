@@ -26,6 +26,16 @@ class CbtTeachingAssignmentController extends Controller
         return back();
     }
 
+    public function updateLoad(Request $request, TeachingAssignment $assignment): RedirectResponse
+    {
+        $data = $request->validate(['periods_per_week' => ['nullable', 'integer', 'between:0,40']], [], ['periods_per_week' => 'jam per minggu']);
+        $this->service->updateLoad($assignment, isset($data['periods_per_week']) ? (int) $data['periods_per_week'] : null, $this->actor($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Target jam per minggu disimpan.']);
+
+        return back();
+    }
+
     public function destroy(Request $request, TeachingAssignment $assignment): RedirectResponse
     {
         $this->service->delete($assignment, $this->actor($request));

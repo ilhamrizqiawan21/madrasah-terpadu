@@ -45,6 +45,7 @@ type SubjectRow = {
 
 type AssignmentRow = {
     id: number;
+    periods_per_week: number | null;
     teacher?: { id: number; name: string };
     subject?: { id: number; code: string; name: string };
     classroom?: { id: number; name: string; grade: string };
@@ -88,6 +89,7 @@ type AssignmentForm = {
     user_id: string;
     subject_id: string;
     classroom_id: string;
+    periods_per_week: string;
     academic_year_id: number | null;
 };
 
@@ -144,6 +146,7 @@ export default function CbtSubjectsIndex({
         user_id: '',
         subject_id: '',
         classroom_id: '',
+        periods_per_week: '',
         academic_year_id: null,
     });
 
@@ -271,6 +274,7 @@ export default function CbtSubjectsIndex({
             user_id: '',
             subject_id: '',
             classroom_id: '',
+            periods_per_week: '',
             academic_year_id: filters.academic_year_id,
         });
         setAssignmentFormOpen(true);
@@ -283,6 +287,10 @@ export default function CbtSubjectsIndex({
             user_id: Number(data.user_id),
             subject_id: Number(data.subject_id),
             classroom_id: Number(data.classroom_id),
+            periods_per_week:
+                data.periods_per_week === ''
+                    ? null
+                    : Number(data.periods_per_week),
             academic_year_id: data.academic_year_id,
         }));
         assignmentForm.post(CbtTeachingAssignmentController.store.url(), {
@@ -429,6 +437,17 @@ export default function CbtSubjectsIndex({
                 row.classroom
                     ? `${row.classroom.name} (Tingkat ${row.classroom.grade})`
                     : '—',
+        },
+        {
+            key: 'periods_per_week',
+            label: 'Jam/minggu',
+            align: 'center',
+            render: (row) =>
+                canManage ? (
+                    <LoadInput row={row} />
+                ) : (
+                    (row.periods_per_week ?? '—')
+                ),
         },
         {
             key: 'academic_year',
@@ -950,8 +969,75 @@ export default function CbtSubjectsIndex({
                             message={assignmentForm.errors.classroom_id}
                         />
                     </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="assignment-load">
+                            Jam pelajaran per minggu (opsional)
+                        </Label>
+                        <Input
+                            id="assignment-load"
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={40}
+                            value={assignmentForm.data.periods_per_week}
+                            onChange={(e) =>
+                                assignmentForm.setData(
+                                    'periods_per_week',
+                                    e.target.value,
+                                )
+                            }
+                            placeholder="Mis. 4"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Dipakai jadwal pelajaran untuk memeriksa beban
+                            kurang/lebih. Kosongkan bila tidak diperiksa.
+                        </p>
+                        <InputError
+                            message={assignmentForm.errors.periods_per_week}
+                        />
+                    </div>
                 </div>
             </FormDialog>
         </StaffLayout>
+    );
+}
+
+/** Target jam per minggu, disimpan saat fokus lepas atau Enter (T-1703). */
+function LoadInput({ row }: { row: AssignmentRow }) {
+    const saved =
+        row.periods_per_week === null ? '' : String(row.periods_per_week);
+    const [value, setValue] = useState(saved);
+    const [prev, setPrev] = useState(saved);
+    if (prev !== saved) {
+        setPrev(saved);
+        setValue(saved);
+    }
+
+    const commit = () => {
+        if (value === saved) {
+            return;
+        }
+        router.patch(
+            CbtTeachingAssignmentController.updateLoad.url(row.id),
+            { periods_per_week: value === '' ? null : Number(value) },
+            { preserveScroll: true, onError: () => setValue(saved) },
+        );
+    };
+
+    return (
+        <Input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={40}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === 'Enter' && commit()}
+            aria-label={`Jam per minggu ${row.subject?.name ?? ''} ${row.classroom?.name ?? ''}`}
+            placeholder="—"
+            className="mx-auto h-8 w-16 text-center tabular-nums"
+        />
     );
 }

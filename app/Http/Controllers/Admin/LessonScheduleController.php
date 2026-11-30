@@ -16,6 +16,7 @@ use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleService;
+use App\Services\Academic\TeacherAvailabilityService;
 use App\Services\Documents\Letterhead;
 use App\Services\Documents\PdfRenderer;
 use App\Support\AppTimezone;
@@ -229,6 +230,13 @@ class LessonScheduleController extends Controller
             ->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
 
         $this->service->plot([$classroom->id, ...$parallel], (int) $data['weekday'], $period, (int) $data['subject_id'], (int) $data['teacher_id'], $roomId, $this->actor($request));
+
+        // U-16: guru di jam "tidak bisa" tetap disimpan, tetapi diberi peringatan.
+        if (app(TeacherAvailabilityService::class)->isUnavailable((int) $data['teacher_id'], (int) $data['weekday'], $period->id)) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => 'Jadwal tersimpan, tetapi guru ini ditandai tidak bisa mengajar di jam tersebut.']);
+
+            return back();
+        }
 
         return $this->done('Jadwal tersimpan.');
     }
