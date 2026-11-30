@@ -36,7 +36,7 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 #### Rilis 1.1 — pelengkap
 
-**P-22 Jadwal pelajaran lanjutan** (jalur B, risiko S, T-1701–T-1708, Fase 17; menunggu U-16 diterima).
+**P-22 Jadwal pelajaran lanjutan** (jalur B, risiko S, T-1701–T-1708, Fase 17; U-16 diterima 2026-11-30).
 
 P-13 Pelengkap (T-208, T-209, T-405) · P-18 Penilaian karakter (T-1201–T-1204, ADR-029) · P-19 Laporan non-keuangan (Fase 13 bagian presensi, BK, hafalan, pembiasaan).
 
@@ -331,7 +331,7 @@ Semua tugas di fase ini **[KERANGKA]**: tabel + Service + CRUD dasar (kit T-112)
 
 ## Fase 17 — Jadwal pelajaran lanjutan (U-16, dari aplikasi jadwal-sekolah)
 
-Menunggu U-16 diterima. Bergantung T-1602. Rujukan alur (hanya-baca): `C:\laragon\www\jadwal-sekolah` (`src/core/checker.ts`, `components/grid/ScheduleGridView.vue`, `src/main/pdf-template.ts`). Semua di balik kunci `lesson_schedule`.
+U-16 diterima 2026-11-30. Bergantung T-1602. Rujukan alur (hanya-baca): `C:\laragon\www\jadwal-sekolah` (`src/core/checker.ts`, `components/grid/ScheduleGridView.vue`, `src/main/pdf-template.ts`). Semua di balik kunci `lesson_schedule`.
 
 - [ ] **T-1701 Struktur waktu per hari** (P1) [UI] — KP: `lesson_periods.kind` (lesson/break/ceremony/worship, migrasi dari `is_break`) + `weekday` nullable; `school_days` per unit; preset jenjang RA/MI/MTs. Tes: jam khusus hari menggantikan jam umum di hari itu; hari nonaktif tidak bisa diplot; slot non-`lesson` tidak bisa diisi mapel.
 - [ ] **T-1702 Ketersediaan guru** (P1) [UI] — KP: tabel `teacher_unavailabilities`; matriks hari × jam yang bisa diklik di halaman guru/jadwal. Tes: otorisasi; isolasi unit; plot di jam tak tersedia tersimpan + menghasilkan peringatan.
@@ -339,5 +339,5 @@ Menunggu U-16 diterima. Bergantung T-1602. Rujukan alur (hanya-baca): `C:\larago
 - [ ] **T-1704 Team teaching & bentrok ruang** (P1) — KP: pivot `lesson_schedule_teachers` (migrasi data `teacher_id`); bentrok dicek untuk semua guru di sel; bentrok ruang ditolak (kecuali gabungan kelas paralel). Tes: bentrok guru kedua ditolak; bentrok ruang ditolak; data lama tetap tampil.
 - [ ] **T-1705 Pemeriksa jadwal** (P1) — KP: `LessonScheduleChecker` murni → daftar masalah (galat/peringatan/info): bentrok guru, bentrok ruang, guru tak tersedia, beban kurang/lebih, sisa jam per penugasan. Kueri konstan per unit. Tes unit per jenis masalah; tes tanpa N+1.
 - [ ] **T-1706 Editor matriks semua rombel** (P1) [UI] — KP: halaman per unit, tab hari, baris jam × kolom rombel; combobox ketik-untuk-cari penugasan; navigasi keyboard; Delete = kosongkan; panel masalah (klik → loncat ke sel) + sisa jam; tiap simpan mengembalikan masalah terbaru. Ikuti `docs/DESIGN.md` + skill `antislop-ui`. Tes: plot/kosongkan lewat endpoint matriks; otorisasi; respons memuat masalah.
-- [ ] **T-1707 Cetak induk & rekap beban** (P1) [UI] — KP: PDF + Excel matriks semua rombel × hari, dan rekap beban per guru dengan kop unit + blok tanda tangan pejabat (pengaturan per unit: nama, NIP, jabatan); pratinjau PDF di tab baru. Tes: isi rekap = jumlah jam terpasang; Excel menetralkan formula.
+- [ ] **T-1707 Cetak induk & rekap beban** (P1) [UI] — KP: PDF + Excel matriks semua rombel × hari, dan rekap beban per guru dengan kop unit + blok tanda tangan kepala sekolah (pengaturan per unit: nama, NIP); pratinjau PDF di tab baru. Tes: isi rekap = jumlah jam terpasang; Excel menetralkan formula.
 - [ ] **T-1708 Urungkan/ulangi & warna mapel** (P2) [UI] — KP: riwayat aksi per sesi editor (≥ 50 langkah) diputar ulang lewat endpoint yang sama; warna per mapel di matriks. Tes: urungkan plot = kosongkan sel; ulangi memulihkan.
