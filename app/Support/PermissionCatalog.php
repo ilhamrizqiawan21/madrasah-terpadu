@@ -25,6 +25,7 @@ final class PermissionCatalog
                 self::row('Guru & Staf', null, P::UsersManage),
                 self::row('Siswa', P::StudentsView, P::StudentsManage),
                 self::row('Orang Tua / Wali', null, P::GuardiansManage),
+                self::row('Tinjau kenaikan kelas & kelulusan', null, P::StudentsReview),
             ]],
             ['label' => 'Akademik', 'rows' => [
                 self::row('Tahun Ajaran', null, P::AcademicYearsManage),
@@ -55,6 +56,8 @@ final class PermissionCatalog
                 self::row('Target, rubrik & daftar hafalan', null, P::QuranManage),
                 self::row('Penilaian karakter', P::AttitudeView, P::AttitudeLock),
                 self::row('Persetujuan penilaian karakter', null, P::AttitudeApprove),
+                self::row('Catatan konseling & surat panggilan', P::CounselingView, P::CounselingManage),
+                self::row('Tanggapi pengaduan unit', null, P::HelpdeskRespond),
             ]],
             ['label' => 'Website Sekolah', 'rows' => [
                 self::row('Menu, halaman, agenda, berita, galeri, unduhan & SEO situs', null, P::WebsiteManage),
