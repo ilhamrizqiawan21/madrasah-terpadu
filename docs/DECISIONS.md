@@ -427,9 +427,9 @@ Akun wali dibuat lewat impor/data induk dengan password awal acak. Tidak ada hal
 
 **Alur yang diusulkan.**
 
-1. **Wali kelas memutuskan** di menu baru *Keputusan Kenaikan Kelas* (hanya rombel perwaliannya, tahun ajaran aktif). Per siswa: **Naik** / **Tinggal kelas**; untuk tingkat akhir unit: **Lulus** / **Tidak lulus**. Catatan wajib untuk Tinggal kelas / Tidak lulus. Bawaan semua "Naik/Lulus" agar cepat.
-2. Wali menekan **Ajukan** → keputusan rombel terkunci (status *diajukan*). Admin bisa **membuka kembali** dengan alasan (tercatat di jejak audit).
-3. **Admin menjalankan**: halaman Kenaikan Kelas hanya bisa memproses rombel yang sudah *diajukan*, dan siswa otomatis tercentang sesuai keputusan wali (Tinggal kelas tidak ikut). Kelulusan & SKL mengambil status dari keputusan wali; SKL hanya untuk yang *Lulus*.
+1. **Wali kelas memutuskan** di menu baru _Keputusan Kenaikan Kelas_ (hanya rombel perwaliannya, tahun ajaran aktif). Per siswa: **Naik** / **Tinggal kelas**; untuk tingkat akhir unit: **Lulus** / **Tidak lulus**. Catatan wajib untuk Tinggal kelas / Tidak lulus. Bawaan semua "Naik/Lulus" agar cepat.
+2. Wali menekan **Ajukan** → keputusan rombel terkunci (status _diajukan_). Admin bisa **membuka kembali** dengan alasan (tercatat di jejak audit).
+3. **Admin menjalankan**: halaman Kenaikan Kelas hanya bisa memproses rombel yang sudah _diajukan_, dan siswa otomatis tercentang sesuai keputusan wali (Tinggal kelas tidak ikut). Kelulusan & SKL mengambil status dari keputusan wali; SKL hanya untuk yang _Lulus_.
 4. **Kepala meninjau**: rekap per rombel — sudah diajukan / belum, jumlah naik, tinggal kelas, lulus, tidak lulus, beserta catatan wali.
 5. Lonceng wali kelas: "keputusan kenaikan kelas belum diajukan" saat periode kenaikan dibuka.
 
@@ -471,7 +471,7 @@ Menggantikan butir latar hangat di ADR-027.
 
 ## ADR-036 — Prestasi berpoin dan kebersihan kelas (Diterima, 2026-11-29; arahan pemilik, diadaptasi dari SIPESAN)
 
-1. **Prestasi siswa** punya catatan sendiri (`student_achievements`): judul, tingkat (sekolah/kecamatan/kabupaten/provinsi/nasional), peringkat (juara 1/2/3/peserta-harapan), penyelenggara, tanggal, foto sertifikat. Setiap prestasi otomatis menerbitkan poin kategori *prestasi* lewat aturan poin `PRS-{TINGKAT}-{PERINGKAT}` (20 aturan, bisa diubah di Aturan Poin). Hapus prestasi = batalkan catatan poinnya.
+1. **Prestasi siswa** punya catatan sendiri (`student_achievements`): judul, tingkat (sekolah/kecamatan/kabupaten/provinsi/nasional), peringkat (juara 1/2/3/peserta-harapan), penyelenggara, tanggal, foto sertifikat. Setiap prestasi otomatis menerbitkan poin kategori _prestasi_ lewat aturan poin `PRS-{TINGKAT}-{PERINGKAT}` (20 aturan, bisa diubah di Aturan Poin). Hapus prestasi = batalkan catatan poinnya.
 2. **Kebersihan kelas** dinilai per kelas per tanggal (`class_cleanliness_scores`): lantai, sampah, rak, penataan masing-masing 0–25, total 0–100. Peringkat bulanan menampilkan rata-rata per kelas.
 3. **Reward/punishment kelompok**: petugas menekan "Beri poin" pada kelas terbersih (aturan `KBR-KELAS-TOP`, kebaikan) atau terkotor (`KBR-KELAS-LOW`, pelanggaran) untuk satu bulan; semua siswa kelas itu mendapat catatan. Sekali per kelas per bulan per jenis (`class_cleanliness_awards`).
 4. Aturan poin khas madrasah dari SIPESAN ditambahkan: `PL-ALAT-SHOLAT`, `PL-JUZ-AMMA`.
