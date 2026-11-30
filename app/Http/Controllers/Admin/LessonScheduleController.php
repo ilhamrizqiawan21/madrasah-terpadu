@@ -15,6 +15,7 @@ use App\Models\Room;
 use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Academic\LessonScheduleChecker;
 use App\Services\Academic\LessonScheduleService;
 use App\Services\Academic\TeacherAvailabilityService;
 use App\Services\Documents\Letterhead;
@@ -182,6 +183,7 @@ class LessonScheduleController extends Controller
         return Inertia::render('admin/academic/lesson-schedule', [
             'weekdays' => array_map(fn (int $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($days), $days),
             'dayPeriodIds' => $dayPeriodIds->all(),
+            'check' => $unit === null || $yearId === null ? null : app(LessonScheduleChecker::class)->check($unit, (int) $yearId),
             'unitOptions' => $units->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => $u->name])->values()->all(),
             'unitId' => $unit?->id,
             'classroomOptions' => $classrooms->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'label' => $c->name])->values()->all(),
