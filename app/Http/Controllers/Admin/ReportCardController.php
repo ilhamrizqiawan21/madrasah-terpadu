@@ -79,6 +79,7 @@ class ReportCardController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('nis', 'like', "%{$search}%")))
             ->join('students', 'students.id', '=', 'enrollments.student_id')
+            ->whereNull('students.deleted_at')
             ->orderBy('students.name')
             ->select('enrollments.*')
             ->paginate(25)

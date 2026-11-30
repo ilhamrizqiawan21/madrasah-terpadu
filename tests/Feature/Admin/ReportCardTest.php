@@ -166,3 +166,29 @@ test('wali hanya melihat dan mengunduh e-rapor terbit milik anaknya lewat URL be
         ->get($validSigned)
         ->assertOk();
 });
+
+test('daftar e-rapor tidak 500 dan melewati siswa yang sudah dihapus', function (): void {
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $year = AcademicYear::factory()->active()->create();
+    $homeroom = User::factory()->create();
+    $homeroom->assignRole(RoleEnum::Teacher->value);
+    $classroom = Classroom::factory()->for($mi)->for($year)->create(['homeroom_teacher_id' => $homeroom->id]);
+
+    foreach (['Aktif', 'Terhapus'] as $name) {
+        $student = Student::factory()->for($mi)->create(['name' => $name]);
+        Enrollment::query()->create([
+            'student_id' => $student->id,
+            'classroom_id' => $classroom->id,
+            'academic_year_id' => $year->id,
+        ]);
+    }
+    Student::query()->where('name', 'Terhapus')->firstOrFail()->delete();
+
+    $this->actingAs($homeroom)
+        ->get(route('admin.report-cards.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('rows.data', 1)
+            ->where('rows.data.0.student_name', 'Aktif')
+        );
+});

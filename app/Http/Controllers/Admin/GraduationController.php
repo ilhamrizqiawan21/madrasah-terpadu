@@ -51,6 +51,7 @@ class GraduationController extends Controller
             ->when($classroomId !== null, fn (Builder $q) => $q->where('classroom_id', $classroomId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s->whereLike('students.name', "%{$search}%")->orWhereLike('students.nis', "%{$search}%")))
             ->join('students', 'students.id', '=', 'enrollments.student_id')
+            ->whereNull('students.deleted_at')
             ->orderBy('students.name')->orderBy('enrollments.id')
             ->select('enrollments.*');
 
