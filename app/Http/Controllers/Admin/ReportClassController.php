@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\Permission;
+use App\Enums\ReportTerm;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\Classroom;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\ReportGrades\HomeroomReportService;
+use App\Support\SchoolContext;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * E-Learning > Rapor Kelas (ADR-043, T-1804): wali kelas memantau kiriman nilai,
+ * mengisi ketidakhadiran & catatan, lalu mengunci rapor rombel.
+ */
+class ReportClassController extends Controller
+{
+    public function __construct(private readonly HomeroomReportService $service) {}
+
+    public function index(Request $request): Response
+    {
+        $user = $this->user($request);
+        $context = SchoolContext::resolve($request->session());
+        $yearId = $context['academicYearId'] ?? AcademicYear::query()->where('is_active', true)->value('id');
+        $unitId = $context['unit'] !== null ? Unit::query()->where('code', $context['unit'])->value('id') : null;
+        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
+
+        $classrooms = Classroom::query()
+            ->where('academic_year_id', $yearId)
+            ->where('is_active', true)
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->when(! $user->can(Permission::GradesManage->value), fn (Builder $q) => $q->where('homeroom_teacher_id', $user->id))
+            ->orderBy('grade')
+            ->orderBy('name')
+            ->get(['id', 'unit_id', 'academic_year_id', 'name', 'grade', 'homeroom_teacher_id']);
+
+        $classroom = $classrooms->firstWhere('id', $request->integer('classroom_id')) ?? $classrooms->first();
+        $semester = $classroom?->academicYear()->first()?->semester;
+        $lock = $classroom !== null ? $this->service->lockOf($classroom, $term) : null;
+
+        return Inertia::render('admin/report-grades/homeroom', [
+            'classrooms' => $classrooms->map(fn (Classroom $c): array => ['id' => $c->id, 'name' => $c->name])->values()->all(),
+            'classroomId' => $classroom?->id,
+            'term' => $term->value,
+            'terms' => array_map(fn (ReportTerm $t): array => ['value' => $t->value, 'label' => $t->label($semester), 'code' => $t->code($semester)], ReportTerm::cases()),
+            'subjects' => $classroom !== null ? $this->service->subjects($classroom, $term) : [],
+            'rows' => $classroom !== null ? $this->service->rows($classroom, $term) : [],
+            'range' => $classroom !== null ? array_map(fn ($d): string => $d->toDateString(), $this->service->attendanceRange($classroom, $term)) : null,
+            'lock' => $lock === null ? null : ['locked_at' => $lock->locked_at->toIso8601String(), 'by' => $lock->locker->name],
+            'can' => [
+                'edit' => $classroom !== null && $user->can('manageReport', $classroom),
+                'unlock' => $classroom !== null && $user->can('unlockReport', $classroom),
+            ],
+        ]);
+    }
+
+    public function updateRecords(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $count = ['required', 'integer', 'min:0', 'max:366'];
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'entries' => ['present', 'array', 'max:200'],
+            'entries.*.student_id' => ['required', 'integer'],
+            'entries.*.sick' => $count,
+            'entries.*.permit' => $count,
+            'entries.*.absent' => $count,
+            'entries.*.note' => ['nullable', 'string', 'max:1000'],
+        ], [], [
+            'entries.*.sick' => 'sakit',
+            'entries.*.permit' => 'izin',
+            'entries.*.absent' => 'alpa',
+            'entries.*.note' => 'catatan wali kelas',
+        ]);
+
+        $saved = $this->service->saveRecords($this->user($request), $classroom, ReportTerm::from($data['term']), array_values(array_map(fn (array $e): array => [
+            'student_id' => (int) $e['student_id'],
+            'sick' => (int) $e['sick'],
+            'permit' => (int) $e['permit'],
+            'absent' => (int) $e['absent'],
+            'note' => isset($e['note']) ? (string) $e['note'] : null,
+        ], $data['entries'])));
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Kehadiran dan catatan {$saved} siswa disimpan."]);
+
+        return back();
+    }
+
+    public function lock(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
+        $this->service->lock($this->user($request), $classroom, ReportTerm::from($data['term']));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rapor rombel dikunci.']);
+
+        return back();
+    }
+
+    public function unlock(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('unlockReport', $classroom);
+        $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
+        $this->service->unlock($this->user($request), $classroom, ReportTerm::from($data['term']));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kunci rapor rombel dibuka.']);
+
+        return back();
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+}

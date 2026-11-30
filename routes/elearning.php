@@ -6,6 +6,7 @@ use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AssignmentController;
 use App\Http\Controllers\Admin\ReportCardController;
+use App\Http\Controllers\Admin\ReportClassController;
 use App\Http\Controllers\Admin\ReportGradeController;
 use Illuminate\Support\Facades\Route;
 
@@ -54,4 +55,16 @@ Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::G
         Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
         Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
         Route::get('{assignment}/ekspor-rdm', 'exportRdm')->whereNumber('assignment')->name('export-rdm');
+    });
+
+// Rapor kelas untuk wali kelas (ADR-043, T-1804). Akses per rombel diperiksa ClassroomPolicy.
+Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/rapor-kelas')
+    ->name('report-classes.')
+    ->controller(ReportClassController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::put('{classroom}/kehadiran', 'updateRecords')->whereNumber('classroom')->name('records.update');
+        Route::post('{classroom}/kunci', 'lock')->whereNumber('classroom')->name('lock');
+        Route::delete('{classroom}/kunci', 'unlock')->whereNumber('classroom')->name('unlock');
     });

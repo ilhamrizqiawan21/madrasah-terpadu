@@ -250,6 +250,7 @@ final class Navigation
                     ['label' => 'Pantau Ujian', 'route' => 'admin.cbt.monitor-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Hasil Ujian', 'route' => 'admin.cbt.results-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['section' => 'Rapor', 'label' => 'Penilaian Rapor', 'route' => 'admin.report-grades.index', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards],
+                    ['label' => 'Rapor Kelas', 'route' => 'admin.report-classes.index', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards, 'homeroom_only' => true],
                     ['label' => 'E-Rapor', 'route' => 'admin.report-cards.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::ReportCards, 'not_for' => [Role::Counselor->value]],
                 ],
             ],
