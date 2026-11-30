@@ -1,10 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, CircleAlert, Info, Table2 } from 'lucide-react';
+import { AlertTriangle, CircleAlert, Eye, Info, Table2 } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
 import { EmptyState } from '@/components/app/empty-state';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -329,16 +330,68 @@ export default function LessonScheduleMatrix({
                     title="Susun Jadwal"
                     description="Semua rombel satu unit per hari. Pilih sel lalu ketik kode mapel atau nama guru; Delete mengosongkan sel."
                     actions={
-                        <Button asChild variant="soft">
-                            <Link
-                                href={LessonScheduleController.schedule.url({
-                                    query: { unit: String(unitId ?? '') },
-                                })}
-                            >
-                                <Table2 className="size-4" strokeWidth={1.75} />
-                                Jadwal per rombel
-                            </Link>
-                        </Button>
+                        <>
+                            {unitId !== null && (
+                                <>
+                                    <Button asChild variant="outline">
+                                        <a
+                                            href={LessonScheduleController.master.url(
+                                                {
+                                                    query: {
+                                                        unit: String(unitId),
+                                                        export: 'pdf',
+                                                        preview: '1',
+                                                    },
+                                                },
+                                            )}
+                                            target="_blank"
+                                            rel="noopener"
+                                        >
+                                            <Eye
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Pratinjau cetak induk
+                                        </a>
+                                    </Button>
+                                    <ExportButtons
+                                        pdfHref={LessonScheduleController.master.url(
+                                            {
+                                                query: {
+                                                    unit: String(unitId),
+                                                    export: 'pdf',
+                                                },
+                                            },
+                                        )}
+                                        excelHref={LessonScheduleController.master.url(
+                                            {
+                                                query: {
+                                                    unit: String(unitId),
+                                                    export: 'excel',
+                                                },
+                                            },
+                                        )}
+                                    />
+                                </>
+                            )}
+                            <Button asChild variant="soft">
+                                <Link
+                                    href={LessonScheduleController.schedule.url(
+                                        {
+                                            query: {
+                                                unit: String(unitId ?? ''),
+                                            },
+                                        },
+                                    )}
+                                >
+                                    <Table2
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Jadwal per rombel
+                                </Link>
+                            </Button>
+                        </>
                     }
                 />
 

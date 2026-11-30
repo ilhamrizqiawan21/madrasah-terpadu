@@ -17,6 +17,7 @@ use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleChecker;
+use App\Services\Academic\LessonScheduleExport;
 use App\Services\Academic\LessonScheduleService;
 use App\Services\Academic\TeacherAvailabilityService;
 use App\Services\Documents\Letterhead;
@@ -264,6 +265,42 @@ class LessonScheduleController extends Controller
             'options' => (object) $options->all(),
             'check' => $check,
         ]);
+    }
+
+    /**
+     * Cetak induk unit: matriks semua rombel × hari + rekap beban guru bertanda tangan kepala sekolah (T-1707).
+     * ?export=pdf (unduh), ?export=pdf&preview=1 (tampil di tab baru), ?export=excel (dua lembar).
+     */
+    public function master(Request $request): SymfonyResponse
+    {
+        $data = $request->validate([
+            'unit' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'export' => ['required', Rule::in(['pdf', 'excel'])],
+        ]);
+        $unit = Unit::query()->findOrFail((int) $data['unit']);
+        $year = AcademicYear::query()->where('is_active', true)->first();
+        abort_if($year === null, 404);
+
+        $export = app(LessonScheduleExport::class);
+        $master = $export->build($unit, $year->id);
+        $subtitle = $unit->name.' · Tahun ajaran '.$year->name;
+        $filename = 'jadwal-induk-'.Str::slug($unit->code).'-'.now(AppTimezone::name())->format('Ymd');
+
+        if ($data['export'] === 'excel') {
+            $path = tempnam(sys_get_temp_dir(), 'jadwal_').'.xlsx';
+            $export->toXlsx($unit, $master, $subtitle, $path);
+
+            return response()->download($path, "{$filename}.xlsx")->deleteFileAfterSend(true);
+        }
+
+        return app(PdfRenderer::class)->download("{$filename}.pdf", 'pdf.timetable-master', [
+            'kop' => app(Letterhead::class)->forUnit($unit),
+            'title' => 'Jadwal induk '.$unit->name,
+            'heading' => 'Jadwal Pelajaran Induk',
+            'subtitle' => $subtitle,
+            'data' => $master,
+            'signNip' => $export->headNip($unit),
+        ], 'a4', 'landscape', true, $request->boolean('preview'));
     }
 
     public function plot(Request $request): RedirectResponse
