@@ -22,7 +22,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
-use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -454,7 +453,8 @@ test('admin menonaktifkan akun wali alih-alih menghapus dan dapat mengaktifkanny
         ->assertRedirect();
 
     expect($guardian->user->fresh()->is_active)->toBeTrue();
-    expect(fn () => route('admin.guardians.destroy', $guardian))->toThrow(RouteNotFoundException::class);
+    // Sejak ADR-039 hapus tersedia, tetapi ditolak selama wali masih terhubung ke siswa.
+    $this->actingAs($admin)->delete(route('admin.guardians.destroy', $guardian))->assertSessionHasErrors('delete');
 });
 
 test('reset kata sandi wali memberi kata sandi baru sekali tampil, merotasi remember token, tanpa kata sandi di audit', function (): void {
