@@ -13,6 +13,7 @@ use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
 use App\Models\Room;
 use App\Models\Subject;
+use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleChecker;
@@ -203,6 +204,68 @@ class LessonScheduleController extends Controller
         ]);
     }
 
+    /**
+     * Editor matriks semua rombel satu unit untuk satu hari (U-16 / T-1706): baris = jam, kolom = rombel.
+     * Pilihan sel = penugasan rombel itu; simpan & kosongkan memakai endpoint plot/clear yang sama.
+     */
+    public function matrix(Request $request): Response
+    {
+        $context = SchoolContext::resolve($request->session());
+        $units = Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'code', 'name', 'head_user_id', 'attendance_settings']);
+        $unit = $units->firstWhere('id', $request->integer('unit')) ?? $units->firstWhere('code', $context['unit']) ?? $units->first();
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $days = $unit === null ? [] : $this->service->schoolDays($unit);
+        $day = array_key_exists($request->integer('day'), $days) ? $request->integer('day') : (int) (array_key_first($days) ?? 1);
+
+        $classrooms = $unit === null || $yearId === null ? collect() : Classroom::query()
+            ->where('unit_id', $unit->id)->where('academic_year_id', $yearId)->where('is_active', true)
+            ->orderBy('grade')->orderBy('name')->get(['id', 'grade', 'name']);
+        $periods = $unit === null ? collect() : LessonScheduleService::periodsForDay(LessonPeriod::query()->where('unit_id', $unit->id)->get(), $day);
+
+        $cells = LessonSchedule::query()
+            ->with(['subject:id,name,code', 'teachers:id,name', 'room:id,name'])
+            ->whereIn('classroom_id', $classrooms->pluck('id'))
+            ->where('weekday', $day)
+            ->get()
+            ->map(fn (LessonSchedule $s): array => [
+                'classroom_id' => $s->classroom_id, 'period_id' => $s->lesson_period_id,
+                'subject_id' => $s->subject_id, 'subject_code' => $s->subject->code, 'subject' => $s->subject->name,
+                'teacher_id' => $s->teacher_id, 'teachers' => $s->teachers->pluck('name')->implode(', '),
+                'room_id' => $s->room_id, 'room' => $s->room?->name,
+            ])->values()->all();
+
+        $check = $unit === null || $yearId === null ? null : app(LessonScheduleChecker::class)->check($unit, (int) $yearId);
+        $remaining = collect($check['loads'] ?? [])->keyBy(fn (array $l): string => $l['teacher_id'].'-'.$l['subject_id'].'-'.$l['classroom_id']);
+
+        $options = TeachingAssignment::query()
+            ->with(['teacher:id,name', 'subject:id,name,code'])
+            ->whereIn('classroom_id', $classrooms->pluck('id'))
+            ->where('academic_year_id', $yearId)
+            ->get()
+            ->sortBy(fn (TeachingAssignment $a): string => $a->subject->code)
+            ->groupBy('classroom_id')
+            ->map(fn ($group) => $group->map(fn (TeachingAssignment $a): array => [
+                'subject_id' => $a->subject_id, 'subject_code' => $a->subject->code, 'subject' => $a->subject->name,
+                'teacher_id' => $a->user_id, 'teacher' => $a->teacher->name,
+                'remaining' => $remaining->get($a->user_id.'-'.$a->subject_id.'-'.$a->classroom_id)['remaining'] ?? null,
+            ])->values()->all());
+
+        return Inertia::render('admin/academic/lesson-schedule-matrix', [
+            'unitOptions' => $units->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => $u->name])->values()->all(),
+            'unitId' => $unit?->id,
+            'days' => array_map(fn (int $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($days), $days),
+            'day' => $day,
+            'classrooms' => $classrooms->map(fn (Classroom $c): array => ['id' => $c->id, 'name' => $c->name])->values()->all(),
+            'periods' => $periods->map(fn (LessonPeriod $p): array => [
+                'id' => $p->id, 'name' => $p->name, 'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at,
+                'is_lesson' => $p->kind === LessonPeriodKind::Lesson, 'kind_label' => $p->kind->label(),
+            ])->values()->all(),
+            'cells' => $cells,
+            'options' => (object) $options->all(),
+            'check' => $check,
+        ]);
+    }
+
     public function plot(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -225,6 +288,12 @@ class LessonScheduleController extends Controller
         $validTeachers = User::query()->role(Role::Teacher->value)->where('is_active', true)->whereIn('id', $teacherIds)->count();
         abort_unless($validTeachers === count($teacherIds), 404);
         $roomId = isset($data['room_id']) ? (int) $data['room_id'] : null;
+        // Editor matriks tidak mengirim ruang: pertahankan ruang sel yang sudah ada.
+        if (! $request->has('room_id')) {
+            $roomId = LessonSchedule::query()->where('classroom_id', $classroom->id)->where('weekday', (int) $data['weekday'])
+                ->where('lesson_period_id', $period->id)->value('room_id');
+            $roomId = $roomId === null ? null : (int) $roomId;
+        }
         if ($roomId !== null) {
             Room::query()->whereHas('building', fn (Builder $q) => $q->where('unit_id', $classroom->unit_id))->findOrFail($roomId);
         }

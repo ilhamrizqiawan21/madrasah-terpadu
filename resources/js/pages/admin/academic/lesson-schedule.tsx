@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Plus, Printer } from 'lucide-react';
+import { Grid3x3, Plus, Printer } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
@@ -192,6 +192,19 @@ export default function LessonSchedule(props: Props) {
                     description="Matriks mingguan per rombel tahun ajaran aktif: mapel, guru pengampu, dan ruangan."
                     actions={
                         <>
+                            <Button asChild variant="soft">
+                                <Link
+                                    href={LessonScheduleController.matrix.url({
+                                        query: { unit: String(unitId ?? '') },
+                                    })}
+                                >
+                                    <Grid3x3
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Susun semua rombel
+                                </Link>
+                            </Button>
                             <ExportButtons current />
                             {
                                 <Button

@@ -63,6 +63,7 @@ Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'
         Route::post('jam-pelajaran/preset', 'applyPreset')->name('lesson-periods.preset');
 
         Route::get('jadwal', 'schedule')->name('lesson-schedules.index');
+        Route::get('jadwal/matriks', 'matrix')->name('lesson-schedules.matrix');
         Route::post('jadwal', 'plot')->name('lesson-schedules.plot');
         Route::post('jadwal/kosongkan', 'clear')->name('lesson-schedules.clear');
     });
