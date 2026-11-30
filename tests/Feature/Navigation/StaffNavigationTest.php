@@ -193,3 +193,20 @@ test('navigasi mempertahankan prefix subdirektori APP_URL agar tautan tidak 404 
         URL::forceRootUrl(null);
     }
 });
+
+test('subjudul menu muncul sekali per bagian dan tetap tampil saat item pembukanya tersembunyi', function (RoleEnum $role): void {
+    $user = User::factory()->create();
+    $user->assignRole($role->value);
+
+    foreach (Navigation::forUser($user) as $group) {
+        $sections = array_values(array_filter(array_column($group['items'], 'section')));
+
+        expect($sections)->toBe(array_values(array_unique($sections)));
+    }
+
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    $pengguna = collect(Navigation::forUser($admin))->firstWhere('key', 'pengguna');
+
+    expect($pengguna['items'][0]['section'])->toBe('Data Siswa');
+})->with([RoleEnum::Admin, RoleEnum::Teacher, RoleEnum::Treasurer, RoleEnum::UnitHead]);

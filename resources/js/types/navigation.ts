@@ -20,6 +20,8 @@ export type StaffNavItem = {
     permission: string;
     /** Modul belum dibangun; membuka halaman "sedang disiapkan" (ADR-028). */
     soon?: boolean;
+    /** Subjudul bagian; hanya terisi di item pertama bagian itu. */
+    section?: string | null;
 };
 
 export type StaffNavGroup = {

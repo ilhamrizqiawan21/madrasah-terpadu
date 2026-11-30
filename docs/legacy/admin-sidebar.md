@@ -30,3 +30,10 @@ KASIR → **Kasir Kantin**, Boarding Pass → **Izin Pulang Asrama**, Pemetaan A
 Konversi & Demografi PPDB → **Pendaftar PPDB**, Atur Cabang → **Unit Sekolah**. Daftar lengkap ada di `App\Support\Navigation::catalog()`.
 Halaman kita yang tidak punya padanan di aplikasi lama (mis. Terbitkan Tagihan, Saldo Awal, Syarat Ujian, PIN Ujian Siswa,
 Kalender Sekolah, Tindak Lanjut BK, Penilaian Karakter, Tampilan) diletakkan di akhir grup terdekat.
+
+## Penyusunan ulang (2026-11-30)
+
+Atas arahan pemilik, urutan tidak lagi menyalin aplikasi lama. Grup: Pengguna → Penerimaan Siswa → Akademik → E-Learning →
+Absensi → Kesiswaan & Asrama → Keuangan Siswa → Akuntansi & Kas → Kantin → Fasilitas → Pengaduan → Website Sekolah →
+Laporan → Pengaturan. Item di dalam grup mengikuti alur kerja (data induk → kegiatan harian → rekap), dan grup panjang
+dibagi subjudul (`section` di `Navigation::catalog()`), mis. Akademik: Data Dasar · Jadwal · Kegiatan Belajar · Akhir Tahun.

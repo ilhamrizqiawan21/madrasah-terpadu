@@ -9,7 +9,7 @@ import {
     House,
     Package,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import SchoolContextController from '@/actions/App/Http/Controllers/Admin/SchoolContextController';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -289,22 +289,33 @@ function NavGroup({
                     >
                         <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
                         {group.items.map((item) => (
-                            <DropdownMenuItem key={item.href} asChild>
-                                <Link
-                                    href={item.href}
-                                    aria-current={
-                                        isActive(item.href) ? 'page' : undefined
-                                    }
-                                    className={cn(
-                                        'flex justify-between gap-3',
-                                        isActive(item.href) && 'font-semibold',
-                                        item.soon && 'text-muted-foreground',
-                                    )}
-                                >
-                                    {item.label}
-                                    {item.soon && <SoonTag />}
-                                </Link>
-                            </DropdownMenuItem>
+                            <Fragment key={item.href}>
+                                {item.section && (
+                                    <DropdownMenuLabel className="pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                                        {item.section}
+                                    </DropdownMenuLabel>
+                                )}
+                                <DropdownMenuItem asChild>
+                                    <Link
+                                        href={item.href}
+                                        aria-current={
+                                            isActive(item.href)
+                                                ? 'page'
+                                                : undefined
+                                        }
+                                        className={cn(
+                                            'flex justify-between gap-3',
+                                            isActive(item.href) &&
+                                                'font-semibold',
+                                            item.soon &&
+                                                'text-muted-foreground',
+                                        )}
+                                    >
+                                        {item.label}
+                                        {item.soon && <SoonTag />}
+                                    </Link>
+                                </DropdownMenuItem>
+                            </Fragment>
                         ))}
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -340,11 +351,20 @@ function NavGroup({
                 <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
                     <SidebarMenuSub className="border-sidebar-border">
                         {group.items.map((item) => (
-                            <NavLeaf
-                                key={item.href}
-                                item={item}
-                                active={isActive(item.href)}
-                            />
+                            <Fragment key={item.href}>
+                                {item.section && (
+                                    <li
+                                        role="presentation"
+                                        className="px-2 pt-2.5 pb-0.5 text-xs font-medium text-sidebar-foreground/55 first:pt-1"
+                                    >
+                                        {item.section}
+                                    </li>
+                                )}
+                                <NavLeaf
+                                    item={item}
+                                    active={isActive(item.href)}
+                                />
+                            </Fragment>
                         ))}
                     </SidebarMenuSub>
                 </CollapsibleContent>
