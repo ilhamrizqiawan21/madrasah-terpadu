@@ -59,6 +59,7 @@ Route::middleware(['permission:'.Permission::ClassroomsManage->value, 'feature:'
         Route::post('jam-pelajaran', 'storePeriod')->name('lesson-periods.store');
         Route::put('jam-pelajaran/{period}', 'updatePeriod')->whereNumber('period')->name('lesson-periods.update');
         Route::delete('jam-pelajaran/{period}', 'destroyPeriod')->whereNumber('period')->name('lesson-periods.destroy');
+        Route::post('jam-pelajaran/preset', 'applyPreset')->name('lesson-periods.preset');
 
         Route::get('jadwal', 'schedule')->name('lesson-schedules.index');
         Route::post('jadwal', 'plot')->name('lesson-schedules.plot');

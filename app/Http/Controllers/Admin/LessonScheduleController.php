@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\LessonPeriodKind;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
@@ -36,6 +37,9 @@ class LessonScheduleController extends Controller
 {
     public const array WEEKDAYS = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
 
+    /** Kolom hari untuk jadwal guru: Senin-Sabtu, ditambah Minggu bila memang ada jadwal. */
+    private const int SUNDAY = 7;
+
     public function __construct(private readonly LessonScheduleService $service) {}
 
     public function periods(Request $request): Response
@@ -47,14 +51,16 @@ class LessonScheduleController extends Controller
             ->with('unit:id,name')
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->whereLike('name', "%{$search}%"))
-            ->orderBy('unit_id')->orderBy('sort_order')->orderBy('starts_at')->orderBy('id')
+            ->orderBy('unit_id')->orderByRaw('weekday is not null')->orderBy('weekday')->orderBy('sort_order')->orderBy('starts_at')->orderBy('id')
             ->paginate(50)->withQueryString();
 
         return Inertia::render('admin/academic/lesson-periods', [
             'rows' => [
                 'data' => array_values(array_map(fn (LessonPeriod $p): array => [
                     'id' => $p->id, 'unit_id' => $p->unit_id, 'unit_name' => $p->unit->name, 'name' => $p->name,
-                    'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at, 'sort_order' => $p->sort_order, 'is_break' => $p->is_break,
+                    'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at, 'sort_order' => $p->sort_order,
+                    'kind' => $p->kind->value, 'kind_label' => $p->kind->label(),
+                    'weekday' => $p->weekday, 'weekday_label' => $p->weekday === null ? null : LessonScheduleService::DAY_LABELS[$p->weekday] ?? null,
                 ], $paginator->items())),
                 'meta' => [
                     'current_page' => $paginator->currentPage(), 'last_page' => $paginator->lastPage(), 'per_page' => $paginator->perPage(),
@@ -63,7 +69,23 @@ class LessonScheduleController extends Controller
             ],
             'filters' => ['search' => $search, 'unit' => $unitId],
             'unitOptions' => $this->unitOptions(),
+            'kindOptions' => LessonPeriodKind::options(),
+            'weekdayOptions' => array_map(fn (int $k, string $v): array => ['value' => (string) $k, 'label' => $v], array_keys(LessonScheduleService::DAY_LABELS), LessonScheduleService::DAY_LABELS),
+            'presetOptions' => array_map(fn (string $k, array $v): array => ['value' => $k, 'label' => $v['label']], array_keys(LessonScheduleService::PRESETS), LessonScheduleService::PRESETS),
+            'emptyUnitIds' => Unit::query()->where('is_active', true)->whereDoesntHave('lessonPeriods')->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all(),
         ]);
+    }
+
+    public function applyPreset(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'preset' => ['required', 'string', Rule::in(array_keys(LessonScheduleService::PRESETS))],
+        ], [], ['unit_id' => 'unit', 'preset' => 'preset jenjang']);
+
+        $count = $this->service->applyPreset(Unit::query()->findOrFail((int) $data['unit_id']), (string) $data['preset'], $this->actor($request));
+
+        return $this->done("{$count} slot jam pelajaran dibuat dari preset.");
     }
 
     public function storePeriod(Request $request): RedirectResponse
@@ -90,7 +112,7 @@ class LessonScheduleController extends Controller
     public function schedule(Request $request): Response|SymfonyResponse
     {
         $context = SchoolContext::resolve($request->session());
-        $units = Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'code', 'name']);
+        $units = Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'code', 'name', 'head_user_id', 'attendance_settings']);
         $unit = $units->firstWhere('id', $request->integer('unit')) ?? $units->firstWhere('code', $context['unit']) ?? $units->first();
         $yearId = AcademicYear::query()->where('is_active', true)->value('id');
 
@@ -99,8 +121,18 @@ class LessonScheduleController extends Controller
             ->orderBy('grade')->orderBy('name')->get(['id', 'grade', 'name']);
         $classroom = $classrooms->firstWhere('id', $request->integer('classroom')) ?? $classrooms->first();
 
-        $periods = $unit === null ? collect() : LessonPeriod::query()->where('unit_id', $unit->id)
+        $allPeriods = $unit === null ? collect() : LessonPeriod::query()->where('unit_id', $unit->id)
             ->orderBy('sort_order')->orderBy('starts_at')->get();
+        $days = $unit === null ? self::WEEKDAYS : $this->service->schoolDays($unit);
+        // Slot yang berlaku per hari (slot khusus hari menggantikan slot umum).
+        $dayPeriodIds = collect($days)->mapWithKeys(fn (string $label, int $day): array => [
+            $day => LessonScheduleService::periodsForDay($allPeriods, $day)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
+        ]);
+        $usedIds = $dayPeriodIds->flatten()->unique();
+        // Baris tabel: slot yang berlaku di minimal satu hari, urut waktu.
+        $periods = $allPeriods->filter(fn (LessonPeriod $p): bool => $usedIds->contains($p->id))
+            ->sortBy([['sort_order', 'asc'], ['starts_at', 'asc'], ['weekday', 'asc']])->values();
+        $applies = fn (int $day, LessonPeriod $p): bool => in_array($p->id, $dayPeriodIds->get($day, []), true);
 
         $cells = $classroom === null ? [] : LessonSchedule::query()
             ->with(['subject:id,name,code', 'teacher:id,name', 'room:id,name'])
@@ -123,7 +155,8 @@ class LessonScheduleController extends Controller
                     'Jadwal Pelajaran '.$classroom->name,
                     ($unit->name ?? '').' · Tahun ajaran aktif',
                     ['No', 'Hari', 'Jam ke', 'Waktu', 'Mata pelajaran', 'Guru', 'Ruang'],
-                    fn (): array => TableExport::numbered(collect(self::WEEKDAYS)->flatMap(fn (string $day, int $num) => $periods->where('is_break', false)
+                    fn (): array => TableExport::numbered(collect($days)->flatMap(fn (string $day, int $num) => LessonScheduleService::periodsForDay($allPeriods, $num)
+                        ->filter(fn (LessonPeriod $p): bool => $p->kind === LessonPeriodKind::Lesson)
                         ->map(fn (LessonPeriod $p): ?array => ($c = $byCell->get($num.'-'.$p->id)) ? [$day, $p->name, $time($p), $c['subject'], $c['teacher'], $c['room']] : null)
                         ->filter())->values()->all()),
                 );
@@ -134,24 +167,27 @@ class LessonScheduleController extends Controller
                 'title' => 'Jadwal '.$classroom->name,
                 'heading' => 'Jadwal Pelajaran Rombel '.$classroom->name,
                 'subtitle' => ($unit->name ?? '').' · Tahun ajaran '.(AcademicYear::query()->whereKey($yearId)->value('name') ?? ''),
-                'days' => self::WEEKDAYS,
+                'days' => $days,
                 'rows' => $periods->map(fn (LessonPeriod $p): array => [
-                    'label' => $p->name, 'time' => $time($p), 'is_break' => (bool) $p->is_break,
-                    'cells' => collect(self::WEEKDAYS)->mapWithKeys(fn (string $d, int $num): array => [$num => ($c = $byCell->get($num.'-'.$p->id))
-                        ? ['title' => $c['subject'], 'sub' => $c['teacher'].($c['room'] ? ' · '.$c['room'] : '')] : null])->all(),
+                    'label' => $p->name.($p->weekday !== null ? ' ('.$days[$p->weekday].')' : ''), 'time' => $time($p),
+                    'is_break' => $p->kind !== LessonPeriodKind::Lesson, 'note' => $p->kind->label(),
+                    'cells' => collect($days)->mapWithKeys(fn (string $d, int $num): array => [$num => ! $applies($num, $p) ? ['title' => '–', 'sub' => null] : (($c = $byCell->get($num.'-'.$p->id))
+                        ? ['title' => $c['subject'], 'sub' => $c['teacher'].($c['room'] ? ' · '.$c['room'] : '')] : null)])->all(),
                 ])->values()->all(),
             ], 'a4', 'landscape');
         }
 
         return Inertia::render('admin/academic/lesson-schedule', [
-            'weekdays' => array_map(fn (int $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(self::WEEKDAYS), self::WEEKDAYS),
+            'weekdays' => array_map(fn (int $k, string $v): array => ['value' => $k, 'label' => $v], array_keys($days), $days),
+            'dayPeriodIds' => $dayPeriodIds->all(),
             'unitOptions' => $units->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => $u->name])->values()->all(),
             'unitId' => $unit?->id,
             'classroomOptions' => $classrooms->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'label' => $c->name])->values()->all(),
             'classroomId' => $classroom?->id,
             'classroomName' => $classroom?->name,
             'periods' => $periods->map(fn (LessonPeriod $p): array => [
-                'id' => $p->id, 'name' => $p->name, 'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at, 'is_break' => $p->is_break,
+                'id' => $p->id, 'name' => $p->name, 'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at,
+                'kind' => $p->kind->value, 'kind_label' => $p->kind->label(), 'weekday' => $p->weekday,
             ])->values()->all(),
             'cells' => $cells,
             'subjectOptions' => $unit === null ? [] : Subject::query()->where('unit_id', $unit->id)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code'])
@@ -169,7 +205,7 @@ class LessonScheduleController extends Controller
             'classroom_id' => ['required', 'integer', Rule::exists('classrooms', 'id')],
             'parallel_ids' => ['array', 'max:10'],
             'parallel_ids.*' => ['integer', 'distinct'],
-            'weekday' => ['required', 'integer', 'between:1,6'],
+            'weekday' => ['required', 'integer', 'between:1,7'],
             'lesson_period_id' => ['required', 'integer'],
             'subject_id' => ['required', 'integer'],
             'teacher_id' => ['required', 'integer'],
@@ -201,7 +237,7 @@ class LessonScheduleController extends Controller
     {
         $data = $request->validate([
             'classroom_id' => ['required', 'integer', Rule::exists('classrooms', 'id')],
-            'weekday' => ['required', 'integer', 'between:1,6'],
+            'weekday' => ['required', 'integer', 'between:1,7'],
             'lesson_period_id' => ['required', 'integer', Rule::exists('lesson_periods', 'id')],
         ]);
 
@@ -216,26 +252,34 @@ class LessonScheduleController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, name: string, starts_at: string, ends_at: string, sort_order: int, is_break: bool}
+     * @return array{unit_id: int, weekday: int|null, name: string, starts_at: string, ends_at: string, sort_order: int, kind: LessonPeriodKind}
      */
     private function periodData(Request $request, ?LessonPeriod $period): array
     {
+        // Pilihan "tiap hari sekolah" dikirim sebagai 'all' (Select tidak menerima nilai kosong).
+        if (in_array($request->input('weekday'), ['all', ''], true)) {
+            $request->merge(['weekday' => null]);
+        }
+
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
-            'name' => ['required', 'string', 'max:30', Rule::unique('lesson_periods', 'name')->where('unit_id', $request->integer('unit_id'))->ignore($period?->id)],
+            'weekday' => ['nullable', 'integer', 'between:1,7'],
+            'name' => ['required', 'string', 'max:30', Rule::unique('lesson_periods', 'name')->where('unit_id', $request->integer('unit_id'))
+                ->where(fn ($q) => $request->filled('weekday') ? $q->where('weekday', $request->integer('weekday')) : $q->whereNull('weekday'))->ignore($period?->id)],
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:99'],
-            'is_break' => ['required', 'in:0,1'],
-        ], [], ['unit_id' => 'unit', 'name' => 'nama slot', 'starts_at' => 'jam mulai', 'ends_at' => 'jam selesai', 'sort_order' => 'urutan', 'is_break' => 'jam istirahat']);
+            'kind' => ['required', Rule::enum(LessonPeriodKind::class)],
+        ], [], ['unit_id' => 'unit', 'weekday' => 'hari', 'name' => 'nama slot', 'starts_at' => 'jam mulai', 'ends_at' => 'jam selesai', 'sort_order' => 'urutan', 'kind' => 'jenis slot']);
 
         return [
             'unit_id' => (int) $data['unit_id'],
+            'weekday' => isset($data['weekday']) ? (int) $data['weekday'] : null,
             'name' => trim((string) $data['name']),
             'starts_at' => (string) $data['starts_at'],
             'ends_at' => (string) $data['ends_at'],
             'sort_order' => (int) $data['sort_order'],
-            'is_break' => (string) $data['is_break'] === '1',
+            'kind' => LessonPeriodKind::from((string) $data['kind']),
         ];
     }
 
@@ -279,8 +323,9 @@ class LessonScheduleController extends Controller
             ->get()
             ->sortBy(fn (LessonSchedule $s): string => $s->weekday.'-'.$s->period->starts_at);
 
+        $weekdays = self::WEEKDAYS + ($rows->contains('weekday', self::SUNDAY) ? [self::SUNDAY => 'Minggu'] : []);
         $days = [];
-        foreach (self::WEEKDAYS as $num => $label) {
+        foreach ($weekdays as $num => $label) {
             $days[] = [
                 'weekday' => $num,
                 'label' => $label,
@@ -306,7 +351,7 @@ class LessonScheduleController extends Controller
                     'Tahun ajaran aktif',
                     ['No', 'Hari', 'Jam ke', 'Waktu', 'Mata pelajaran', 'Rombel', 'Ruang'],
                     fn (): array => TableExport::numbered($rows->map(fn (LessonSchedule $s): array => [
-                        self::WEEKDAYS[$s->weekday] ?? $s->weekday, $s->period->name, substr((string) $s->period->starts_at, 0, 5).'–'.substr((string) $s->period->ends_at, 0, 5),
+                        $weekdays[$s->weekday] ?? $s->weekday, $s->period->name, substr((string) $s->period->starts_at, 0, 5).'–'.substr((string) $s->period->ends_at, 0, 5),
                         $s->subject->name, $s->classroom->name, $s->room?->name,
                     ])->values()->all()),
                     'portrait',
@@ -319,11 +364,11 @@ class LessonScheduleController extends Controller
                 'title' => 'Jadwal mengajar '.$me->name,
                 'heading' => 'Jadwal Mengajar',
                 'subtitle' => $me->name.' · '.$rows->count().' jam pelajaran per minggu',
-                'days' => self::WEEKDAYS,
+                'days' => $weekdays,
                 'withSignature' => false,
                 'rows' => $slots->map(fn ($p): array => [
                     'label' => $p->name, 'time' => substr((string) $p->starts_at, 0, 5).'–'.substr((string) $p->ends_at, 0, 5), 'is_break' => false,
-                    'cells' => collect(self::WEEKDAYS)->mapWithKeys(fn (string $d, int $num): array => [$num => ($s = $rows->first(fn (LessonSchedule $x): bool => $x->weekday === $num && $x->period->starts_at === $p->starts_at))
+                    'cells' => collect($weekdays)->mapWithKeys(fn (string $d, int $num): array => [$num => ($s = $rows->first(fn (LessonSchedule $x): bool => $x->weekday === $num && $x->period->starts_at === $p->starts_at))
                         ? ['title' => $s->subject->name, 'sub' => $s->classroom->name.($s->room ? ' · '.$s->room->name : '')] : null])->all(),
                 ])->all(),
             ], 'a4', 'landscape');

@@ -9,6 +9,7 @@ use App\Enums\AlumniIncomeRange;
 use App\Enums\CurriculumRelevance;
 use App\Enums\EmploymentStatus;
 use App\Enums\Gender;
+use App\Enums\LessonPeriodKind;
 use App\Enums\MeetingAudience;
 use App\Enums\MutationType;
 use App\Enums\StaffAssignmentType;
@@ -290,7 +291,7 @@ class LegacyMenusDemoSeeder extends Seeder
         foreach ($units as $unit) {
             foreach ($slots as $order => [$name, $start, $end, $break]) {
                 LessonPeriod::query()->firstOrCreate(['unit_id' => $unit->id, 'name' => $name], [
-                    'starts_at' => $start, 'ends_at' => $end, 'sort_order' => $order + 1, 'is_break' => $break,
+                    'starts_at' => $start, 'ends_at' => $end, 'sort_order' => $order + 1, 'kind' => $break ? LessonPeriodKind::Break : LessonPeriodKind::Lesson,
                 ]);
             }
         }

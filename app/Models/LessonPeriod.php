@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\LessonPeriodKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,14 +14,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $unit_id
+ * @property int|null $weekday Null = berlaku tiap hari sekolah; berisi = khusus hari itu (menggantikan jam umum).
  * @property string $name
  * @property string $starts_at
  * @property string $ends_at
  * @property int $sort_order
- * @property bool $is_break
+ * @property LessonPeriodKind $kind
+ * @property bool $is_break Turunan dari kind (bukan pelajaran), disimpan untuk kueri lama.
  * @property-read Unit $unit
  */
-#[Fillable(['unit_id', 'name', 'starts_at', 'ends_at', 'sort_order', 'is_break'])]
+#[Fillable(['unit_id', 'weekday', 'name', 'starts_at', 'ends_at', 'kind', 'sort_order', 'is_break'])]
 class LessonPeriod extends Model
 {
     /**
@@ -28,7 +31,16 @@ class LessonPeriod extends Model
      */
     protected function casts(): array
     {
-        return ['sort_order' => 'integer', 'is_break' => 'boolean'];
+        return ['sort_order' => 'integer', 'weekday' => 'integer', 'is_break' => 'boolean', 'kind' => LessonPeriodKind::class];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $period): void {
+            // Penulis lama yang hanya mengirim is_break tetap didukung.
+            $period->kind ??= $period->is_break ? LessonPeriodKind::Break : LessonPeriodKind::Lesson;
+            $period->is_break = $period->kind !== LessonPeriodKind::Lesson;
+        });
     }
 
     /**

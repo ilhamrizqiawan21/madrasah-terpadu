@@ -26,7 +26,9 @@ type Period = {
     name: string;
     starts_at: string;
     ends_at: string;
-    is_break: boolean;
+    kind: string;
+    kind_label: string;
+    weekday: number | null;
 };
 type Cell = {
     weekday: number;
@@ -41,6 +43,7 @@ type Cell = {
 
 type Props = {
     weekdays: { value: number; label: string }[];
+    dayPeriodIds: Record<number, number[]>;
     unitOptions: Option[];
     unitId: number | null;
     classroomOptions: Option[];
@@ -59,6 +62,7 @@ const dot = (t: string) => t.replace(':', '.');
 export default function LessonSchedule(props: Props) {
     const {
         weekdays,
+        dayPeriodIds,
         unitOptions,
         unitId,
         classroomOptions,
@@ -293,7 +297,7 @@ export default function LessonSchedule(props: Props) {
                                     <tr
                                         key={p.id}
                                         className={
-                                            p.is_break
+                                            p.kind !== 'lesson'
                                                 ? 'bg-muted/40'
                                                 : undefined
                                         }
@@ -302,79 +306,117 @@ export default function LessonSchedule(props: Props) {
                                             scope="row"
                                             className="px-3 py-2 text-center align-top font-medium"
                                         >
-                                            <div>{p.name}</div>
+                                            <div>
+                                                {p.name}
+                                                {p.weekday !== null && (
+                                                    <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                                        (
+                                                        {
+                                                            weekdays.find(
+                                                                (d) =>
+                                                                    d.value ===
+                                                                    p.weekday,
+                                                            )?.label
+                                                        }
+                                                        )
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="text-xs font-normal text-muted-foreground tabular-nums">
                                                 {dot(p.starts_at)}–
                                                 {dot(p.ends_at)}
                                             </div>
                                         </th>
-                                        {p.is_break ? (
-                                            <td
-                                                colSpan={weekdays.length}
-                                                className="px-3 py-2 text-center text-xs text-muted-foreground"
-                                            >
-                                                Istirahat
-                                            </td>
-                                        ) : (
-                                            weekdays.map((d) => {
-                                                const cell = cellAt(
-                                                    d.value,
-                                                    p.id,
-                                                );
+                                        {p.kind !== 'lesson'
+                                            ? weekdays.map((d) => (
+                                                  <td
+                                                      key={d.value}
+                                                      className="px-3 py-2 text-center text-xs text-muted-foreground"
+                                                  >
+                                                      {dayPeriodIds[
+                                                          d.value
+                                                      ]?.includes(p.id)
+                                                          ? p.kind_label
+                                                          : '–'}
+                                                  </td>
+                                              ))
+                                            : weekdays.map((d) => {
+                                                  if (
+                                                      !dayPeriodIds[
+                                                          d.value
+                                                      ]?.includes(p.id)
+                                                  ) {
+                                                      return (
+                                                          <td
+                                                              key={d.value}
+                                                              className="px-3 py-2 text-center text-xs text-muted-foreground"
+                                                              aria-label={`${p.name} tidak berlaku hari ${d.label}`}
+                                                          >
+                                                              –
+                                                          </td>
+                                                      );
+                                                  }
 
-                                                return (
-                                                    <td
-                                                        key={d.value}
-                                                        className="p-1.5 align-top"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                open(d.value, p)
-                                                            }
-                                                            className={
-                                                                cell
-                                                                    ? 'w-full rounded-md border border-primary/20 bg-primary/5 p-2 text-center transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-                                                                    : 'flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none print:hidden'
-                                                            }
-                                                            aria-label={`${d.label} ${p.name}${cell ? `: ${cell.subject}` : ', kosong'}`}
-                                                        >
-                                                            {cell ? (
-                                                                <>
-                                                                    <span className="block font-medium">
-                                                                        {
-                                                                            cell.subject
-                                                                        }
-                                                                    </span>
-                                                                    <span className="block text-xs text-muted-foreground">
-                                                                        {
-                                                                            cell.teacher
-                                                                        }
-                                                                    </span>
-                                                                    {cell.room && (
-                                                                        <span className="block text-xs text-muted-foreground">
-                                                                            {
-                                                                                cell.room
-                                                                            }
-                                                                        </span>
-                                                                    )}
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <Plus
-                                                                        className="size-3.5"
-                                                                        strokeWidth={
-                                                                            1.75
-                                                                        }
-                                                                    />
-                                                                    Plot
-                                                                </>
-                                                            )}
-                                                        </button>
-                                                    </td>
-                                                );
-                                            })
-                                        )}
+                                                  const cell = cellAt(
+                                                      d.value,
+                                                      p.id,
+                                                  );
+
+                                                  return (
+                                                      <td
+                                                          key={d.value}
+                                                          className="p-1.5 align-top"
+                                                      >
+                                                          <button
+                                                              type="button"
+                                                              onClick={() =>
+                                                                  open(
+                                                                      d.value,
+                                                                      p,
+                                                                  )
+                                                              }
+                                                              className={
+                                                                  cell
+                                                                      ? 'w-full rounded-md border border-primary/20 bg-primary/5 p-2 text-center transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                                                                      : 'flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none print:hidden'
+                                                              }
+                                                              aria-label={`${d.label} ${p.name}${cell ? `: ${cell.subject}` : ', kosong'}`}
+                                                          >
+                                                              {cell ? (
+                                                                  <>
+                                                                      <span className="block font-medium">
+                                                                          {
+                                                                              cell.subject
+                                                                          }
+                                                                      </span>
+                                                                      <span className="block text-xs text-muted-foreground">
+                                                                          {
+                                                                              cell.teacher
+                                                                          }
+                                                                      </span>
+                                                                      {cell.room && (
+                                                                          <span className="block text-xs text-muted-foreground">
+                                                                              {
+                                                                                  cell.room
+                                                                              }
+                                                                          </span>
+                                                                      )}
+                                                                  </>
+                                                              ) : (
+                                                                  <>
+                                                                      <Plus
+                                                                          className="size-3.5"
+                                                                          strokeWidth={
+                                                                              1.75
+                                                                          }
+                                                                      />
+                                                                      Plot
+                                                                  </>
+                                                              )}
+                                                          </button>
+                                                      </td>
+                                                  );
+                                              })}
                                     </tr>
                                 ))}
                             </tbody>

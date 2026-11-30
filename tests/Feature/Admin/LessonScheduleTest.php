@@ -31,7 +31,7 @@ beforeEach(function (): void {
 
 test('slot jam divalidasi dan fitur nonaktif menutup menu jadwal', function (): void {
     $this->actingAs($this->admin)->post(route('admin.lesson-periods.store'), [
-        'unit_id' => $this->unit->id, 'name' => 'JP 2', 'starts_at' => '09:00', 'ends_at' => '08:00', 'sort_order' => 2, 'is_break' => '0',
+        'unit_id' => $this->unit->id, 'name' => 'JP 2', 'starts_at' => '09:00', 'ends_at' => '08:00', 'sort_order' => 2, 'kind' => 'lesson',
     ])->assertSessionHasErrors('ends_at');
 
     app(FeatureFlags::class)->update([Feature::LessonSchedule->value => false], $this->admin);
@@ -64,4 +64,52 @@ test('plot jadwal, kelas paralel, dan bentrok guru', function (): void {
 
     // Slot yang masih dipakai tidak bisa dihapus.
     $this->actingAs($this->admin)->delete(route('admin.lesson-periods.destroy', $this->period))->assertSessionHasErrors('master');
+});
+
+test('T-1701: slot khusus hari menggantikan slot umum, hari libur & slot non-pelajaran tidak bisa diplot', function (): void {
+    $plot = fn (int $weekday, LessonPeriod $period) => $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), [
+        'classroom_id' => $this->a->id, 'weekday' => $weekday, 'lesson_period_id' => $period->id,
+        'subject_id' => $this->subject->id, 'teacher_id' => $this->teacher->id,
+    ]);
+
+    // Slot khusus Jumat → slot umum tidak berlaku di hari Jumat.
+    $this->actingAs($this->admin)->post(route('admin.lesson-periods.store'), [
+        'unit_id' => $this->unit->id, 'weekday' => '5', 'name' => 'JP 1', 'starts_at' => '07:00', 'ends_at' => '07:30', 'sort_order' => 1, 'kind' => 'lesson',
+    ])->assertSessionHasNoErrors();
+    $friday = LessonPeriod::query()->where('weekday', 5)->sole();
+    $plot(5, $this->period)->assertSessionHasErrors('lesson_period_id');
+    $plot(5, $friday)->assertSessionHasNoErrors();
+    $plot(1, $friday)->assertSessionHasErrors('lesson_period_id');
+
+    // Sabtu & Minggu = akhir pekan bawaan.
+    $plot(6, $this->period)->assertSessionHasErrors('weekday');
+
+    // Slot upacara tidak bisa diisi mapel; is_break ikut tersinkron.
+    $this->actingAs($this->admin)->post(route('admin.lesson-periods.store'), [
+        'unit_id' => $this->unit->id, 'weekday' => 'all', 'name' => 'Upacara', 'starts_at' => '07:00', 'ends_at' => '07:30', 'sort_order' => 0, 'kind' => 'ceremony',
+    ])->assertSessionHasNoErrors();
+    $ceremony = LessonPeriod::query()->where('name', 'Upacara')->sole();
+    expect($ceremony->weekday)->toBeNull()->and($ceremony->is_break)->toBeTrue();
+    $plot(1, $ceremony)->assertSessionHasErrors('lesson_period_id');
+
+    $this->actingAs($this->admin)->get(route('admin.lesson-schedules.index', ['unit' => $this->unit->id, 'classroom' => $this->a->id]))
+        ->assertInertia(fn (Assert $page) => $page->has('weekdays', 5)
+            ->where('dayPeriodIds.5', [$friday->id])
+            ->where('dayPeriodIds.1', [$ceremony->id, $this->period->id]));
+});
+
+test('T-1701: preset jenjang hanya untuk unit kosong', function (): void {
+    $empty = Unit::factory()->create(['code' => 'MTS']);
+
+    $this->actingAs($this->admin)->post(route('admin.lesson-periods.preset'), ['unit_id' => $empty->id, 'preset' => 'mts'])
+        ->assertSessionHasNoErrors();
+    expect(LessonPeriod::query()->where('unit_id', $empty->id)->whereNull('weekday')->count())->toBe(10)
+        ->and(LessonPeriod::query()->where('unit_id', $empty->id)->where('weekday', 5)->count())->toBe(6)
+        ->and(LessonPeriod::query()->where('unit_id', $empty->id)->where('kind', 'worship')->count())->toBe(1);
+
+    $this->actingAs($this->admin)->post(route('admin.lesson-periods.preset'), ['unit_id' => $this->unit->id, 'preset' => 'mi'])
+        ->assertSessionHasErrors('preset');
+
+    $teacher = $this->teacher;
+    $this->actingAs($teacher)->post(route('admin.lesson-periods.preset'), ['unit_id' => $empty->id, 'preset' => 'mi'])->assertForbidden();
 });

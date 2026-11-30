@@ -36,7 +36,7 @@
                 @if ($row['is_break'])
                     <tr class="break">
                         <td class="period"><div class="p">{{ $row['label'] }}</div><div class="t">{{ $row['time'] }}</div></td>
-                        <td colspan="{{ count($days) }}">Istirahat</td>
+                        <td colspan="{{ count($days) }}">{{ $row['note'] ?? 'Istirahat' }}</td>
                     </tr>
                 @else
                     <tr>
