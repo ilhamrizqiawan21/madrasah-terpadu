@@ -86,3 +86,27 @@ test('simpan dari matriks mempertahankan ruang sel', function (): void {
     $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), [...$payload, 'room_id' => null])->assertSessionHasNoErrors();
     expect(LessonSchedule::query()->sole()->room_id)->toBeNull();
 });
+
+test('T-1708: urungkan/ulangi memakai endpoint yang sama dan memulihkan guru pendamping & ruang', function (): void {
+    $co = User::factory()->create(['name' => 'Bu Siti']);
+    $co->assignRole(RoleEnum::Teacher->value);
+    $building = Building::query()->create(['unit_id' => $this->unit->id, 'code' => 'G', 'name' => 'Gedung']);
+    $room = Room::query()->create(['building_id' => $building->id, 'code' => 'L', 'name' => 'Lab']);
+    $target = ['classroom_id' => $this->a->id, 'weekday' => 1, 'lesson_period_id' => $this->jp1->id];
+    $before = [...$target, 'subject_id' => $this->subject->id, 'teacher_id' => $this->teacher->id, 'co_teacher_ids' => [$co->id], 'room_id' => $room->id];
+
+    $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), $before)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->get(route('admin.lesson-schedules.matrix', ['unit' => $this->unit->id, 'day' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->where('cells.0.co_teacher_ids', [$co->id])->where('cells.0.room_id', $room->id));
+
+    // Pengguna mengosongkan sel, lalu urungkan = plot ulang isi sebelumnya (termasuk ruang & pendamping).
+    $this->actingAs($this->admin)->post(route('admin.lesson-schedules.clear'), $target)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post(route('admin.lesson-schedules.plot'), $before)->assertSessionHasNoErrors();
+    $cell = LessonSchedule::query()->sole();
+    expect($cell->room_id)->toBe($room->id)
+        ->and($cell->teachers->pluck('id')->all())->toBe([$this->teacher->id, $co->id]);
+
+    // Ulangi = kosongkan lagi.
+    $this->actingAs($this->admin)->post(route('admin.lesson-schedules.clear'), $target)->assertSessionHasNoErrors();
+    expect(LessonSchedule::query()->count())->toBe(0);
+});

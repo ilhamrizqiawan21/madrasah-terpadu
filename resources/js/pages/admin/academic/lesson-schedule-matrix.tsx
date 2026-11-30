@@ -1,5 +1,13 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, CircleAlert, Eye, Info, Table2 } from 'lucide-react';
+import {
+    AlertTriangle,
+    CircleAlert,
+    Eye,
+    Info,
+    Redo2,
+    Table2,
+    Undo2,
+} from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -35,6 +43,7 @@ type Cell = {
     subject: string;
     teacher_id: number;
     teachers: string;
+    co_teacher_ids: number[];
     room_id: number | null;
     room: string | null;
 };
@@ -45,6 +54,17 @@ type Choice = {
     teacher_id: number;
     teacher: string;
     remaining: number | null;
+};
+type Content = {
+    subject_id: number;
+    teacher_id: number;
+    co_teacher_ids: number[];
+    room_id: number | null;
+};
+type Target = { weekday: number; classroomId: number; periodId: number };
+type HistoryEntry = Target & {
+    before: Content | null;
+    after: Content | null;
 };
 type Level = 'error' | 'warning' | 'info';
 type Issue = {
@@ -83,6 +103,16 @@ type Props = {
     check: Check | null;
 };
 
+const HISTORY_LIMIT = 100;
+// Warna mapel dari token grafik (ADR-032), stabil per mapel.
+const SUBJECT_TONES = [
+    'border-l-chart-1 bg-chart-1/10',
+    'border-l-chart-2 bg-chart-2/10',
+    'border-l-chart-3 bg-chart-3/10',
+    'border-l-chart-4 bg-chart-4/10',
+    'border-l-chart-5 bg-chart-5/10',
+    'border-l-chart-6 bg-chart-6/10',
+];
 const dot = (t: string) => t.slice(0, 5).replace(':', '.');
 const key = (classroomId: number, periodId: number) =>
     `${classroomId}-${periodId}`;
@@ -123,6 +153,10 @@ export default function LessonScheduleMatrix({
     const [editing, setEditing] = useState<{ query: string } | null>(null);
     const [saving, setSaving] = useState<string | null>(null);
     const [panel, setPanel] = useState<'issues' | 'loads'>('issues');
+    const [history, setHistory] = useState<{
+        done: HistoryEntry[];
+        undone: HistoryEntry[];
+    }>({ done: [], undone: [] });
     const gridRef = useRef<HTMLTableElement>(null);
 
     const byCell = useMemo(
@@ -177,6 +211,8 @@ export default function LessonScheduleMatrix({
     const go = (query: Record<string, string>) =>
         router.get(LessonScheduleController.matrix.url(), query, {
             preserveScroll: true,
+            // Riwayat urungkan tetap ada saat pindah hari.
+            preserveState: true,
             replace: true,
         });
 
@@ -213,61 +249,147 @@ export default function LessonScheduleMatrix({
     const firstError = (errors: Record<string, string>) =>
         Object.values(errors)[0] ?? 'Jadwal gagal disimpan.';
 
-    const save = (row: number, col: number, choice: Choice) => {
-        const period = periods[row];
-        const classroom = classrooms[col];
-        const k = key(classroom.id, period.id);
-        setEditing(null);
+    const contentOf = (cell: Cell | undefined): Content | null =>
+        cell
+            ? {
+                  subject_id: cell.subject_id,
+                  teacher_id: cell.teacher_id,
+                  co_teacher_ids: cell.co_teacher_ids,
+                  room_id: cell.room_id,
+              }
+            : null;
+
+    /** Menulis satu sel lewat endpoint plot/clear; record=false untuk urungkan/ulangi. */
+    const apply = (
+        target: Target,
+        content: Content | null,
+        before: Content | null,
+        record: boolean,
+        after?: () => void,
+    ) => {
+        const k = key(target.classroomId, target.periodId);
+        const base = {
+            classroom_id: target.classroomId,
+            weekday: target.weekday,
+            lesson_period_id: target.periodId,
+        };
         setSaving(k);
         router.post(
-            LessonScheduleController.plot.url(),
-            {
-                classroom_id: classroom.id,
-                weekday: day,
-                lesson_period_id: period.id,
-                subject_id: choice.subject_id,
-                teacher_id: choice.teacher_id,
-            },
+            content
+                ? LessonScheduleController.plot.url()
+                : LessonScheduleController.clear.url(),
+            content
+                ? {
+                      ...base,
+                      subject_id: content.subject_id,
+                      teacher_id: content.teacher_id,
+                      co_teacher_ids: content.co_teacher_ids,
+                      // Ruang hanya dikirim saat memulihkan; simpan biasa mempertahankan ruang sel.
+                      ...(record ? {} : { room_id: content.room_id }),
+                  }
+                : base,
             {
                 preserveScroll: true,
                 preserveState: true,
-                onError: (errors) => toast.error(firstError(errors)),
-                onFinish: () => {
-                    setSaving(null);
-                    focusCell(row, col);
+                onSuccess: () => {
+                    if (record) {
+                        setHistory((h) => ({
+                            done: [
+                                ...h.done,
+                                { ...target, before, after: content },
+                            ].slice(-HISTORY_LIMIT),
+                            undone: [],
+                        }));
+                    }
+                    after?.();
                 },
+                onError: (errors) => toast.error(firstError(errors)),
+                onFinish: () => setSaving(null),
             },
+        );
+    };
+
+    const targetAt = (row: number, col: number): Target => ({
+        weekday: day,
+        classroomId: classrooms[col].id,
+        periodId: periods[row].id,
+    });
+
+    const save = (row: number, col: number, choice: Choice) => {
+        const target = targetAt(row, col);
+        const before = contentOf(
+            byCell.get(key(target.classroomId, target.periodId)),
+        );
+        setEditing(null);
+        focusCell(row, col);
+        apply(
+            target,
+            {
+                subject_id: choice.subject_id,
+                teacher_id: choice.teacher_id,
+                co_teacher_ids: [],
+                room_id: before?.room_id ?? null,
+            },
+            before,
+            true,
         );
     };
 
     const clear = (row: number, col: number) => {
-        const period = periods[row];
-        const classroom = classrooms[col];
-        const k = key(classroom.id, period.id);
-        if (!byCell.has(k)) {
+        const target = targetAt(row, col);
+        const before = contentOf(
+            byCell.get(key(target.classroomId, target.periodId)),
+        );
+        if (!before) {
             return;
         }
-        setSaving(k);
-        router.post(
-            LessonScheduleController.clear.url(),
-            {
-                classroom_id: classroom.id,
-                weekday: day,
-                lesson_period_id: period.id,
-            },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onError: (errors) => toast.error(firstError(errors)),
-                onFinish: () => {
-                    setSaving(null);
-                    focusCell(row, col);
-                },
-            },
+        apply(target, null, before, true);
+    };
+
+    const undo = () => {
+        const last = history.done.at(-1);
+        if (!last || saving) {
+            return;
+        }
+        apply(last, last.before, last.after, false, () =>
+            setHistory((h) => ({
+                done: h.done.slice(0, -1),
+                undone: [...h.undone, last],
+            })),
+        );
+    };
+
+    const redo = () => {
+        const next = history.undone.at(-1);
+        if (!next || saving) {
+            return;
+        }
+        apply(next, next.after, next.before, false, () =>
+            setHistory((h) => ({
+                done: [...h.done, next],
+                undone: h.undone.slice(0, -1),
+            })),
         );
     };
 
     const onCellKey = (e: KeyboardEvent, row: number, col: number) => {
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) {
+                redo();
+            } else {
+                undo();
+            }
+
+            return;
+        }
+        if (mod && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            redo();
+
+            return;
+        }
         const moves: Record<string, [number, number]> = {
             ArrowUp: [-1, 0],
             ArrowDown: [1, 0],
@@ -414,6 +536,30 @@ export default function LessonScheduleMatrix({
                             ))}
                         </SelectContent>
                     </Select>
+                    <div className="flex gap-1">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={undo}
+                            disabled={history.done.length === 0 || !!saving}
+                            aria-label="Urungkan (Ctrl+Z)"
+                            title="Urungkan (Ctrl+Z)"
+                        >
+                            <Undo2 className="size-4" strokeWidth={1.75} />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={redo}
+                            disabled={history.undone.length === 0 || !!saving}
+                            aria-label="Ulangi (Ctrl+Y)"
+                            title="Ulangi (Ctrl+Y)"
+                        >
+                            <Redo2 className="size-4" strokeWidth={1.75} />
+                        </Button>
+                    </div>
                     <div
                         role="tablist"
                         aria-label="Hari"
@@ -579,7 +725,13 @@ export default function LessonScheduleMatrix({
                                                                     'text-xs text-muted-foreground',
                                                                 p.is_lesson &&
                                                                     cell &&
-                                                                    'border-primary/15 bg-primary/5',
+                                                                    cn(
+                                                                        'border-l-4',
+                                                                        SUBJECT_TONES[
+                                                                            cell.subject_id %
+                                                                                SUBJECT_TONES.length
+                                                                        ],
+                                                                    ),
                                                                 level &&
                                                                     LEVEL[level]
                                                                         .cell,

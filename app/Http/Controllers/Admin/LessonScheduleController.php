@@ -232,6 +232,7 @@ class LessonScheduleController extends Controller
                 'classroom_id' => $s->classroom_id, 'period_id' => $s->lesson_period_id,
                 'subject_id' => $s->subject_id, 'subject_code' => $s->subject->code, 'subject' => $s->subject->name,
                 'teacher_id' => $s->teacher_id, 'teachers' => $s->teachers->pluck('name')->implode(', '),
+                'co_teacher_ids' => $s->teachers->pluck('id')->map(fn (mixed $id): int => (int) $id)->reject(fn (int $id): bool => $id === $s->teacher_id)->values()->all(),
                 'room_id' => $s->room_id, 'room' => $s->room?->name,
             ])->values()->all();
 
