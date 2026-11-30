@@ -582,3 +582,20 @@ Menggantikan butir latar hangat di ADR-027.
 ## ADR-042 — Siswa dan wali bisa dihapus (Diterima, 2026-11-30; arahan pemilik)
 
 Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = soft delete, sama dengan Guru & Staf: riwayat presensi, nilai, dan keuangan tetap tersimpan dan tercatat di audit. Penjaga: siswa ditolak bila masih ada saldo kantin atau tagihan belum lunas, dan kartu presensinya dicabut. Wali ditolak selama masih terhubung ke siswa; akun loginnya ikut dinonaktifkan dan dihapus kecuali akun itu juga akun staf.
+
+## ADR-043 — E-Rapor mengikuti format RDM v3.1, diambil dari proyek rapor-sts (Diterima, 2026-12-01; arahan pemilik)
+
+**Konteks:** klien meminta e-rapor yang formatnya terintegrasi dengan **RDM** Kemenag. Pemilik punya proyek `rapor-sts` (github.com/ilhamrizqiawan21/rapor-sts, privat) yang sudah memetakan format RDM: template impor nilai RDM v3.1, tata letak rapor cetak RDM 2 halaman, dan aturan predikat/deskripsi. Pemilik: "yang kita ambil formatnya", bukan aplikasinya. Pemilik juga menugaskan e-rapor ke Claude (di luar pembagian LEGACY_DUPLICATION).
+
+**Keputusan:**
+
+- **Satu semester = satu baris `academic_years`.** Dua jenis rapor per semester (`ReportTerm`): `mid` = Sumatif Tengah Semester (STS) dan `final` = Sumatif Akhir Semester (SAS, ganjil) / Akhir Tahun (SAT, genap).
+- **Nilai per penugasan mengajar.** Guru membuat lingkup materi (LM, boleh diambil dari Tujuan Pembelajaran) lalu mengisi nilai sumatif per LM, nilai tes STS, dan nilai tes SAS/SAT. Nilai kosong ≠ 0.
+- **Rumus (dari rapor-sts, bobot dapat diubah per penugasan):** nilai rapor = rata-rata tertimbang komponen berbobot > 0 (rerata sumatif LM, tes STS, tes SAS/SAT). Bawaan STS 50:50 (LM:STS), akhir semester 50:0:50 (LM:STS:SAS). Komponen berbobot > 0 yang kosong → nilai rapor kosong. Hitung dengan BCMath, tampil bulat half-up.
+- **Predikat dari KKTP** (bawaan 70): < KKTP Belum Tercapai; sisa rentang dibagi tiga Cukup/Baik/Sangat Baik. **Deskripsi capaian** pola RDM: "Menunjukkan penguasaan yang {predikat} dalam {LM terbaik}. Perlu bimbingan dalam {LM terlemah di bawah KKTP}." Guru boleh menimpa deskripsi.
+- **Alur:** guru mengirim nilai per penugasan per jenis rapor → wali kelas mengisi kehadiran (terisi otomatis dari presensi harian) dan catatan → wali kelas mengunci kelas bila semua mapel terkirim → cetak/terbit. Pemegang `grades.manage` bisa membuka kunci dan kiriman.
+- **Cetak format RDM:** halaman 1 kop + identitas + tabel Mapel | Nilai | Capaian Kompetensi (mapel dengan `report_group` sama, mis. Pendidikan Agama Islam, dicetak sebagai sub-mapel A., B., ...). Halaman 2: kokurikuler (penilaian karakter yang disetujui, ADR-029), ekstrakurikuler, prestasi, ketidakhadiran, catatan wali kelas, tanggapan orang tua, keputusan kenaikan (rapor akhir genap), tanda tangan. Terbitkan = PDF disimpan ke `report_cards` sehingga portal wali yang ada langsung bisa mengunduh.
+- **Ekspor ke RDM:** guru mengunduh template nilai dari RDM lalu mengunggahnya ke aplikasi; aplikasi hanya mengisi kolom Nilai dengan mencocokkan NISN/NIS (kolom "ID Siswa" berisi token RDM yang tidak bisa dibuat sendiri). Pemetaan sel per versi RDM di `config/rdm.php`. Diolah langsung dengan `ZipArchive` + DOM (ekstensi bawaan PHP) agar struktur, proteksi, dan token template tidak berubah, **tanpa dependensi baru** (PhpSpreadsheet tidak ada di daftar izin).
+- **Template asli RDM tidak disimpan di repo** karena berisi nama dan NISN siswa asli. Tes memakai berkas tiruan yang dibuat di tes.
+
+**Terbuka (default sementara, mudah diganti):** cara RDM membagi interval predikat; apakah STS ikut dihitung di nilai akhir semester; pola kalimat deskripsi persis; dukungan K13 (fase ini hanya Kurikulum Merdeka). Minta klien mengirim satu rapor hasil cetak RDM untuk dicocokkan.
