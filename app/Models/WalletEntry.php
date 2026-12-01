@@ -7,8 +7,10 @@ namespace App\Models;
 use App\Enums\WalletEntryType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Entri ledger append-only dompet kantin (T-801, ADR-006).
@@ -54,6 +56,22 @@ class WalletEntry extends Model
             'balance_after' => 'integer',
             'created_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * Kecualikan entri isi saldo tunai yang sudah dibatalkan (`topup-cancel:*`).
+     *
+     * @param  Builder<self>|QueryBuilder  $query
+     */
+    public static function excludeCancelledTopups(Builder|QueryBuilder $query, string $idColumn = 'wallet_entries.id'): void
+    {
+        $query->whereNotIn($idColumn, static function (QueryBuilder $sub): void {
+            $sub->from('wallet_entries as cancelled_topups')
+                ->select('cancelled_topups.reference_id')
+                ->where('cancelled_topups.type', WalletEntryType::Reversal->value)
+                ->where('cancelled_topups.idempotency_key', 'like', 'topup-cancel:%')
+                ->whereNotNull('cancelled_topups.reference_id');
+        });
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Unit;
+use App\Models\WalletEntry;
 use App\Services\Features\FeatureFlags;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
@@ -214,16 +215,17 @@ final class FoundationDashboardService
 
     private function topupsQuery(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): QueryBuilder
     {
-        return DB::table('wallet_entries')
+        $query = DB::table('wallet_entries')
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', 'topup')
-            // Isi saldo tunai yang sudah dibatalkan tidak dihitung (sama dengan Buku Kas).
-            ->whereNotIn('wallet_entries.id', fn (QueryBuilder $q) => $q->from('wallet_entries as c')
-                ->select('c.reference_id')->where('c.type', 'reversal')->where('c.idempotency_key', 'like', 'topup-cancel:%')->whereNotNull('c.reference_id'))
             ->when($start !== null, fn (QueryBuilder $q) => $q->where('wallet_entries.created_at', '>=', $this->db($start)))
             ->where('wallet_entries.created_at', '<=', $this->db($end))
             ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id));
+
+        WalletEntry::excludeCancelledTopups($query);
+
+        return $query;
     }
 
     private function topups(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): int
@@ -235,6 +237,7 @@ final class FoundationDashboardService
     {
         return (int) DB::table('wallets')
             ->join('students', 'students.id', '=', 'wallets.student_id')
+            ->whereNull('students.deleted_at')
             ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id))
             ->sum('wallets.balance');
     }
@@ -253,6 +256,7 @@ final class FoundationDashboardService
 
         /** @var object{total: int|string|null, overdue: int|string|null}|null $open */
         $open = $base()
+            ->whereNull('students.deleted_at')
             ->whereIn('invoices.status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
             ->selectRaw('coalesce(sum('.self::REMAINING.'), 0) as total')
             ->selectRaw('coalesce(sum(CASE WHEN invoices.due_date < ? THEN '.self::REMAINING.' ELSE 0 END), 0) as overdue', [$today])
@@ -263,7 +267,7 @@ final class FoundationDashboardService
         $period = $base()
             ->where('invoices.status', '!=', InvoiceStatus::Cancelled->value)
             ->when($start !== null, fn (Builder $q) => $q->where('invoices.due_date', '>=', $start?->toDateString()))
-            ->where('invoices.due_date', '<=', $end->toDateString())
+            ->where('invoices.due_date', '<', $end->addDay()->toDateString())
             ->selectRaw('coalesce(sum(invoices.amount - invoices.adjustment_total), 0) as net, coalesce(sum(invoices.paid_total), 0) as paid')
             ->toBase()
             ->first();
@@ -373,6 +377,8 @@ final class FoundationDashboardService
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
         $rows = AttendanceDay::query()
             ->join('students', 'students.id', '=', 'attendance_days.student_id')
+            ->whereNull('students.deleted_at')
+            ->where('students.status', StudentStatus::Active->value)
             ->whereDate('attendance_days.school_date', $now->toDateString())
             ->selectRaw('students.unit_id as unit_id, attendance_days.status as status, count(*) as aggregate')
             ->groupBy('students.unit_id', 'attendance_days.status')
@@ -404,7 +410,9 @@ final class FoundationDashboardService
         $invoices = Invoice::query()
             ->with(['student:id,name,unit_id', 'student.unit:id,code', 'student.guardians:id,phone'])
             ->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
-            ->when($unit !== null, fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->where('unit_id', $unit?->id)))
+            ->whereHas('student', fn (Builder $s) => $s
+                ->whereNull('students.deleted_at')
+                ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id)))
             ->select('invoices.*')
             ->selectRaw(self::REMAINING.' as remaining_amount')
             ->orderByDesc('remaining_amount')
@@ -466,11 +474,15 @@ final class FoundationDashboardService
                 'at' => $p->paid_at->toIso8601String(),
             ]);
 
-        $topups = DB::table('wallet_entries')
+        $topupsQuery = DB::table('wallet_entries')
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', 'topup')
-            ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id))
+            ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id));
+
+        WalletEntry::excludeCancelledTopups($topupsQuery);
+
+        $topups = $topupsQuery
             ->orderByDesc('wallet_entries.created_at')
             ->orderByDesc('wallet_entries.id')
             ->limit(5)

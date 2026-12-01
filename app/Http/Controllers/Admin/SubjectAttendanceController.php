@@ -133,7 +133,8 @@ class SubjectAttendanceController extends Controller
                     $counts = SubjectAttendance::query()
                         ->where('classroom_id', $selectedClassroom->id)
                         ->where('subject_id', $selectedSubject->id)
-                        ->whereBetween('attendance_date', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+                        ->where('attendance_date', '>=', $monthStart->toDateString())
+                        ->where('attendance_date', '<', $monthStart->addMonth()->toDateString())
                         ->get(['student_id', 'status'])
                         ->groupBy('student_id');
 

@@ -94,13 +94,17 @@ final class CanteenReportService
             $txCount += $count;
         }
 
-        /** @var object{topup_cash: int|string|null, topup_online: int|string|null}|null $topupRow */
-        $topupRow = WalletEntry::query()
+        $topupQuery = WalletEntry::query()
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', WalletEntryType::Topup->value)
             ->whereBetween('wallet_entries.created_at', [$fromUtc, $toUtc])
-            ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id))
+            ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id));
+
+        WalletEntry::excludeCancelledTopups($topupQuery);
+
+        /** @var object{topup_cash: int|string|null, topup_online: int|string|null}|null $topupRow */
+        $topupRow = $topupQuery
             ->selectRaw("coalesce(sum(CASE WHEN wallet_entries.idempotency_key LIKE 'topup-cash:%' THEN wallet_entries.amount ELSE 0 END), 0) as topup_cash")
             ->selectRaw("coalesce(sum(CASE WHEN wallet_entries.idempotency_key NOT LIKE 'topup-cash:%' THEN wallet_entries.amount ELSE 0 END), 0) as topup_online")
             ->toBase()
@@ -132,6 +136,7 @@ final class CanteenReportService
 
         $floatingBalance = (int) Wallet::query()
             ->join('students', 'students.id', '=', 'wallets.student_id')
+            ->whereNull('students.deleted_at')
             ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id))
             ->sum(DB::raw('wallets.balance'));
 

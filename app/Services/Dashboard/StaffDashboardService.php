@@ -41,6 +41,7 @@ use App\Models\TeachingModule;
 use App\Models\TransferProof;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\WalletEntry;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
@@ -361,6 +362,8 @@ final class StaffDashboardService
             ->selectRaw('unit_id, count(*) as aggregate')->groupBy('unit_id')->pluck('aggregate', 'unit_id');
         $attendance = AttendanceDay::query()
             ->join('students', 'students.id', '=', 'attendance_days.student_id')
+            ->whereNull('students.deleted_at')
+            ->where('students.status', StudentStatus::Active->value)
             ->whereDate('attendance_days.school_date', $date)
             ->selectRaw('students.unit_id as unit_id, attendance_days.status as status, count(*) as aggregate')
             ->groupBy('students.unit_id', 'attendance_days.status')
@@ -798,6 +801,7 @@ final class StaffDashboardService
 
         $baseQuery = fn (): Builder => Invoice::query()
             ->join('students', 'students.id', '=', 'invoices.student_id')
+            ->whereNull('students.deleted_at')
             ->whereIn('invoices.status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
             ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit->id));
 
@@ -965,19 +969,24 @@ final class StaffDashboardService
         /** @var object{total_balance: int|string|null, active_wallets: int|string|null, frozen_wallets: int|string|null}|null $walletRow */
         $walletRow = DB::table('wallets')
             ->join('students', 'students.id', '=', 'wallets.student_id')
+            ->whereNull('students.deleted_at')
             ->when($unit !== null, fn ($q) => $q->where('students.unit_id', $unit->id))
             ->selectRaw('coalesce(sum(wallets.balance), 0) as total_balance')
             ->selectRaw('coalesce(sum(CASE WHEN wallets.balance > 0 THEN 1 ELSE 0 END), 0) as active_wallets')
             ->selectRaw('coalesce(sum(CASE WHEN wallets.is_frozen = 1 THEN 1 ELSE 0 END), 0) as frozen_wallets')
             ->first();
 
-        /** @var object{topup_today: int|string|null, topup_month: int|string|null}|null $entryRow */
-        $entryRow = DB::table('wallet_entries')
+        $topupQuery = DB::table('wallet_entries')
             ->join('wallets', 'wallets.id', '=', 'wallet_entries.wallet_id')
             ->join('students', 'students.id', '=', 'wallets.student_id')
             ->where('wallet_entries.type', 'topup')
             ->whereBetween('wallet_entries.created_at', [$nowWita->startOfMonth()->setTimezone(AppTimezone::name()), $nowWita->endOfMonth()->setTimezone(AppTimezone::name())])
-            ->when($unit !== null, fn ($q) => $q->where('students.unit_id', $unit->id))
+            ->when($unit !== null, fn ($q) => $q->where('students.unit_id', $unit->id));
+
+        WalletEntry::excludeCancelledTopups($topupQuery);
+
+        /** @var object{topup_today: int|string|null, topup_month: int|string|null}|null $entryRow */
+        $entryRow = $topupQuery
             ->selectRaw('coalesce(sum(CASE WHEN wallet_entries.created_at >= ? AND wallet_entries.created_at <= ? THEN wallet_entries.amount ELSE 0 END), 0) as topup_today', [
                 $nowWita->startOfDay()->setTimezone(AppTimezone::name())->toDateTimeString(),
                 $nowWita->endOfDay()->setTimezone(AppTimezone::name())->toDateTimeString(),
@@ -1020,6 +1029,7 @@ final class StaffDashboardService
 
             $receivablesByUnit = Invoice::query()
                 ->join('students', 'students.id', '=', 'invoices.student_id')
+                ->whereNull('students.deleted_at')
                 ->whereIn('invoices.status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
                 ->selectRaw("students.unit_id as unit_id, coalesce(sum({$remainingExpr}), 0) as total_amount, coalesce(sum(CASE WHEN invoices.due_date < ? THEN {$remainingExpr} ELSE 0 END), 0) as overdue_amount", [$todayDate])
                 ->groupBy('students.unit_id')
@@ -1031,6 +1041,7 @@ final class StaffDashboardService
         if ($walletOn && Schema::hasTable('wallets')) {
             $walletByUnit = DB::table('wallets')
                 ->join('students', 'students.id', '=', 'wallets.student_id')
+                ->whereNull('students.deleted_at')
                 ->selectRaw('students.unit_id as unit_id, coalesce(sum(wallets.balance), 0) as total_balance')
                 ->groupBy('students.unit_id')
                 ->pluck('total_balance', 'unit_id');

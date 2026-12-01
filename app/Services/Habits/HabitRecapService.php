@@ -86,7 +86,8 @@ class HabitRecapService
         $verifiedLogs = $studentIds !== []
             ? HabitLog::query()
                 ->whereIn('student_id', $studentIds)
-                ->whereBetween('log_date', [$from->toDateString(), $to->toDateString()])
+                ->where('log_date', '>=', $from->toDateString())
+                ->where('log_date', '<', $to->addDay()->toDateString())
                 ->where('done', true)
                 ->where('verification', 'verified')
                 ->get(['student_id', 'habit_item_id'])
@@ -144,7 +145,8 @@ class HabitRecapService
     private function countEffectiveDays(CarbonImmutable $from, CarbonImmutable $to, int $unitId): int
     {
         $holidayDates = SchoolHoliday::query()
-            ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
+            ->where('holiday_date', '>=', $from->toDateString())
+            ->where('holiday_date', '<', $to->addDay()->toDateString())
             ->where(function ($q) use ($unitId): void {
                 $q->where('unit_id', $unitId)->orWhereNull('unit_id');
             })

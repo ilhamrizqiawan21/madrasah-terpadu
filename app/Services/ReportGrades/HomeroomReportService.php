@@ -305,7 +305,8 @@ final class HomeroomReportService
 
         AttendanceDay::query()
             ->whereIn('student_id', $studentIds)
-            ->whereBetween('school_date', [$range['from']->toDateString(), $range['to']->toDateString()])
+            ->where('school_date', '>=', $range['from']->toDateString())
+            ->where('school_date', '<', $range['to']->addDay()->toDateString())
             ->whereIn('status', array_keys($map))
             ->selectRaw('student_id, status, count(*) as total')
             ->groupBy('student_id', 'status')
