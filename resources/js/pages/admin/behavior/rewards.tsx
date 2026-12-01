@@ -694,7 +694,7 @@ export default function RewardsIndex({
                             onChange={(e) =>
                                 offerForm.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Voucher Jajan Kantin Rp 10.000"
+                            placeholder="Voucher Jajan Kantin Rp 10.000"
                             required
                         />
                         <InputError message={offerForm.errors.name} />

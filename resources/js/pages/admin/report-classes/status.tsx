@@ -190,7 +190,7 @@ export default function ReportClassStatus({
                     title={`Status Nilai Rapor ${current.code}`}
                     description={
                         classroom
-                            ? `${classroom.name} · Wali kelas ${classroom.homeroom ?? '-'}`
+                            ? `${classroom.name} · Wali kelas ${classroom.homeroom ?? '—'}`
                             : undefined
                     }
                     actions={

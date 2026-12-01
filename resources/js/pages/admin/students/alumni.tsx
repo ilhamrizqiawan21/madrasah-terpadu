@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { formatNumber } from '@/lib/format';
 
 type Row = {
     id: number;
@@ -214,7 +215,7 @@ export default function AlumniIndex({ responses, summary, filters }: Props) {
                         <StatTile
                             key={s.value}
                             label={s.label}
-                            value={s.total.toLocaleString('id-ID')}
+                            value={formatNumber(s.total)}
                             icon={ACTIVITY_TILE[s.value]?.icon}
                             accent={ACTIVITY_TILE[s.value]?.accent}
                         />

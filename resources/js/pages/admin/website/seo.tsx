@@ -133,7 +133,7 @@ export default function WebsiteSeo({ values, preview, sitemapUrl }: Props) {
                             {field(
                                 'ga4_id',
                                 'ID Google Analytics 4',
-                                'Contoh G-ABC123XYZ. Skrip pelacak dipasang otomatis di semua halaman situs.',
+                                'Format G-ABC123XYZ. Skrip pelacak dipasang otomatis di semua halaman situs.',
                                 'G-',
                             )}
                             <p className="text-sm text-muted-foreground">

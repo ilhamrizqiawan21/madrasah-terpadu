@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
 
 type Step = 'upload' | 'preview' | 'result';
 type RowStatus = 'new' | 'update' | 'unchanged' | 'error';
@@ -91,7 +92,7 @@ const guardianNote: Record<GuardianAction, string | null> = {
     already_linked: 'sudah tertaut',
 };
 
-const number = (value: number): string => value.toLocaleString('id-ID');
+const number = (value: number): string => formatNumber(value);
 
 function Stepper({ current }: { current: Step }) {
     const currentIndex = steps.findIndex((step) => step.key === current);

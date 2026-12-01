@@ -476,7 +476,7 @@ export default function PibIndex({
                             onChange={(e) =>
                                 chapterForm.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Thaharah / Sholat Wajib"
+                            placeholder="Thaharah / Sholat Wajib"
                             required
                         />
                         <InputError message={chapterForm.errors.name} />
@@ -523,7 +523,7 @@ export default function PibIndex({
                             onChange={(e) =>
                                 subchapterForm.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Doa Harian / Bacaan Sholat"
+                            placeholder="Doa Harian / Bacaan Sholat"
                             required
                         />
                         <InputError message={subchapterForm.errors.name} />
@@ -572,7 +572,7 @@ export default function PibIndex({
                             onChange={(e) =>
                                 materialForm.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Doa Sebelum Makan / Niat Wudhu"
+                            placeholder="Doa Sebelum Makan / Niat Wudhu"
                             required
                         />
                         <InputError message={materialForm.errors.name} />

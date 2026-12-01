@@ -403,7 +403,7 @@ export default function BookLoansIndex({
                                 }
                             }}
                             onBlur={applyScan}
-                            placeholder="Contoh: BK-FIQ-001"
+                            placeholder="BK-FIQ-001"
                             autoComplete="off"
                         />
                         {scanMessage && (

@@ -30,6 +30,7 @@ import type {
 } from '@/components/guardians/account-letter';
 import { GuardianAccountLetter } from '@/components/guardians/account-letter';
 import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -1049,9 +1050,8 @@ export default function GuardiansIndex({
                                 ? 'Kata sandi baru (kosongkan bila tetap)'
                                 : 'Kata sandi (kosongkan = dibuat otomatis)'}
                         </Label>
-                        <Input
+                        <PasswordInput
                             id="guardian-password"
-                            type="password"
                             value={form.data.password}
                             onChange={(event) =>
                                 setField('password', event.target.value)

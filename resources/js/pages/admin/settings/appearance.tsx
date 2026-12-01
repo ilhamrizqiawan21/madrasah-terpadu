@@ -88,8 +88,9 @@ function passesAa(hex: string): boolean {
     }
 
     return (
-        contrastRatio(hex, '#FAF8F5') >= 4.5 &&
-        contrastRatio(hex, '#FBFAF7') >= 4.5
+        // Teks tombol (--primary-foreground ≈ #FAFAFA) dan kartu putih tempat warna dipakai sebagai teks/tautan.
+        contrastRatio(hex, '#FAFAFA') >= 4.5 &&
+        contrastRatio(hex, '#FFFFFF') >= 4.5
     );
 }
 
@@ -408,7 +409,7 @@ export default function AppearanceSettings({
                                 <span
                                     style={{
                                         backgroundColor: previewHex,
-                                        color: '#FAF8F5',
+                                        color: '#FAFAFA',
                                     }}
                                     className="inline-flex h-9 items-center rounded-md px-4 text-sm font-medium"
                                 >

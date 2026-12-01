@@ -35,7 +35,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { formatRupiah } from '@/lib/format';
+import { formatNumber, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export type YayasanDashboardData = {
@@ -164,8 +164,6 @@ const SEGMENT_COLORS = [
     'bg-chart-5',
 ];
 
-const numberFormatter = new Intl.NumberFormat('id-ID');
-
 function toneVariant(tone: string): StatusBadgeVariant {
     if (tone === 'success' || tone === 'warning') {
         return tone;
@@ -241,7 +239,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                             <span className="font-semibold text-foreground tabular-nums">
                                 {ledger.runway_months === null
                                     ? '—'
-                                    : `${numberFormatter.format(ledger.runway_months)} bulan operasional`}
+                                    : `${formatNumber(ledger.runway_months)} bulan operasional`}
                             </span>
                             <span className="block">
                                 Rata-rata keluar{' '}
@@ -272,7 +270,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                                         {data.receivables.collection_rate ===
                                         null
                                             ? '—'
-                                            : `${numberFormatter.format(data.receivables.collection_rate)}%`}
+                                            : `${formatNumber(data.receivables.collection_rate)}%`}
                                     </span>
                                 </span>
                                 <Link
@@ -323,28 +321,19 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     title={`PPDB ${stats.ppdb.year ?? ''}`.trim()}
                     icon={UserPlus}
                     href={href('ppdb')}
-                    value={`${numberFormatter.format(stats.ppdb.applicants)} pendaftar`}
-                    valueLabel={`Kuota ${numberFormatter.format(stats.ppdb.quota)} kursi`}
+                    value={`${formatNumber(stats.ppdb.applicants)} pendaftar`}
+                    valueLabel={`Kuota ${formatNumber(stats.ppdb.quota)} kursi`}
                     rows={[
-                        [
-                            'Lunas formulir',
-                            numberFormatter.format(stats.ppdb.paid),
-                        ],
-                        [
-                            'Lulus seleksi',
-                            numberFormatter.format(stats.ppdb.passed),
-                        ],
-                        [
-                            'Jadi siswa',
-                            numberFormatter.format(stats.ppdb.converted),
-                        ],
+                        ['Lunas formulir', formatNumber(stats.ppdb.paid)],
+                        ['Lulus seleksi', formatNumber(stats.ppdb.passed)],
+                        ['Jadi siswa', formatNumber(stats.ppdb.converted)],
                     ]}
                 />
                 <ModuleCard
                     title="Hunian asrama"
                     icon={BedDouble}
                     href={href('dormitory')}
-                    value={`${numberFormatter.format(stats.dormitory.occupied)} / ${numberFormatter.format(stats.dormitory.capacity)}`}
+                    value={`${formatNumber(stats.dormitory.occupied)} / ${formatNumber(stats.dormitory.capacity)}`}
                     valueLabel="Santri menghuni / kapasitas ranjang"
                     progress={
                         stats.dormitory.capacity > 0
@@ -465,20 +454,14 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     title="Aset & perpustakaan"
                     icon={Package}
                     href={href('assets')}
-                    value={`${numberFormatter.format(stats.assets.total)} aset`}
-                    valueLabel={`${numberFormatter.format(stats.assets.damaged)} perlu servis atau rusak`}
+                    value={`${formatNumber(stats.assets.total)} aset`}
+                    valueLabel={`${formatNumber(stats.assets.damaged)} perlu servis atau rusak`}
                     rows={[
-                        [
-                            'Koleksi buku',
-                            numberFormatter.format(stats.assets.books),
-                        ],
-                        [
-                            'Sedang dipinjam',
-                            numberFormatter.format(stats.assets.on_loan),
-                        ],
+                        ['Koleksi buku', formatNumber(stats.assets.books)],
+                        ['Sedang dipinjam', formatNumber(stats.assets.on_loan)],
                         [
                             'Terlambat kembali',
-                            numberFormatter.format(stats.assets.overdue),
+                            formatNumber(stats.assets.overdue),
                         ],
                     ]}
                 />
@@ -993,7 +976,7 @@ function UnitComparison({ units }: { units: YayasanDashboardData['units'] }) {
                     <div className="flex justify-between gap-2 text-sm">
                         <span className="font-medium">{unit.name}</span>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                            {numberFormatter.format(unit.students)} siswa ·{' '}
+                            {formatNumber(unit.students)} siswa ·{' '}
                             {formatRupiah(unit.cash_in)}
                         </span>
                     </div>
@@ -1088,7 +1071,7 @@ function AttendanceByUnit({
                             ))}
                         </div>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                            {numberFormatter.format(total)} tercatat
+                            {formatNumber(total)} tercatat
                         </span>
                     </div>
                 );

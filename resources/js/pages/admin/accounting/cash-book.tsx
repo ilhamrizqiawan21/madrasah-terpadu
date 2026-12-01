@@ -40,6 +40,7 @@ import { LineChart } from '@/components/charts/line-chart';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
+import { formatRupiah } from '@/lib/format';
 
 type Option = { value: string; label: string };
 export type CashRow = {
@@ -640,7 +641,7 @@ export default function CashBook(props: Props) {
                                 {fundingChoices.map((f) => (
                                     <SelectItem key={f.id} value={String(f.id)}>
                                         {f.name} · sisa{' '}
-                                        {f.balance.toLocaleString('id-ID')}
+                                        {formatRupiah(f.balance)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -673,9 +674,7 @@ export default function CashBook(props: Props) {
                         {overBudget && (
                             <p className="text-xs text-destructive">
                                 Melebihi saldo sumber dana (
-                                {selectedFunding?.balance.toLocaleString(
-                                    'id-ID',
-                                )}
+                                {formatRupiah(selectedFunding?.balance ?? 0)}
                                 ).
                             </p>
                         )}
@@ -760,7 +759,7 @@ export default function CashBook(props: Props) {
                 title="Koreksi entri buku kas"
                 description={
                     reversing
-                        ? `${reversing.description} · ${reversing.amount.toLocaleString('id-ID')} rupiah. Dibuat entri pembalik bertanggal hari ini; entri asli tetap tercatat.`
+                        ? `${reversing.description} · ${formatRupiah(reversing.amount)}. Dibuat entri pembalik bertanggal hari ini; entri asli tetap tercatat.`
                         : undefined
                 }
                 onSubmit={submitReverse}

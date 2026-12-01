@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { formatNumber } from '@/lib/format';
 
 type Option = { value: string; label: string };
 type Row = {
@@ -46,7 +47,7 @@ type Props = {
 
 const size = (b: number) =>
     b >= 1048576
-        ? `${(b / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`
+        ? `${formatNumber(b / 1048576, 1)} MB`
         : `${Math.max(1, Math.round(b / 1024))} KB`;
 
 export default function WebsiteDownloads({
@@ -125,7 +126,7 @@ export default function WebsiteDownloads({
             key: 'count',
             label: 'Diunduh',
             align: 'right',
-            render: (r) => r.download_count.toLocaleString('id-ID'),
+            render: (r) => formatNumber(r.download_count),
         },
         {
             key: 'status',

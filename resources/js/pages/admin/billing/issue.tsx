@@ -23,6 +23,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatRupiah } from '@/lib/format';
+import { MonthInput } from '@/components/app/month-input';
 
 type FeeTypeOption = {
     id: number;
@@ -559,9 +561,8 @@ export default function BillingIssuePage({
                                         <Label htmlFor="issue-period-from">
                                             Dari bulan
                                         </Label>
-                                        <Input
+                                        <MonthInput
                                             id="issue-period-from"
-                                            type="month"
                                             value={periodFrom}
                                             onChange={(e) =>
                                                 setPeriodFrom(e.target.value)
@@ -572,9 +573,8 @@ export default function BillingIssuePage({
                                         <Label htmlFor="issue-period-to">
                                             Sampai bulan
                                         </Label>
-                                        <Input
+                                        <MonthInput
                                             id="issue-period-to"
-                                            type="month"
                                             value={periodTo}
                                             onChange={(e) =>
                                                 setPeriodTo(e.target.value)
@@ -952,7 +952,7 @@ export default function BillingIssuePage({
                 title="Terbitkan tagihan sekarang?"
                 description={
                     preview
-                        ? `${preview.summary.will_create} tagihan baru akan diterbitkan dengan total nominal Rp ${computedTotal.toLocaleString('id-ID')}.`
+                        ? `${preview.summary.will_create} tagihan baru akan diterbitkan dengan total nominal ${formatRupiah(computedTotal)}.`
                         : ''
                 }
                 confirmLabel="Ya, terbitkan"

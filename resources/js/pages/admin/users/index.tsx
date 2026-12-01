@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -1277,6 +1278,7 @@ function Field({
     value,
     onChange,
     error,
+    type,
     ...rest
 }: {
     id: string;
@@ -1288,13 +1290,24 @@ function Field({
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>{label}</Label>
-            <Input
-                id={id}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                autoComplete="off"
-                {...rest}
-            />
+            {type === 'password' ? (
+                <PasswordInput
+                    id={id}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    autoComplete="off"
+                    {...rest}
+                />
+            ) : (
+                <Input
+                    id={id}
+                    type={type}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    autoComplete="off"
+                    {...rest}
+                />
+            )}
             <InputError message={error} />
         </div>
     );

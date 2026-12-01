@@ -2,6 +2,7 @@ import type { Accent } from '@/components/app/accent';
 import { accentClass } from '@/components/app/accent';
 import { MoneyText } from '@/components/app/money-text';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
 
 export type ProgressItem = {
     label: string;
@@ -55,8 +56,7 @@ export function ProgressBars({
                             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                 {unit ? (
                                     <span className="font-medium text-foreground">
-                                        {item.value.toLocaleString('id-ID')}{' '}
-                                        {unit}
+                                        {formatNumber(item.value)} {unit}
                                     </span>
                                 ) : (
                                     <MoneyText

@@ -52,12 +52,19 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot : "button"
+  // Tombol ikon tanpa teks wajib bertooltip (standar UI 01/03). Bila tidak dibungkus Tooltip
+  // (TooltipTrigger memberi `data-state`), pakai aria-label sebagai tooltip bawaan browser.
+  const wrappedByTooltip = "data-state" in props
+  const title =
+    props.title ??
+    (size === "icon" && !wrappedByTooltip ? props["aria-label"] : undefined)
 
   return (
     <Comp
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      title={title}
     />
   )
 }

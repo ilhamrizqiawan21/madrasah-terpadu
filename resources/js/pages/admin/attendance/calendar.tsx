@@ -323,7 +323,7 @@ export default function SchoolCalendarIndex({
                             onChange={(e) =>
                                 form.setData('title', e.target.value)
                             }
-                            placeholder="Contoh: Libur Awal Ramadhan"
+                            placeholder="Libur Awal Ramadhan"
                         />
                         <InputError message={form.errors.title} />
                     </div>

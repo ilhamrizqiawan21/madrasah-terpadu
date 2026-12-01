@@ -60,7 +60,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate } from '@/lib/format';
+import { formatDate, todayIso } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
 type StudentStatus = 'active' | 'graduated' | 'moved' | 'inactive';
@@ -227,9 +227,7 @@ export default function StudentsIndex({
         kind: MutationKind;
     } | null>(null);
     const mutationForm = useForm({
-        mutated_on: new Date().toLocaleDateString('sv-SE', {
-            timeZone: 'Asia/Makassar',
-        }),
+        mutated_on: todayIso(),
         school_name: '',
         reason: '',
     });
@@ -237,9 +235,7 @@ export default function StudentsIndex({
     const openMutation = (student: Student, kind: MutationKind): void => {
         mutationForm.clearErrors();
         mutationForm.setData({
-            mutated_on: new Date().toLocaleDateString('sv-SE', {
-                timeZone: 'Asia/Makassar',
-            }),
+            mutated_on: todayIso(),
             school_name: '',
             reason:
                 kind === 'graduate'

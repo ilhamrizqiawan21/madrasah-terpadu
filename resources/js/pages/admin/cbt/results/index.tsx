@@ -32,6 +32,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatNumber } from '@/lib/format';
 
 type ResultRow = {
     session_id: number;
@@ -241,11 +242,7 @@ export default function CbtResultsIndex({
                     />
                     <StatTile
                         label="Rata-rata"
-                        value={
-                            average !== null
-                                ? average.toLocaleString('id-ID')
-                                : '—'
-                        }
+                        value={average !== null ? formatNumber(average) : '—'}
                         icon={Sigma}
                         accent="teal"
                     />

@@ -90,3 +90,53 @@ export function formatLongDate(value: string | Date): string {
 
     return longDateFormatter.format(date);
 }
+
+const numberFormatters = new Map<number, Intl.NumberFormat>();
+
+/**
+ * Format bilangan Indonesia: pemisah ribuan titik, koma desimal, maksimal 2 angka di
+ * belakang koma (mis. 1250 -> "1.250", 87.333 -> "87,33").
+ */
+export function formatNumber(value: number, maximumFractionDigits = 2): string {
+    let formatter = numberFormatters.get(maximumFractionDigits);
+
+    if (formatter === undefined) {
+        formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits });
+        numberFormatters.set(maximumFractionDigits, formatter);
+    }
+
+    return formatter.format(value);
+}
+
+const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: WITA_TIMEZONE,
+});
+
+/**
+ * Tanggal hari ini di WITA dalam format nilai input `yyyy-mm-dd`.
+ */
+export function todayIso(): string {
+    return isoDateFormatter.format(new Date());
+}
+
+const monthYearFormatters = {
+    long: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }),
+    short: new Intl.DateTimeFormat('id-ID', {
+        month: 'short',
+        year: '2-digit',
+    }),
+};
+
+/**
+ * Nama bulan dari kunci `yyyy-mm` (mis. "2026-12" -> "Desember 2026", atau "Des 26" untuk sumbu grafik).
+ */
+export function formatMonthYear(
+    key: string,
+    style: 'long' | 'short' = 'long',
+): string {
+    const date = new Date(`${key.slice(0, 7)}-01T12:00:00`);
+
+    return Number.isNaN(date.getTime())
+        ? '—'
+        : monthYearFormatters[style].format(date);
+}

@@ -259,6 +259,12 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    /* Ikon Lucide setebal 1.75 di seluruh aplikasi (standar UI 01). Hanya menimpa bawaan 2;
+       ikon yang sengaja diberi strokeWidth lain tetap memakai nilainya. */
+    svg.lucide[stroke-width='2'] {
+        stroke-width: 1.75;
+    }
 }
 
 /* Motif geometris Islami 8-bintang halus (lokal, tanpa CDN) untuk titik fokus identitas (ADR-027). */

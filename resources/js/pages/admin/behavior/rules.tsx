@@ -564,7 +564,7 @@ export default function PointRulesIndex({
                                 onChange={(e) =>
                                     form.setData('code', e.target.value)
                                 }
-                                placeholder="Contoh: P-01"
+                                placeholder="P-01"
                                 required
                             />
                             <InputError message={form.errors.code} />
@@ -579,7 +579,7 @@ export default function PointRulesIndex({
                             onChange={(e) =>
                                 form.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Terlambat masuk madrasah"
+                            placeholder="Terlambat masuk madrasah"
                             required
                         />
                         <InputError message={form.errors.name} />

@@ -152,7 +152,7 @@ export default function StaffAttendancePenaltiesPage({
                 {
                     key: 'name',
                     label: 'Nama Aturan',
-                    placeholder: 'Contoh: Terlambat > 15 menit',
+                    placeholder: 'Terlambat > 15 menit',
                     required: true,
                     wide: true,
                 },

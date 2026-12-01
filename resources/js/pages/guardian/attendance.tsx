@@ -7,10 +7,10 @@ import { EmptyState } from '@/components/app/empty-state';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import GuardianLayout from '@/layouts/guardian-layout';
 import { formatDate } from '@/lib/format';
+import { MonthInput } from '@/components/app/month-input';
 
 type CalendarDay = {
     date: string;
@@ -187,9 +187,8 @@ export default function GuardianAttendance({
                                     >
                                         Pilih bulan
                                     </Label>
-                                    <Input
+                                    <MonthInput
                                         id="guardian-attendance-month"
-                                        type="month"
                                         value={month}
                                         className="min-h-11 w-40"
                                         onChange={(e) =>

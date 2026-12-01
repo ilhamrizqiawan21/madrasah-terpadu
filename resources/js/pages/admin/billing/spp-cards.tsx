@@ -29,6 +29,7 @@ import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
+import { MonthInput } from '@/components/app/month-input';
 
 type Row = {
     id: number;
@@ -423,9 +424,8 @@ export default function SppCards(props: Props) {
                         <Label htmlFor="bulk-period">
                             Periode (kosong = semua bulan)
                         </Label>
-                        <Input
+                        <MonthInput
                             id="bulk-period"
-                            type="month"
                             value={filters.bulk_period ?? ''}
                             onChange={(e) => {
                                 setPicked([]);

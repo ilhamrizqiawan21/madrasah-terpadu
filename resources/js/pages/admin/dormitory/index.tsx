@@ -505,7 +505,7 @@ export default function DormitoryIndex({
                             onChange={(e) =>
                                 roomForm.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Kamar Abu Bakar 01"
+                            placeholder="Kamar Abu Bakar 01"
                         />
                         <InputError message={roomForm.errors.name} />
                     </div>
@@ -518,7 +518,7 @@ export default function DormitoryIndex({
                             onChange={(e) =>
                                 roomForm.setData('building', e.target.value)
                             }
-                            placeholder="Contoh: Gedung Putra A"
+                            placeholder="Gedung Putra A"
                         />
                         <InputError message={roomForm.errors.building} />
                     </div>

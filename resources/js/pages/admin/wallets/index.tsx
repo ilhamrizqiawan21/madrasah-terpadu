@@ -22,7 +22,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatTime } from '@/lib/format';
+import { formatRupiah, formatTime } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
 
@@ -357,9 +357,8 @@ export default function AdminWalletsIndex({
 
                     <div className="space-y-1.5">
                         <Label htmlFor="topup-amount">
-                            Nominal (Rp{' '}
-                            {limits.min_top_up.toLocaleString('id-ID')} – Rp{' '}
-                            {limits.max_top_up.toLocaleString('id-ID')})
+                            Nominal ({formatRupiah(limits.min_top_up)} –{' '}
+                            {formatRupiah(limits.max_top_up)})
                         </Label>
                         <Input
                             id="topup-amount"

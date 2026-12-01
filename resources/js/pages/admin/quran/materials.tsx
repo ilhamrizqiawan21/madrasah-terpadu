@@ -492,7 +492,7 @@ export default function MemorizationMaterialsIndex({
                                 onChange={(e) =>
                                     form.setData('source', e.target.value)
                                 }
-                                placeholder="Contoh: HR. Bukhari & Muslim"
+                                placeholder="HR. Bukhari & Muslim"
                             />
                             <InputError message={form.errors.source} />
                         </div>

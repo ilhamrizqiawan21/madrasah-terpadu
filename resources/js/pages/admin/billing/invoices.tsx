@@ -32,6 +32,7 @@ import {
 import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { MonthInput } from '@/components/app/month-input';
 
 type InvoiceRow = {
     id: number;
@@ -468,8 +469,7 @@ export default function InvoicesIndex({
                         </SelectContent>
                     </Select>
 
-                    <Input
-                        type="month"
+                    <MonthInput
                         value={filters.period}
                         onChange={(e) =>
                             visitFilters({ period: e.target.value }, 1)

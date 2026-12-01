@@ -37,7 +37,7 @@ import {
 import type { Accent } from '@/components/app/accent';
 import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatTime } from '@/lib/format';
+import { formatRupiah, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
 
@@ -606,7 +606,7 @@ export default function WalletTopups(props: Props) {
                 processing={topup.processing}
                 submitLabel={
                     amount > 0 && picked
-                        ? `Setor ${amount.toLocaleString('id-ID')} rupiah`
+                        ? `Setor ${formatRupiah(amount)}`
                         : 'Setor saldo'
                 }
             >
@@ -715,7 +715,7 @@ export default function WalletTopups(props: Props) {
                                 e.target.value.replace(/\D/g, '').slice(0, 7),
                             )
                         }
-                        placeholder={`Min. ${limits.min_top_up.toLocaleString('id-ID')} · maks. ${limits.max_top_up.toLocaleString('id-ID')}`}
+                        placeholder={`Min. ${formatRupiah(limits.min_top_up)} · maks. ${formatRupiah(limits.max_top_up)}`}
                         className="tabular-nums"
                         required
                     />
@@ -739,7 +739,7 @@ export default function WalletTopups(props: Props) {
                 title="Batalkan isi saldo tunai?"
                 description={
                     cancelling
-                        ? `${cancelling.name} · ${cancelling.amount.toLocaleString('id-ID')} rupiah. Saldo siswa dikurangi sebesar nominal ini, entri tetap tercatat sebagai dibatalkan, dan wali diberi tahu.`
+                        ? `${cancelling.name} · ${formatRupiah(cancelling.amount)}. Saldo siswa dikurangi sebesar nominal ini, entri tetap tercatat sebagai dibatalkan, dan wali diberi tahu.`
                         : undefined
                 }
                 onSubmit={submitCancel}

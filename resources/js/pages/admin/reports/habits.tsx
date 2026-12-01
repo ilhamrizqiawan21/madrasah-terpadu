@@ -26,6 +26,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatNumber } from '@/lib/format';
 
 type ReportRow = Record<string, string | number>;
 
@@ -225,7 +226,7 @@ export default function HabitReportPage({
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <StatTile
                         label="Total ceklis"
-                        value={summary.total_logs.toLocaleString('id-ID')}
+                        value={formatNumber(summary.total_logs)}
                         hint={
                             avgCompliance !== null
                                 ? `Rata-rata kepatuhan ${avgCompliance}%`
@@ -236,7 +237,7 @@ export default function HabitReportPage({
                     />
                     <StatTile
                         label="Terverifikasi"
-                        value={summary.verified_logs.toLocaleString('id-ID')}
+                        value={formatNumber(summary.verified_logs)}
                         hint={
                             summary.total_logs > 0
                                 ? `${Math.round((summary.verified_logs / summary.total_logs) * 100)}% dari total ceklis`
@@ -247,13 +248,13 @@ export default function HabitReportPage({
                     />
                     <StatTile
                         label="Item aktif"
-                        value={summary.active_items.toLocaleString('id-ID')}
+                        value={formatNumber(summary.active_items)}
                         icon={Sparkles}
                         accent="amber"
                     />
                     <StatTile
                         label="Siswa aktif"
-                        value={summary.active_students.toLocaleString('id-ID')}
+                        value={formatNumber(summary.active_students)}
                         icon={Users}
                         accent="violet"
                     />

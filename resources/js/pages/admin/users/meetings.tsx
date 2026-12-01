@@ -25,6 +25,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { todayIso } from '@/lib/format';
 
 type Option = { value: string; label: string };
 
@@ -64,9 +65,7 @@ type MeetingForm = {
 const ALL = 'semua';
 
 function today(): string {
-    return new Date().toLocaleDateString('sv-SE', {
-        timeZone: 'Asia/Makassar',
-    });
+    return todayIso();
 }
 
 export default function MeetingsIndex({

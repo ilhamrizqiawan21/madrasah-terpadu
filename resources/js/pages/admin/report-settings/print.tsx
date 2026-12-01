@@ -183,8 +183,8 @@ export default function ReportSettingPrint({
                                 }
                             />
                             <p className="text-xs text-muted-foreground">
-                                Contoh lain: RAPOR TENGAH SEMESTER, LAPORAN
-                                PENILAIAN TENGAH SEMESTER.
+                                Judul lain yang lazim: RAPOR TENGAH SEMESTER,
+                                LAPORAN PENILAIAN TENGAH SEMESTER.
                             </p>
                             <InputError message={form.errors.title} />
                         </div>

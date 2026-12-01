@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
+import { formatNumber } from '@/lib/format';
 
 type Level = { code: string; label: string; min: number };
 
@@ -541,7 +542,7 @@ function LevelCell({
             )}
             <span className="text-xs text-muted-foreground tabular-nums">
                 {assessment.computed_score !== null
-                    ? `skor ${assessment.computed_score.toLocaleString('id-ID')}`
+                    ? `skor ${formatNumber(assessment.computed_score)}`
                     : 'tanpa skor'}
             </span>
         </button>
@@ -611,7 +612,7 @@ function AssessmentDialog({
             title={`${row.name} · ${dimension.name}`}
             description={
                 assessment.computed_level
-                    ? `Hasil hitung: ${scale.find((l) => l.code === assessment.computed_level)?.label ?? assessment.computed_level} (skor ${assessment.computed_score?.toLocaleString('id-ID')})`
+                    ? `Hasil hitung: ${scale.find((l) => l.code === assessment.computed_level)?.label ?? assessment.computed_level} (skor ${assessment.computed_score === null || assessment.computed_score === undefined ? '—' : formatNumber(assessment.computed_score)})`
                     : 'Data kurang: capaian wajib ditetapkan wali kelas.'
             }
             onSubmit={submit}
@@ -650,18 +651,18 @@ function AssessmentDialog({
                                         <div className="text-xs text-muted-foreground">
                                             {c.reason ?? ''}
                                             {c.coverage !== null &&
-                                                `${c.reason ? ' · ' : ''}cakupan ${c.coverage.toLocaleString('id-ID')}%`}
+                                                `${c.reason ? ' · ' : ''}cakupan ${formatNumber(c.coverage)}%`}
                                         </div>
                                     )}
                                 </td>
                                 <td className="px-3 py-2 text-center tabular-nums">
                                     {c.score !== null
-                                        ? c.score.toLocaleString('id-ID')
+                                        ? formatNumber(c.score)
                                         : '—'}
                                 </td>
                                 <td className="px-3 py-2 text-center tabular-nums">
                                     {c.used
-                                        ? `${c.effective_weight.toLocaleString('id-ID')}%`
+                                        ? `${formatNumber(c.effective_weight)}%`
                                         : 'tidak dipakai'}
                                 </td>
                             </tr>

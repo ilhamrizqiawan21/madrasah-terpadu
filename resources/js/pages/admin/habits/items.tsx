@@ -530,7 +530,7 @@ export default function HabitItemsIndex({
                             onChange={(e) =>
                                 form.setData('name', e.target.value)
                             }
-                            placeholder="Contoh: Membaca Al-Qur'an 1 halaman"
+                            placeholder="Membaca Al-Qur'an 1 halaman"
                             required
                         />
                         <InputError message={form.errors.name} />

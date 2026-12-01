@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import GuardianLayout from '@/layouts/guardian-layout';
+import { formatRupiah } from '@/lib/format';
 
 type OpenInvoice = {
     id: number;
@@ -448,7 +449,7 @@ export default function GuardianBilling({
                 title="Unggah bukti transfer"
                 description={
                     uploading
-                        ? `${uploading.invoice.description} (sisa Rp ${uploading.invoice.remaining.toLocaleString('id-ID')})`
+                        ? `${uploading.invoice.description} (sisa ${formatRupiah(uploading.invoice.remaining)})`
                         : ''
                 }
                 onSubmit={submitProof}

@@ -312,7 +312,7 @@ export default function AttendanceHoursPage({
                         Jam khusus per hari
                     </legend>
                     <p className="text-xs text-muted-foreground">
-                        Contoh: Jumat pulang lebih awal. Hari yang tidak
+                        Misalnya Jumat pulang lebih awal. Hari yang tidak
                         dicentang memakai jam di atas.
                     </p>
                     {DAYS.map((day) => {

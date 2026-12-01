@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
+import { todayIso } from '@/lib/format';
 
 type Option = { value: string; label: string };
 type StudentOption = Option & { classroom_id: number };
@@ -92,10 +93,7 @@ type SessionForm = {
     status: 'open' | 'closed';
 };
 
-const today = (): string =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(
-        new Date(),
-    );
+const today = (): string => todayIso();
 
 const selectClass =
     'h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs';

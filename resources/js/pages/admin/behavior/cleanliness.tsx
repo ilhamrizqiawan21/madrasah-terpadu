@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
+import { MonthInput } from '@/components/app/month-input';
 
 type Aspect = 'floor' | 'trash' | 'shelf' | 'arrangement';
 
@@ -242,8 +243,7 @@ export default function Cleanliness({
                 <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
                     <div className="flex flex-wrap items-center gap-3">
                         <h2 className="font-semibold">Peringkat bulanan</h2>
-                        <Input
-                            type="month"
+                        <MonthInput
                             value={filters.period}
                             onChange={(e) =>
                                 e.target.value &&

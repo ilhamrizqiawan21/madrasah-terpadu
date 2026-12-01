@@ -13,7 +13,6 @@ import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -29,6 +28,7 @@ import {
 } from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
+import { MonthInput } from '@/components/app/month-input';
 
 type DailyRow = {
     student_id: number;
@@ -368,9 +368,8 @@ export default function AdminAttendanceIndex({
                     ) : (
                         <div className="grid gap-1.5">
                             <Label htmlFor="attendance-month">Bulan</Label>
-                            <Input
+                            <MonthInput
                                 id="attendance-month"
-                                type="month"
                                 className="w-44"
                                 value={filters.month}
                                 onChange={(e) =>
@@ -518,7 +517,7 @@ export default function AdminAttendanceIndex({
                             onChange={(e) =>
                                 form.setData('reason', e.target.value)
                             }
-                            placeholder="Contoh: Siswa lupa membawa kartu QR saat masuk."
+                            placeholder="Siswa lupa membawa kartu QR saat masuk."
                             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         />
                         <InputError message={form.errors.reason} />

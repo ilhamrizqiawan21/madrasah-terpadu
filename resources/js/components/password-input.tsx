@@ -28,7 +28,12 @@ export default function PasswordInput({
                         ? 'Sembunyikan kata sandi'
                         : 'Tampilkan kata sandi'
                 }
-                tabIndex={-1}
+                title={
+                    showPassword
+                        ? 'Sembunyikan kata sandi'
+                        : 'Tampilkan kata sandi'
+                }
+                aria-pressed={showPassword}
             >
                 {showPassword ? (
                     <EyeOff className="size-4" />

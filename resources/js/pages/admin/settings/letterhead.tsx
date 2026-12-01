@@ -380,7 +380,7 @@ export default function LetterheadSettings({
                                     className="size-4"
                                     strokeWidth={1.75}
                                 />
-                                Lihat contoh PDF
+                                Pratinjau PDF
                             </a>
                         </Button>
                     )}
@@ -390,7 +390,7 @@ export default function LetterheadSettings({
                     </Button>
                 </div>
                 <p className="text-right text-xs text-muted-foreground">
-                    Contoh PDF memakai kop yang sudah disimpan.
+                    Pratinjau PDF memakai kop yang sudah disimpan.
                 </p>
             </form>
         </SettingsShell>

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { todayIso } from '@/lib/format';
 
 type MutationType = 'in' | 'out' | 'graduated' | 'dropout';
 
@@ -71,10 +72,7 @@ const typeVariant: Record<MutationType, StatusBadgeVariant> = {
     dropout: 'destructive',
 };
 
-const todayWita = (): string =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(
-        new Date(),
-    );
+const todayWita = (): string => todayIso();
 
 export default function StudentMutations({
     mutations,

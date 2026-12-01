@@ -6,7 +6,9 @@ import {
     ChevronRight,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { isValidElement } from 'react';
 import { EmptyState } from '@/components/app/empty-state';
+import { MoneyText } from '@/components/app/money-text';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -59,22 +61,39 @@ const STICKY_HEAD_BG = 'bg-table-header';
 const STICKY_CELL_BG =
     'bg-card group-hover:bg-[color-mix(in_oklab,var(--primary)_3%,var(--card))]';
 
-/** Arahan pemilik 2026-11-29: semua kolom rata tengah agar seragam; `align` hanya menambah angka tabular. */
-/** Kolom nama siswa tetap rata kiri (arahan pemilik). */
-const STUDENT_LABELS = new Set(['Siswa', 'Nama siswa', 'Siswa & Wali']);
-function isStudentColumn(col: { key: string; label: string }): boolean {
-    return (
-        STUDENT_LABELS.has(col.label) ||
-        col.key === 'student' ||
-        col.key === 'student_name'
-    );
+/**
+ * Perataan sel mengikuti standar UI 03 (2026-11-30, menggantikan arahan "semua rata tengah"
+ * 2026-11-29): nama & teks panjang rata kiri, uang rata kanan, selebihnya rata tengah.
+ * Ditentukan di sini dari isi kolom, bukan dari `align` per halaman, agar seragam.
+ * `align: 'left'` memaksa rata kiri; `align: 'right'` hanya menambah angka tabular.
+ */
+const TEXT_KEY =
+    /(^|_)(name|title|student|description|notes?|reason|visitor|person|item|subject|material|participants|passengers|guardian|teacher|staff|activity)(_|$)/;
+const TEXT_LABEL =
+    /^(Nama|Siswa|Calon siswa|Pegawai|Guru|Wali|Pengguna|Pengunjung|Peminjam|Kegiatan|Judul|Keterangan|Uraian|Alasan|Deskripsi|Catatan|Barang|Buku|Rute|Aturan|Penawaran|Materi|Mata pelajaran|Pembina|Peserta|Produk|Menu)/;
+
+function isTextColumn(col: { key: string; label: string }): boolean {
+    return TEXT_KEY.test(col.key) || TEXT_LABEL.test(col.label);
 }
 
-const alignClasses: Record<'left' | 'right' | 'center', string> = {
-    left: 'text-center',
-    right: 'text-center tabular-nums',
-    center: 'text-center',
-};
+function cellAlign(
+    col: { key: string; label: string; align?: 'left' | 'right' | 'center' },
+    content: ReactNode,
+): string {
+    if (col.key === 'actions') {
+        return 'text-center';
+    }
+
+    if (isValidElement(content) && content.type === MoneyText) {
+        return 'text-right tabular-nums';
+    }
+
+    if (col.align === 'left' || isTextColumn(col)) {
+        return 'text-left';
+    }
+
+    return col.align === 'right' ? 'text-center tabular-nums' : 'text-center';
+}
 
 export function DataTable<TData>({
     columns,
@@ -191,27 +210,27 @@ export function DataTable<TData>({
                                       key={rowKey(row)}
                                       className="group transition-colors hover:bg-primary/[0.03]"
                                   >
-                                      {columns.map((col) => (
-                                          <td
-                                              key={col.key}
-                                              className={cn(
-                                                  'px-3 py-2',
-                                                  isStudentColumn(col)
-                                                      ? 'text-left'
-                                                      : alignClasses[
-                                                            col.align ?? 'left'
-                                                        ],
-                                                  col.key === 'actions' &&
-                                                      cn(
-                                                          STICKY_ACTIONS,
-                                                          STICKY_CELL_BG,
-                                                      ),
-                                                  col.className,
-                                              )}
-                                          >
-                                              {col.render(row)}
-                                          </td>
-                                      ))}
+                                      {columns.map((col) => {
+                                          const content = col.render(row);
+
+                                          return (
+                                              <td
+                                                  key={col.key}
+                                                  className={cn(
+                                                      'px-3 py-2',
+                                                      cellAlign(col, content),
+                                                      col.key === 'actions' &&
+                                                          cn(
+                                                              STICKY_ACTIONS,
+                                                              STICKY_CELL_BG,
+                                                          ),
+                                                      col.className,
+                                                  )}
+                                              >
+                                                  {content}
+                                              </td>
+                                          );
+                                      })}
                                   </tr>
                               ))}
                     </tbody>

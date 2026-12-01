@@ -76,6 +76,11 @@ export default function TransportRoutesIndex({
     const [search, setSearch] = useState(filters.search);
     const [routeDialogOpen, setRouteDialogOpen] = useState(false);
     const [editing, setEditing] = useState<RouteRow | null>(null);
+    const [removingPassenger, setRemovingPassenger] = useState<{
+        id: number;
+        name: string;
+        route: string;
+    } | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<RouteRow | null>(null);
     const [passengerRoute, setPassengerRoute] = useState<RouteRow | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -270,14 +275,14 @@ export default function TransportRoutesIndex({
                                     <button
                                         type="button"
                                         aria-label={`Keluarkan ${p.student_name}`}
-                                        className="text-muted-foreground hover:text-destructive"
+                                        title={`Keluarkan ${p.student_name}`}
+                                        className="-m-1 rounded p-1 text-muted-foreground hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         onClick={() =>
-                                            router.delete(
-                                                TransportRouteController.removePassenger.url(
-                                                    p.id,
-                                                ),
-                                                { preserveScroll: true },
-                                            )
+                                            setRemovingPassenger({
+                                                id: p.id,
+                                                name: p.student_name,
+                                                route: row.name,
+                                            })
                                         }
                                     >
                                         <X className="size-3" />
@@ -690,7 +695,7 @@ export default function TransportRoutesIndex({
                                     e.target.value,
                                 )
                             }
-                            placeholder="Contoh: Depan Masjid Agung"
+                            placeholder="Depan Masjid Agung"
                         />
                         <InputError
                             message={passengerForm.errors.pickup_point}
@@ -712,6 +717,29 @@ export default function TransportRoutesIndex({
                 variant="destructive"
                 loading={deleting}
                 onConfirm={confirmDelete}
+            />
+
+            <ConfirmDialog
+                open={removingPassenger !== null}
+                onOpenChange={(open) => !open && setRemovingPassenger(null)}
+                title={`Keluarkan ${removingPassenger?.name ?? 'siswa'} dari rute?`}
+                description={`${removingPassenger?.name ?? 'Siswa'} tidak lagi terdaftar sebagai peserta rute ${removingPassenger?.route ?? ''}.`}
+                confirmLabel="Keluarkan"
+                onConfirm={() => {
+                    if (removingPassenger === null) {
+                        return;
+                    }
+
+                    router.delete(
+                        TransportRouteController.removePassenger.url(
+                            removingPassenger.id,
+                        ),
+                        {
+                            preserveScroll: true,
+                            onFinish: () => setRemovingPassenger(null),
+                        },
+                    );
+                }}
             />
         </StaffLayout>
     );

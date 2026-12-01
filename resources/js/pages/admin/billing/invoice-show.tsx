@@ -22,6 +22,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatRupiah } from '@/lib/format';
 
 type AdjustmentRow = {
     id: number;
@@ -441,8 +442,8 @@ export default function InvoiceShowPage({
 
                     <div className="space-y-1.5">
                         <Label htmlFor="adj-amount">
-                            Nominal pengurangan (maks Rp{' '}
-                            {invoice.remaining.toLocaleString('id-ID')})
+                            Nominal pengurangan (maks{' '}
+                            {formatRupiah(invoice.remaining)})
                         </Label>
                         <Input
                             id="adj-amount"

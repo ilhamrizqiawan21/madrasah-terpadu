@@ -5,7 +5,6 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -14,6 +13,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { MonthInput } from '@/components/app/month-input';
 
 type RecapRow = {
     student_id: number;
@@ -183,8 +183,7 @@ export default function HabitRecapIndex({
                     </Select>
 
                     {period === 'month' ? (
-                        <Input
-                            type="month"
+                        <MonthInput
                             value={month}
                             onChange={(e) =>
                                 visitFilters({ month: e.target.value })

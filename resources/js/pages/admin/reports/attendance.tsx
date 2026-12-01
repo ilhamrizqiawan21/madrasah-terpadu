@@ -21,7 +21,6 @@ import type { LinePoint } from '@/components/charts/line-chart';
 import { LineChart } from '@/components/charts/line-chart';
 import { StackedBars } from '@/components/charts/stacked-bars';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -30,7 +29,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMonthYear, formatNumber } from '@/lib/format';
+import { MonthInput } from '@/components/app/month-input';
 
 type ReportRow = Record<string, string | number>;
 
@@ -129,9 +129,9 @@ export default function AttendanceReportPage({
         summary.absent;
     const share = (n: number) =>
         recorded > 0 ? `${Math.round((n / recorded) * 100)}% tercatat` : '—';
-    const monthLabel = new Date(
-        `${filters.mode === 'daily' ? filters.date.slice(0, 7) : filters.month}-01T00:00:00`,
-    ).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const monthLabel = formatMonthYear(
+        filters.mode === 'daily' ? filters.date.slice(0, 7) : filters.month,
+    );
 
     const exportQuery = {
         mode: filters.mode,
@@ -251,8 +251,7 @@ export default function AttendanceReportPage({
                             aria-label="Tanggal"
                         />
                     ) : (
-                        <Input
-                            type="month"
+                        <MonthInput
                             value={filters.month}
                             onChange={(e) => visit({ month: e.target.value })}
                             className="w-[165px]"
@@ -264,35 +263,35 @@ export default function AttendanceReportPage({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     <StatTile
                         label="Hadir"
-                        value={summary.present.toLocaleString('id-ID')}
+                        value={formatNumber(summary.present)}
                         hint={share(summary.present)}
                         icon={CircleCheck}
                         accent="teal"
                     />
                     <StatTile
                         label="Terlambat"
-                        value={summary.late.toLocaleString('id-ID')}
+                        value={formatNumber(summary.late)}
                         hint={share(summary.late)}
                         icon={Clock}
                         accent="amber"
                     />
                     <StatTile
                         label="Sakit"
-                        value={summary.sick.toLocaleString('id-ID')}
+                        value={formatNumber(summary.sick)}
                         hint={share(summary.sick)}
                         icon={Thermometer}
                         accent="blue"
                     />
                     <StatTile
                         label="Izin"
-                        value={summary.excused.toLocaleString('id-ID')}
+                        value={formatNumber(summary.excused)}
                         hint={share(summary.excused)}
                         icon={FileText}
                         accent="violet"
                     />
                     <StatTile
                         label="Alpa"
-                        value={summary.absent.toLocaleString('id-ID')}
+                        value={formatNumber(summary.absent)}
                         hint={share(summary.absent)}
                         icon={CircleX}
                         accent="orange"

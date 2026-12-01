@@ -25,6 +25,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { formatNumber } from '@/lib/format';
 
 type Option = { value: string; label: string };
 
@@ -193,7 +194,7 @@ export default function WebsitePosts({
             label: 'Dibaca',
             align: 'right',
             className: 'hidden @3xl:table-cell',
-            render: (r) => r.views.toLocaleString('id-ID'),
+            render: (r) => formatNumber(r.views),
         },
         {
             key: 'actions',

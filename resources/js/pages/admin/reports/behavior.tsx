@@ -29,7 +29,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMonthYear, formatNumber } from '@/lib/format';
 
 type ReportRow = Record<string, string | number>;
 
@@ -43,10 +43,7 @@ function bucketLabel(key: string, granularity: 'day' | 'month'): string {
         return String(Number(key.slice(8, 10)));
     }
 
-    return new Date(`${key}-01T00:00:00`).toLocaleDateString('id-ID', {
-        month: 'short',
-        year: '2-digit',
-    });
+    return formatMonthYear(key, 'short');
 }
 
 type Props = {
@@ -246,33 +243,33 @@ export default function BehaviorReportPage({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     <StatTile
                         label="Catatan aktif"
-                        value={summary.records.toLocaleString('id-ID')}
+                        value={formatNumber(summary.records)}
                         icon={NotebookPen}
                         accent="blue"
                     />
                     <StatTile
                         label="Poin kebaikan"
-                        value={summary.positive_points.toLocaleString('id-ID')}
+                        value={formatNumber(summary.positive_points)}
                         hint="Prestasi + kebaikan"
                         icon={ThumbsUp}
                         accent="teal"
                     />
                     <StatTile
                         label="Poin pelanggaran"
-                        value={summary.violation_points.toLocaleString('id-ID')}
+                        value={formatNumber(summary.violation_points)}
                         icon={TriangleAlert}
                         accent="orange"
                     />
                     <StatTile
                         label="Tindak lanjut terbuka"
-                        value={summary.open_followups.toLocaleString('id-ID')}
+                        value={formatNumber(summary.open_followups)}
                         hint="Semua waktu"
                         icon={MessageSquareWarning}
                         accent="magenta"
                     />
                     <StatTile
                         label="Penukaran reward"
-                        value={summary.vouchers.toLocaleString('id-ID')}
+                        value={formatNumber(summary.vouchers)}
                         icon={Gift}
                         accent="violet"
                     />
@@ -310,7 +307,7 @@ export default function BehaviorReportPage({
                         <ProgressBars
                             items={charts.top_violations.map((v) => ({
                                 label: v.name,
-                                sublabel: `${v.points.toLocaleString('id-ID')} poin`,
+                                sublabel: `${formatNumber(v.points)} poin`,
                                 value: v.count,
                             }))}
                             accent="orange"

@@ -170,7 +170,7 @@ export default function CooperativeProducts({
                 {
                     key: 'name',
                     label: 'Nama barang / seragam / ATK',
-                    placeholder: 'Contoh: Seragam Batik, Buku Tulis Folio',
+                    placeholder: 'Seragam Batik, Buku Tulis Folio',
                     required: true,
                     wide: true,
                 },

@@ -23,7 +23,12 @@ import { Button } from '@/components/ui/button';
 import type { YayasanDashboardData } from '@/components/dashboard/yayasan-dashboard';
 import { YayasanDashboard } from '@/components/dashboard/yayasan-dashboard';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate, formatLongDate, formatTime } from '@/lib/format';
+import {
+    formatDate,
+    formatLongDate,
+    formatNumber,
+    formatTime,
+} from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
 import type { Auth } from '@/types';
@@ -280,8 +285,6 @@ const examVariant: Record<
     finished: 'default',
 };
 
-const numberFormatter = new Intl.NumberFormat('id-ID');
-
 function initials(name: string): string {
     return name
         .split(/\s+/)
@@ -381,7 +384,7 @@ export default function AdminDashboard({
                                             {stat.label}
                                         </dt>
                                         <dd className="text-2xl font-semibold tabular-nums">
-                                            {numberFormatter.format(stat.value)}
+                                            {formatNumber(stat.value)}
                                         </dd>
                                     </Link>
                                 ))}
@@ -584,10 +587,10 @@ function AttendancePanel({ attendance }: { attendance: Attendance }) {
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
                             <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                                {numberFormatter.format(recorded)}
+                                {formatNumber(recorded)}
                                 <span className="text-lg font-medium text-muted-foreground">
                                     {' '}
-                                    / {numberFormatter.format(total)}
+                                    / {formatNumber(total)}
                                 </span>
                             </p>
                             <p className="text-sm text-muted-foreground">
@@ -596,8 +599,7 @@ function AttendancePanel({ attendance }: { attendance: Attendance }) {
                         </div>
                         {counts.not_yet > 0 && !attendance.off_day && (
                             <StatusBadge variant="attention">
-                                {numberFormatter.format(counts.not_yet)} belum
-                                tap
+                                {formatNumber(counts.not_yet)} belum tap
                             </StatusBadge>
                         )}
                     </div>
@@ -642,9 +644,7 @@ function AttendancePanel({ attendance }: { attendance: Attendance }) {
                                     {segment.label}
                                 </dt>
                                 <dd className="font-medium tabular-nums">
-                                    {numberFormatter.format(
-                                        counts[segment.key],
-                                    )}
+                                    {formatNumber(counts[segment.key])}
                                 </dd>
                             </div>
                         ))}
@@ -740,10 +740,6 @@ const weekdayFormatter = new Intl.DateTimeFormat('id-ID', {
 const dayFormatter = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     timeZone: 'Asia/Makassar',
-});
-
-const decimalFormatter = new Intl.NumberFormat('id-ID', {
-    maximumFractionDigits: 1,
 });
 
 function TrendPanel({
@@ -888,7 +884,7 @@ function TrendStat({
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="mt-0.5 flex items-baseline gap-2">
                 <span className="text-2xl font-semibold tabular-nums">
-                    {numberFormatter.format(value)}
+                    {formatNumber(value)}
                 </span>
                 <span
                     className={cn(
@@ -896,7 +892,7 @@ function TrendStat({
                         higher ? 'text-destructive' : 'text-muted-foreground',
                     )}
                 >
-                    rata-rata {decimalFormatter.format(average)} · {days} hari
+                    rata-rata {formatNumber(average, 1)} · {days} hari
                     sebelumnya
                 </span>
             </dd>
@@ -1208,7 +1204,7 @@ function DataGapsPanel({
                                         className="-mx-2 flex items-baseline gap-3 rounded-md px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     >
                                         <span className="w-10 shrink-0 text-right text-lg font-semibold tabular-nums">
-                                            {numberFormatter.format(row.count)}
+                                            {formatNumber(row.count)}
                                         </span>
                                         <span className="text-muted-foreground">
                                             {row.label}
@@ -1436,7 +1432,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                     >
                                         <span className="inline-block size-2 rounded-full bg-accent-attention" />
                                         Bukti transfer (
-                                        {numberFormatter.format(
+                                        {formatNumber(
                                             cashIn.pending_transfer_proofs,
                                         )}
                                         )
@@ -1483,9 +1479,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             {label}
                                         </span>
                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                            {numberFormatter.format(
-                                                period.count,
-                                            )}{' '}
+                                            {formatNumber(period.count)}{' '}
                                             transaksi
                                         </span>
                                     </div>
@@ -1562,7 +1556,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                 <div className="rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
                                     <p className="text-xs text-muted-foreground">
                                         Sudah jatuh tempo (
-                                        {numberFormatter.format(
+                                        {formatNumber(
                                             receivables.overdue_count,
                                         )}{' '}
                                         tagihan)
@@ -1746,7 +1740,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             </Link>
                                             <p className="text-xs text-muted-foreground">
                                                 {item.nis} · {item.classroom} ·{' '}
-                                                {numberFormatter.format(
+                                                {formatNumber(
                                                     item.overdue_count,
                                                 )}{' '}
                                                 tagihan
@@ -1788,10 +1782,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                     Menunggu konfirmasi
                                 </dt>
                                 <dd className="mt-0.5 font-semibold tabular-nums">
-                                    {numberFormatter.format(
-                                        online.pending_count,
-                                    )}{' '}
-                                    order ·{' '}
+                                    {formatNumber(online.pending_count)} order ·{' '}
                                     <MoneyText amount={online.pending_amount} />
                                 </dd>
                             </div>
@@ -1806,9 +1797,7 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                             'text-destructive',
                                     )}
                                 >
-                                    {numberFormatter.format(
-                                        online.needs_review_count,
-                                    )}{' '}
+                                    {formatNumber(online.needs_review_count)}{' '}
                                     order
                                 </dd>
                             </div>
@@ -1995,12 +1984,10 @@ function UnitsPanel({ units }: { units: NonNullable<Props['units']> }) {
                                         </div>
                                     </td>
                                     <td className="px-3 py-2.5 text-center tabular-nums">
-                                        {numberFormatter.format(unit.students)}
+                                        {formatNumber(unit.students)}
                                     </td>
                                     <td className="px-3 py-2.5 text-center tabular-nums">
-                                        {numberFormatter.format(
-                                            unit.classrooms,
-                                        )}
+                                        {formatNumber(unit.classrooms)}
                                     </td>
                                     <td className="px-3 py-2.5">
                                         <div className="flex items-center gap-2">
@@ -2096,7 +2083,7 @@ function QueuePanel({
                 <div className="rounded-lg border border-border bg-background/60 px-3 py-2">
                     <dt className="text-xs text-muted-foreground">Menunggu</dt>
                     <dd className="text-lg font-semibold tabular-nums">
-                        {numberFormatter.format(queue.pending_jobs)}
+                        {formatNumber(queue.pending_jobs)}
                     </dd>
                 </div>
                 <div
@@ -2114,7 +2101,7 @@ function QueuePanel({
                             queue.failed_jobs > 0 && 'text-destructive',
                         )}
                     >
-                        {numberFormatter.format(queue.failed_jobs)}
+                        {formatNumber(queue.failed_jobs)}
                     </dd>
                 </div>
             </dl>

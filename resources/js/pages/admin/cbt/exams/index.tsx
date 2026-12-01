@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
+import { DateTimeInput } from '@/components/app/date-time-input';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -716,32 +717,29 @@ export default function CbtExamsIndex({
                         <InputError message={form.errors.classroom_ids} />
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-[1fr_1fr_7rem]">
                         <div className="space-y-1.5">
                             <Label htmlFor="exam-opens">Waktu buka</Label>
-                            <Input
+                            <DateTimeInput
                                 id="exam-opens"
-                                type="datetime-local"
                                 value={form.data.opens_at}
-                                onChange={(event) =>
-                                    form.setData('opens_at', event.target.value)
+                                onChange={(value) =>
+                                    form.setData('opens_at', value)
                                 }
+                                aria-invalid={Boolean(form.errors.opens_at)}
                             />
                             <InputError message={form.errors.opens_at} />
                         </div>
 
                         <div className="space-y-1.5">
                             <Label htmlFor="exam-closes">Waktu tutup</Label>
-                            <Input
+                            <DateTimeInput
                                 id="exam-closes"
-                                type="datetime-local"
                                 value={form.data.closes_at}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'closes_at',
-                                        event.target.value,
-                                    )
+                                onChange={(value) =>
+                                    form.setData('closes_at', value)
                                 }
+                                aria-invalid={Boolean(form.errors.closes_at)}
                             />
                             <InputError message={form.errors.closes_at} />
                         </div>

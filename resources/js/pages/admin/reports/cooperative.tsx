@@ -30,7 +30,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatNumber } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
 type Option = { value: string; label: string };
@@ -288,8 +288,8 @@ export default function CooperativeReport({
                     />
                     <StatTile
                         label="Barang terjual"
-                        value={`${summary.qty.toLocaleString('id-ID')} pcs`}
-                        hint={`${summary.count.toLocaleString('id-ID')} transaksi`}
+                        value={`${formatNumber(summary.qty)} pcs`}
+                        hint={`${formatNumber(summary.count)} transaksi`}
                         icon={Boxes}
                         accent="amber"
                     />

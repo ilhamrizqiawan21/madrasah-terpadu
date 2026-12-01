@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { accentClass } from '@/components/app/accent';
 import type { Series } from '@/components/charts/chart-card';
 import { compactRupiah, niceTicks } from '@/components/charts/format';
-import { formatRupiah } from '@/lib/format';
+import { formatNumber, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export type ColumnDatum = { label: string; values: Record<string, number> };
@@ -38,10 +38,8 @@ export function ColumnChart({
     }
     const ticks = niceTicks(max);
     const top = ticks[ticks.length - 1] || 1;
-    const fmtAxis = (v: number) =>
-        money ? compactRupiah(v) : v.toLocaleString('id-ID');
-    const fmtValue = (v: number) =>
-        money ? formatRupiah(v) : v.toLocaleString('id-ID');
+    const fmtAxis = (v: number) => (money ? compactRupiah(v) : formatNumber(v));
+    const fmtValue = (v: number) => (money ? formatRupiah(v) : formatNumber(v));
     const plotH = height - 24;
 
     return (

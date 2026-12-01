@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { accentClass } from '@/components/app/accent';
 import type { Series } from '@/components/charts/chart-card';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
 
 export type StackedDatum = { label: string; values: Record<string, number> };
 
@@ -87,8 +88,7 @@ export function StackedBars({
                                 className="pointer-events-none absolute top-full right-12 z-10 mt-1 min-w-44 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md"
                             >
                                 <p className="mb-1 text-muted-foreground">
-                                    {d.label} · {total.toLocaleString('id-ID')}{' '}
-                                    catatan
+                                    {d.label} · {formatNumber(total)} catatan
                                 </p>
                                 {series.map((s) => (
                                     <p
@@ -106,9 +106,7 @@ export function StackedBars({
                                             {s.label}
                                         </span>
                                         <span className="font-semibold text-foreground tabular-nums">
-                                            {(
-                                                d.values[s.key] ?? 0
-                                            ).toLocaleString('id-ID')}{' '}
+                                            {formatNumber(d.values[s.key] ?? 0)}{' '}
                                             ·{' '}
                                             {Math.round(
                                                 pct(d.values[s.key] ?? 0),

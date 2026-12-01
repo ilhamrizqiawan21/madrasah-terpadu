@@ -39,6 +39,7 @@ import {
 import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
+import { MonthInput } from '@/components/app/month-input';
 
 type Slip = {
     id: number;
@@ -464,8 +465,7 @@ export default function Payroll(props: Props) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Input
-                        type="month"
+                    <MonthInput
                         value={filters.month}
                         onChange={(e) =>
                             e.target.value && visit({ month: e.target.value })

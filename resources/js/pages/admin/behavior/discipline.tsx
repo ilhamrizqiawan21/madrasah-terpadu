@@ -585,7 +585,7 @@ export default function DisciplineIndex({
                                     e.target.value,
                                 )
                             }
-                            placeholder="Contoh: Teguran lisan / Surat Peringatan 1"
+                            placeholder="Teguran lisan / Surat Peringatan 1"
                             required
                         />
                         <InputError

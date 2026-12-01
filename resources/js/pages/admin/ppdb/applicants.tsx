@@ -29,6 +29,7 @@ import {
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
+import { formatNumber } from '@/lib/format';
 
 type Option = { value: string; label: string };
 
@@ -755,6 +756,6 @@ PpdbApplicants.layout = (page: ReactNode) => page;
 
 function formatFileSize(bytes: number): string {
     return bytes >= 1048576
-        ? `${(bytes / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`
+        ? `${formatNumber(bytes / 1048576, 1)} MB`
         : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

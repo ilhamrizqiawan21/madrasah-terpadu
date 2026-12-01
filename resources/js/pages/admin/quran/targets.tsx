@@ -425,7 +425,7 @@ export default function MemorizationTargetsIndex({
                                 onChange={(e) =>
                                     form.setData('grade', e.target.value)
                                 }
-                                placeholder="Contoh: 1 / A"
+                                placeholder="1 / A"
                                 required
                             />
                             <InputError message={form.errors.grade} />
@@ -495,7 +495,7 @@ export default function MemorizationTargetsIndex({
                                 onChange={(e) =>
                                     form.setData('title', e.target.value)
                                 }
-                                placeholder="Contoh: Juz 30 Semester Ganjil"
+                                placeholder="Juz 30 Semester Ganjil"
                                 required
                             />
                             <InputError message={form.errors.title} />

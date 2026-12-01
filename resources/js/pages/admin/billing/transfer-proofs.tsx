@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
+import { formatRupiah } from '@/lib/format';
 
 type ProofRow = {
     id: number;
@@ -346,7 +347,7 @@ export default function TransferProofsIndex({
                 title="Setujui bukti transfer ini?"
                 description={
                     approving
-                        ? `Pembayaran transfer sebesar Rp ${approving.amount.toLocaleString('id-ID')} untuk ${approving.student_name} (${approving.invoice_description}) akan dicatat dan kuitansi diterbitkan.`
+                        ? `Pembayaran transfer sebesar ${formatRupiah(approving.amount)} untuk ${approving.student_name} (${approving.invoice_description}) akan dicatat dan kuitansi diterbitkan.`
                         : ''
                 }
                 confirmLabel="Ya, setujui"
