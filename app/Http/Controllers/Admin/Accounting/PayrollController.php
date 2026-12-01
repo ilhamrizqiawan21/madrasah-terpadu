@@ -126,6 +126,18 @@ class PayrollController extends Controller
         return CashAccountController::done($count === 0 ? 'Semua pegawai sudah punya slip bulan ini.' : "{$count} draf slip dibuat dari data pegawai.");
     }
 
+    /** Isi ulang Jumlah JP draf bulan ini dari jadwal mengajar (honor = JP/minggu × tarif per JP). */
+    public function refreshHours(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'month' => ['required', 'date_format:Y-m'],
+        ]);
+        $count = $this->payroll->refreshTeachingHours((int) $data['unit_id'], self::month((string) $data['month']), CashAccountController::actor($request));
+
+        return CashAccountController::done($count === 0 ? 'Jumlah JP draf sudah sesuai jadwal mengajar.' : "Jumlah JP {$count} draf diperbarui dari jadwal mengajar.");
+    }
+
     public function pay(Request $request): RedirectResponse
     {
         $data = $request->validate([

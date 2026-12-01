@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\LearningObjectiveController;
 use App\Http\Controllers\Admin\LessonScheduleController;
 use App\Http\Controllers\Admin\RoomBookingController;
 use App\Http\Controllers\Admin\TeacherAvailabilityController;
+use App\Http\Controllers\Admin\TeachingLoadController;
 use App\Http\Controllers\Admin\TeachingModuleController;
 use Illuminate\Support\Facades\Route;
 
@@ -148,4 +149,13 @@ Route::middleware('permission:'.Permission::RoomsBook->value)
         Route::get('/', 'index')->name('room-bookings.index');
         Route::post('/', 'store')->name('room-bookings.store');
         Route::delete('{booking}', 'destroy')->whereNumber('booking')->name('room-bookings.destroy');
+    });
+
+// Beban mengajar guru (mapel, kelas, JP/minggu): untuk pengelola jadwal dan bendahara penggajian.
+Route::middleware(['permission:'.Permission::ClassroomsManage->value.'|'.Permission::PayrollManage->value])
+    ->prefix('akademik/beban-mengajar')
+    ->controller(TeachingLoadController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('teaching-loads.index');
+        Route::get('excel', 'export')->name('teaching-loads.export');
     });

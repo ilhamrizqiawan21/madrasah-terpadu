@@ -107,6 +107,7 @@ Route::prefix('akuntansi/penggajian')
         Route::get('/', 'index')->name('payroll.index');
         Route::post('/', 'store')->name('payroll.store');
         Route::post('buat-draf', 'generate')->name('payroll.generate');
+        Route::post('ambil-jp', 'refreshHours')->name('payroll.refresh-hours');
         Route::post('bayar', 'pay')->name('payroll.pay');
         Route::put('{slip}', 'update')->whereNumber('slip')->name('payroll.update');
         Route::delete('{slip}', 'destroy')->whereNumber('slip')->name('payroll.destroy');

@@ -8,6 +8,7 @@ use App\Models\CashAccount;
 use App\Models\PayrollSlip;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Services\Academic\TeachingLoadService;
 use App\Services\Audit\AuditLogger;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -27,6 +28,7 @@ final class PayrollService
         private readonly CashLedgerService $ledger,
         private readonly AuditLogger $audit,
         private readonly AttendanceDeductionCalculator $deductions,
+        private readonly TeachingLoadService $loads,
     ) {}
 
     public function expenseAccount(int $unitId): CashAccount
@@ -82,7 +84,8 @@ final class PayrollService
 
     /**
      * Membuat draf untuk semua pegawai aktif unit yang belum punya slip bulan ini. Komponen tetap
-     * diambil dari profil pegawai; jumlah JP dari slip bulan sebelumnya; bonus dan potongan nol.
+     * diambil dari profil pegawai; jumlah JP = JP/minggu dari jadwal mengajar (honor = JP/minggu × tarif),
+     * atau dari slip bulan sebelumnya bila pegawai tidak punya beban mengajar; bonus dan potongan nol.
      */
     public function generateDrafts(int $unitId, CarbonImmutable $period, User $actor): int
     {
@@ -91,6 +94,7 @@ final class PayrollService
             ->whereDate('period', $period->subMonthNoOverflow()->toDateString())->where('status', '!=', PayrollSlip::CANCELLED)
             ->pluck('teaching_hours', 'staff_profile_id');
 
+        $weekly = $this->loads->weeklyHours($unitId, $period);
         $created = 0;
         foreach ($staff as $s) {
             if ($this->activeSlipExists($s->id, $period)) {
@@ -99,7 +103,7 @@ final class PayrollService
             $deduction = $s->unit !== null ? $this->deductions->forMonth($s->user_id, $s->unit, $period) : ['total' => 0, 'note' => ''];
             $this->saveDraft($s, $period, [
                 'base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate,
-                'teaching_hours' => (int) ($previous[$s->id] ?? 0),
+                'teaching_hours' => (int) ($weekly[$s->user_id] ?? $previous[$s->id] ?? 0),
                 'attendance_deduction' => $deduction['total'],
                 'notes' => $deduction['note'] !== '' ? $deduction['note'] : null,
             ], $actor);
@@ -107,6 +111,28 @@ final class PayrollService
         }
 
         return $created;
+    }
+
+    /**
+     * Perbarui Jumlah JP semua draf bulan ini dari jadwal mengajar (JP/minggu). Slip terbayar tidak diubah;
+     * pegawai tanpa beban mengajar dibiarkan.
+     */
+    public function refreshTeachingHours(int $unitId, CarbonImmutable $period, User $actor): int
+    {
+        $weekly = $this->loads->weeklyHours($unitId, $period);
+        $updated = 0;
+        $drafts = PayrollSlip::query()->with('staff')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
+            ->where('status', PayrollSlip::DRAFT)->get();
+        foreach ($drafts as $slip) {
+            $hours = $weekly[$slip->staff->user_id] ?? null;
+            if ($hours === null || $hours === $slip->teaching_hours) {
+                continue;
+            }
+            $this->saveDraft($slip->staff, $slip->period, [...$slip->only(['base_salary', 'allowance', 'hourly_rate', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']), 'teaching_hours' => $hours], $actor, $slip);
+            $updated++;
+        }
+
+        return $updated;
     }
 
     public function deleteDraft(PayrollSlip $slip, User $actor): void

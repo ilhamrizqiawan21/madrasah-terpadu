@@ -1,7 +1,8 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, Link } from '@inertiajs/react';
 import {
     BadgeCheck,
     Ban,
+    CalendarClock,
     FilePlus2,
     Pencil,
     Printer,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
+import TeachingLoadController from '@/actions/App/Http/Controllers/Admin/TeachingLoadController';
 import PayrollController from '@/actions/App/Http/Controllers/Admin/Accounting/PayrollController';
 import { SummaryTile, digits } from '@/components/accounting/bos-scope';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
@@ -411,6 +413,33 @@ export default function Payroll(props: Props) {
                                     strokeWidth={1.75}
                                 />
                                 Buat draf semua pegawai
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={filters.unit === 0}
+                                title="Isi Jumlah JP semua draf bulan ini dari jadwal mengajar (JP per minggu)"
+                                onClick={() =>
+                                    router.post(
+                                        PayrollController.refreshHours.url(),
+                                        {
+                                            unit_id: filters.unit,
+                                            month: filters.month,
+                                        },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <CalendarClock
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Ambil JP dari jadwal
+                            </Button>
+                            <Button asChild variant="ghost">
+                                <Link href={TeachingLoadController.index.url()}>
+                                    Lihat beban mengajar
+                                </Link>
                             </Button>
                         </>
                     }

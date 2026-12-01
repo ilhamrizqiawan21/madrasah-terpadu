@@ -241,6 +241,7 @@ final class Navigation
                     ['label' => 'Ketersediaan Guru', 'route' => 'admin.teacher-availability.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
                     ['label' => 'Susun Jadwal', 'route' => 'admin.lesson-schedules.matrix', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
                     ['label' => 'Jadwal Pelajaran', 'route' => 'admin.lesson-schedules.index', 'permission' => Permission::ClassroomsManage->value, 'feature' => Feature::LessonSchedule],
+                    ['label' => 'Beban Mengajar Guru', 'route' => 'admin.teaching-loads.index', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::PayrollManage->value],
                     ['label' => 'Jadwal Mengajar Saya', 'route' => 'admin.lesson-schedules.mine', 'permission' => Permission::CbtTeach->value, 'feature' => Feature::LessonSchedule, 'hide_for' => Permission::ClassroomsManage->value],
                     ['label' => 'Peminjaman Ruangan', 'route' => 'admin.room-bookings.index', 'permission' => Permission::RoomsBook->value, 'not_for' => [Role::UnitHead->value]],
                     ['section' => 'Kegiatan Belajar', 'label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],

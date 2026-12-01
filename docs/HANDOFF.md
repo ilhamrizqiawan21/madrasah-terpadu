@@ -23,6 +23,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-12-01 · Claude — **Beban Mengajar Guru + honor di penggajian (ADR-044)**, permintaan klien: menu Akademik › Beban Mengajar Guru (filter guru, mapel × kelas, JP/minggu, Excel), draf gaji mengambil JP/minggu dari jadwal, tombol "Ambil JP dari jadwal" di Penggajian. Rumus dipilih pemilik: honor = JP/minggu × tarif. Tes `Accounting/TeachingLoadPayrollTest` (3). Di data lokal banyak penugasan belum dijadwalkan & tanpa target JP (tampil "belum diatur").
+
 2026-12-01 · Claude — **Sisa inspeksi rapor selesai**: unggah Excel nilai sumatif/tes & kehadiran (T-1808, `GradeImportService`), cetak Sampul & Identitas (T-1809, `pdf.report-card-identity`), rombel tanpa wali & mapel disembunyikan di Pemantauan; tombol Upload/Tambah Sumatif disembunyikan saat kelas dikunci. Tes `ReportExcelImportTest` (6). Demo `/madrasah-demo` belum diperbarui.
 
 2026-12-01 · Claude — **Inspeksi menu rapor** (backend, alur, UI; tangkapan layar headless Chrome 1366/820/390 px untuk guru, wali kelas, kepala, admin; skrip di scratchpad sesi, tidak di repo). Diperbaiki (`c6f3613`): NaN di leger web, huruf kapital TP di kalimat capaian, kolom capaian tidak melipat, Pemantauan menghitung nilai belum dikirim, bobot rapor akhir terkunci setelah STS dikirim, terbit rapor membangun ulang nilai per siswa, menu wali kelas muncul untuk wali kelas semester lama. **Sisa**: rombel tanpa wali/mapel (2-B) tetap tampil 0/0 di Pemantauan; tabel lebar di HP digeser di dalam kotaknya; unggah Excel (T-1808), Sampul & Identitas (T-1809).

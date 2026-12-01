@@ -610,3 +610,13 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Belum diambil dari rapor-sts: QR verifikasi, watermark.
 
 **Terbuka (default sementara, mudah diganti):** cara RDM membagi interval predikat; apakah STS ikut dihitung di nilai akhir semester; pola kalimat deskripsi persis; dukungan K13 (fase ini hanya Kurikulum Merdeka). Minta klien mengirim satu rapor hasil cetak RDM untuk dicocokkan.
+
+## ADR-044 — Beban mengajar guru sebagai dasar honor di penggajian (Diterima, 2026-12-01; permintaan klien, keputusan pemilik)
+
+**Konteks:** klien perlu melihat mapel apa saja yang diajar tiap guru dan berapa JP per minggu, untuk menggaji guru berdasarkan jumlah mapel dan jam. Penggajian sudah punya komponen `Jumlah JP × Tarif per JP`, tetapi Jumlah JP diisi manual.
+
+**Keputusan:**
+
+- Menu **Akademik › Beban Mengajar Guru** (`TeachingLoadService`): per guru daftar mapel × kelas dan JP/minggu, filter per guru, unduh Excel (Rekap + Rincian). Akses `classrooms.manage` atau `payroll.manage`.
+- JP dihitung dari Jadwal Pelajaran seperti rekap Jadwal Induk (tiap sel = 1 JP untuk tiap guru di sel, termasuk team teaching). Mapel-kelas yang belum dijadwalkan memakai target `periods_per_week` penugasan.
+- **Honor mengajar = JP per minggu × tarif per JP** (tarif = honor per jam per bulan), tanpa dikali jumlah minggu. Draf slip mengambil JP/minggu semester yang mencakup bulan gaji; tombol **Ambil JP dari jadwal** memperbarui draf yang ada. Pegawai tanpa beban mengajar tetap memakai JP slip bulan sebelumnya. Slip tetap bisa diubah manual sebelum dibayar.
