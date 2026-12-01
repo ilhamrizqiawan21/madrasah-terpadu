@@ -59,6 +59,7 @@ final class PayrollService
             $attrs = [
                 'base_salary' => (int) ($components['base_salary'] ?? 0), 'allowance' => (int) ($components['allowance'] ?? 0),
                 'teaching_hours' => (int) ($components['teaching_hours'] ?? 0), 'hourly_rate' => (int) ($components['hourly_rate'] ?? 0),
+                'teaching_hours_source' => self::hoursSource($components, $slip),
                 'bonus' => (int) ($components['bonus'] ?? 0), 'attendance_deduction' => (int) ($components['attendance_deduction'] ?? 0),
                 'loan_deduction' => (int) ($components['loan_deduction'] ?? 0), 'other_deduction' => (int) ($components['other_deduction'] ?? 0),
                 'notes' => self::clean(isset($components['notes']) ? (string) $components['notes'] : null),
@@ -84,26 +85,35 @@ final class PayrollService
 
     /**
      * Membuat draf untuk semua pegawai aktif unit yang belum punya slip bulan ini. Komponen tetap
-     * diambil dari profil pegawai; jumlah JP = JP/minggu dari jadwal mengajar (honor = JP/minggu × tarif),
-     * atau dari slip bulan sebelumnya bila pegawai tidak punya beban mengajar; bonus dan potongan nol.
+     * diambil dari profil pegawai; bonus dan potongan nol. Jumlah JP (honor = JP/minggu × tarif):
+     * - guru di jadwal mengajar (semua unit) → JP/minggu dari jadwal;
+     * - JP bulan lalu berasal dari jadwal tetapi kini tidak ada di jadwal → 0 (tidak dibayar JP lama);
+     * - selain itu (JP diisi manual) → disalin dari slip bulan lalu.
      */
     public function generateDrafts(int $unitId, CarbonImmutable $period, User $actor): int
     {
         $staff = StaffProfile::query()->with('unit')->where('unit_id', $unitId)->whereHas('user', fn ($q) => $q->where('is_active', true))->get();
         $previous = PayrollSlip::query()->whereIn('staff_profile_id', $staff->pluck('id'))
             ->whereDate('period', $period->subMonthNoOverflow()->toDateString())->where('status', '!=', PayrollSlip::CANCELLED)
-            ->pluck('teaching_hours', 'staff_profile_id');
+            ->get(['staff_profile_id', 'teaching_hours', 'teaching_hours_source'])->keyBy('staff_profile_id');
 
-        $weekly = $this->loads->weeklyHours($unitId, $period);
+        $weekly = $this->loads->weeklyHours($period);
         $created = 0;
         foreach ($staff as $s) {
             if ($this->activeSlipExists($s->id, $period)) {
                 continue;
             }
+            $last = $previous->get($s->id);
+            [$hours, $source] = match (true) {
+                isset($weekly[$s->user_id]) => [$weekly[$s->user_id], PayrollSlip::HOURS_SCHEDULE],
+                $last?->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE => [0, PayrollSlip::HOURS_SCHEDULE],
+                $last !== null && $last->teaching_hours > 0 => [$last->teaching_hours, PayrollSlip::HOURS_PREVIOUS],
+                default => [0, null],
+            };
             $deduction = $s->unit !== null ? $this->deductions->forMonth($s->user_id, $s->unit, $period) : ['total' => 0, 'note' => ''];
             $this->saveDraft($s, $period, [
                 'base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate,
-                'teaching_hours' => (int) ($weekly[$s->user_id] ?? $previous[$s->id] ?? 0),
+                'teaching_hours' => $hours, 'teaching_hours_source' => $source,
                 'attendance_deduction' => $deduction['total'],
                 'notes' => $deduction['note'] !== '' ? $deduction['note'] : null,
             ], $actor);
@@ -114,21 +124,26 @@ final class PayrollService
     }
 
     /**
-     * Perbarui Jumlah JP semua draf bulan ini dari jadwal mengajar (JP/minggu). Slip terbayar tidak diubah;
-     * pegawai tanpa beban mengajar dibiarkan.
+     * Perbarui Jumlah JP semua draf bulan ini dari jadwal mengajar (JP/minggu, semua unit). Slip
+     * terbayar tidak diubah. Draf yang JP-nya dari jadwal tetapi gurunya kini tidak ada di jadwal
+     * menjadi 0; draf berisi JP manual milik pegawai tanpa beban mengajar dibiarkan.
      */
     public function refreshTeachingHours(int $unitId, CarbonImmutable $period, User $actor): int
     {
-        $weekly = $this->loads->weeklyHours($unitId, $period);
+        $weekly = $this->loads->weeklyHours($period);
         $updated = 0;
         $drafts = PayrollSlip::query()->with('staff')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
             ->where('status', PayrollSlip::DRAFT)->get();
         foreach ($drafts as $slip) {
-            $hours = $weekly[$slip->staff->user_id] ?? null;
-            if ($hours === null || $hours === $slip->teaching_hours) {
+            $hours = $weekly[$slip->staff->user_id]
+                ?? ($slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE ? 0 : null);
+            if ($hours === null || ($hours === $slip->teaching_hours && $slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE)) {
                 continue;
             }
-            $this->saveDraft($slip->staff, $slip->period, [...$slip->only(['base_salary', 'allowance', 'hourly_rate', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']), 'teaching_hours' => $hours], $actor, $slip);
+            $this->saveDraft($slip->staff, $slip->period, [
+                ...$slip->only(['base_salary', 'allowance', 'hourly_rate', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']),
+                'teaching_hours' => $hours, 'teaching_hours_source' => PayrollSlip::HOURS_SCHEDULE,
+            ], $actor, $slip);
             $updated++;
         }
 
@@ -208,6 +223,27 @@ final class PayrollService
     {
         return PayrollSlip::query()->where('staff_profile_id', $staffId)->whereDate('period', $period->toDateString())
             ->where('status', '!=', PayrollSlip::CANCELLED)->exists();
+    }
+
+    /**
+     * Asal Jumlah JP: sumber yang dikirim pemanggil (draf otomatis), selain itu tetap seperti
+     * slip lama bila JP tidak berubah, atau `manual` bila bendahara mengubah/mengisi JP sendiri.
+     *
+     * @param  array<string, int|string|null>  $components
+     */
+    private static function hoursSource(array $components, ?PayrollSlip $slip): ?string
+    {
+        if (array_key_exists('teaching_hours_source', $components)) {
+            $source = $components['teaching_hours_source'];
+
+            return is_string($source) ? $source : null;
+        }
+        $hours = (int) ($components['teaching_hours'] ?? 0);
+        if ($slip !== null && $slip->teaching_hours === $hours) {
+            return $slip->teaching_hours_source;
+        }
+
+        return $hours > 0 ? PayrollSlip::HOURS_MANUAL : null;
     }
 
     private static function clean(?string $value): ?string

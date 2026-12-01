@@ -10,6 +10,7 @@ use App\Models\CashEntry;
 use App\Models\PayrollSlip;
 use App\Models\StaffProfile;
 use App\Models\Unit;
+use App\Services\Academic\TeachingLoadService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\PayrollService;
 use App\Services\Reports\ReportExportService;
@@ -37,6 +38,7 @@ class PayrollController extends Controller
         private readonly CashLedgerService $ledger,
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
+        private readonly TeachingLoadService $loads,
     ) {}
 
     public function index(Request $request): Response
@@ -46,6 +48,7 @@ class PayrollController extends Controller
             ->whereHas('user', fn ($q) => $q->where('is_active', true))->get()
             ->sortBy(fn (StaffProfile $s): string => mb_strtolower($s->user->name))->values();
         $slips = $this->slipsFor($unitId, $period);
+        $schedule = $unitId === 0 ? [] : $this->loads->weeklyHoursByUnit($period);
 
         $rows = [];
         foreach ($staff as $s) {
@@ -55,13 +58,15 @@ class PayrollController extends Controller
                 'defaults' => ['base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate],
                 'slip' => $active === null ? null : self::presentSlip($active),
                 'cancelled' => $slips->where('staff_profile_id', $s->id)->where('status', PayrollSlip::CANCELLED)->count(),
+                ...self::teachingCheck($schedule[$s->user_id] ?? null, $active, $s->hourly_rate),
             ];
         }
         // Slip pegawai yang sudah pindah unit / nonaktif tetap terlihat.
         $listed = $staff->pluck('id')->all();
         foreach ($slips->where('status', '!=', PayrollSlip::CANCELLED)->whereNotIn('staff_profile_id', $listed) as $p) {
             $rows[] = ['staff_id' => $p->staff_profile_id, 'name' => $p->staff->user->name, 'position' => $p->staff->position, 'nip' => $p->staff->nip,
-                'defaults' => null, 'slip' => self::presentSlip($p), 'cancelled' => 0];
+                'defaults' => null, 'slip' => self::presentSlip($p), 'cancelled' => 0,
+                ...self::teachingCheck($schedule[$p->staff->user_id] ?? null, $p, $p->hourly_rate)];
         }
 
         $active = $slips->where('status', '!=', PayrollSlip::CANCELLED);
@@ -235,6 +240,37 @@ class PayrollController extends Controller
             $rows,
             "{$unit} · ".$period->translatedFormat('F Y'),
             'rekap-gaji-'.$period->format('Y-m'),
+        ];
+    }
+
+    /**
+     * JP jadwal (dengan rincian per unit) dan peringatan honor mengajar untuk satu baris pegawai:
+     * tarif per JP kosong, JP draf berbeda dengan jadwal, atau JP disalin dari bulan lalu.
+     *
+     * @param  array<string, int>|null  $perUnit  kode unit → JP/minggu; null = tidak ada di jadwal
+     * @return array{schedule_jp: int|null, schedule_units: list<array{unit: string, jp: int}>, warnings: list<string>}
+     */
+    private static function teachingCheck(?array $perUnit, ?PayrollSlip $slip, int $profileRate): array
+    {
+        $scheduleJp = $perUnit === null ? null : array_sum($perUnit);
+        $warnings = [];
+        $jp = $slip !== null ? $slip->teaching_hours : ($scheduleJp ?? 0);
+        $rate = $slip !== null ? $slip->hourly_rate : $profileRate;
+        if ($jp > 0 && $rate === 0) {
+            $warnings[] = "Mengajar {$jp} JP/minggu tetapi tarif per JP masih Rp 0.";
+        }
+        if ($slip !== null && $slip->status === PayrollSlip::DRAFT) {
+            if ($scheduleJp !== null && $slip->teaching_hours !== $scheduleJp) {
+                $warnings[] = "JP di slip {$slip->teaching_hours}, jadwal {$scheduleJp} JP/minggu.";
+            } elseif ($scheduleJp === null && $slip->teaching_hours_source === PayrollSlip::HOURS_PREVIOUS && $slip->teaching_hours > 0) {
+                $warnings[] = 'JP disalin dari slip bulan lalu; tidak ada di jadwal mengajar.';
+            }
+        }
+
+        return [
+            'schedule_jp' => $scheduleJp,
+            'schedule_units' => $perUnit === null ? [] : array_map(fn (string $unit, int $hours): array => ['unit' => $unit, 'jp' => $hours], array_keys($perUnit), array_values($perUnit)),
+            'warnings' => $warnings,
         ];
     }
 

@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $base_salary
  * @property int $allowance
  * @property int $teaching_hours
+ * @property string|null $teaching_hours_source
  * @property int $hourly_rate
  * @property int $bonus
  * @property int $attendance_deduction
@@ -38,7 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read CashEntry|null $cashEntry
  */
 #[Fillable([
-    'unit_id', 'staff_profile_id', 'period', 'base_salary', 'allowance', 'teaching_hours', 'hourly_rate', 'bonus',
+    'unit_id', 'staff_profile_id', 'period', 'base_salary', 'allowance', 'teaching_hours', 'teaching_hours_source', 'hourly_rate', 'bonus',
     'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes', 'status', 'paid_date', 'cash_box',
     'cash_entry_id', 'cancelled_at', 'cancel_reason', 'recorded_by',
 ])]
@@ -49,6 +50,13 @@ class PayrollSlip extends Model
     public const string PAID = 'paid';
 
     public const string CANCELLED = 'cancelled';
+
+    /** Asal Jumlah JP: jadwal mengajar, salinan slip bulan lalu, atau diketik bendahara. */
+    public const string HOURS_SCHEDULE = 'schedule';
+
+    public const string HOURS_PREVIOUS = 'previous';
+
+    public const string HOURS_MANUAL = 'manual';
 
     /** Komponen yang diisi bendahara, urut tampilan. */
     public const array EARNINGS = ['base_salary' => 'Gaji pokok', 'allowance' => 'Tunjangan', 'bonus' => 'Bonus / insentif'];

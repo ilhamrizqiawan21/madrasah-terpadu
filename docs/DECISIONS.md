@@ -620,3 +620,10 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Menu **Akademik › Beban Mengajar Guru** (`TeachingLoadService`): per guru daftar mapel × kelas dan JP/minggu, filter per guru, unduh Excel (Rekap + Rincian). Akses `classrooms.manage` atau `payroll.manage`.
 - JP dihitung dari Jadwal Pelajaran seperti rekap Jadwal Induk (tiap sel = 1 JP untuk tiap guru di sel, termasuk team teaching). Mapel-kelas yang belum dijadwalkan memakai target `periods_per_week` penugasan.
 - **Honor mengajar = JP per minggu × tarif per JP** (tarif = honor per jam per bulan), tanpa dikali jumlah minggu. Draf slip mengambil JP/minggu semester yang mencakup bulan gaji; tombol **Ambil JP dari jadwal** memperbarui draf yang ada. Pegawai tanpa beban mengajar tetap memakai JP slip bulan sebelumnya. Slip tetap bisa diubah manual sebelum dibayar.
+
+**Amandemen 2026-12-01 (menutup celah, atas arahan pemilik):**
+
+- JP dihitung dari **semua unit** tempat guru mengajar dan dijumlahkan ke slip di unit profil pegawainya (satu slip per pegawai per bulan); halaman Penggajian menampilkan rincian per unit.
+- Slip mencatat asal JP (`teaching_hours_source`: `schedule` / `previous` / `manual`). Guru yang JP bulan lalunya dari jadwal tetapi kini tidak ada di jadwal mendapat **0 JP** (tidak lagi menyalin JP lama); salinan bulan lalu hanya untuk JP yang diisi manual.
+- Peringatan per pegawai: tarif per JP Rp 0 padahal mengajar, JP draf berbeda dengan jadwal, JP disalin dari bulan lalu.
+- Tetap: yang dibayar JP rencana (jadwal/target), bukan JP yang benar-benar diajar.

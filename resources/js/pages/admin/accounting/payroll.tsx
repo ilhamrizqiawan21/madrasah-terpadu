@@ -7,6 +7,7 @@ import {
     Pencil,
     Printer,
     Trash2,
+    TriangleAlert,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ type Slip = {
     base_salary: number;
     allowance: number;
     teaching_hours: number;
+    teaching_hours_source: 'schedule' | 'previous' | 'manual' | null;
     hourly_rate: number;
     bonus: number;
     attendance_deduction: number;
@@ -73,6 +75,16 @@ type Row = {
     } | null;
     slip: Slip | null;
     cancelled: number;
+    /** JP/minggu dari jadwal mengajar (semua unit); null = tidak ada di jadwal. */
+    schedule_jp: number | null;
+    schedule_units: { unit: string; jp: number }[];
+    warnings: string[];
+};
+
+const HOURS_SOURCE: Record<string, string> = {
+    schedule: 'dari jadwal',
+    previous: 'salinan bulan lalu',
+    manual: 'diisi manual',
 };
 type Option = { value: string; label: string };
 type Props = {
@@ -264,6 +276,51 @@ export default function Payroll(props: Props) {
                     </div>
                 </div>
             ),
+        },
+        {
+            key: 'jp',
+            label: 'JP/minggu',
+            render: (r) => {
+                const jp = r.slip ? r.slip.teaching_hours : r.schedule_jp;
+                const source = r.slip?.teaching_hours_source
+                    ? HOURS_SOURCE[r.slip.teaching_hours_source]
+                    : r.slip === null && r.schedule_jp !== null
+                      ? 'jadwal'
+                      : null;
+                const units =
+                    r.schedule_units.length > 1
+                        ? r.schedule_units
+                              .map((u) => `${u.unit} ${u.jp}`)
+                              .join(' + ')
+                        : null;
+
+                return (
+                    <div className="space-y-0.5">
+                        <div className="font-medium tabular-nums">
+                            {jp === null || (jp === 0 && source === null)
+                                ? '—'
+                                : jp}
+                        </div>
+                        {(source || units) && (
+                            <div className="text-xs text-muted-foreground">
+                                {[source, units].filter(Boolean).join(' · ')}
+                            </div>
+                        )}
+                        {r.warnings.map((w) => (
+                            <div
+                                key={w}
+                                className="flex items-start justify-center gap-1 text-xs font-medium text-warning-foreground"
+                            >
+                                <TriangleAlert
+                                    className="mt-0.5 size-3.5 shrink-0 text-warning"
+                                    aria-hidden="true"
+                                />
+                                <span>{w}</span>
+                            </div>
+                        ))}
+                    </div>
+                );
+            },
         },
         {
             key: 'gross',

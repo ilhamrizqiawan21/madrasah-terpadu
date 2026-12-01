@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\LessonSchedule;
 use App\Models\TeachingAssignment;
+use App\Models\Unit;
 use Carbon\CarbonImmutable;
 
 /**
@@ -109,12 +110,13 @@ final class TeachingLoadService
     }
 
     /**
-     * JP per minggu tiap guru (user_id → JP) untuk bulan gaji: semester yang mencakup bulan itu,
-     * atau semester aktif bila tidak ada.
+     * JP per minggu tiap guru dirinci per unit (user_id → [kode unit → JP]) untuk bulan gaji:
+     * semester yang mencakup bulan itu, atau semester aktif bila tidak ada. Semua unit dihitung,
+     * karena guru boleh mengajar di unit lain dari unit profil pegawainya.
      *
-     * @return array<int, int>
+     * @return array<int, array<string, int>>
      */
-    public function weeklyHours(int $unitId, CarbonImmutable $month): array
+    public function weeklyHoursByUnit(CarbonImmutable $month): array
     {
         $mid = $month->startOfMonth()->addDays(14)->toDateString();
         $year = AcademicYear::query()->whereDate('starts_on', '<=', $mid)->whereDate('ends_on', '>=', $mid)->first()
@@ -124,10 +126,23 @@ final class TeachingLoadService
         }
 
         $hours = [];
-        foreach ($this->build($unitId, $year->id) as $teacher) {
-            $hours[$teacher['teacher_id']] = $teacher['jp'];
+        foreach (Unit::query()->orderBy('code')->get(['id', 'code']) as $unit) {
+            foreach ($this->build($unit->id, $year->id) as $teacher) {
+                $hours[$teacher['teacher_id']][$unit->code] = $teacher['jp'];
+            }
         }
 
         return $hours;
+    }
+
+    /**
+     * JP per minggu tiap guru (user_id → JP) dari semua unit; guru yang punya penugasan atau
+     * sel jadwal selalu muncul, walau JP-nya 0.
+     *
+     * @return array<int, int>
+     */
+    public function weeklyHours(CarbonImmutable $month): array
+    {
+        return array_map(fn (array $perUnit): int => array_sum($perUnit), $this->weeklyHoursByUnit($month));
     }
 }
