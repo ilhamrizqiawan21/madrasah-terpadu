@@ -9,11 +9,17 @@ use App\Models\Classroom;
 use App\Models\User;
 
 /**
- * Akses rapor rombel (ADR-043): wali kelas mengisi kehadiran/catatan dan mengunci,
- * pemegang `grades.manage` melihat semua rombel dan membuka kunci.
+ * Akses rapor rombel (ADR-043, alur rapor-sts): wali kelas mengisi kehadiran/catatan,
+ * mengunci & membuka kunci kelasnya; pemegang `grades.manage` (operator) untuk semua rombel;
+ * pemegang `grades.monitor` (kepala) hanya melihat.
  */
 class ClassroomPolicy
 {
+    public function viewReport(User $user, Classroom $classroom): bool
+    {
+        return $user->can(Permission::GradesMonitor->value) || $this->manageReport($user, $classroom);
+    }
+
     public function manageReport(User $user, Classroom $classroom): bool
     {
         return $user->can(Permission::GradesManage->value)
@@ -22,6 +28,6 @@ class ClassroomPolicy
 
     public function unlockReport(User $user, Classroom $classroom): bool
     {
-        return $user->can(Permission::GradesManage->value);
+        return $this->manageReport($user, $classroom);
     }
 }

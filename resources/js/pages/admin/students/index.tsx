@@ -13,7 +13,6 @@ import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import ClassroomController from '@/actions/App/Http/Controllers/Admin/ClassroomController';
-import ReportCardController from '@/actions/App/Http/Controllers/Admin/ReportCardController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import StudentMutationController from '@/actions/App/Http/Controllers/Admin/StudentMutationController';
 import StudentController from '@/actions/App/Http/Controllers/Admin/StudentController';
@@ -723,11 +722,6 @@ export default function StudentsIndex({
                                         </Link>
                                     </DropdownMenuItem>
                                 )}
-                                <DropdownMenuItem asChild>
-                                    <Link href={ReportCardController.index()}>
-                                        Lembar e-rapor
-                                    </Link>
-                                </DropdownMenuItem>
                                 {canManage && active && (
                                     <>
                                         <DropdownMenuSeparator />

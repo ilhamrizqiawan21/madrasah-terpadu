@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * E-rapor PDF per siswa per semester (T-1604). Ditulis hanya lewat ReportCardService.
+ * E-rapor PDF per siswa per semester (T-1604). Dibuat dari Cetak Rapor lewat ReportCardService.
  *
  * @property int $id
  * @property int $student_id

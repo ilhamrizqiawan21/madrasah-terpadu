@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\ReportGrades;
 
+use App\Domain\Grading\GradeCalculator;
 use App\Enums\ReportTerm;
 use App\Enums\SubjectCategory;
 use App\Models\Classroom;
@@ -20,8 +21,9 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * Leger nilai rapor per rombel (ADR-043, T-1806): kolom per mapel, jumlah, rerata,
  * peringkat (seri berbagi peringkat), dan rerata kelas per mapel. Nilai < KKTP ditandai.
+ * Tampilan (rapor-sts FR-KPL-05): nilai rapor, rerata sumatif LM, atau nilai tes.
  *
- * @phpstan-type Ledger array{classroom: string, term_code: string, year: string, subjects: list<array{code: string, name: string, kktp: int, average: string|null}>, rows: list<array{nisn: string|null, nis: string, name: string, scores: list<int|null>, below: list<bool>, total: int|null, average: string|null, rank: int|null}>}
+ * @phpstan-type Ledger array{classroom: string, term_code: string, year: string, mode: string, mode_label: string, homeroom: string|null, submitted: int, subjects: list<array{code: string, name: string, kktp: int, average: string|null}>, rows: list<array{nisn: string|null, nis: string, name: string, scores: list<int|null>, below: list<bool>, total: int|null, average: string|null, rank: int|null}>}
  */
 final class LedgerService
 {
@@ -31,8 +33,10 @@ final class LedgerService
         private readonly Letterhead $letterhead,
     ) {}
 
+    public const array MODES = ['report', 'summative', 'test'];
+
     /** @return Ledger */
-    public function build(Classroom $classroom, ReportTerm $term): array
+    public function build(Classroom $classroom, ReportTerm $term, string $mode = 'report'): array
     {
         $year = $classroom->academicYear()->firstOrFail();
         $assignments = $this->homeroom->assignments($classroom)
@@ -41,11 +45,18 @@ final class LedgerService
 
         $scores = [];
         $kktp = [];
+        $submitted = 0;
+        $sheets = $this->sheets->buildMany($assignments, $term);
         foreach ($assignments as $assignment) {
-            $sheet = $this->sheets->build($assignment, $term);
+            $sheet = $sheets[$assignment->id];
             $kktp[$assignment->id] = $sheet['config']['kktp'];
+            $submitted += $sheet['submitted_at'] !== null ? 1 : 0;
             foreach ($sheet['students'] as $row) {
-                $scores[$assignment->id][$row['student_id']] = $row['report_score'];
+                $scores[$assignment->id][$row['student_id']] = match ($mode) {
+                    'summative' => GradeCalculator::round($row['average']),
+                    'test' => GradeCalculator::round($term === ReportTerm::Mid ? $row['mid_test'] : $row['final_test']),
+                    default => $row['report_score'],
+                };
             }
         }
 
@@ -73,10 +84,20 @@ final class LedgerService
             ];
         }
 
+        $code = $term->code($year->semester);
+
         return [
             'classroom' => $classroom->name,
-            'term_code' => $term->code($year->semester),
+            'term_code' => $code,
             'year' => $year->label(),
+            'mode' => $mode,
+            'mode_label' => match ($mode) {
+                'summative' => 'Rerata Sumatif LM',
+                'test' => "Nilai Tes {$code}",
+                default => "Nilai Rapor {$code}",
+            },
+            'homeroom' => $classroom->homeroomTeacher()->value('name'),
+            'submitted' => $submitted,
             'subjects' => $subjects,
             'rows' => $this->rank($rows),
         ];
@@ -112,7 +133,7 @@ final class LedgerService
         $text = static fn (?string $v): string => ExcelCell::neutralize((string) $v);
 
         $writer->addRow(Row::fromValuesWithStyle(["LEGER NILAI {$ledger['term_code']} · KELAS ".$text($ledger['classroom'])], $bold));
-        $writer->addRow(Row::fromValues([$text($ledger['year'])]));
+        $writer->addRow(Row::fromValues([$text($ledger['year']).($ledger['mode'] !== 'report' ? ' · '.$ledger['mode_label'] : '')]));
         $writer->addRow(Row::fromValues(['']));
         $writer->addRow(Row::fromValuesWithStyle(['No', 'NISN', 'Nama', ...array_map(fn (array $s): string => $text($s['code']), $ledger['subjects']), 'Jumlah', 'Rerata', 'Peringkat'], $bold));
 

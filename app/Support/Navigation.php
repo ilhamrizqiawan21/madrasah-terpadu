@@ -32,6 +32,7 @@ use App\Services\Features\FeatureFlags;
  *     coach_only?: bool,
  *     not_for?: list<string>,
  *     homeroom_only?: bool,
+ *     homeroom_unless?: string,
  *     description?: string,
  *     plan?: string,
  * }
@@ -94,6 +95,13 @@ final class Navigation
                 if (($item['homeroom_only'] ?? false)
                     && ! $user->can(Permission::ReportsView->value)
                     && ! Classroom::query()->where('homeroom_teacher_id', $user->id)->exists()) {
+                    continue;
+                }
+
+                // Menu wali kelas e-rapor: tampil bila ia wali kelas, atau memegang izin pengecualiannya.
+                if (isset($item['homeroom_unless'])
+                    && ($item['homeroom_unless'] === '' || ! $user->can($item['homeroom_unless']))
+                    && ! Classroom::query()->where('homeroom_teacher_id', $user->id)->where('is_active', true)->exists()) {
                     continue;
                 }
 
@@ -249,9 +257,17 @@ final class Navigation
                     ['label' => 'PIN Ujian Siswa', 'route' => 'admin.cbt.pins.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Pantau Ujian', 'route' => 'admin.cbt.monitor-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
                     ['label' => 'Hasil Ujian', 'route' => 'admin.cbt.results-overview.index', 'permission' => Permission::CbtView->value, 'feature' => Feature::Cbt],
-                    ['section' => 'Rapor', 'label' => 'Penilaian Rapor', 'route' => 'admin.report-grades.index', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards],
-                    ['label' => 'Rapor Kelas', 'route' => 'admin.report-classes.index', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards, 'homeroom_only' => true],
-                    ['label' => 'E-Rapor', 'route' => 'admin.report-cards.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::ReportCards, 'not_for' => [Role::Counselor->value]],
+                    // E-Rapor mengikuti alur rapor-sts (ADR-043): guru → wali kelas → operator → kepala.
+                    ['section' => 'Rapor', 'label' => 'Penilaian Rapor', 'route' => 'admin.report-grades.index', 'permission' => Permission::GradesInput->value, 'feature' => Feature::ReportCards, 'not_for' => [Role::Admin->value, Role::UnitHead->value]],
+                    ['section' => 'Rapor Kelas', 'label' => 'Kehadiran & Catatan', 'route' => 'admin.report-classes.records', 'permission' => Permission::GradesView->value, 'feature' => Feature::ReportCards, 'homeroom_unless' => ''],
+                    ['label' => 'Status Nilai', 'route' => 'admin.report-classes.status', 'permission' => Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature' => Feature::ReportCards, 'homeroom_unless' => Permission::GradesManage->value, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Cetak Rapor', 'route' => 'admin.report-classes.print', 'permission' => Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature' => Feature::ReportCards, 'homeroom_unless' => Permission::GradesManage->value, 'not_for' => [Role::UnitHead->value]],
+                    ['section' => 'Pemantauan Rapor', 'label' => 'Pemantauan Nilai', 'route' => 'admin.report-monitor.dashboard', 'permission' => Permission::GradesMonitor->value, 'feature' => Feature::ReportCards],
+                    ['label' => 'Rekap Nilai (Leger)', 'route' => 'admin.report-monitor.ledger', 'permission' => Permission::GradesMonitor->value, 'feature' => Feature::ReportCards],
+                    ['label' => 'Kinerja Input Guru', 'route' => 'admin.report-monitor.teachers', 'permission' => Permission::GradesMonitor->value, 'feature' => Feature::ReportCards],
+                    ['label' => 'Lihat Rapor', 'route' => 'admin.report-classes.print', 'permission' => Permission::GradesMonitor->value, 'feature' => Feature::ReportCards, 'hide_for' => Permission::GradesManage->value],
+                    ['section' => 'Pengaturan Rapor', 'label' => 'Nilai KKTP', 'route' => 'admin.report-settings.kktp', 'permission' => Permission::GradesManage->value, 'feature' => Feature::ReportCards],
+                    ['label' => 'Pengaturan Cetak', 'route' => 'admin.report-settings.print', 'permission' => Permission::GradesManage->value, 'feature' => Feature::ReportCards],
                 ],
             ],
             [

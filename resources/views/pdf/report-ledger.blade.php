@@ -21,7 +21,7 @@
 <body>
     @include('pdf.partials.letterhead', ['kop' => $kop, 'compact' => true])
     <h1>LEGER NILAI {{ $ledger['term_code'] }}</h1>
-    <div class="sub">Kelas {{ $ledger['classroom'] }} · {{ $ledger['year'] }}</div>
+    <div class="sub">Kelas {{ $ledger['classroom'] }} · {{ $ledger['year'] }}@if ($ledger['mode'] !== 'report') · {{ $ledger['mode_label'] }}@endif</div>
 
     <table class="grid">
         <thead>

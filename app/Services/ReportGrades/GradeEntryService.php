@@ -89,6 +89,26 @@ final class GradeEntryService
         });
     }
 
+    /**
+     * Tambah atau ubah lingkup materi beserta nilainya dalam satu langkah (modal "Tambah Nilai" rapor-sts).
+     *
+     * @param  array{summary: string, kktp: int, include_in_mid: bool, learning_objective_id: int|null}  $data
+     * @param  array<int, int|float|string|null>  $scores  nilai per student_id
+     */
+    public function saveScopeWithScores(User $actor, TeachingAssignment $assignment, ?AssessmentScope $scope, array $data, array $scores): AssessmentScope
+    {
+        return DB::transaction(function () use ($actor, $assignment, $scope, $data, $scores): AssessmentScope {
+            $scope = $scope === null ? $this->addScope($actor, $assignment, $data) : $this->updateScope($actor, $scope, $data);
+            $entries = [];
+            foreach ($scores as $studentId => $value) {
+                $entries[] = ['student_id' => (int) $studentId, 'scores' => [$scope->id => $value]];
+            }
+            $this->saveScores($actor, $assignment, $data['include_in_mid'] ? ReportTerm::Mid : ReportTerm::Final, $entries);
+
+            return $scope;
+        });
+    }
+
     public function deleteScope(User $actor, AssessmentScope $scope): void
     {
         $assignment = $scope->teachingAssignment;
@@ -116,7 +136,9 @@ final class GradeEntryService
      * Simpan matriks nilai satu tab. Hanya sel yang berubah yang ditulis; sel terkunci
      * yang ikut terkirim tanpa perubahan diabaikan.
      *
-     * @param  list<array{student_id: int, scores: array<int|string, int|float|string|null>, test: int|float|string|null}>  $entries
+     * Kunci `test` boleh tidak ada (halaman Sumatif hanya mengirim nilai LM).
+     *
+     * @param  list<array{student_id: int, scores: array<int|string, int|float|string|null>, test?: int|float|string|null}>  $entries
      */
     public function saveScores(User $actor, TeachingAssignment $assignment, ReportTerm $term, array $entries): int
     {
@@ -157,6 +179,9 @@ final class GradeEntryService
                 $summativeRows[] = ['assessment_scope_id' => $scope->id, 'student_id' => $entry['student_id'], 'score' => $value, 'created_at' => $now, 'updated_at' => $now];
             }
 
+            if (! array_key_exists('test', $entry)) {
+                continue;
+            }
             $test = $this->normalize($entry['test']);
             if ($test !== $this->normalize($existingTests->get($entry['student_id']))) {
                 if (in_array($term, $submitted, true)) {

@@ -85,8 +85,8 @@
             <tr>
                 <th style="width: 22px">No</th>
                 <th style="width: 165px">Mata Pelajaran</th>
-                <th style="width: 50px">Nilai {{ $termCode }}</th>
-                <th>Capaian Kompetensi</th>
+                <th style="width: 50px">{{ $settings['score_label'] }}</th>
+                @if ($settings['show_competency'])<th>Capaian Kompetensi</th>@endif
             </tr>
         </thead>
         <tbody>
@@ -94,17 +94,24 @@
                 @if ($row['header'])
                     <tr class="group">
                         <td class="center">{{ $row['number'] }}</td>
-                        <td colspan="3">{{ $row['name'] }}</td>
+                        <td colspan="{{ $settings['show_competency'] ? 3 : 2 }}">{{ $row['name'] }}</td>
                     </tr>
                 @else
                     <tr>
                         <td class="center">{{ $row['number'] }}</td>
                         <td class="{{ $row['letter'] ? 'sub' : '' }}">{{ $row['letter'] }} {{ $row['name'] }}</td>
                         <td class="center"><b>{{ $row['score'] ?? '-' }}</b></td>
-                        <td class="cap">{{ $row['description'] ?? '-' }}</td>
+                        @if ($settings['show_competency'])<td class="cap">{{ $row['description'] ?? '-' }}</td>@endif
                     </tr>
                 @endif
             @endforeach
+            @if ($settings['show_total_row'])
+                <tr>
+                    <td colspan="2" class="center"><b>Jumlah</b></td>
+                    <td class="center"><b>{{ collect($student['subjects'])->where('header', false)->sum(fn ($r) => $r['score'] ?? 0) }}</b></td>
+                    @if ($settings['show_competency'])<td></td>@endif
+                </tr>
+            @endif
         </tbody>
     </table>
 
@@ -129,6 +136,7 @@
         </table>
     @endif
 
+    @if ($settings['show_extracurricular'])
     <div class="sec" @if ($student['character'] === []) style="margin-top: 0" @endif>Ekstrakurikuler</div>
     <table class="grid">
         <thead><tr><th style="width: 22px">No</th><th style="width: 180px">Kegiatan</th><th style="width: 60px">Predikat</th><th>Keterangan</th></tr></thead>
@@ -146,6 +154,9 @@
         </tbody>
     </table>
 
+    @endif
+
+    @if ($settings['show_achievement'])
     <div class="sec">Prestasi</div>
     <table class="grid">
         <thead><tr><th style="width: 22px">No</th><th>Prestasi</th><th style="width: 70px">Tingkat</th><th style="width: 55px">Peringkat</th><th style="width: 130px">Penyelenggara</th></tr></thead>
@@ -164,6 +175,9 @@
         </tbody>
     </table>
 
+    @endif
+
+    @if ($settings['show_attendance'])
     <div class="sec">Ketidakhadiran</div>
     <table class="grid" style="width: 60%">
         <tbody>
@@ -173,8 +187,12 @@
         </tbody>
     </table>
 
+    @endif
+
+    @if ($settings['show_homeroom_note'])
     <div class="sec">Catatan Wali Kelas</div>
     <div class="box">{{ $student['attendance']['note'] !== '' ? $student['attendance']['note'] : '-' }}</div>
+    @endif
 
     @if ($settings['show_parent_response'])
         <div class="sec">Tanggapan Orang Tua/Wali</div>

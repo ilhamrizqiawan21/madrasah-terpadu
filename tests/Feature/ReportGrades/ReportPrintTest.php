@@ -12,6 +12,7 @@ use App\Models\Enrollment;
 use App\Models\GradeSubmission;
 use App\Models\ReportCard;
 use App\Models\ReportHomeroomRecord;
+use App\Models\ReportKktpDefault;
 use App\Models\ReportLock;
 use App\Models\ReportPrintSetting;
 use App\Models\Student;
@@ -24,6 +25,7 @@ use App\Models\User;
 use App\Services\ReportGrades\ReportCardBuilder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -83,16 +85,16 @@ test('wali kelas mencetak PDF rapor rombelnya, siswa lain 404, dan guru lain dit
     $stranger = User::factory()->create();
     $stranger->assignRole(RoleEnum::Teacher->value);
 
-    $this->actingAs($homeroom)->get(route('admin.report-classes.print', ['classroom' => $classroom, 'term' => 'mid', 'student_id' => $student->id]))
+    $this->actingAs($homeroom)->get(route('admin.report-classes.pdf', ['classroom' => $classroom, 'term' => 'mid', 'student_id' => $student->id]))
         ->assertOk()
         ->assertHeader('content-type', 'application/pdf');
-    $this->actingAs($homeroom)->get(route('admin.report-classes.print', ['classroom' => $classroom, 'term' => 'mid', 'student_id' => Student::factory()->create()->id]))
+    $this->actingAs($homeroom)->get(route('admin.report-classes.pdf', ['classroom' => $classroom, 'term' => 'mid', 'student_id' => Student::factory()->create()->id]))
         ->assertNotFound();
-    $this->actingAs($stranger)->get(route('admin.report-classes.print', ['classroom' => $classroom, 'term' => 'mid']))
+    $this->actingAs($stranger)->get(route('admin.report-classes.pdf', ['classroom' => $classroom, 'term' => 'mid']))
         ->assertForbidden();
 });
 
-test('terbit rapor STS butuh kunci rombel lalu tersimpan sebagai e-rapor terbit untuk wali, sedangkan rapor akhir ditolak', function (): void {
+test('terbit rapor butuh kunci kelas lalu tersimpan sebagai e-rapor terbit untuk wali murid, termasuk rapor akhir semester', function (): void {
     ['classroom' => $classroom, 'homeroom' => $homeroom, 'student' => $student] = printSetup();
 
     $this->actingAs($homeroom)->post(route('admin.report-classes.publish', $classroom), ['term' => 'mid'])
@@ -108,20 +110,70 @@ test('terbit rapor STS butuh kunci rombel lalu tersimpan sebagai e-rapor terbit 
         ->and($card->published_at)->not->toBeNull();
     Storage::disk('local')->assertExists($card->file_path);
 
-    $this->actingAs($homeroom)->post(route('admin.report-classes.publish', $classroom), ['term' => 'final'])
-        ->assertSessionHasErrors('publish');
+    $this->get(route('admin.report-classes.print', ['classroom_id' => $classroom->id, 'term' => 'mid']))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('admin/report-classes/print')
+            ->where('students.0.id', $student->id)
+            ->whereNot('students.0.published_at', null)
+            ->where('can.publish', true));
+
+    // Menu unggah PDF dihapus: rapor akhir semester juga diterbitkan dari aplikasi.
+    $this->post(route('admin.report-classes.publish', $classroom), ['term' => 'final'])->assertSessionHasErrors('publish');
+    ReportLock::query()->create(['classroom_id' => $classroom->id, 'term' => 'final', 'locked_by' => $homeroom->id, 'locked_at' => now()]);
+    $this->post(route('admin.report-classes.publish', $classroom), ['term' => 'final'])->assertSessionHasNoErrors();
+    expect(ReportCard::query()->where('semester', 'odd')->exists())->toBeTrue();
 });
 
-test('pengaturan cetak hanya bisa diubah pemegang kelola nilai dan berlaku untuk unit', function (): void {
+test('pengaturan cetak hanya bisa diubah operator, berlaku untuk unit, dan bagian rapor bisa disembunyikan', function (): void {
     ['classroom' => $classroom, 'homeroom' => $homeroom, 'admin' => $admin] = printSetup();
-    $payload = ['term' => 'mid', 'title' => 'Laporan hasil STS', 'place' => 'Kolaka', 'printed_on' => '2026-10-10', 'paper' => 'f4', 'show_parent_response' => false];
+    $payload = [
+        'unit_id' => $classroom->unit_id, 'academic_year_id' => $classroom->academic_year_id, 'term' => 'mid',
+        'title' => 'Laporan hasil STS', 'score_label' => 'Nilai', 'place' => 'Kolaka', 'printed_on' => '2026-10-10', 'paper' => 'f4',
+        'show_competency' => false, 'show_attendance' => true, 'show_homeroom_note' => true, 'show_parent_response' => false,
+        'show_extracurricular' => false, 'show_achievement' => false, 'show_total_row' => true,
+    ];
 
-    $this->actingAs($homeroom)->put(route('admin.report-classes.settings.update', $classroom), $payload)->assertForbidden();
-    $this->actingAs($admin)->put(route('admin.report-classes.settings.update', $classroom), $payload)->assertSessionHasNoErrors();
+    $this->actingAs($homeroom)->put(route('admin.report-settings.print.update'), $payload)->assertForbidden();
+    $this->actingAs($homeroom)->get(route('admin.report-settings.print'))->assertForbidden();
+    $this->actingAs($admin)->put(route('admin.report-settings.print.update'), $payload)->assertSessionHasNoErrors();
 
     $setting = ReportPrintSetting::query()->sole();
     expect($setting->title)->toBe('LAPORAN HASIL STS')
-        ->and($setting->paper)->toBe('f4');
+        ->and($setting->paper)->toBe('f4')
+        ->and($setting->show_competency)->toBeFalse()
+        ->and($setting->show_total_row)->toBeTrue();
 
-    $this->actingAs($homeroom)->get(route('admin.report-classes.print', ['classroom' => $classroom, 'term' => 'mid']))->assertOk();
+    $this->get(route('admin.report-settings.print', ['unit_id' => $classroom->unit_id]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('settings.score_label', 'Nilai')->where('settings.saved', true));
+
+    $this->actingAs($homeroom)->get(route('admin.report-classes.pdf', ['classroom' => $classroom, 'term' => 'mid']))->assertOk();
+});
+
+test('operator mengisi Nilai KKTP per mapel per tingkat; kosong menghapus', function (): void {
+    ['classroom' => $classroom, 'admin' => $admin] = printSetup();
+    $subject = Subject::query()->where('unit_id', $classroom->unit_id)->firstOrFail();
+
+    $this->actingAs($admin)->get(route('admin.report-settings.kktp', ['unit_id' => $classroom->unit_id]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('admin/report-settings/kktp')->where('grades', [$classroom->grade]));
+
+    $this->put(route('admin.report-settings.kktp.update'), [
+        'unit_id' => $classroom->unit_id,
+        'entries' => [['subject_id' => $subject->id, 'grade' => $classroom->grade, 'kktp' => 75]],
+    ])->assertSessionHasNoErrors();
+    expect(ReportKktpDefault::query()->value('kktp'))->toBe(75);
+
+    $this->put(route('admin.report-settings.kktp.update'), [
+        'unit_id' => $classroom->unit_id,
+        'entries' => [['subject_id' => $subject->id, 'grade' => $classroom->grade, 'kktp' => null]],
+    ])->assertSessionHasNoErrors();
+    expect(ReportKktpDefault::query()->count())->toBe(0);
+
+    $other = Subject::factory()->create();
+    $this->put(route('admin.report-settings.kktp.update'), [
+        'unit_id' => $classroom->unit_id,
+        'entries' => [['subject_id' => $other->id, 'grade' => '1', 'kktp' => 70]],
+    ])->assertStatus(422);
 });

@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\Permission;
 use App\Enums\ReportTerm;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\Classroom;
-use App\Models\Unit;
+use App\Models\ReportCard;
 use App\Models\User;
 use App\Services\Documents\PdfRenderer;
 use App\Services\ReportGrades\HomeroomReportService;
 use App\Services\ReportGrades\LedgerService;
-use App\Services\ReportGrades\ReportCardBuilder;
+use App\Services\ReportGrades\ReportContext;
 use App\Services\ReportGrades\ReportPrintService;
-use App\Support\SchoolContext;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\AppTimezone;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,55 +25,83 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * E-Learning > Rapor Kelas (ADR-043, T-1804): wali kelas memantau kiriman nilai,
- * mengisi ketidakhadiran & catatan, lalu mengunci rapor rombel.
+ * E-Learning > Rapor untuk wali kelas, operator, dan kepala (ADR-043, alur rapor-sts):
+ * Kehadiran & Catatan → Status Nilai (kunci) → Cetak Rapor & Leger → terbitkan ke wali murid.
+ * Wali kelas hanya rombelnya; operator (`grades.manage`) semua rombel; kepala (`grades.monitor`) hanya lihat.
  */
 class ReportClassController extends Controller
 {
     public function __construct(
         private readonly HomeroomReportService $service,
         private readonly ReportPrintService $printing,
-        private readonly ReportCardBuilder $builder,
         private readonly LedgerService $ledgers,
         private readonly PdfRenderer $pdf,
     ) {}
 
-    public function index(Request $request): Response
+    /** Kehadiran & Catatan Wali Kelas (rapor-sts layar 13). */
+    public function records(Request $request): Response
     {
         $user = $this->user($request);
-        $context = SchoolContext::resolve($request->session());
-        $yearId = $context['academicYearId'] ?? AcademicYear::query()->where('is_active', true)->value('id');
-        $unitId = $context['unit'] !== null ? Unit::query()->where('code', $context['unit'])->value('id') : null;
-        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
+        $context = ReportContext::from($request);
+        $classrooms = $context->classrooms($user)->filter(fn (Classroom $c): bool => $user->can('manageReport', $c))->values();
+        $classroom = $this->pick($request, $classrooms);
 
-        $classrooms = Classroom::query()
-            ->where('academic_year_id', $yearId)
-            ->where('is_active', true)
-            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
-            ->when(! $user->can(Permission::GradesManage->value), fn (Builder $q) => $q->where('homeroom_teacher_id', $user->id))
-            ->orderBy('grade')
-            ->orderBy('name')
-            ->get(['id', 'unit_id', 'academic_year_id', 'name', 'grade', 'homeroom_teacher_id']);
+        return Inertia::render('admin/report-classes/records', [
+            ...$this->shared($context, $classrooms, $classroom),
+            'rows' => $classroom !== null ? $this->service->rows($classroom, $context->term) : [],
+            'range' => $classroom !== null ? array_map(fn ($d): string => $d->toDateString(), $this->service->attendanceRange($classroom, $context->term)) : null,
+            'locked' => $classroom !== null && $this->service->lockOf($classroom, $context->term) !== null,
+        ]);
+    }
 
-        $classroom = $classrooms->firstWhere('id', $request->integer('classroom_id')) ?? $classrooms->first();
-        $semester = $classroom?->academicYear()->first()?->semester;
-        $lock = $classroom !== null ? $this->service->lockOf($classroom, $term) : null;
+    /** Status Nilai (rapor-sts layar 06): progres, status kirim tiap mapel, kunci kelas. */
+    public function status(Request $request): Response
+    {
+        $user = $this->user($request);
+        $context = ReportContext::from($request);
+        $classrooms = $context->classrooms($user);
+        $classroom = $this->pick($request, $classrooms);
+        $lock = $classroom !== null ? $this->service->lockOf($classroom, $context->term) : null;
 
-        return Inertia::render('admin/report-grades/homeroom', [
-            'classrooms' => $classrooms->map(fn (Classroom $c): array => ['id' => $c->id, 'name' => $c->name])->values()->all(),
-            'classroomId' => $classroom?->id,
-            'term' => $term->value,
-            'terms' => array_map(fn (ReportTerm $t): array => ['value' => $t->value, 'label' => $t->label($semester), 'code' => $t->code($semester)], ReportTerm::cases()),
-            'subjects' => $classroom !== null ? $this->service->subjects($classroom, $term) : [],
-            'rows' => $classroom !== null ? $this->service->rows($classroom, $term) : [],
-            'range' => $classroom !== null ? array_map(fn ($d): string => $d->toDateString(), $this->service->attendanceRange($classroom, $term)) : null,
+        return Inertia::render('admin/report-classes/status', [
+            ...$this->shared($context, $classrooms, $classroom),
+            'status' => $classroom !== null ? $this->service->status($classroom, $context->term) : ['rows' => [], 'progress' => ['summative' => 0, 'test' => 0, 'submitted' => 0]],
             'lock' => $lock === null ? null : ['locked_at' => $lock->locked_at->toIso8601String(), 'by' => $lock->locker->name],
-            'printSettings' => $classroom !== null ? $this->builder->settings($classroom, $term) : null,
             'can' => [
-                'edit' => $classroom !== null && $user->can('manageReport', $classroom),
+                'manage' => $classroom !== null && $user->can('manageReport', $classroom),
                 'unlock' => $classroom !== null && $user->can('unlockReport', $classroom),
-                'settings' => $user->can(Permission::GradesManage->value),
             ],
+        ]);
+    }
+
+    /** Cetak Rapor (rapor-sts layar 07): daftar siswa, rapor per siswa/semua, leger, terbitkan. */
+    public function print(Request $request): Response
+    {
+        $user = $this->user($request);
+        $context = ReportContext::from($request);
+        $classrooms = $context->classrooms($user);
+        $classroom = $this->pick($request, $classrooms);
+        $year = $classroom?->academicYear()->first();
+        $published = $classroom !== null && $year !== null
+            ? ReportCard::query()
+                ->where('academic_year_id', $year->id)
+                ->where('semester', ReportPrintService::semesterKey($context->term, $year->semester))
+                ->whereNotNull('published_at')
+                ->pluck('published_at', 'student_id')
+            : collect();
+        $tz = AppTimezone::name();
+
+        return Inertia::render('admin/report-classes/print', [
+            ...$this->shared($context, $classrooms, $classroom),
+            'students' => $classroom !== null ? array_values($this->service->students($classroom)->map(fn ($s): array => [
+                'id' => $s->id,
+                'nis' => $s->nis,
+                'nisn' => $s->nisn,
+                'name' => $s->name,
+                'published_at' => $published->get($s->id)?->setTimezone($tz)->toIso8601String(),
+            ])->all()) : [],
+            'locked' => $classroom !== null && $this->service->lockOf($classroom, $context->term) !== null,
+            'can' => ['publish' => $classroom !== null && $user->can('manageReport', $classroom)],
         ]);
     }
 
@@ -90,7 +116,7 @@ class ReportClassController extends Controller
             'entries.*.sick' => $count,
             'entries.*.permit' => $count,
             'entries.*.absent' => $count,
-            'entries.*.note' => ['nullable', 'string', 'max:1000'],
+            'entries.*.note' => ['nullable', 'string', 'max:500'],
         ], [], [
             'entries.*.sick' => 'sakit',
             'entries.*.permit' => 'izin',
@@ -110,12 +136,27 @@ class ReportClassController extends Controller
         return back();
     }
 
+    /** Isi catatan massal: hanya siswa yang catatannya masih kosong (FR-WAL-03). */
+    public function batchNote(Request $request, Classroom $classroom): RedirectResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'note' => ['required', 'string', 'max:500'],
+        ], [], ['note' => 'catatan']);
+
+        $count = $this->service->fillEmptyNotes($this->user($request), $classroom, ReportTerm::from($data['term']), (string) $data['note']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $count === 0 ? 'Semua siswa sudah punya catatan.' : "Catatan diisi untuk {$count} siswa yang masih kosong."]);
+
+        return back();
+    }
+
     public function lock(Request $request, Classroom $classroom): RedirectResponse
     {
         Gate::authorize('manageReport', $classroom);
         $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
         $this->service->lock($this->user($request), $classroom, ReportTerm::from($data['term']));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rapor rombel dikunci.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Nilai kelas dikunci. Rapor siap dicetak.']);
 
         return back();
     }
@@ -125,15 +166,15 @@ class ReportClassController extends Controller
         Gate::authorize('unlockReport', $classroom);
         $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
         $this->service->unlock($this->user($request), $classroom, ReportTerm::from($data['term']));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kunci rapor rombel dibuka.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kunci nilai kelas dibuka.']);
 
         return back();
     }
 
     /** PDF rapor format RDM untuk satu siswa (`student_id`) atau seluruh rombel. */
-    public function print(Request $request, Classroom $classroom): HttpResponse
+    public function pdf(Request $request, Classroom $classroom): HttpResponse
     {
-        Gate::authorize('manageReport', $classroom);
+        Gate::authorize('viewReport', $classroom);
         $data = $request->validate([
             'term' => ['required', Rule::enum(ReportTerm::class)],
             'student_id' => ['nullable', 'integer'],
@@ -153,12 +194,13 @@ class ReportClassController extends Controller
     /** Leger nilai rombel (T-1806): `format=pdf` (landscape) atau `format=excel`. */
     public function ledger(Request $request, Classroom $classroom): HttpResponse
     {
-        Gate::authorize('manageReport', $classroom);
+        Gate::authorize('viewReport', $classroom);
         $data = $request->validate([
             'term' => ['required', Rule::enum(ReportTerm::class)],
             'format' => ['required', Rule::in(['pdf', 'excel'])],
+            'mode' => ['nullable', Rule::in(LedgerService::MODES)],
         ]);
-        $ledger = $this->ledgers->build($classroom, ReportTerm::from($data['term']));
+        $ledger = $this->ledgers->build($classroom, ReportTerm::from($data['term']), $data['mode'] ?? 'report');
         $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Leger_{$ledger['term_code']}_{$classroom->name}");
 
         if ($data['format'] === 'excel') {
@@ -168,38 +210,48 @@ class ReportClassController extends Controller
         return $this->pdf->download("{$name}.pdf", 'pdf.report-ledger', $this->ledgers->pdfData($classroom, $ledger), 'a4', 'landscape', true, true);
     }
 
-    public function updateSettings(Request $request, Classroom $classroom): RedirectResponse
-    {
-        Gate::authorize('unlockReport', $classroom);
-        $data = $request->validate([
-            'term' => ['required', Rule::enum(ReportTerm::class)],
-            'title' => ['required', 'string', 'max:150'],
-            'place' => ['nullable', 'string', 'max:60'],
-            'printed_on' => ['nullable', 'date'],
-            'paper' => ['required', Rule::in(['a4', 'f4'])],
-            'show_parent_response' => ['required', 'boolean'],
-        ], [], ['title' => 'judul rapor', 'place' => 'tempat', 'printed_on' => 'tanggal rapor', 'paper' => 'ukuran kertas']);
-
-        $this->printing->saveSettings($this->user($request), $classroom, ReportTerm::from($data['term']), [
-            'title' => mb_strtoupper(trim((string) $data['title'])),
-            'place' => isset($data['place']) ? trim((string) $data['place']) : null,
-            'printed_on' => $data['printed_on'] ?? null,
-            'paper' => (string) $data['paper'],
-            'show_parent_response' => (bool) $data['show_parent_response'],
-        ]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengaturan cetak disimpan untuk semua rombel di unit ini.']);
-
-        return back();
-    }
-
     public function publish(Request $request, Classroom $classroom): RedirectResponse
     {
         Gate::authorize('manageReport', $classroom);
         $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
         $count = $this->printing->publish($this->user($request), $classroom, ReportTerm::from($data['term']));
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Rapor {$count} siswa diterbitkan ke portal wali."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Rapor {$count} siswa diterbitkan ke portal wali murid."]);
 
         return back();
+    }
+
+    /**
+     * @param  Collection<int, Classroom>  $classrooms
+     */
+    private function pick(Request $request, Collection $classrooms): ?Classroom
+    {
+        return $classrooms->firstWhere('id', $request->integer('classroom_id')) ?? $classrooms->first();
+    }
+
+    /**
+     * Pemilih tingkat/kelas dan jenis rapor yang sama di semua halaman.
+     *
+     * @param  Collection<int, Classroom>  $classrooms
+     * @return array<string, mixed>
+     */
+    private function shared(ReportContext $context, Collection $classrooms, ?Classroom $classroom): array
+    {
+        return [
+            'classrooms' => array_values($classrooms->map(fn (Classroom $c): array => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'grade' => $c->grade,
+                'homeroom' => $c->homeroomTeacher?->name,
+            ])->all()),
+            'classroom' => $classroom === null ? null : [
+                'id' => $classroom->id,
+                'name' => $classroom->name,
+                'grade' => $classroom->grade,
+                'homeroom' => $classroom->homeroomTeacher?->name,
+            ],
+            'term' => $context->term->value,
+            'terms' => $context->terms(),
+        ];
     }
 
     private function user(Request $request): User

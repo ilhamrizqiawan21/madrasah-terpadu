@@ -35,13 +35,15 @@ final class ReportPrintService
     ) {}
 
     /**
-     * @param  array{title: string, place: string|null, printed_on: string|null, paper: string, show_parent_response: bool}  $data
+     * Pengaturan cetak berlaku untuk semua rombel satu unit pada satu semester & jenis rapor.
+     *
+     * @param  array<string, string|bool|null>  $data
      */
-    public function saveSettings(User $actor, Classroom $classroom, ReportTerm $term, array $data): ReportPrintSetting
+    public function saveSettings(User $actor, int $unitId, int $academicYearId, ReportTerm $term, array $data): ReportPrintSetting
     {
-        return DB::transaction(function () use ($actor, $classroom, $term, $data): ReportPrintSetting {
+        return DB::transaction(function () use ($actor, $unitId, $academicYearId, $term, $data): ReportPrintSetting {
             $setting = ReportPrintSetting::query()->updateOrCreate(
-                ['unit_id' => $classroom->unit_id, 'academic_year_id' => $classroom->academic_year_id, 'term' => $term->value],
+                ['unit_id' => $unitId, 'academic_year_id' => $academicYearId, 'term' => $term->value],
                 $data,
             );
             $this->audit->record('report_print_setting.saved', $setting, null, [...$data, 'term' => $term->value], $actor->id);
@@ -58,12 +60,9 @@ final class ReportPrintService
         return $this->pdf->make('pdf.report-card-rdm', $data, $paper, 'portrait', false);
     }
 
-    /** Simpan PDF rapor STS tiap siswa ke `report_cards` dan terbitkan ke wali. */
+    /** Simpan PDF rapor tiap siswa ke `report_cards` dan terbitkan ke portal wali. */
     public function publish(User $actor, Classroom $classroom, ReportTerm $term): int
     {
-        if ($term !== ReportTerm::Mid) {
-            throw ValidationException::withMessages(['publish' => 'Rapor akhir semester diterbitkan dari RDM. Unggah PDF-nya di menu E-Rapor.']);
-        }
         if (! ReportLock::query()->where('classroom_id', $classroom->id)->where('term', $term->value)->exists()) {
             throw ValidationException::withMessages(['publish' => 'Kunci rapor rombel lebih dulu sebelum diterbitkan.']);
         }

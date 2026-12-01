@@ -9,19 +9,16 @@ use App\Domain\Grading\CompetencyDescriber;
 use App\Enums\Permission;
 use App\Enums\ReportTerm;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\AssessmentScope;
 use App\Models\GradeSubmission;
 use App\Models\LearningObjective;
 use App\Models\Student;
 use App\Models\TeachingAssignment;
-use App\Models\Unit;
 use App\Models\User;
 use App\Services\ReportGrades\GradeEntryService;
 use App\Services\ReportGrades\GradeSheetBuilder;
 use App\Services\ReportGrades\RdmTemplateExport;
-use App\Support\Paginated;
-use App\Support\SchoolContext;
+use App\Services\ReportGrades\ReportContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,8 +29,8 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * E-Learning > Penilaian Rapor (ADR-043, T-1802): guru mengisi nilai sumatif LM, tes STS,
- * dan tes SAS/SAT per penugasan mengajar, lalu mengirimnya ke wali kelas.
+ * E-Learning > Rapor > Penilaian (ADR-043, alur rapor-sts): guru memilih mapel-kelas, lalu
+ * Bobot → Sumatif (tambah LM + nilai) → Tes STS/SAS → Penilaian (nilai rapor & capaian) → Kirim.
  */
 class ReportGradeController extends Controller
 {
@@ -43,78 +40,118 @@ class ReportGradeController extends Controller
         private readonly RdmTemplateExport $rdm,
     ) {}
 
+    /** Daftar mapel yang diampu, dikelompokkan per mapel, tiap kelas dengan status kirim. */
     public function index(Request $request): Response
     {
         $user = $this->user($request);
-        $context = SchoolContext::resolve($request->session());
-        $yearId = $context['academicYearId'] ?? AcademicYear::query()->where('is_active', true)->value('id');
-        $unitId = $context['unit'] !== null ? Unit::query()->where('code', $context['unit'])->value('id') : null;
-        $search = trim($request->string('search')->toString());
+        $context = ReportContext::from($request);
+        $all = $user->can(Permission::GradesManage->value);
 
-        $paginator = TeachingAssignment::query()
-            ->with(['subject:id,code,name', 'classroom:id,name,grade,homeroom_teacher_id', 'teacher:id,name'])
-            ->select('teaching_assignments.*')
+        $assignments = TeachingAssignment::query()
+            ->with(['subject:id,code,name,report_position', 'classroom:id,name,grade', 'teacher:id,name'])
             ->withCount('assessmentScopes')
-            ->where('teaching_assignments.academic_year_id', $yearId)
-            ->when($unitId !== null, fn (Builder $q) => $q->whereHas('classroom', fn (Builder $c) => $c->where('unit_id', $unitId)))
-            ->when(! $user->can(Permission::GradesManage->value), fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->where('teaching_assignments.user_id', $user->id)
-                ->orWhereHas('classroom', fn (Builder $c) => $c->where('homeroom_teacher_id', $user->id))))
-            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->whereHas('subject', fn (Builder $s) => $s->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('classroom', fn (Builder $c) => $c->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('teacher', fn (Builder $t) => $t->where('name', 'like', "%{$search}%"))))
-            ->join('classrooms', 'classrooms.id', '=', 'teaching_assignments.classroom_id')
-            ->join('subjects', 'subjects.id', '=', 'teaching_assignments.subject_id')
-            ->orderBy('classrooms.name')
-            ->orderBy('subjects.report_position')
-            ->orderBy('subjects.name')
-            ->paginate(25)
-            ->withQueryString();
+            ->where('academic_year_id', $context->academicYearId)
+            ->whereHas('classroom', fn (Builder $c) => $c
+                ->where('is_active', true)
+                ->when($context->unitId !== null, fn (Builder $q) => $q->where('unit_id', $context->unitId)))
+            ->when(! $all, fn (Builder $q) => $q->where('user_id', $user->id))
+            ->get();
 
-        $submissions = GradeSubmission::query()
-            ->whereIn('teaching_assignment_id', $paginator->getCollection()->pluck('id'))
-            ->get(['teaching_assignment_id', 'term'])
-            ->groupBy('teaching_assignment_id');
+        $submitted = GradeSubmission::query()
+            ->whereIn('teaching_assignment_id', $assignments->modelKeys())
+            ->where('term', $context->term->value)
+            ->pluck('teaching_assignment_id')
+            ->flip();
 
-        $paginator->through(fn (TeachingAssignment $a): array => [
-            'id' => $a->id,
-            'subject' => $a->subject->name,
-            'classroom' => $a->classroom->name,
-            'teacher' => $a->teacher->name,
-            'scopes_count' => (int) $a->getAttribute('assessment_scopes_count'),
-            'mid_submitted' => ($submissions->get($a->id) ?? collect())->contains('term', ReportTerm::Mid),
-            'final_submitted' => ($submissions->get($a->id) ?? collect())->contains('term', ReportTerm::Final),
-            'can_edit' => $user->can('editGrades', $a),
-        ]);
+        $groups = $assignments
+            ->groupBy('subject_id')
+            ->map(fn ($items): array => [
+                'subject' => $items->first()->subject->name,
+                'code' => $items->first()->subject->code,
+                'position' => $items->first()->subject->report_position,
+                'items' => array_values($items
+                    ->sortBy(fn (TeachingAssignment $a): string => sprintf('%03d %s', (int) $a->classroom->grade, $a->classroom->name))
+                    ->map(fn (TeachingAssignment $a): array => [
+                        'id' => $a->id,
+                        'classroom' => $a->classroom->name,
+                        'teacher' => $a->teacher->name,
+                        'scopes_count' => (int) $a->getAttribute('assessment_scopes_count'),
+                        'submitted' => $submitted->has($a->id),
+                    ])->all()),
+            ])
+            ->sortBy(fn (array $g): string => sprintf('%05d %s', $g['position'], mb_strtoupper($g['subject'])))
+            ->values()
+            ->all();
 
         return Inertia::render('admin/report-grades/index', [
-            'assignments' => Paginated::props($paginator),
-            'filters' => ['search' => $search],
+            'groups' => $groups,
+            'term' => $context->term->value,
+            'terms' => $context->terms(),
+            'showTeacher' => $all,
         ]);
     }
 
+    /** Penilaian: ringkasan nilai rapor + capaian kompetensi per siswa, lalu kirim. */
     public function show(Request $request, TeachingAssignment $assignment): Response
     {
         Gate::authorize('viewGrades', $assignment);
-        $user = $this->user($request);
-        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
-        $assignment->load(['subject:id,code,name', 'classroom:id,name,grade', 'teacher:id,name', 'academicYear']);
-        $sheet = $this->sheets->build($assignment, $term);
-        $semester = $assignment->academicYear->semester;
+        [$term, $sheet] = $this->sheet($request, $assignment);
 
-        return Inertia::render('admin/report-grades/show', [
-            'assignment' => [
-                'id' => $assignment->id,
-                'subject' => $assignment->subject->name,
-                'classroom' => $assignment->classroom->name,
-                'teacher' => $assignment->teacher->name,
-                'academic_year' => $assignment->academicYear->label(),
-            ],
-            'term' => $term->value,
-            'terms' => array_map(fn (ReportTerm $t): array => ['value' => $t->value, 'label' => $t->label($semester), 'code' => $t->code($semester)], ReportTerm::cases()),
-            'sheet' => $sheet,
-            'intervals' => AchievementResolver::intervals($sheet['config']['kktp']),
+        return Inertia::render('admin/report-grades/assessment', [
+            ...$this->shared($request, $assignment, $term, $sheet),
+            'students' => array_map(fn (array $s): array => [
+                'student_id' => $s['student_id'],
+                'nisn' => $s['nisn'],
+                'nis' => $s['nis'],
+                'name' => $s['name'],
+                'average' => $s['average'],
+                'test' => $term === ReportTerm::Mid ? $s['mid_test'] : $s['final_test'],
+                'mid_test' => $s['mid_test'],
+                'report_score' => $s['report_score'],
+                'achievement' => $s['achievement'],
+                'achievement_label' => $s['achievement_label'],
+                'description' => $s['description'],
+                'description_edited' => $s['description_edited'],
+                'status' => $s['status'],
+            ], $sheet['students']),
+            'descriptionMax' => CompetencyDescriber::MAX_LENGTH,
+        ]);
+    }
+
+    /** Bobot: KKTP mapel dan bobot komponen nilai rapor. */
+    public function weights(Request $request, TeachingAssignment $assignment): Response
+    {
+        Gate::authorize('viewGrades', $assignment);
+        [$term, $sheet] = $this->sheet($request, $assignment);
+
+        return Inertia::render('admin/report-grades/weights', [
+            ...$this->shared($request, $assignment, $term, $sheet),
+            'config' => $sheet['config'],
+            'defaultKktp' => $this->sheets->defaultKktp($assignment),
+            'hasSubmission' => GradeSubmission::query()->where('teaching_assignment_id', $assignment->id)->exists(),
+        ]);
+    }
+
+    /** Sumatif: tabel nilai per lingkup materi; LM ditambah/diubah lewat modal beserta nilainya. */
+    public function summative(Request $request, TeachingAssignment $assignment): Response
+    {
+        Gate::authorize('viewGrades', $assignment);
+        [$term, $sheet] = $this->sheet($request, $assignment);
+        $assignment->loadMissing('classroom:id,name,grade');
+
+        return Inertia::render('admin/report-grades/summative', [
+            ...$this->shared($request, $assignment, $term, $sheet),
+            'scopes' => $sheet['scopes'],
+            'students' => array_map(fn (array $s): array => [
+                'student_id' => $s['student_id'],
+                'nisn' => $s['nisn'],
+                'nis' => $s['nis'],
+                'name' => $s['name'],
+                'gender' => $s['gender'],
+                'scores' => $s['scores'],
+                'average' => $s['average'],
+            ], $sheet['students']),
+            'defaultKktp' => $sheet['config']['kktp'],
             'objectives' => LearningObjective::query()
                 ->where('subject_id', $assignment->subject_id)
                 ->where('grade', $assignment->classroom->grade)
@@ -122,11 +159,27 @@ class ReportGradeController extends Controller
                 ->get(['id', 'code', 'description'])
                 ->map(fn (LearningObjective $o): array => ['id' => $o->id, 'label' => "{$o->code} — {$o->description}", 'description' => $o->description])
                 ->all(),
-            'descriptionMax' => CompetencyDescriber::MAX_LENGTH,
-            'can' => [
-                'edit' => $user->can('editGrades', $assignment),
-                'reopen' => $user->can('reopenGrades', $assignment),
-            ],
+            'lockedScopeIds' => $this->lockedScopeIds($assignment, $sheet['scopes']),
+        ]);
+    }
+
+    /** Tes: nilai tes STS (atau SAS/SAT) per siswa dengan keterangan tercapai. */
+    public function tests(Request $request, TeachingAssignment $assignment): Response
+    {
+        Gate::authorize('viewGrades', $assignment);
+        [$term, $sheet] = $this->sheet($request, $assignment);
+
+        return Inertia::render('admin/report-grades/tests', [
+            ...$this->shared($request, $assignment, $term, $sheet),
+            'students' => array_map(fn (array $s): array => [
+                'student_id' => $s['student_id'],
+                'nisn' => $s['nisn'],
+                'nis' => $s['nis'],
+                'name' => $s['name'],
+                'gender' => $s['gender'],
+                'score' => $term === ReportTerm::Mid ? $s['mid_test'] : $s['final_test'],
+            ], $sheet['students']),
+            'testWeight' => $term === ReportTerm::Mid ? $sheet['weights']['mid_test'] : $sheet['weights']['final_test'],
         ]);
     }
 
@@ -151,7 +204,7 @@ class ReportGradeController extends Controller
         ]);
 
         $this->entries->saveConfig($this->user($request), $assignment, array_map('intval', $data));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'KKTP dan bobot disimpan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Bobot dan KKTP disimpan.']);
 
         return back();
     }
@@ -159,8 +212,8 @@ class ReportGradeController extends Controller
     public function storeScope(Request $request, TeachingAssignment $assignment): RedirectResponse
     {
         Gate::authorize('editGrades', $assignment);
-        $this->entries->addScope($this->user($request), $assignment, $this->scopeData($request, $assignment));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi ditambahkan.']);
+        $this->entries->saveScopeWithScores($this->user($request), $assignment, null, $this->scopeData($request, $assignment), $this->scopeScores($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi dan nilainya disimpan.']);
 
         return back();
     }
@@ -169,8 +222,8 @@ class ReportGradeController extends Controller
     {
         Gate::authorize('editGrades', $assignment);
         abort_unless($scope->teaching_assignment_id === $assignment->id, 404);
-        $this->entries->updateScope($this->user($request), $scope, $this->scopeData($request, $assignment));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi diperbarui.']);
+        $this->entries->saveScopeWithScores($this->user($request), $assignment, $scope, $this->scopeData($request, $assignment), $this->scopeScores($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi dan nilainya diperbarui.']);
 
         return back();
     }
@@ -180,38 +233,26 @@ class ReportGradeController extends Controller
         Gate::authorize('editGrades', $assignment);
         abort_unless($scope->teaching_assignment_id === $assignment->id, 404);
         $this->entries->deleteScope($this->user($request), $scope);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi dihapus.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lingkup materi dan nilainya dihapus.']);
 
         return back();
     }
 
-    public function updateScores(Request $request, TeachingAssignment $assignment): RedirectResponse
+    public function updateTests(Request $request, TeachingAssignment $assignment): RedirectResponse
     {
         Gate::authorize('editGrades', $assignment);
-        $score = ['nullable', 'numeric', 'min:0', 'max:100'];
         $data = $request->validate([
             'term' => ['required', Rule::enum(ReportTerm::class)],
-            'entries' => ['present', 'array', 'max:200'],
-            'entries.*.student_id' => ['required', 'integer'],
-            'entries.*.scores' => ['present', 'array'],
-            'entries.*.scores.*' => $score,
-            'entries.*.test' => $score,
-        ], [], [
-            'entries.*.scores.*' => 'nilai sumatif',
-            'entries.*.test' => 'nilai tes',
-        ]);
+            'scores' => ['present', 'array', 'max:200'],
+            'scores.*' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+        ], [], ['scores.*' => 'nilai tes']);
 
-        $changed = $this->entries->saveScores(
-            $this->user($request),
-            $assignment,
-            ReportTerm::from($data['term']),
-            array_values(array_map(fn (array $e): array => [
-                'student_id' => (int) $e['student_id'],
-                'scores' => $e['scores'],
-                'test' => $e['test'] ?? null,
-            ], $data['entries'])),
-        );
-        Inertia::flash('toast', ['type' => 'success', 'message' => $changed === 0 ? 'Tidak ada nilai yang berubah.' : "{$changed} nilai disimpan."]);
+        $entries = [];
+        foreach ($data['scores'] as $studentId => $value) {
+            $entries[] = ['student_id' => (int) $studentId, 'scores' => [], 'test' => $value];
+        }
+        $changed = $this->entries->saveScores($this->user($request), $assignment, ReportTerm::from($data['term']), $entries);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $changed === 0 ? 'Tidak ada nilai yang berubah.' : "{$changed} nilai tes disimpan."]);
 
         return back();
     }
@@ -222,10 +263,10 @@ class ReportGradeController extends Controller
         $data = $request->validate([
             'term' => ['required', Rule::enum(ReportTerm::class)],
             'description' => ['nullable', 'string', 'max:'.CompetencyDescriber::MAX_LENGTH],
-        ], [], ['description' => 'deskripsi capaian']);
+        ], [], ['description' => 'capaian kompetensi']);
 
         $this->entries->saveOverride($this->user($request), $assignment, $student, ReportTerm::from($data['term']), $data['description'] ?? null);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Deskripsi capaian disimpan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($data['description'] ?? '') === '' ? 'Capaian dikembalikan ke otomatis.' : 'Capaian kompetensi disimpan.']);
 
         return back();
     }
@@ -240,12 +281,13 @@ class ReportGradeController extends Controller
         return back();
     }
 
+    /** Batal kirim (FR-NIL-11): wali kelas rombel itu atau operator. */
     public function reopen(Request $request, TeachingAssignment $assignment): RedirectResponse
     {
         Gate::authorize('reopenGrades', $assignment);
         $data = $request->validate(['term' => ['required', Rule::enum(ReportTerm::class)]]);
         $this->entries->reopen($this->user($request), $assignment, ReportTerm::from($data['term']));
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kiriman nilai dibuka kembali.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kiriman nilai dibatalkan; guru bisa memperbaiki nilai.']);
 
         return back();
     }
@@ -273,6 +315,71 @@ class ReportGradeController extends Controller
     }
 
     /**
+     * @return array{0: ReportTerm, 1: array<string, mixed>}
+     */
+    private function sheet(Request $request, TeachingAssignment $assignment): array
+    {
+        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
+
+        return [$term, $this->sheets->build($assignment, $term)];
+    }
+
+    /**
+     * Data kepala halaman yang sama di Penilaian, Bobot, Sumatif, dan Tes.
+     *
+     * @param  array<string, mixed>  $sheet
+     * @return array<string, mixed>
+     */
+    private function shared(Request $request, TeachingAssignment $assignment, ReportTerm $term, array $sheet): array
+    {
+        $user = $this->user($request);
+        $assignment->loadMissing(['subject:id,code,name', 'classroom:id,name,grade', 'teacher:id,name', 'academicYear']);
+        $semester = $assignment->academicYear->semester;
+        /** @var array{kktp: int} $config */
+        $config = $sheet['config'];
+
+        return [
+            'assignment' => [
+                'id' => $assignment->id,
+                'subject' => $assignment->subject->name,
+                'classroom' => $assignment->classroom->name,
+                'teacher' => $assignment->teacher->name,
+                'academic_year' => $assignment->academicYear->label(),
+            ],
+            'term' => $term->value,
+            'terms' => array_map(fn (ReportTerm $t): array => ['value' => $t->value, 'label' => $t->label($semester), 'code' => $t->code($semester)], ReportTerm::cases()),
+            'weights' => $sheet['weights'],
+            'kktp' => $config['kktp'],
+            'intervals' => AchievementResolver::intervals($config['kktp']),
+            'submittedAt' => $sheet['submitted_at'],
+            'locked' => $sheet['locked'],
+            'complete' => $sheet['complete'],
+            'can' => [
+                'edit' => $user->can('editGrades', $assignment),
+                'reopen' => $user->can('reopenGrades', $assignment),
+            ],
+        ];
+    }
+
+    /**
+     * LM yang sudah ikut terkirim (tidak bisa diubah/dihapus).
+     *
+     * @param  list<array{id: int, include_in_mid: bool}>  $scopes
+     * @return list<int>
+     */
+    private function lockedScopeIds(TeachingAssignment $assignment, array $scopes): array
+    {
+        $submitted = $this->entries->submittedTerms($assignment);
+        $final = in_array(ReportTerm::Final, $submitted, true);
+        $mid = in_array(ReportTerm::Mid, $submitted, true);
+
+        return array_values(array_map(
+            fn (array $s): int => $s['id'],
+            array_filter($scopes, fn (array $s): bool => $final || ($mid && $s['include_in_mid'])),
+        ));
+    }
+
+    /**
      * @return array{summary: string, kktp: int, include_in_mid: bool, learning_objective_id: int|null}
      */
     private function scopeData(Request $request, TeachingAssignment $assignment): array
@@ -283,8 +390,8 @@ class ReportGradeController extends Controller
             'include_in_mid' => ['required', 'boolean'],
             'learning_objective_id' => ['nullable', 'integer', Rule::exists('learning_objectives', 'id')->where('subject_id', $assignment->subject_id)],
         ], [], [
-            'summary' => 'ringkasan lingkup materi',
-            'kktp' => 'KKTP',
+            'summary' => 'ringkasan TP/lingkup materi',
+            'kktp' => 'nilai batas ketercapaian',
             'learning_objective_id' => 'tujuan pembelajaran',
         ]);
 
@@ -294,6 +401,20 @@ class ReportGradeController extends Controller
             'include_in_mid' => (bool) $data['include_in_mid'],
             'learning_objective_id' => isset($data['learning_objective_id']) ? (int) $data['learning_objective_id'] : null,
         ];
+    }
+
+    /**
+     * @return array<int, int|float|string|null>
+     */
+    private function scopeScores(Request $request): array
+    {
+        $data = $request->validate([
+            'scores' => ['present', 'array', 'max:200'],
+            'scores.*' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+        ], [], ['scores.*' => 'nilai']);
+
+        /** @var array<int, int|float|string|null> */
+        return $data['scores'];
     }
 
     private function user(Request $request): User

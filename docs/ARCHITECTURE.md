@@ -147,13 +147,14 @@ Rincian, status, dan skenario uji: `PAYMENTS.md`. Ringkasnya:
 5. Selesai oleh siswa, admin, atau job `CloseExpiredExamSessions` (tiap menit) → `ScoreExamSession` di antrean → `exam_results`.
 6. Monitor admin: polling 5 detik, satu kueri agregat per ujian. WebSocket hanya lewat ADR baru.
 
-## 8c. Alur: e-rapor format RDM (ADR-043)
+## 8c. Alur: e-rapor format RDM, alur rapor-sts (ADR-043)
 
-1. Guru (penugasan sendiri, `TeachingAssignmentPolicy::editGrades`) mengisi lingkup materi + nilai sumatif, tes STS, tes SAS/SAT di `admin.report-grades.show` → `GradeEntryService` (hanya sel berubah, upsert, audit).
-2. `GradeSheetBuilder` menghitung nilai rapor (`App\Domain\Grading`: BCMath, bobot per penugasan, predikat dari KKTP, deskripsi gaya RDM); dipakai halaman, ekspor, cetak, dan leger.
-3. Guru mengunduh **format template RDM** (`RdmTemplateExport`, tata letak di `config/rdm.php`) untuk disalin ke template dari RDM, lalu **mengirim** nilai (`grade_submissions`; terkunci sampai `grades.manage` membuka).
-4. Wali kelas (`ClassroomPolicy::manageReport`) di `admin.report-classes.index`: S/I/A terisi dari `attendance_days`, catatan, **kunci** bila semua mapel terkirim (`report_locks`).
-5. Cetak `pdf.report-card-rdm` (`ReportCardBuilder` + `ReportPrintService`), leger (`LedgerService`). **Terbitkan** hanya rapor STS → `report_cards` (`sts-odd`/`sts-even`) → portal wali yang ada. Rapor SAS/SAT resmi tetap dari RDM lewat unggah PDF (T-1604).
+1. Guru (penugasan sendiri, `TeachingAssignmentPolicy::editGrades`) membuka `admin.report-grades.index` (mapel → kelas, ✓/✕), lalu per mapel-kelas: **Bobot** (`weights`), **Sumatif** (`summative`; LM + nilai lewat satu modal → `GradeEntryService::saveScopeWithScores`), **Tes** (`tests`), **Penilaian** (`show`; nilai rapor + capaian, override, kirim). Semua tulis lewat `GradeEntryService` (hanya sel berubah, upsert, audit).
+2. `GradeSheetBuilder::buildMany` menghitung lembar nilai banyak penugasan dengan kueri tetap (`App\Domain\Grading`: BCMath, bobot per penugasan, predikat dari KKTP, deskripsi gaya RDM). KKTP awal dari `report_kktp_defaults` (Nilai KKTP operator) bila guru belum mengatur.
+3. Guru mengunduh **format template RDM** (`RdmTemplateExport`, `config/rdm.php`), lalu **mengirim** nilai (`grade_submissions`). Batal kirim: wali kelas rombel itu atau `grades.manage`.
+4. Wali kelas (`ClassroomPolicy::manageReport`): `report-classes.records` (S/I/A dari `attendance_days`, catatan, catatan massal), `report-classes.status` (progres, batal kirim, **kunci/buka** `report_locks`), `report-classes.print`.
+5. Cetak `pdf.report-card-rdm` (`ReportCardBuilder` + `ReportPrintService`; bagian yang tampil dari `report_print_settings`), leger (`LedgerService`, tampilan rapor/sumatif/tes). **Terbitkan** (STS maupun SAS/SAT) → `report_cards` (`sts-odd`/`sts-even`/`odd`/`even`) → portal wali. Tidak ada lagi unggah PDF manual.
+6. Kepala unit (`grades.monitor`, `ClassroomPolicy::viewReport`, hanya GET): `report-monitor.*` (`ReportMonitorService`: progres, guru belum kirim, sebaran ketercapaian, kinerja guru, unduh rekap) dan Lihat Rapor.
 
 ## 9. Keamanan
 

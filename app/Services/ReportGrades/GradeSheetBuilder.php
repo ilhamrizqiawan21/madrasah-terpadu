@@ -9,16 +9,20 @@ use App\Domain\Grading\CompetencyDescriber;
 use App\Domain\Grading\GradeCalculator;
 use App\Enums\ReportTerm;
 use App\Enums\StudentStatus;
+use App\Models\AcademicYear;
 use App\Models\AssessmentScope;
+use App\Models\Classroom;
 use App\Models\CompetencyOverride;
 use App\Models\Enrollment;
 use App\Models\GradeSubmission;
 use App\Models\GradingConfig;
+use App\Models\ReportKktpDefault;
 use App\Models\ReportLock;
 use App\Models\Student;
 use App\Models\SummativeScore;
 use App\Models\TeachingAssignment;
 use App\Models\TestScore;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -26,112 +30,187 @@ use Illuminate\Support\Collection;
  * ekspor format RDM, cetak rapor, dan leger. Kueri tetap, tidak bergantung jumlah siswa.
  *
  * @phpstan-type ScopeRow array{id: int, sequence: int, summary: string, kktp: int, include_in_mid: bool, learning_objective_id: int|null, counted: bool}
- * @phpstan-type StudentRow array{student_id: int, nis: string, nisn: string|null, name: string, scores: array<int, string|null>, mid_test: string|null, final_test: string|null, average: string|null, report_score: int|null, achievement: string|null, achievement_label: string|null, description: string|null, description_edited: bool, status: string}
- * @phpstan-type Sheet array{config: array<string, int>, weights: array{summative: int, mid_test: int, final_test: int}, scopes: list<ScopeRow>, students: list<StudentRow>, submitted_at: string|null, locked: bool, complete: bool}
+ * @phpstan-type StudentRow array{student_id: int, nis: string, nisn: string|null, name: string, gender: string|null, scores: array<int, string|null>, mid_test: string|null, final_test: string|null, average: string|null, report_score: int|null, achievement: string|null, achievement_label: string|null, description: string|null, description_edited: bool, status: string}
+ * @phpstan-type Sheet array{config: array<string, int>, weights: array{summative: int, mid_test: int, final_test: int}, test_code: string, scopes: list<ScopeRow>, students: list<StudentRow>, submitted_at: string|null, locked: bool, complete: bool, summative_filled: bool, test_filled: bool}
  */
 final class GradeSheetBuilder
 {
     /** @return Sheet */
     public function build(TeachingAssignment $assignment, ReportTerm $term): array
     {
-        $config = $this->config($assignment);
-        $testCode = $term->code($assignment->academicYear()->firstOrFail()->semester);
-        $weights = $this->weights($config, $term);
+        return $this->buildMany(new EloquentCollection([$assignment]), $term)[$assignment->id];
+    }
 
-        $scopes = AssessmentScope::query()
-            ->where('teaching_assignment_id', $assignment->id)
-            ->orderBy('sequence')
-            ->get();
-        $counted = $scopes->filter(fn (AssessmentScope $s): bool => $term === ReportTerm::Final || $s->include_in_mid);
+    /**
+     * Lembar nilai banyak penugasan sekaligus (status nilai, leger, pemantauan kepala).
+     * Jumlah kueri tetap, tidak bergantung jumlah penugasan maupun siswa.
+     *
+     * @param  EloquentCollection<int, TeachingAssignment>  $assignments
+     * @return array<int, Sheet>
+     */
+    public function buildMany(EloquentCollection $assignments, ReportTerm $term): array
+    {
+        if ($assignments->isEmpty()) {
+            return [];
+        }
 
-        /** @var Collection<int, Collection<int, SummativeScore>> $summative */
+        $ids = $assignments->modelKeys();
+        $semesters = AcademicYear::query()->whereIn('id', $assignments->pluck('academic_year_id')->unique())->pluck('semester', 'id');
+        $grades = Classroom::query()->whereIn('id', $assignments->pluck('classroom_id')->unique())->pluck('grade', 'id');
+        $configs = GradingConfig::query()->whereIn('teaching_assignment_id', $ids)->get()->keyBy('teaching_assignment_id');
+        $kktpDefaults = ReportKktpDefault::query()
+            ->whereIn('subject_id', $assignments->pluck('subject_id')->unique())
+            ->get(['subject_id', 'grade', 'kktp'])
+            ->mapWithKeys(fn (ReportKktpDefault $d): array => ["{$d->subject_id}:{$d->grade}" => $d->kktp]);
+
+        /** @var Collection<int, Collection<int, AssessmentScope>> $scopesByAssignment */
+        $scopesByAssignment = AssessmentScope::query()->whereIn('teaching_assignment_id', $ids)->orderBy('sequence')->get()->groupBy('teaching_assignment_id');
+        $scopeIds = $scopesByAssignment->flatten()->pluck('id');
+        /** @var Collection<string, string|null> $summative */
         $summative = SummativeScore::query()
-            ->whereIn('assessment_scope_id', $scopes->pluck('id'))
+            ->whereIn('assessment_scope_id', $scopeIds)
             ->get(['assessment_scope_id', 'student_id', 'score'])
-            ->groupBy('student_id');
-
-        /** @var Collection<int, Collection<int, TestScore>> $tests */
+            ->mapWithKeys(fn (SummativeScore $s): array => ["{$s->assessment_scope_id}:{$s->student_id}" => $s->score]);
+        /** @var Collection<string, string|null> $tests */
         $tests = TestScore::query()
-            ->where('teaching_assignment_id', $assignment->id)
-            ->get(['student_id', 'term', 'score'])
-            ->groupBy('student_id');
-
+            ->whereIn('teaching_assignment_id', $ids)
+            ->get(['teaching_assignment_id', 'student_id', 'term', 'score'])
+            ->mapWithKeys(fn (TestScore $t): array => ["{$t->teaching_assignment_id}:{$t->student_id}:{$t->term->value}" => $t->score]);
         $overrides = CompetencyOverride::query()
-            ->where('teaching_assignment_id', $assignment->id)
+            ->whereIn('teaching_assignment_id', $ids)
             ->where('term', $term->value)
-            ->pluck('description', 'student_id');
+            ->get(['teaching_assignment_id', 'student_id', 'description'])
+            ->mapWithKeys(fn (CompetencyOverride $o): array => ["{$o->teaching_assignment_id}:{$o->student_id}" => $o->description]);
+        $submissions = GradeSubmission::query()->whereIn('teaching_assignment_id', $ids)->where('term', $term->value)->get()->keyBy('teaching_assignment_id');
+        $locked = ReportLock::query()->whereIn('classroom_id', $assignments->pluck('classroom_id')->unique())->where('term', $term->value)->pluck('classroom_id')->flip();
+        $rosters = $this->rosters($assignments);
 
-        $students = [];
-        foreach ($this->students($assignment) as $student) {
-            $byScope = ($summative->get($student->id) ?? collect())->pluck('score', 'assessment_scope_id');
-            $byTerm = ($tests->get($student->id) ?? collect())->mapWithKeys(fn (TestScore $t): array => [$t->term->value => $t->score]);
-            $midTest = $byTerm->get(ReportTerm::Mid->value);
-            $finalTest = $byTerm->get(ReportTerm::Final->value);
+        $sheets = [];
+        foreach ($assignments as $assignment) {
+            $grade = (string) $grades->get($assignment->classroom_id);
+            $stored = $configs->get($assignment->id);
+            $config = $stored === null
+                ? ['kktp' => (int) ($kktpDefaults->get("{$assignment->subject_id}:{$grade}") ?? GradingConfig::DEFAULTS['kktp']), ...array_diff_key(GradingConfig::DEFAULTS, ['kktp' => true])]
+                : array_map(fn (string $key): int => (int) $stored->getAttribute($key), array_combine(array_keys(GradingConfig::DEFAULTS), array_keys(GradingConfig::DEFAULTS)));
+            $semester = $semesters->get($assignment->academic_year_id);
+            $testCode = $semester === null ? 'SAS' : $term->code($semester);
+            $weights = $this->weights($config, $term);
+            $scopes = $scopesByAssignment->get($assignment->id) ?? collect();
+            $counted = $scopes->filter(fn (AssessmentScope $s): bool => $term === ReportTerm::Final || $s->include_in_mid);
 
-            $average = GradeCalculator::average($counted->map(fn (AssessmentScope $s): ?string => $byScope->get($s->id)));
-            $score = GradeCalculator::round(GradeCalculator::weighted([
-                ['score' => $average, 'weight' => $weights['summative']],
-                ['score' => $midTest, 'weight' => $weights['mid_test']],
-                ['score' => $finalTest, 'weight' => $weights['final_test']],
-            ]));
-            $achievement = AchievementResolver::resolve($score, $config['kktp']);
-            $override = $overrides->get($student->id);
+            $students = [];
+            foreach ($rosters["{$assignment->classroom_id}:{$assignment->academic_year_id}"] ?? [] as $student) {
+                $byScope = $scopes->mapWithKeys(fn (AssessmentScope $s): array => [$s->id => $summative->get("{$s->id}:{$student->id}")]);
+                $midTest = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Mid->value);
+                $finalTest = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Final->value);
 
-            $students[] = [
-                'student_id' => $student->id,
-                'nis' => $student->nis,
-                'nisn' => $student->nisn,
-                'name' => $student->name,
-                'scores' => $scopes->mapWithKeys(fn (AssessmentScope $s): array => [$s->id => $byScope->get($s->id)])->all(),
-                'mid_test' => $midTest,
-                'final_test' => $finalTest,
-                'average' => $average,
-                'report_score' => $score,
-                'achievement' => $achievement?->value,
-                'achievement_label' => $achievement?->label(),
-                'description' => CompetencyDescriber::describe($achievement, array_values($counted->map(fn (AssessmentScope $s): array => [
+                $average = GradeCalculator::average($counted->map(fn (AssessmentScope $s): ?string => $byScope->get($s->id)));
+                $score = GradeCalculator::round(GradeCalculator::weighted([
+                    ['score' => $average, 'weight' => $weights['summative']],
+                    ['score' => $midTest, 'weight' => $weights['mid_test']],
+                    ['score' => $finalTest, 'weight' => $weights['final_test']],
+                ]));
+                $achievement = AchievementResolver::resolve($score, $config['kktp']);
+                $override = $overrides->get("{$assignment->id}:{$student->id}");
+
+                $students[] = [
+                    'student_id' => $student->id,
+                    'nis' => $student->nis,
+                    'nisn' => $student->nisn,
+                    'name' => $student->name,
+                    'gender' => $student->gender->value,
+                    'scores' => $byScope->all(),
+                    'mid_test' => $midTest,
+                    'final_test' => $finalTest,
+                    'average' => $average,
+                    'report_score' => $score,
+                    'achievement' => $achievement?->value,
+                    'achievement_label' => $achievement?->label(),
+                    'description' => CompetencyDescriber::describe($achievement, array_values($counted->map(fn (AssessmentScope $s): array => [
+                        'sequence' => $s->sequence,
+                        'summary' => $s->summary,
+                        'kktp' => $s->kktp,
+                        'score' => $byScope->get($s->id),
+                    ])->all()), $score === null ? null : $override),
+                    'description_edited' => $override !== null && $score !== null,
+                    'status' => $this->status($average, $midTest, $finalTest, $weights, $testCode),
+                ];
+            }
+
+            $sheets[$assignment->id] = [
+                'config' => $config,
+                'weights' => $weights,
+                'test_code' => $testCode,
+                'scopes' => array_values($scopes->map(fn (AssessmentScope $s): array => [
+                    'id' => $s->id,
                     'sequence' => $s->sequence,
                     'summary' => $s->summary,
                     'kktp' => $s->kktp,
-                    'score' => $byScope->get($s->id),
-                ])->all()), $score === null ? null : $override),
-                'description_edited' => $override !== null && $score !== null,
-                'status' => $this->status($average, $midTest, $finalTest, $weights, $testCode),
+                    'include_in_mid' => $s->include_in_mid,
+                    'learning_objective_id' => $s->learning_objective_id,
+                    'counted' => $term === ReportTerm::Final || $s->include_in_mid,
+                ])->all()),
+                'students' => $students,
+                'submitted_at' => $submissions->get($assignment->id)?->submitted_at->toIso8601String(),
+                'locked' => $locked->has($assignment->classroom_id),
+                'complete' => $students !== [] && collect($students)->every(fn (array $s): bool => $s['report_score'] !== null),
+                'summative_filled' => $students !== [] && ($weights['summative'] === 0 || ($counted->isNotEmpty() && collect($students)->every(fn (array $s): bool => $s['average'] !== null))),
+                'test_filled' => $students !== [] && collect($students)->every(fn (array $s): bool => ($weights['mid_test'] === 0 || $s['mid_test'] !== null) && ($weights['final_test'] === 0 || $s['final_test'] !== null)),
             ];
         }
 
-        $submission = GradeSubmission::query()
-            ->where('teaching_assignment_id', $assignment->id)
-            ->where('term', $term->value)
-            ->first();
-
-        return [
-            'config' => $config,
-            'weights' => $weights,
-            'scopes' => array_values($scopes->map(fn (AssessmentScope $s): array => [
-                'id' => $s->id,
-                'sequence' => $s->sequence,
-                'summary' => $s->summary,
-                'kktp' => $s->kktp,
-                'include_in_mid' => $s->include_in_mid,
-                'learning_objective_id' => $s->learning_objective_id,
-                'counted' => $term === ReportTerm::Final || $s->include_in_mid,
-            ])->all()),
-            'students' => $students,
-            'submitted_at' => $submission?->submitted_at->toIso8601String(),
-            'locked' => ReportLock::query()->where('classroom_id', $assignment->classroom_id)->where('term', $term->value)->exists(),
-            'complete' => $students !== [] && collect($students)->every(fn (array $s): bool => $s['report_score'] !== null),
-        ];
+        return $sheets;
     }
 
-    /** @return array<string, int> */
+    /**
+     * Siswa aktif per rombel+semester, urut nama seperti template RDM.
+     *
+     * @param  EloquentCollection<int, TeachingAssignment>  $assignments
+     * @return array<string, list<Student>>
+     */
+    private function rosters(EloquentCollection $assignments): array
+    {
+        $rosters = [];
+        Enrollment::query()
+            ->with('student:id,nis,nisn,name,gender,status')
+            ->whereIn('classroom_id', $assignments->pluck('classroom_id')->unique())
+            ->whereIn('academic_year_id', $assignments->pluck('academic_year_id')->unique())
+            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active->value))
+            ->get()
+            ->each(function (Enrollment $e) use (&$rosters): void {
+                $rosters["{$e->classroom_id}:{$e->academic_year_id}"][] = $e->student;
+            });
+
+        foreach ($rosters as $key => $list) {
+            usort($list, fn (Student $a, Student $b): int => strcmp(mb_strtoupper($a->name), mb_strtoupper($b->name)));
+            $rosters[$key] = $list;
+        }
+
+        return $rosters;
+    }
+
+    /**
+     * KKTP & bobot tersimpan; bila belum ada, bawaan dengan KKTP dari "Nilai KKTP" operator.
+     *
+     * @return array<string, int>
+     */
     public function config(TeachingAssignment $assignment): array
     {
         $stored = GradingConfig::query()->where('teaching_assignment_id', $assignment->id)->first();
 
         return $stored === null
-            ? GradingConfig::DEFAULTS
+            ? ['kktp' => $this->defaultKktp($assignment), ...array_diff_key(GradingConfig::DEFAULTS, ['kktp' => true])]
             : array_map(fn (string $key): int => (int) $stored->getAttribute($key), array_combine(array_keys(GradingConfig::DEFAULTS), array_keys(GradingConfig::DEFAULTS)));
+    }
+
+    public function defaultKktp(TeachingAssignment $assignment): int
+    {
+        $grade = $assignment->classroom()->value('grade');
+
+        return (int) (ReportKktpDefault::query()
+            ->where('subject_id', $assignment->subject_id)
+            ->where('grade', $grade)
+            ->value('kktp') ?? GradingConfig::DEFAULTS['kktp']);
     }
 
     /**

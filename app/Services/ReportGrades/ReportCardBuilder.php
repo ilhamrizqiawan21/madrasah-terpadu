@@ -46,7 +46,7 @@ final class ReportCardBuilder
     /**
      * Pengaturan cetak tersimpan atau bawaan.
      *
-     * @return array{title: string, place: string, printed_on: string, paper: string, show_parent_response: bool}
+     * @return array{title: string, score_label: string, place: string, printed_on: string, paper: string, show_competency: bool, show_attendance: bool, show_homeroom_note: bool, show_parent_response: bool, show_extracurricular: bool, show_achievement: bool, show_total_row: bool, saved: bool}
      */
     public function settings(Classroom $classroom, ReportTerm $term): array
     {
@@ -58,11 +58,26 @@ final class ReportCardBuilder
 
         return [
             'title' => $stored->title ?? self::defaultTitle($term),
+            'score_label' => $stored->score_label ?? self::defaultScoreLabel($term, $classroom),
             'place' => $stored->place ?? ($this->settings->identity()['city'] ?? ''),
             'printed_on' => ($stored->printed_on ?? CarbonImmutable::now(AppTimezone::name()))->toDateString(),
             'paper' => $stored->paper ?? 'a4',
+            'show_competency' => $stored->show_competency ?? true,
+            'show_attendance' => $stored->show_attendance ?? true,
+            'show_homeroom_note' => $stored->show_homeroom_note ?? true,
             'show_parent_response' => $stored->show_parent_response ?? true,
+            'show_extracurricular' => $stored->show_extracurricular ?? true,
+            'show_achievement' => $stored->show_achievement ?? true,
+            'show_total_row' => $stored->show_total_row ?? false,
+            'saved' => $stored !== null,
         ];
+    }
+
+    public static function defaultScoreLabel(ReportTerm $term, Classroom $classroom): string
+    {
+        $semester = $classroom->academicYear()->first()?->semester;
+
+        return 'Nilai '.($semester === null ? ($term === ReportTerm::Mid ? 'STS' : 'Akhir') : $term->code($semester));
     }
 
     public static function defaultTitle(ReportTerm $term): string

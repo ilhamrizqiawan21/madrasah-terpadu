@@ -111,8 +111,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::AttitudeView,
                 PermissionEnum::AttitudeApprove,
                 PermissionEnum::CbtView,
+                // Kepala madrasah hanya memantau rapor (rapor-sts FR-KPL-07).
                 PermissionEnum::GradesView,
-                PermissionEnum::GradesManage,
+                PermissionEnum::GradesMonitor,
                 PermissionEnum::ReportsView,
             ],
             RoleEnum::GateOfficer->value => [

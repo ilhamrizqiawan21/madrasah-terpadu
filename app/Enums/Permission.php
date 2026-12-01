@@ -74,6 +74,7 @@ enum Permission: string
     case GradesView = 'grades.view';
     case GradesInput = 'grades.input';
     case GradesManage = 'grades.manage';
+    case GradesMonitor = 'grades.monitor';
 
     case ReportsView = 'reports.view';
     case AuditView = 'audit.view';
@@ -135,6 +136,7 @@ enum Permission: string
             self::GradesView => 'Lihat nilai rapor',
             self::GradesInput => 'Isi nilai rapor',
             self::GradesManage => 'Kelola semua nilai rapor & kunci',
+            self::GradesMonitor => 'Pantau nilai & rapor semua kelas (hanya lihat)',
             self::ReportsView => 'Lihat dan ekspor laporan',
             self::AuditView => 'Lihat jejak audit',
         };

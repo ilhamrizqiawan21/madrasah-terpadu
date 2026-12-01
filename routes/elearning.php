@@ -5,9 +5,10 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AssignmentController;
-use App\Http\Controllers\Admin\ReportCardController;
 use App\Http\Controllers\Admin\ReportClassController;
 use App\Http\Controllers\Admin\ReportGradeController;
+use App\Http\Controllers\Admin\ReportMonitorController;
+use App\Http\Controllers\Admin\ReportSettingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,48 +28,69 @@ Route::middleware(['permission:'.Permission::StudentsView->value, 'feature:'.Fea
         Route::get('tugas/{assignment}/jawaban/{student}', 'answer')->whereNumber(['assignment', 'student'])->name('assignments.answer');
     });
 
-Route::middleware(['permission:'.Permission::StudentsView->value, 'feature:'.Feature::ReportCards->value])
-    ->prefix('e-learning')
-    ->controller(ReportCardController::class)
-    ->group(function (): void {
-        Route::get('e-rapor', 'index')->name('report-cards.index');
-        Route::post('e-rapor', 'store')->name('report-cards.store');
-        Route::patch('e-rapor/{reportCard}/terbit', 'togglePublish')->whereNumber('reportCard')->name('report-cards.publish');
-        Route::delete('e-rapor/{reportCard}', 'destroy')->whereNumber('reportCard')->name('report-cards.destroy');
-        Route::get('e-rapor/{reportCard}/unduh', 'download')->whereNumber('reportCard')->name('report-cards.download');
-    });
+// E-Rapor format RDM, alur rapor-sts (ADR-043). Akses per penugasan/rombel diperiksa policy.
+$gradesAny = Permission::GradesView->value.'|'.Permission::GradesManage->value.'|'.Permission::GradesMonitor->value;
 
-// Penilaian rapor format RDM (ADR-043, T-1802). Akses per penugasan diperiksa TeachingAssignmentPolicy.
-Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+// Guru: Penilaian → Bobot / Sumatif / Tes → Kirim.
+Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->value])
     ->prefix('e-learning/penilaian-rapor')
     ->name('report-grades.')
     ->controller(ReportGradeController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::get('{assignment}', 'show')->whereNumber('assignment')->name('show');
-        Route::put('{assignment}/pengaturan', 'updateConfig')->whereNumber('assignment')->name('config.update');
-        Route::post('{assignment}/lingkup-materi', 'storeScope')->whereNumber('assignment')->name('scopes.store');
-        Route::put('{assignment}/lingkup-materi/{scope}', 'updateScope')->whereNumber(['assignment', 'scope'])->name('scopes.update');
-        Route::delete('{assignment}/lingkup-materi/{scope}', 'destroyScope')->whereNumber(['assignment', 'scope'])->name('scopes.destroy');
-        Route::put('{assignment}/nilai', 'updateScores')->whereNumber('assignment')->middleware('throttle:60,1')->name('scores.update');
-        Route::put('{assignment}/deskripsi/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
+        Route::get('{assignment}/bobot', 'weights')->whereNumber('assignment')->name('weights');
+        Route::put('{assignment}/bobot', 'updateConfig')->whereNumber('assignment')->name('config.update');
+        Route::get('{assignment}/sumatif', 'summative')->whereNumber('assignment')->name('summative');
+        Route::post('{assignment}/sumatif', 'storeScope')->whereNumber('assignment')->middleware('throttle:60,1')->name('scopes.store');
+        Route::put('{assignment}/sumatif/{scope}', 'updateScope')->whereNumber(['assignment', 'scope'])->middleware('throttle:60,1')->name('scopes.update');
+        Route::delete('{assignment}/sumatif/{scope}', 'destroyScope')->whereNumber(['assignment', 'scope'])->name('scopes.destroy');
+        Route::get('{assignment}/tes', 'tests')->whereNumber('assignment')->name('tests');
+        Route::put('{assignment}/tes', 'updateTests')->whereNumber('assignment')->middleware('throttle:60,1')->name('tests.update');
+        Route::put('{assignment}/capaian/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
         Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
         Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
         Route::get('{assignment}/ekspor-rdm', 'exportRdm')->whereNumber('assignment')->name('export-rdm');
     });
 
-// Rapor kelas untuk wali kelas (ADR-043, T-1804). Akses per rombel diperiksa ClassroomPolicy.
-Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
-    ->prefix('e-learning/rapor-kelas')
+// Wali kelas, operator, kepala: Kehadiran & Catatan, Status Nilai, Cetak Rapor.
+Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/rapor')
     ->name('report-classes.')
     ->controller(ReportClassController::class)
     ->group(function (): void {
-        Route::get('/', 'index')->name('index');
+        Route::get('kehadiran', 'records')->name('records');
+        Route::get('status-nilai', 'status')->name('status');
+        Route::get('cetak-rapor', 'print')->name('print');
         Route::put('{classroom}/kehadiran', 'updateRecords')->whereNumber('classroom')->name('records.update');
+        Route::post('{classroom}/catatan-massal', 'batchNote')->whereNumber('classroom')->name('records.batch-note');
         Route::post('{classroom}/kunci', 'lock')->whereNumber('classroom')->name('lock');
         Route::delete('{classroom}/kunci', 'unlock')->whereNumber('classroom')->name('unlock');
-        Route::get('{classroom}/cetak', 'print')->whereNumber('classroom')->name('print');
+        Route::get('{classroom}/pdf', 'pdf')->whereNumber('classroom')->name('pdf');
         Route::get('{classroom}/leger', 'ledger')->whereNumber('classroom')->name('ledger');
-        Route::put('{classroom}/pengaturan-cetak', 'updateSettings')->whereNumber('classroom')->name('settings.update');
         Route::post('{classroom}/terbitkan', 'publish')->whereNumber('classroom')->middleware('throttle:6,1')->name('publish');
+    });
+
+// Operator: Nilai KKTP dan Pengaturan Cetak.
+Route::middleware(['permission:'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/rapor')
+    ->name('report-settings.')
+    ->controller(ReportSettingController::class)
+    ->group(function (): void {
+        Route::get('nilai-kktp', 'kktp')->name('kktp');
+        Route::put('nilai-kktp', 'updateKktp')->name('kktp.update');
+        Route::get('pengaturan-cetak', 'print')->name('print');
+        Route::put('pengaturan-cetak', 'updatePrint')->name('print.update');
+    });
+
+// Kepala madrasah (hanya lihat): Pemantauan, Rekap Nilai, Kinerja Input Guru, unduh rekap.
+Route::middleware(['permission:'.Permission::GradesMonitor->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/rapor')
+    ->name('report-monitor.')
+    ->controller(ReportMonitorController::class)
+    ->group(function (): void {
+        Route::get('pemantauan', 'dashboard')->name('dashboard');
+        Route::get('rekap-nilai', 'ledger')->name('ledger');
+        Route::get('kinerja-guru', 'teachers')->name('teachers');
+        Route::get('unduh-rekap', 'export')->name('export');
     });

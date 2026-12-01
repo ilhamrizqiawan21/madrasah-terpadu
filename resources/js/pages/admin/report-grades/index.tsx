@@ -1,108 +1,49 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ClipboardList } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
-import type { DataTableColumn } from '@/components/app/data-table';
-import { DataTable } from '@/components/app/data-table';
+import { EmptyState } from '@/components/app/empty-state';
 import { PageHeader } from '@/components/app/page-header';
-import { StatusBadge } from '@/components/app/status-badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import type { Term, TermOption } from '@/components/report/report-shared';
+import { TermTabs } from '@/components/report/report-shared';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
-import type { PaginatedResource } from '@/types';
 
-type Row = {
-    id: number;
+type Group = {
     subject: string;
-    classroom: string;
-    teacher: string;
-    scopes_count: number;
-    mid_submitted: boolean;
-    final_submitted: boolean;
-    can_edit: boolean;
+    code: string;
+    items: {
+        id: number;
+        classroom: string;
+        teacher: string;
+        scopes_count: number;
+        submitted: boolean;
+    }[];
 };
 
 type Props = {
-    assignments: PaginatedResource<Row>;
-    filters: { search: string };
+    groups: Group[];
+    term: Term;
+    terms: TermOption[];
+    showTeacher: boolean;
 };
 
-function SubmissionBadge({ submitted }: { submitted: boolean }) {
-    return submitted ? (
-        <StatusBadge variant="success">Terkirim</StatusBadge>
-    ) : (
-        <StatusBadge variant="muted">Belum dikirim</StatusBadge>
+/**
+ * Penilaian Rapor (rapor-sts FR-NIL-01): mapel yang diampu dikelompokkan per mapel, tiap kelas
+ * dengan tanda ✓ terkirim / ✕ belum kirim. Pilih kelas untuk membuka Penilaian.
+ */
+export default function ReportGradeIndex({
+    groups,
+    term,
+    terms,
+    showTeacher,
+}: Props) {
+    const current = terms.find((t) => t.value === term) ?? terms[0];
+    const total = groups.reduce((n, g) => n + g.items.length, 0);
+    const sent = groups.reduce(
+        (n, g) => n + g.items.filter((i) => i.submitted).length,
+        0,
     );
-}
-
-export default function ReportGradesIndex({ assignments, filters }: Props) {
-    const [search, setSearch] = useState(filters.search);
-    const [loading, setLoading] = useState(false);
-    const timer = useRef<number | undefined>(undefined);
-
-    useEffect(() => () => window.clearTimeout(timer.current), []);
-
-    const visit = (query: Record<string, string | number>): void =>
-        router.get(
-            ReportGradeController.index.url(),
-            Object.fromEntries(
-                Object.entries(query).filter(([, v]) => String(v) !== ''),
-            ),
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-                onStart: () => setLoading(true),
-                onFinish: () => setLoading(false),
-            },
-        );
-
-    const columns: DataTableColumn<Row>[] = [
-        {
-            key: 'subject',
-            label: 'Mata pelajaran',
-            render: (r) => <span className="font-medium">{r.subject}</span>,
-        },
-        { key: 'classroom', label: 'Rombel', render: (r) => r.classroom },
-        {
-            key: 'teacher',
-            label: 'Guru',
-            className: 'hidden @3xl:table-cell',
-            render: (r) => r.teacher,
-        },
-        {
-            key: 'scopes',
-            label: 'Lingkup materi',
-            align: 'right',
-            className: 'hidden @2xl:table-cell',
-            render: (r) => r.scopes_count,
-        },
-        {
-            key: 'mid',
-            label: 'STS',
-            render: (r) => <SubmissionBadge submitted={r.mid_submitted} />,
-        },
-        {
-            key: 'final',
-            label: 'Akhir semester',
-            className: 'hidden @xl:table-cell',
-            render: (r) => <SubmissionBadge submitted={r.final_submitted} />,
-        },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (r) => (
-                <Button asChild size="sm" variant="soft">
-                    <Link href={ReportGradeController.show.url(r.id)}>
-                        <ClipboardList className="size-4" strokeWidth={1.75} />
-                        {r.can_edit ? 'Isi nilai' : 'Lihat nilai'}
-                    </Link>
-                </Button>
-            ),
-        },
-    ];
 
     return (
         <StaffLayout
@@ -119,49 +60,88 @@ export default function ReportGradesIndex({ assignments, filters }: Props) {
             <div className="@container space-y-4">
                 <PageHeader
                     title="Penilaian Rapor"
-                    description="Nilai sumatif lingkup materi, STS, dan sumatif akhir per mapel. Format nilai mengikuti template RDM."
+                    description="Pilih mapel dan kelas, lalu isi Bobot, nilai Sumatif per lingkup materi, nilai tes, dan kirim nilai ke wali kelas."
                 />
 
-                <Input
-                    type="search"
-                    value={search}
-                    onChange={(e) => {
-                        const value = e.target.value;
-                        setSearch(value);
-                        window.clearTimeout(timer.current);
-                        timer.current = window.setTimeout(
-                            () => visit({ search: value }),
-                            300,
-                        );
-                    }}
-                    placeholder="Cari mapel, rombel, atau guru"
-                    aria-label="Cari mapel, rombel, atau guru"
-                    className="w-full @3xl:w-80"
-                />
+                <div className="flex flex-wrap items-center gap-3">
+                    <TermTabs
+                        terms={terms}
+                        term={term}
+                        onChange={(next) =>
+                            router.get(
+                                ReportGradeController.index.url(),
+                                { term: next },
+                                { preserveScroll: true, replace: true },
+                            )
+                        }
+                    />
+                    {total > 0 && (
+                        <span className="text-sm text-muted-foreground tabular-nums">
+                            {sent} dari {total} mapel-kelas terkirim (
+                            {current.code})
+                        </span>
+                    )}
+                </div>
 
-                <DataTable
-                    columns={columns}
-                    data={assignments.data}
-                    rowKey={(r) => r.id}
-                    loading={loading}
-                    pagination={{
-                        currentPage: assignments.meta.current_page,
-                        lastPage: assignments.meta.last_page,
-                        perPage: assignments.meta.per_page,
-                        total: assignments.meta.total,
-                        from: assignments.meta.from,
-                        to: assignments.meta.to,
-                    }}
-                    onPageChange={(page) => visit({ search, page })}
-                    empty={{
-                        title: 'Belum ada penugasan mengajar',
-                        description:
-                            'Penugasan guru per mapel dan rombel diatur admin di menu Mapel & Penugasan Guru.',
-                    }}
-                />
+                {groups.length === 0 ? (
+                    <EmptyState
+                        title="Belum ada mapel yang diampu"
+                        description="Mapel muncul setelah operator mengatur pembagian mengajar untuk semester ini."
+                    />
+                ) : (
+                    <div className="grid gap-4 @3xl:grid-cols-2">
+                        {groups.map((g) => (
+                            <section
+                                key={g.subject}
+                                className="rounded-xl border bg-card"
+                            >
+                                <h2 className="border-b px-4 py-3 text-sm font-semibold">
+                                    {g.code ? `${g.code} – ` : ''}
+                                    {g.subject}
+                                </h2>
+                                <ul className="divide-y">
+                                    {g.items.map((item) => (
+                                        <li key={item.id}>
+                                            <Link
+                                                href={ReportGradeController.show.url(
+                                                    item.id,
+                                                    { query: { term } },
+                                                )}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                                            >
+                                                {item.submitted ? (
+                                                    <Check
+                                                        className="size-4 shrink-0 text-success"
+                                                        aria-label="Terkirim"
+                                                    />
+                                                ) : (
+                                                    <X
+                                                        className="size-4 shrink-0 text-destructive"
+                                                        aria-label="Belum kirim"
+                                                    />
+                                                )}
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="font-medium">
+                                                        {item.classroom}
+                                                    </span>
+                                                    <span className="block truncate text-xs text-muted-foreground">
+                                                        {item.scopes_count} LM
+                                                        {showTeacher &&
+                                                            ` · ${item.teacher}`}
+                                                    </span>
+                                                </span>
+                                                <ChevronRight className="size-4 text-muted-foreground" />
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        ))}
+                    </div>
+                )}
             </div>
         </StaffLayout>
     );
 }
 
-ReportGradesIndex.layout = (page: ReactNode) => page;
+ReportGradeIndex.layout = (page: ReactNode) => page;

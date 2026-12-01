@@ -38,6 +38,7 @@ final class PermissionCatalog
                 self::row('Ujian milik sendiri', P::CbtView, P::CbtTeach),
                 self::row('Semua ujian, mapel & penugasan guru', null, P::CbtManage),
                 self::row('Nilai rapor mapel yang diajar', P::GradesView, P::GradesInput),
+                self::row('Pantau progres nilai, leger & rapor semua kelas', P::GradesMonitor, null),
                 self::row('Semua nilai rapor, buka kunci & pengaturan cetak', null, P::GradesManage),
             ]],
             ['label' => 'Absensi', 'rows' => [

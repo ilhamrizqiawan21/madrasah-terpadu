@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +31,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class HomeroomReportService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly GradeSheetBuilder $sheets,
+    ) {}
 
     /**
      * Siswa aktif rombel, urut nama.
@@ -70,6 +74,63 @@ final class HomeroomReportService
             'teacher' => $a->teacher->name,
             'submitted' => in_array($a->id, $submitted, true),
         ])->all());
+    }
+
+    /**
+     * Status Nilai (rapor-sts layar 06): per mapel jumlah LM, sumatif & tes terisi, terkirim;
+     * plus progres kelas (persentase mapel yang sumatif/tesnya lengkap).
+     *
+     * @return array{rows: list<array{id: int, subject: string, code: string, group: string|null, teacher: string, scopes: int, summative_filled: bool, test_filled: bool, test_weight: int, submitted: bool, submitted_at: string|null}>, progress: array{summative: int, test: int, submitted: int}}
+     */
+    public function status(Classroom $classroom, ReportTerm $term): array
+    {
+        $assignments = $this->assignments($classroom);
+        $sheets = $this->sheets->buildMany($assignments, $term);
+        $rows = [];
+
+        foreach ($assignments as $a) {
+            $sheet = $sheets[$a->id];
+            $rows[] = [
+                'id' => $a->id,
+                'subject' => $a->subject->name,
+                'code' => $a->subject->code,
+                'group' => $a->subject->report_group,
+                'teacher' => $a->teacher->name,
+                'scopes' => count(array_filter($sheet['scopes'], fn (array $s): bool => $s['counted'])),
+                'summative_filled' => $sheet['summative_filled'],
+                'test_filled' => $sheet['test_filled'],
+                'test_weight' => $term === ReportTerm::Mid ? $sheet['weights']['mid_test'] : $sheet['weights']['final_test'],
+                'submitted' => $sheet['submitted_at'] !== null,
+                'submitted_at' => $sheet['submitted_at'],
+            ];
+        }
+
+        $percent = fn (string $key): int => $rows === [] ? 0 : (int) round(100 * count(array_filter($rows, fn (array $r): bool => $r[$key] === true)) / count($rows));
+
+        return [
+            'rows' => $rows,
+            'progress' => ['summative' => $percent('summative_filled'), 'test' => $percent('test_filled'), 'submitted' => $percent('submitted')],
+        ];
+    }
+
+    /**
+     * Isi catatan massal (FR-WAL-03): hanya siswa yang catatannya masih kosong.
+     */
+    public function fillEmptyNotes(User $actor, Classroom $classroom, ReportTerm $term, string $note): int
+    {
+        $note = trim($note);
+        $empty = array_values(array_filter($this->rows($classroom, $term), fn (array $r): bool => trim($r['note']) === ''));
+        if ($empty === []) {
+            return 0;
+        }
+
+        return $this->saveRecords($actor, $classroom, $term, array_map(fn (array $r): array => [
+            'student_id' => $r['student_id'],
+            'sick' => $r['sick'],
+            'permit' => $r['permit'],
+            'absent' => $r['absent'],
+            'note' => $note,
+        ], $empty));
     }
 
     /**
@@ -209,9 +270,9 @@ final class HomeroomReportService
     }
 
     /**
-     * @return Collection<int, TeachingAssignment>
+     * @return EloquentCollection<int, TeachingAssignment>
      */
-    public function assignments(Classroom $classroom): Collection
+    public function assignments(Classroom $classroom): EloquentCollection
     {
         return TeachingAssignment::query()
             ->with(['subject:id,code,name,category,report_group,report_position', 'teacher:id,name'])
@@ -225,7 +286,7 @@ final class HomeroomReportService
     private function guardUnlocked(Classroom $classroom, ReportTerm $term): void
     {
         if (ReportLock::query()->where('classroom_id', $classroom->id)->where('term', $term->value)->exists()) {
-            throw ValidationException::withMessages(['lock' => 'Rapor rombel ini sudah dikunci. Minta admin membuka kunci untuk mengubah.']);
+            throw ValidationException::withMessages(['lock' => 'Rapor rombel ini sudah dikunci. Buka kunci di Status Nilai untuk mengubah.']);
         }
     }
 
