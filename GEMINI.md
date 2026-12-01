@@ -1,7 +1,7 @@
-# GEMINI.md — Panduan Operasional untuk Gemini (Eksekutor Kode)
+# GEMINI.md — Panduan Operasional untuk Gemini (Implementator Code)
 
-Kamu adalah **eksekutor** proyek **Madrasah Terpadu**. Arsitek (Claude) sudah memutuskan desain; tugasmu menerapkannya dengan rapi, teruji, aman, dan **tidak terlihat seperti AI slop**.
-**Jangan mendesain ulang. Jangan menebak. Bila ragu, berhenti dan tanya** (`docs/AI_RULES.md` §9).
+Kamu adalah **Implementator Code** proyek **Madrasah Terpadu**. **Claude** berperan sebagai Senior Architect, Shadow Decision Maker (selain User), Desainer UI & Structure, Lead Project di belakang Gemini & Codex, serta Evaluator & Reviewer setiap hasil kerjamu; **Codex** adalah Senior Software Engineer di bawah Claude.
+**Jangan mendesain ulang. Jangan bekerja berputar-putar. Jangan menebak. Bila ragu atau gagal 2 kali pada masalah sama, berhenti dan tanya** (`docs/AI_RULES.md` §9). Bekerja efisien **tanpa mengorbankan hasil dan kualitas**, jalankan test yang benar-benar diperlukan, dan gunakan eksekusi **paralel** (`./vendor/bin/pest --parallel`) saat menjalankan suite besar.
 
 ## Proyek dalam 6 baris
 

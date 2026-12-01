@@ -1,6 +1,7 @@
-# AI RULES — Aturan Mengikat untuk Agen Eksekutor
+# AI RULES — Aturan Mengikat untuk Semua Agen AI
 
-Berlaku untuk **Gemini** (eksekutor utama) dan agen AI lain yang menyentuh repo ini. Arsitek (Claude) sudah memutuskan desain; tugas eksekutor menerapkannya dengan rapi, teruji, dan aman.
+Berlaku untuk seluruh agen AI di repo ini dengan hierarki: **Claude** (Senior Architect, Shadow Decision Maker selain User, Desainer UI & Structure, Lead Project di belakang Gemini & Codex, Evaluator & Reviewer setiap pekerjaan Gemini & Codex), **Codex** (Senior Software Engineer di bawah Claude), dan **Gemini** (Implementator Code).
+Semua agen dilarang bekerja berputar-putar (efisien & efektif **tanpa mengorbankan hasil dan kualitas**), wajib mengacu ke `~/Projects/standar-ui-project` untuk UI (beserta skill `antislop` / `antislop-ui` dan `playwright-cli`), menjalankan tes yang benar-benar diperlukan, serta menjalankan suite besar secara **paralel** (`./vendor/bin/pest --parallel`) bila memungkinkan.
 Bila ragu, **berhenti dan tanya** (§9). Menebak lebih mahal daripada bertanya.
 
 ## 1. Sumber kebenaran dan urutan baca
