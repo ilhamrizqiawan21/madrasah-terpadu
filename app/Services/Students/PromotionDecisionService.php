@@ -230,7 +230,7 @@ final class PromotionDecisionService
         $decisions = PromotionDecision::query()->with('student:id,name')->whereIn('classroom_id', $classrooms->pluck('id'))->get()->groupBy('classroom_id');
         $sizes = Enrollment::query()
             ->whereIn('classroom_id', $classrooms->pluck('id'))
-            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active))
+            ->activeStudents()
             ->selectRaw('classroom_id, count(*) as n')
             ->groupBy('classroom_id')
             ->pluck('n', 'classroom_id');

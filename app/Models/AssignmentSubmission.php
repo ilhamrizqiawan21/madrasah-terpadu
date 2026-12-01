@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['assignment_id', 'student_id', 'file_path', 'file_name', 'note', 'submitted_at', 'submitted_by', 'score', 'feedback', 'graded_at', 'graded_by'])]
 class AssignmentSubmission extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -53,14 +56,6 @@ class AssignmentSubmission extends Model
     public function assignment(): BelongsTo
     {
         return $this->belongsTo(Assignment::class);
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     public function isLate(): bool

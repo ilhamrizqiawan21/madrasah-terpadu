@@ -116,7 +116,8 @@ class HabitReportService
             ->where('done', true)
             ->whereIn('habit_item_id', $items->pluck('id'))
             ->whereBetween('log_date', [$dateFrom, $dateTo.' 23:59:59'])
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value)->tap($studentFilter))
+            // Sama dengan penyebut (rombel siswa yang masih ada): siswa terhapus tidak ikut dihitung.
+            ->whereHas('student', fn (Builder $q) => $q->whereNull('students.deleted_at')->where('status', StudentStatus::Active->value)->tap($studentFilter))
             ->get(['student_id', 'habit_item_id', 'log_date']);
 
         $doneByDay = $logs->countBy(fn (HabitLog $log): string => $log->log_date->toDateString());
@@ -195,7 +196,7 @@ class HabitReportService
             ->get(['id', 'unit_id', 'name']);
 
         $enrollmentsByClass = Enrollment::query()
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->when($activeYearId !== null, fn (Builder $q) => $q->where('academic_year_id', $activeYearId))
             ->whereIn('classroom_id', $classrooms->pluck('id'))
             ->get(['student_id', 'classroom_id'])

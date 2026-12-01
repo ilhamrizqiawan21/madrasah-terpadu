@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class HabitLog extends Model
 {
+    use BelongsToStudent;
+
     protected $fillable = [
         'student_id',
         'habit_item_id',
@@ -40,14 +43,6 @@ class HabitLog extends Model
             'submitted_at' => 'datetime',
             'verified_at' => 'datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

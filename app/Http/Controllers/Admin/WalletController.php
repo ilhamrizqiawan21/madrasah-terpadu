@@ -54,7 +54,8 @@ class WalletController extends Controller
         $wallets = Wallet::query()
             ->with('student.unit:id,code,name')
             ->whereHas('student', function (Builder $q) use ($unit, $search): void {
-                $q->where('status', StudentStatus::Active->value);
+                // Relasi wallet->student memuat siswa terhapus (riwayat); daftar dompet hanya siswa yang masih ada.
+                $q->whereNull('students.deleted_at')->where('status', StudentStatus::Active->value);
                 if ($unit !== null) {
                     $q->where('unit_id', $unit->id);
                 }

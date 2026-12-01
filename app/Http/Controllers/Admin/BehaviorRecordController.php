@@ -109,7 +109,7 @@ class BehaviorRecordController extends Controller
             : [];
 
         $enrollments = $activeYear !== null
-            ? Enrollment::query()
+            ? Enrollment::query()->activeStudents()
                 ->with('student:id,nis,name,unit_id')
                 ->where('academic_year_id', $activeYear->id)
                 ->when($scopeClassroomIds !== null, fn ($q) => $q->whereIn('classroom_id', $scopeClassroomIds))

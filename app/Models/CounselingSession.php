@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'academic_year_id', 'counselor_id', 'session_date', 'kind', 'category', 'problem', 'action', 'follow_up', 'follow_up_on', 'status'])]
 class CounselingSession extends Model
 {
+    use BelongsToStudent;
+
     public const array KINDS = [
         'individual' => 'Konseling individu',
         'group' => 'Konseling kelompok',
@@ -51,14 +54,6 @@ class CounselingSession extends Model
     protected function casts(): array
     {
         return ['session_date' => 'immutable_date', 'follow_up_on' => 'immutable_date'];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

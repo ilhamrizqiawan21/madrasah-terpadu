@@ -111,7 +111,7 @@ final class StaffDashboardService
         $enrollments = Enrollment::query()
             ->whereIn('classroom_id', $classrooms->modelKeys())
             ->when($yearId !== null, fn (Builder $q) => $q->where('academic_year_id', $yearId))
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->with('student:id,name,nis')
             ->get(['id', 'student_id', 'classroom_id']);
 

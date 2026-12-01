@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'discipline_followup_id', 'letter_number', 'subject', 'meeting_at', 'place', 'note', 'issued_by'])]
 class GuardianSummons extends Model
 {
+    use BelongsToStudent;
+
     protected $table = 'guardian_summons';
 
     /**
@@ -36,14 +39,6 @@ class GuardianSummons extends Model
     protected function casts(): array
     {
         return ['meeting_at' => 'immutable_datetime'];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

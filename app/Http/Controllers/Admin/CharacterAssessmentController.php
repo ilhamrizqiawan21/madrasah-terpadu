@@ -56,7 +56,7 @@ class CharacterAssessmentController extends Controller
             ->orderBy('name')
             ->get();
 
-        $studentCounts = Enrollment::query()
+        $studentCounts = Enrollment::query()->activeStudents()
             ->whereIn('classroom_id', $classrooms->modelKeys())
             ->selectRaw('classroom_id, count(*) as aggregate')
             ->groupBy('classroom_id')
@@ -110,7 +110,7 @@ class CharacterAssessmentController extends Controller
             ? $review->assessments()->get()->groupBy('student_id')
             : collect();
 
-        $students = Enrollment::query()
+        $students = Enrollment::query()->activeStudents()
             ->with('student:id,name,nis')
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)

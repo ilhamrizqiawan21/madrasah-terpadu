@@ -7,9 +7,9 @@ namespace App\Models;
 use App\Enums\AlumniActivity;
 use App\Enums\AlumniIncomeRange;
 use App\Enums\CurriculumRelevance;
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -32,6 +32,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['student_id', 'graduation_year', 'activity', 'institution', 'program', 'income_range', 'relevance', 'feedback', 'recorded_by'])]
 class AlumniTracerResponse extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -43,13 +45,5 @@ class AlumniTracerResponse extends Model
             'income_range' => AlumniIncomeRange::class,
             'relevance' => CurriculumRelevance::class,
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

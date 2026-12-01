@@ -40,7 +40,7 @@ class MemorizationController extends Controller
         $allowedClassroomIds = ClassroomScope::classroomIds($actor, $activeYear?->id);
 
         $students = $activeYear !== null
-            ? Enrollment::query()
+            ? Enrollment::query()->activeStudents()
                 ->with(['student:id,nis,name', 'classroom:id,name'])
                 ->where('academic_year_id', $activeYear->id)
                 ->when($allowedClassroomIds !== null, fn ($q) => $q->whereIn('classroom_id', $allowedClassroomIds))

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\BehaviorRecordStatus;
 use App\Enums\PointCategory;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Database\Factories\BehaviorRecordFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class BehaviorRecord extends Model
 {
+    use BelongsToStudent;
+
     /** @use HasFactory<BehaviorRecordFactory> */
     use HasFactory;
 
@@ -53,14 +56,6 @@ class BehaviorRecord extends Model
             'status' => BehaviorRecordStatus::class,
             'voided_at' => 'datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

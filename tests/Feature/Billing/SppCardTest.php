@@ -42,6 +42,9 @@ test('daftar kartu SPP menampilkan ringkasan per siswa dan bisa disaring yang be
             ->where('rows.data.0.name', 'Ali')->where('rows.data.0.remaining', 180_000)->where('rows.data.0.open_count', 1)
             ->where('rows.data.1.remaining', 0));
 
+    // "Tunggakan" = lewat jatuh tempo; jatuh tempo bawaan factory (tanggal 10 bulan ini) membuat tes bergantung tanggal.
+    $this->inv->forceFill(['due_date' => now()->subDays(3)->toDateString()])->save();
+
     $this->actingAs($this->treasurer)->get(route('admin.spp-cards.index', ['arrears' => 1, 'search' => '100']))
         ->assertInertia(fn (Assert $page) => $page->has('rows.data', 1)->where('rows.data.0.name', 'Ali'));
 });

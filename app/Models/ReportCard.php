@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'academic_year_id', 'semester', 'file_path', 'published_at', 'uploaded_by'])]
 class ReportCard extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -36,14 +39,6 @@ class ReportCard extends Model
         return [
             'published_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

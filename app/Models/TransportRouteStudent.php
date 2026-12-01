@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToExistingStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,19 +25,13 @@ use Illuminate\Support\Carbon;
 #[Fillable(['route_id', 'student_id', 'pickup_point'])]
 class TransportRouteStudent extends Model
 {
+    use BelongsToExistingStudent;
+
     /**
      * @return BelongsTo<TransportRoute, $this>
      */
     public function route(): BelongsTo
     {
         return $this->belongsTo(TransportRoute::class, 'route_id');
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

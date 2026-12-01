@@ -93,7 +93,7 @@ class PibController extends Controller
 
         $students = [];
         if ($selectedClassroomId !== null && $activeYear !== null) {
-            $enrollments = Enrollment::query()
+            $enrollments = Enrollment::query()->activeStudents()
                 ->with('student:id,nis,name')
                 ->where('classroom_id', $selectedClassroomId)
                 ->where('academic_year_id', $activeYear->id)
@@ -134,7 +134,7 @@ class PibController extends Controller
                 'Rombel '.$exportClassroom->name.' · Tahun ajaran '.$activeYear->name,
                 ['No', 'NIS', 'Nama siswa', ...array_values(($materials = PibMaterial::query()->orderBy('pib_subchapter_id')->orderBy('sort_order')->get(['id', 'name']))->pluck('name')->all()), 'Rata-rata'],
                 function () use ($exportClassroom, $activeYear, $materials): array {
-                    $enrolled = Enrollment::query()->with('student:id,nis,name')->where('classroom_id', $exportClassroom->id)->where('academic_year_id', $activeYear->id)->get()
+                    $enrolled = Enrollment::query()->activeStudents()->with('student:id,nis,name')->where('classroom_id', $exportClassroom->id)->where('academic_year_id', $activeYear->id)->get()
                         ->sortBy(fn (Enrollment $e): string => $e->student->name);
                     $scores = PibScore::query()->where('academic_year_id', $activeYear->id)->whereIn('student_id', $enrolled->pluck('student_id'))->get()
                         ->groupBy('student_id');

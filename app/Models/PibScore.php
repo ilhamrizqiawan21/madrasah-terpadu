@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PibScore extends Model
 {
+    use BelongsToStudent;
+
     protected $fillable = [
         'student_id',
         'pib_material_id',
@@ -24,14 +27,6 @@ class PibScore extends Model
             'mistakes' => 'integer',
             'score' => 'integer',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

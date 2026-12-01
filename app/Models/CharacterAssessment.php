@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['character_review_id', 'student_id', 'character_dimension_id', 'computed_score', 'computed_level', 'final_level', 'override_reason', 'overridden_by', 'observation_level', 'description', 'description_edited', 'inputs'])]
 class CharacterAssessment extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -60,14 +63,6 @@ class CharacterAssessment extends Model
     public function review(): BelongsTo
     {
         return $this->belongsTo(CharacterReview::class, 'character_review_id');
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

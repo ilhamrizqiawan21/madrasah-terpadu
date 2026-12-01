@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'academic_year_id', 'title', 'level', 'rank', 'organizer', 'achieved_on', 'certificate_path', 'note', 'behavior_record_id', 'recorded_by'])]
 class StudentAchievement extends Model
 {
+    use BelongsToStudent;
+
     /** @var array<string, string> */
     public const LEVELS = ['SKL' => 'Sekolah', 'KEC' => 'Kecamatan', 'KAB' => 'Kabupaten/Kota', 'PROV' => 'Provinsi', 'NAS' => 'Nasional'];
 
@@ -48,12 +51,6 @@ class StudentAchievement extends Model
     public function ruleCode(): string
     {
         return "PRS-{$this->level}-{$this->rank}";
-    }
-
-    /** @return BelongsTo<Student, $this> */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<BehaviorRecord, $this> */

@@ -11,7 +11,6 @@ use App\Enums\BehaviorRecordStatus;
 use App\Enums\CharacterSource;
 use App\Enums\HabitAspect;
 use App\Enums\PointCategory;
-use App\Enums\StudentStatus;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\BehaviorRecord;
@@ -56,7 +55,7 @@ final class CharacterInputService
             ->with('student:id,name,nis,nickname,status')
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $year->id)
-            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->get();
 
         if ($enrollments->isEmpty()) {

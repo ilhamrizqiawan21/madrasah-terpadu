@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Reports;
 
-use App\Enums\StudentStatus;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Enrollment;
@@ -108,7 +107,7 @@ class QuranReportService
     {
         $enrollments = Enrollment::query()
             ->with(['classroom:id,unit_id,grade,name', 'classroom.unit:id,code'])
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->where('academic_year_id', $yearId)
             ->whereHas('classroom', fn (Builder $q) => $q
                 ->where('is_active', true)
@@ -245,7 +244,7 @@ class QuranReportService
             ->get(['id', 'unit_id', 'name']);
 
         $enrollmentsByClass = Enrollment::query()
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->when($activeYearId !== null, fn (Builder $q) => $q->where('academic_year_id', $activeYearId))
             ->whereIn('classroom_id', $classrooms->pluck('id'))
             ->get(['student_id', 'classroom_id'])

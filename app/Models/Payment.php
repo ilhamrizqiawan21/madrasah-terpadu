@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PaymentMethod;
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -49,6 +50,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Payment extends Model
 {
+    use BelongsToStudent;
+
     public $timestamps = false;
 
     /**
@@ -63,14 +66,6 @@ class Payment extends Model
             'reversed_at' => 'datetime',
             'created_at' => 'datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

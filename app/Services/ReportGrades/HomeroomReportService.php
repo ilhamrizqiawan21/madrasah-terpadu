@@ -6,7 +6,6 @@ namespace App\Services\ReportGrades;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\ReportTerm;
-use App\Enums\StudentStatus;
 use App\Models\AttendanceDay;
 use App\Models\Classroom;
 use App\Models\Enrollment;
@@ -47,7 +46,7 @@ final class HomeroomReportService
             ->with('student:id,nis,nisn,name,status')
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)
-            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->get()
             ->map(fn (Enrollment $e): Student => $e->student)
             ->sortBy(fn (Student $s): string => mb_strtoupper($s->name))

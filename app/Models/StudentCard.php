@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\StudentCardKind;
+use App\Models\Concerns\BelongsToExistingStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -36,6 +37,8 @@ use Illuminate\Support\Carbon;
 #[Hidden(['token_hash', 'token_encrypted'])]
 class StudentCard extends Model
 {
+    use BelongsToExistingStudent;
+
     /**
      * @return array<string, string>
      */
@@ -47,14 +50,6 @@ class StudentCard extends Model
             'issued_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

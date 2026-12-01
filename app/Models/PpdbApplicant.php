@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -68,6 +69,8 @@ use Illuminate\Support\Carbon;
 ])]
 class PpdbApplicant extends Model
 {
+    use BelongsToStudent;
+
     public const REGISTERED = 'registered';
 
     public const PAID = 'paid';
@@ -124,14 +127,6 @@ class PpdbApplicant extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(PpdbApplicantDocument::class)->orderBy('id');
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

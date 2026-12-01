@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ExamSessionStatus;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Database\Factories\ExamSessionFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +38,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class ExamSession extends Model
 {
+    use BelongsToStudent;
+
     /** @use HasFactory<ExamSessionFactory> */
     use HasFactory;
 
@@ -73,14 +76,6 @@ class ExamSession extends Model
     public function exam(): BelongsTo
     {
         return $this->belongsTo(Exam::class);
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

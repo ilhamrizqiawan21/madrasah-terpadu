@@ -6,7 +6,6 @@ namespace App\Services\Reports;
 
 use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\AttendanceStatus;
-use App\Enums\StudentStatus;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\Classroom;
@@ -311,7 +310,7 @@ class AttendanceReportService
     {
         return Enrollment::query()
             ->with(['student:id,nis,name,status', 'classroom:id,unit_id,name', 'classroom.unit:id,code'])
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->when($activeYearId !== null, fn (Builder $q) => $q->where('academic_year_id', $activeYearId))
             ->when($classroomId !== null, fn (Builder $q) => $q->where('classroom_id', $classroomId))
             ->when($unitId !== null, fn (Builder $q) => $q->whereHas('classroom', fn (Builder $c) => $c->where('unit_id', $unitId)))

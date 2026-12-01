@@ -8,7 +8,6 @@ use App\Domain\Grading\AchievementResolver;
 use App\Domain\Grading\CompetencyDescriber;
 use App\Domain\Grading\GradeCalculator;
 use App\Enums\ReportTerm;
-use App\Enums\StudentStatus;
 use App\Models\AcademicYear;
 use App\Models\AssessmentScope;
 use App\Models\Classroom;
@@ -175,7 +174,7 @@ final class GradeSheetBuilder
             ->with('student:id,nis,nisn,name,gender,status')
             ->whereIn('classroom_id', $assignments->pluck('classroom_id')->unique())
             ->whereIn('academic_year_id', $assignments->pluck('academic_year_id')->unique())
-            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->get()
             ->each(function (Enrollment $e) use (&$rosters): void {
                 $rosters["{$e->classroom_id}:{$e->academic_year_id}"][] = $e->student;
@@ -225,7 +224,7 @@ final class GradeSheetBuilder
             ->where('classroom_id', $assignment->classroom_id)
             ->where('academic_year_id', $assignment->academic_year_id)
             // Siswa terhapus (soft delete) atau tidak aktif tidak masuk lembar nilai.
-            ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->get()
             ->map(fn (Enrollment $e): Student => $e->student)
             ->sortBy(fn (Student $s): string => mb_strtoupper($s->name))

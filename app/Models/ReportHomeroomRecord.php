@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ReportTerm;
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Ketidakhadiran (sakit/izin/alpa) dan catatan wali kelas di rapor satu siswa.
@@ -25,16 +25,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['classroom_id', 'student_id', 'term', 'sick', 'permit', 'absent', 'note', 'updated_by'])]
 class ReportHomeroomRecord extends Model
 {
+    use BelongsToStudent;
+
     protected function casts(): array
     {
         return ['term' => ReportTerm::class, 'sick' => 'integer', 'permit' => 'integer', 'absent' => 'integer'];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

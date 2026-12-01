@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\MutationType;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,8 @@ use Illuminate\Support\Carbon;
 ])]
 class StudentMutation extends Model
 {
+    use BelongsToStudent;
+
     public const UPDATED_AT = null;
 
     /**
@@ -46,14 +49,6 @@ class StudentMutation extends Model
             'type' => MutationType::class,
             'mutated_on' => 'immutable_date',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

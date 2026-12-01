@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Permission;
-use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -281,7 +280,7 @@ class CounselingController extends Controller
         return array_values(Enrollment::query()
             ->with(['student:id,nis,name,status', 'classroom:id,name'])
             ->where('academic_year_id', $year->id)
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->get()
             ->sortBy(fn (Enrollment $e): string => $e->student->name)
             ->map(fn (Enrollment $e): array => ['value' => (string) $e->student_id, 'label' => "{$e->student->name} · {$e->classroom->name} · {$e->student->nis}", 'classroom_id' => $e->classroom_id])

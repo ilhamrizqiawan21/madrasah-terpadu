@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\StudentStatus;
+use App\Models\Concerns\BelongsToExistingStudent;
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,29 +31,10 @@ use Illuminate\Support\Carbon;
 #[Fillable(['student_id', 'classroom_id', 'academic_year_id'])]
 class Enrollment extends Model
 {
+    use BelongsToExistingStudent;
+
     /** @use HasFactory<EnrollmentFactory> */
     use HasFactory;
-
-    public const string SCOPE_EXISTING_STUDENT = 'existing_student';
-
-    /**
-     * Keanggotaan rombel milik siswa yang sudah dihapus (soft delete, ADR-042) disembunyikan,
-     * agar daftar kelas tidak memuat siswa yang relasinya null. Riwayat lain (nilai, keuangan)
-     * tetap tersimpan; siswa yang dipulihkan otomatis muncul kembali. Lewati dengan
-     * `withoutGlobalScope(Enrollment::SCOPE_EXISTING_STUDENT)` bila memang butuh semua baris.
-     */
-    protected static function booted(): void
-    {
-        static::addGlobalScope(self::SCOPE_EXISTING_STUDENT, fn (Builder $query) => $query->whereHas('student'));
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
-    }
 
     /**
      * @return BelongsTo<Classroom, $this>
@@ -67,5 +50,19 @@ class Enrollment extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    /**
+     * Hanya keanggotaan siswa berstatus aktif (bukan lulus, pindah, atau nonaktif).
+     *
+     * Satu-satunya definisi "daftar siswa rombel" untuk layar input, lembar nilai, dan
+     * hitungan per rombel, agar jumlah di daftar kelas sama dengan jumlah di halaman isiannya.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeActiveStudents(Builder $query): Builder
+    {
+        return $query->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value));
     }
 }

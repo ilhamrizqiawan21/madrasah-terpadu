@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ClassroomRequest;
 use App\Http\Requests\Admin\CopyClassroomsRequest;
@@ -66,7 +65,7 @@ class ClassroomController extends Controller
             function () use ($classrooms): array {
                 $all = (clone $classrooms)->get();
                 $counts = Enrollment::query()->whereIn('classroom_id', $all->modelKeys())
-                    ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+                    ->activeStudents()
                     ->selectRaw('classroom_id, count(*) as aggregate')->groupBy('classroom_id')->pluck('aggregate', 'classroom_id');
 
                 return TableExport::numbered($all->map(fn (Classroom $c): array => [
@@ -86,7 +85,7 @@ class ClassroomController extends Controller
         // Jumlah siswa aktif per rombel di halaman ini; satu kueri agregat.
         $studentCounts = Enrollment::query()
             ->whereIn('classroom_id', $classrooms->getCollection()->modelKeys())
-            ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->selectRaw('classroom_id, count(*) as aggregate')
             ->groupBy('classroom_id')
             ->pluck('aggregate', 'classroom_id')

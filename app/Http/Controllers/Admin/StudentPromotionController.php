@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Permission;
-use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StudentPromotionRequest;
 use App\Models\AcademicYear;
@@ -78,7 +77,7 @@ class StudentPromotionController extends Controller
                 : [];
 
             $enrollments = Enrollment::query()
-                ->whereHas('student', fn ($q) => $q->where('status', StudentStatus::Active))
+                ->activeStudents()
                 ->with('student')
                 ->where('academic_year_id', $sourceYearId)
                 ->where('classroom_id', $sourceClassroomId)

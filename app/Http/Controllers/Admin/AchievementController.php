@@ -80,7 +80,7 @@ class AchievementController extends Controller
                 ->get(['id', 'unit_id', 'name'])
                 ->map(fn (Classroom $c): array => ['id' => $c->id, 'label' => ($c->unit->code ?? '').' · '.$c->name])
                 ->all(),
-            'students' => $year === null ? [] : Enrollment::query()
+            'students' => $year === null ? [] : Enrollment::query()->activeStudents()
                 ->with('student:id,nis,name')
                 ->where('academic_year_id', $year->id)
                 ->when($scopeClassrooms !== null, fn ($q) => $q->whereIn('classroom_id', $scopeClassrooms))

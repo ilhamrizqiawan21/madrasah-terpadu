@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\GateScanResult;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'scanned_at', 'school_date', 'direction', 'result', 'device_label', 'scanned_by', 'created_at'])]
 class GateScan extends Model
 {
+    use BelongsToStudent;
+
     public $timestamps = false;
 
     /**
@@ -41,14 +44,6 @@ class GateScan extends Model
             'result' => GateScanResult::class,
             'created_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

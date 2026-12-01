@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Keputusan wali kelas untuk satu siswa: naik, tinggal kelas, lulus, atau tidak lulus (U-15).
@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['student_id', 'academic_year_id', 'classroom_id', 'decision', 'note', 'decided_by', 'decided_at'])]
 class PromotionDecision extends Model
 {
+    use BelongsToStudent;
+
     public const string PROMOTE = 'promote';
 
     public const string RETAIN = 'retain';
@@ -49,13 +51,5 @@ class PromotionDecision extends Model
     protected function casts(): array
     {
         return ['decided_at' => 'immutable_datetime'];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

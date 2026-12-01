@@ -87,7 +87,7 @@ class CleanlinessService
             throw ValidationException::withMessages(['kind' => 'Poin kelas ini untuk bulan tersebut sudah diberikan.']);
         }
 
-        $studentIds = array_values(Enrollment::query()->where('classroom_id', $classroom->id)->pluck('student_id')->map(fn (mixed $id): int => (int) $id)->all());
+        $studentIds = array_values(Enrollment::query()->activeStudents()->where('classroom_id', $classroom->id)->pluck('student_id')->map(fn (mixed $id): int => (int) $id)->all());
         if ($studentIds === []) {
             throw ValidationException::withMessages(['kind' => 'Kelas ini belum punya siswa.']);
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['assessment_scope_id', 'student_id', 'score'])]
 class SummativeScore extends Model
 {
+    use BelongsToStudent;
+
     protected function casts(): array
     {
         return ['score' => 'decimal:2'];
@@ -30,13 +33,5 @@ class SummativeScore extends Model
     public function scope(): BelongsTo
     {
         return $this->belongsTo(AssessmentScope::class, 'assessment_scope_id');
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

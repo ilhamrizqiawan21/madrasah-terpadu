@@ -6,10 +6,10 @@ namespace App\Models;
 
 use App\Enums\AttendanceDecider;
 use App\Enums\AttendanceStatus;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +30,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['student_id', 'school_date', 'status', 'checked_in_at', 'checked_out_at', 'leave_request_id', 'decided_by'])]
 class AttendanceDay extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -42,13 +44,5 @@ class AttendanceDay extends Model
             'checked_out_at' => 'immutable_datetime',
             'decided_by' => AttendanceDecider::class,
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 }

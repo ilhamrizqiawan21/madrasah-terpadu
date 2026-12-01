@@ -39,7 +39,7 @@ class HabitVerificationService
             return 0;
         }
 
-        $enrolledStudentIds = Enrollment::query()
+        $enrolledStudentIds = Enrollment::query()->activeStudents()
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)
             ->pluck('student_id')

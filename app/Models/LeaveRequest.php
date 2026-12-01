@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\LeaveRequestStatus;
 use App\Enums\LeaveType;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,8 @@ use Illuminate\Support\Carbon;
 ])]
 class LeaveRequest extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -51,14 +54,6 @@ class LeaveRequest extends Model
             'status' => LeaveRequestStatus::class,
             'decided_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

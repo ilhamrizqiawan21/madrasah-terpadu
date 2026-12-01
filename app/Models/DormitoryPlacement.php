@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToExistingStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['dormitory_room_id', 'student_id', 'placed_on', 'left_on', 'notes', 'placed_by'])]
 class DormitoryPlacement extends Model
 {
+    use BelongsToExistingStudent;
+
     /**
      * @return array<string, string>
      */
@@ -46,14 +49,6 @@ class DormitoryPlacement extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(DormitoryRoom::class, 'dormitory_room_id');
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

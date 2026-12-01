@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToExistingStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,20 +25,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['extracurricular_id', 'student_id', 'academic_year_id', 'grade', 'notes'])]
 class ExtracurricularMember extends Model
 {
+    use BelongsToExistingStudent;
+
     /**
      * @return BelongsTo<Extracurricular, $this>
      */
     public function extracurricular(): BelongsTo
     {
         return $this->belongsTo(Extracurricular::class);
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

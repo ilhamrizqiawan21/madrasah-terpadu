@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Billing\InvoiceStatusResolver;
 use App\Enums\InvoiceStatus;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -51,6 +52,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Invoice extends Model
 {
+    use BelongsToStudent;
+
     /** @use HasFactory<InvoiceFactory> */
     use HasFactory;
 
@@ -76,14 +79,6 @@ class Invoice extends Model
         }
 
         return InvoiceStatusResolver::remaining($this->amount, $this->adjustment_total, $this->paid_total);
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

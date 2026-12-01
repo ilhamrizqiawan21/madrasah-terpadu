@@ -76,7 +76,7 @@ class HabitRecapService
         $spiritualExpected = $effectiveDays * count($spiritualItemIds);
         $socialExpected = $effectiveDays * count($socialItemIds);
 
-        $enrollments = Enrollment::query()
+        $enrollments = Enrollment::query()->activeStudents()
             ->with('student:id,nis,name')
             ->where('classroom_id', $classroom->id)
             ->where('academic_year_id', $classroom->academic_year_id)

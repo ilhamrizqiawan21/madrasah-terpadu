@@ -80,7 +80,7 @@ class HabitVerificationController extends Controller
                 'name' => $i->name,
             ])->values()->all();
 
-            $enrollments = Enrollment::query()
+            $enrollments = Enrollment::query()->activeStudents()
                 ->with('student:id,nis,name')
                 ->where('classroom_id', $selectedClassroom->id)
                 ->where('academic_year_id', $selectedClassroom->academic_year_id)

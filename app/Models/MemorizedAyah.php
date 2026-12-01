@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MemorizedAyah extends Model
 {
+    use BelongsToStudent;
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -24,14 +27,6 @@ class MemorizedAyah extends Model
             'surah' => 'integer',
             'ayah' => 'integer',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

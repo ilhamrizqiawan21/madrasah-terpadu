@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\PaymentReviewReason;
+use App\Models\Concerns\BelongsToStudent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +65,8 @@ use Illuminate\Support\Carbon;
 ])]
 class PaymentOrder extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
@@ -89,14 +92,6 @@ class PaymentOrder extends Model
     public function isAwaitingPayment(): bool
     {
         return $this->status === PaymentOrderStatus::Pending && $this->expires_at->isFuture();
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

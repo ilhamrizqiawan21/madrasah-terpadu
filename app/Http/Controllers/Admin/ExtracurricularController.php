@@ -148,7 +148,7 @@ class ExtracurricularController extends Controller
         $candidates = $candidateClassroom === null || $yearId === null ? collect() : Enrollment::query()
             ->with('student:id,name,nis,status')
             ->where('classroom_id', $candidateClassroom)->where('academic_year_id', $yearId)
-            ->whereHas('student', fn (Builder $s) => $s->where('status', StudentStatus::Active->value))
+            ->activeStudents()
             ->whereNotIn('student_id', $studentIds)
             ->get();
 

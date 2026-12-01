@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CanteenTransactionStatus;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,6 +50,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class CanteenTransaction extends Model
 {
+    use BelongsToStudent;
+
     public $timestamps = false;
 
     /**
@@ -65,14 +68,6 @@ class CanteenTransaction extends Model
             'reversed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<Student, $this>
-     */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /**

@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\Permission;
-use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\Enrollment;
@@ -102,7 +101,7 @@ class SubjectAttendanceController extends Controller
             ? Enrollment::query()
                 ->with('student:id,nis,name,status')
                 ->where('classroom_id', $selectedClassroom->id)
-                ->whereHas('student', fn (Builder $q) => $q->where('status', StudentStatus::Active->value))
+                ->activeStudents()
                 ->get()
                 ->sortBy(fn (Enrollment $e): string => $e->student->name)
                 ->values()

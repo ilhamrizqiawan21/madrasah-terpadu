@@ -24,3 +24,15 @@ arch('model tidak bergantung pada service')
 arch('semua kelas di app menggunakan strict types')
     ->expect('App')
     ->toUseStrictTypes();
+
+test('relasi student() model hanya lewat trait BelongsToStudent / BelongsToExistingStudent (ADR-042)', function (): void {
+    // Relasi yang disalin manual menyembunyikan siswa terhapus, sehingga riwayatnya 500 (`->student->name` dari null).
+    $offenders = [];
+    foreach (glob(dirname(__DIR__, 2).'/app/Models/*.php') ?: [] as $file) {
+        if (preg_match('/function student\(\)/', (string) file_get_contents($file)) === 1) {
+            $offenders[] = basename($file);
+        }
+    }
+
+    expect($offenders)->toBe([]);
+});

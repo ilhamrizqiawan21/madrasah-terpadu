@@ -188,7 +188,7 @@ final class AssignmentSubmissionService
 
         $submissions = AssignmentSubmission::query()->where('assignment_id', $assignment->id)->get()->keyBy('student_id');
 
-        return array_values(Enrollment::query()
+        return array_values(Enrollment::query()->activeStudents()
             ->with('student:id,nis,name')
             ->where('classroom_id', $assignment->classroom_id)
             ->where('academic_year_id', $yearId)
