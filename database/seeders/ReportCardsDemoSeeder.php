@@ -82,8 +82,16 @@ class ReportCardsDemoSeeder extends Seeder
             throw new RuntimeException('ReportCardsDemoSeeder dilarang berjalan di produksi.');
         }
 
-        mt_srand(2026);
-        $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
+        $this->seedSemester(AcademicYear::query()->where('is_active', true)->firstOrFail(), false);
+    }
+
+    /**
+     * Isi rapor satu semester. `$withFinal` juga mengisi LM paruh kedua, tes SAS/SAT,
+     * kiriman & kehadiran rapor akhir; kunci/terbit diterapkan ke rapor akhir.
+     */
+    protected function seedSemester(AcademicYear $year, bool $withFinal): void
+    {
+        mt_srand(2026 + $year->id);
         $admin = User::query()->where('username', 'admin.uji')->firstOrFail();
         $classrooms = Classroom::query()
             ->where('academic_year_id', $year->id)
@@ -101,13 +109,17 @@ class ReportCardsDemoSeeder extends Seeder
         $subjects = $this->subjects($unitId);
         $this->kktpDefaults($subjects, array_values($classrooms->map(fn (Classroom $c): string => $c->grade)->unique()->all()));
         $this->printSettings($unitId, $year->id);
+        $lockTerm = $withFinal ? ReportTerm::Final : ReportTerm::Mid;
 
         foreach ($classrooms as $index => $classroom) {
             $this->resetClassroom($classroom);
             $plan = match ($classroom->name) {
                 '1-A' => ['fill' => 1.0, 'submit' => 1.0, 'lock' => true, 'publish' => true],
                 '3-A', '4-A' => ['fill' => 1.0, 'submit' => 1.0, 'lock' => false, 'publish' => false],
-                '6-A' => ['fill' => 0.4, 'submit' => 0.0, 'lock' => false, 'publish' => false],
+                // Semester genap: kelas akhir lengkap agar alur kelulusan bisa dicoba.
+                '6-A' => $withFinal
+                    ? ['fill' => 1.0, 'submit' => 1.0, 'lock' => false, 'publish' => false]
+                    : ['fill' => 0.4, 'submit' => 0.0, 'lock' => false, 'publish' => false],
                 default => ['fill' => 0.85, 'submit' => 0.6, 'lock' => false, 'publish' => false],
             };
             $assignments = $this->assignments($classroom, $subjects, $teachers, $index);
@@ -116,23 +128,27 @@ class ReportCardsDemoSeeder extends Seeder
 
             foreach ($assignments as $i => $assignment) {
                 $complete = $i < (int) round($assignments->count() * $plan['fill']);
-                $this->grade($assignment, array_values($students->map(fn (Student $s): int => $s->id)->all()), $complete, $admin);
+                $this->grade($assignment, array_values($students->map(fn (Student $s): int => $s->id)->all()), $complete, $withFinal);
                 if ($complete && $i < (int) round($assignments->count() * $plan['submit'])) {
-                    GradeSubmission::query()->create([
-                        'teaching_assignment_id' => $assignment->id, 'term' => ReportTerm::Mid->value,
-                        'submitted_by' => $assignment->user_id, 'submitted_at' => now()->subDays(mt_rand(1, 10)),
-                    ]);
+                    foreach ($withFinal ? [ReportTerm::Mid, ReportTerm::Final] : [ReportTerm::Mid] as $term) {
+                        GradeSubmission::query()->create([
+                            'teaching_assignment_id' => $assignment->id, 'term' => $term->value,
+                            'submitted_by' => $assignment->user_id, 'submitted_at' => now()->subDays(mt_rand(1, 10)),
+                        ]);
+                    }
                 }
             }
 
-            $this->homeroomRecords($classroom, $admin);
+            foreach ($withFinal ? [ReportTerm::Mid, ReportTerm::Final] : [ReportTerm::Mid] as $term) {
+                $this->homeroomRecords($classroom, $admin, $term);
+            }
 
             if ($plan['lock']) {
-                ReportLock::query()->create(['classroom_id' => $classroom->id, 'term' => ReportTerm::Mid->value, 'locked_by' => (int) $classroom->homeroom_teacher_id, 'locked_at' => now()]);
+                ReportLock::query()->create(['classroom_id' => $classroom->id, 'term' => $lockTerm->value, 'locked_by' => (int) $classroom->homeroom_teacher_id, 'locked_at' => now()]);
             }
             if ($plan['publish']) {
                 $homeroom = User::query()->findOrFail($classroom->homeroom_teacher_id);
-                app(ReportPrintService::class)->publish($homeroom, $classroom, ReportTerm::Mid);
+                app(ReportPrintService::class)->publish($homeroom, $classroom, $lockTerm);
             }
             $this->command?->info("Rapor demo {$classroom->name}: {$assignments->count()} mapel, {$students->count()} siswa.");
         }
@@ -143,7 +159,7 @@ class ReportCardsDemoSeeder extends Seeder
     private const array LAST = ['Pratama', 'Ramadhani', 'Hidayat', 'Nuraini', 'Saputra', 'Azzahra', 'Maulana', 'Rahmawati', 'Firdaus', 'Kamila'];
 
     /** Tambah siswa demo aktif bila kelas kurang dari $min siswa aktif (siswa terhapus/nonaktif tidak dipulihkan). */
-    private function ensureStudents(Classroom $classroom, int $min): void
+    protected function ensureStudents(Classroom $classroom, int $min): void
     {
         $active = app(HomeroomReportService::class)->students($classroom)->count();
         for ($i = $active; $i < $min; $i++) {
@@ -163,7 +179,7 @@ class ReportCardsDemoSeeder extends Seeder
     }
 
     /** @return array<string, Subject> */
-    private function subjects(int $unitId): array
+    protected function subjects(int $unitId): array
     {
         $out = [];
         foreach (self::SUBJECTS as $code => [$name, $group, $position, $category]) {
@@ -185,7 +201,7 @@ class ReportCardsDemoSeeder extends Seeder
      * @param  array<string, Subject>  $subjects
      * @param  list<string>  $grades
      */
-    private function kktpDefaults(array $subjects, array $grades): void
+    protected function kktpDefaults(array $subjects, array $grades): void
     {
         foreach ($subjects as $code => $subject) {
             foreach ($grades as $grade) {
@@ -197,13 +213,25 @@ class ReportCardsDemoSeeder extends Seeder
         }
     }
 
-    private function printSettings(int $unitId, int $yearId): void
+    protected function printSettings(int $unitId, int $yearId): void
     {
+        $year = AcademicYear::query()->findOrFail($yearId);
+        $midDate = $year->is_active ? now()->toDateString() : $year->starts_on->addMonths(3)->toDateString();
+        $finalDate = $year->ends_on->subDays(5)->toDateString();
+        ReportPrintSetting::query()->updateOrCreate(
+            ['unit_id' => $unitId, 'academic_year_id' => $yearId, 'term' => ReportTerm::Final->value],
+            [
+                'title' => 'LAPORAN HASIL BELAJAR', 'score_label' => 'Nilai', 'place' => 'Kolaka',
+                'printed_on' => $finalDate, 'paper' => 'a4',
+                'show_competency' => true, 'show_attendance' => true, 'show_homeroom_note' => true, 'show_parent_response' => true,
+                'show_extracurricular' => true, 'show_achievement' => true, 'show_total_row' => false,
+            ],
+        );
         ReportPrintSetting::query()->updateOrCreate(
             ['unit_id' => $unitId, 'academic_year_id' => $yearId, 'term' => ReportTerm::Mid->value],
             [
                 'title' => 'LAPORAN HASIL SUMATIF TENGAH SEMESTER', 'score_label' => 'Nilai STS', 'place' => 'Kolaka',
-                'printed_on' => now()->toDateString(), 'paper' => 'a4',
+                'printed_on' => $midDate, 'paper' => 'a4',
                 'show_competency' => true, 'show_attendance' => true, 'show_homeroom_note' => true, 'show_parent_response' => true,
                 'show_extracurricular' => true, 'show_achievement' => true, 'show_total_row' => false,
             ],
@@ -211,7 +239,7 @@ class ReportCardsDemoSeeder extends Seeder
     }
 
     /** Hapus nilai/kiriman/kunci/kehadiran demo kelas ini agar seeder bisa diulang. */
-    private function resetClassroom(Classroom $classroom): void
+    protected function resetClassroom(Classroom $classroom): void
     {
         DB::transaction(function () use ($classroom): void {
             $ids = TeachingAssignment::query()->where('classroom_id', $classroom->id)->where('academic_year_id', $classroom->academic_year_id)->pluck('id');
@@ -232,7 +260,7 @@ class ReportCardsDemoSeeder extends Seeder
      * @param  Collection<int, int>  $teachers
      * @return Collection<int, TeachingAssignment>
      */
-    private function assignments(Classroom $classroom, array $subjects, $teachers, int $offset)
+    protected function assignments(Classroom $classroom, array $subjects, $teachers, int $offset)
     {
         $list = collect();
         $i = 0;
@@ -250,7 +278,7 @@ class ReportCardsDemoSeeder extends Seeder
     /**
      * @param  list<int>  $studentIds
      */
-    private function grade(TeachingAssignment $assignment, array $studentIds, bool $complete, User $admin): void
+    protected function grade(TeachingAssignment $assignment, array $studentIds, bool $complete, bool $withFinal): void
     {
         $kktp = app(GradeSheetBuilder::class)->defaultKktp($assignment);
         $grade = $assignment->classroom()->value('grade');
@@ -281,7 +309,7 @@ class ReportCardsDemoSeeder extends Seeder
                 $missing = ! $complete && $n % 3 === 0;
                 $rows[] = [
                     'assessment_scope_id' => $scope->id, 'student_id' => $id,
-                    'score' => $missing || $seq === $count ? null : min(100, $ability[$id] + mt_rand(-8, 12)),
+                    'score' => $missing || ($seq === $count && ! $withFinal) ? null : min(100, $ability[$id] + mt_rand(-8, 12)),
                     'created_at' => $now, 'updated_at' => $now,
                 ];
             }
@@ -289,24 +317,26 @@ class ReportCardsDemoSeeder extends Seeder
         }
 
         $tests = [];
-        foreach ($studentIds as $n => $id) {
-            if (! $complete && $n % 2 === 0) {
-                continue;
+        foreach ($withFinal ? [ReportTerm::Mid, ReportTerm::Final] : [ReportTerm::Mid] as $term) {
+            foreach ($studentIds as $n => $id) {
+                if (! $complete && $n % 2 === 0) {
+                    continue;
+                }
+                $tests[] = [
+                    'teaching_assignment_id' => $assignment->id, 'student_id' => $id, 'term' => $term->value,
+                    'score' => min(100, $ability[$id] + mt_rand(-10, 10)), 'created_at' => $now, 'updated_at' => $now,
+                ];
             }
-            $tests[] = [
-                'teaching_assignment_id' => $assignment->id, 'student_id' => $id, 'term' => ReportTerm::Mid->value,
-                'score' => min(100, $ability[$id] + mt_rand(-10, 10)), 'created_at' => $now, 'updated_at' => $now,
-            ];
         }
         if ($tests !== []) {
             TestScore::query()->insert($tests);
         }
     }
 
-    private function homeroomRecords(Classroom $classroom, User $admin): void
+    protected function homeroomRecords(Classroom $classroom, User $admin, ReportTerm $term): void
     {
         $service = app(HomeroomReportService::class);
-        $rows = $service->rows($classroom, ReportTerm::Mid);
+        $rows = $service->rows($classroom, $term);
         $entries = [];
         foreach ($rows as $i => $row) {
             $entries[] = [
@@ -319,7 +349,7 @@ class ReportCardsDemoSeeder extends Seeder
             ];
         }
         if ($entries !== []) {
-            $service->saveRecords(User::query()->findOrFail($classroom->homeroom_teacher_id ?? $admin->id), $classroom, ReportTerm::Mid, $entries);
+            $service->saveRecords(User::query()->findOrFail($classroom->homeroom_teacher_id ?? $admin->id), $classroom, $term, $entries);
         }
     }
 }

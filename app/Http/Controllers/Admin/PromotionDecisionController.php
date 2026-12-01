@@ -10,6 +10,7 @@ use App\Models\Classroom;
 use App\Models\PromotionDecision;
 use App\Models\User;
 use App\Services\Students\PromotionDecisionService;
+use App\Support\SchoolContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,10 @@ class PromotionDecisionController extends Controller
     public function index(Request $request): Response
     {
         $user = $this->actor($request);
-        $year = AcademicYear::query()->where('is_active', true)->first();
+        // Semester dari pemilih sekolah (sama dengan e-rapor & Kenaikan Kelas); bawaan semester aktif.
+        $yearId = SchoolContext::resolve($request->session())['academicYearId'];
+        $year = ($yearId !== null ? AcademicYear::query()->find($yearId) : null)
+            ?? AcademicYear::query()->where('is_active', true)->first();
         $classrooms = $year === null ? collect() : Classroom::query()
             ->where('homeroom_teacher_id', $user->id)
             ->where('academic_year_id', $year->id)
