@@ -101,7 +101,11 @@ final class Navigation
                 // Menu wali kelas e-rapor: tampil bila ia wali kelas, atau memegang izin pengecualiannya.
                 if (isset($item['homeroom_unless'])
                     && ($item['homeroom_unless'] === '' || ! $user->can($item['homeroom_unless']))
-                    && ! Classroom::query()->where('homeroom_teacher_id', $user->id)->where('is_active', true)->exists()) {
+                    && ! Classroom::query()
+                        ->where('homeroom_teacher_id', $user->id)
+                        ->where('is_active', true)
+                        ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                        ->exists()) {
                     continue;
                 }
 

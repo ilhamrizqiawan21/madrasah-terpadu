@@ -61,6 +61,10 @@ final class ReportMonitorService
             $belowStudents = [];
             foreach ($list as $a) {
                 $sheet = $sheets[$a->id];
+                // Nilai yang belum dikirim guru masih bisa berubah: tidak ikut rerata & sebaran.
+                if ($sheet['submitted_at'] === null) {
+                    continue;
+                }
                 foreach ($sheet['students'] as $s) {
                     if ($s['report_score'] === null) {
                         continue;

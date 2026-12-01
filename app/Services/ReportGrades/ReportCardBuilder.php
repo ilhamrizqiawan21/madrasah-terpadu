@@ -122,8 +122,9 @@ final class ReportCardBuilder
             ))
             ->values();
         $sheets = [];
+        $built = $this->sheets->buildMany($assignments, $term);
         foreach ($assignments as $assignment) {
-            foreach ($this->sheets->build($assignment, $term)['students'] as $row) {
+            foreach ($built[$assignment->id]['students'] as $row) {
                 $sheets[$assignment->id][$row['student_id']] = ['score' => $row['report_score'], 'description' => $row['description']];
             }
         }

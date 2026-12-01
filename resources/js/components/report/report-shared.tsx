@@ -32,6 +32,11 @@ export function displayScore(value: string | number | null): string {
         return '–';
     }
 
+    // Rerata leger sudah diformat backend dengan koma desimal (mis. "80,5").
+    if (typeof value === 'string' && value.includes(',')) {
+        return value;
+    }
+
     const n = Number(value);
 
     return Number.isInteger(n)

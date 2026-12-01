@@ -128,7 +128,7 @@ class ReportGradeController extends Controller
             ...$this->shared($request, $assignment, $term, $sheet),
             'config' => $sheet['config'],
             'defaultKktp' => $this->sheets->defaultKktp($assignment),
-            'hasSubmission' => GradeSubmission::query()->where('teaching_assignment_id', $assignment->id)->exists(),
+            'submittedTerms' => array_map(fn (ReportTerm $t): string => $t->value, $this->entries->submittedTerms($assignment)),
         ]);
     }
 

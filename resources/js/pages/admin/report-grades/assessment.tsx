@@ -228,7 +228,7 @@ export default function ReportGradeAssessment(props: Props) {
                     />
                 ) : (
                     <div className="overflow-x-auto rounded-xl border bg-card">
-                        <table className="w-full min-w-max border-collapse text-sm">
+                        <table className="w-full min-w-[56rem] border-collapse text-sm">
                             <thead>
                                 <tr className="border-b">
                                     <th className="w-10 px-2 py-2">No</th>
@@ -247,7 +247,7 @@ export default function ReportGradeAssessment(props: Props) {
                                     <th className="px-2 py-2">
                                         Nilai Rapor {current.code}
                                     </th>
-                                    <th className="min-w-96 px-3 py-2">
+                                    <th className="w-[40%] min-w-72 px-3 py-2">
                                         Capaian Kompetensi
                                     </th>
                                 </tr>

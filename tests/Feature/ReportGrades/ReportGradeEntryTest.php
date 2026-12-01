@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domain\Grading\CompetencyDescriber;
+use App\Enums\Achievement;
 use App\Enums\ReportTerm;
 use App\Enums\Role as RoleEnum;
 use App\Enums\StudentStatus;
@@ -297,4 +299,28 @@ test('KKTP dan bobot tersimpan, bobot nol semua ditolak, dan KKTP bawaan operato
 
     $this->put(route('admin.report-grades.config.update', $assignment), [...$payload, 'mid_weight_summative' => 0, 'mid_weight_test' => 0])
         ->assertSessionHasErrors('config');
+});
+
+test('setelah STS dikirim, KKTP & bobot STS terkunci tetapi bobot rapor akhir tetap bisa diatur', function (): void {
+    ['assignment' => $assignment, 'teacher' => $teacher, 'students' => [$budi, $aisyah]] = gradeSetup();
+    addScope($assignment, $teacher, 'Bersuci', scores: [$budi->id => 80, $aisyah->id => 75]);
+    saveTests($assignment, $teacher, 'mid', [$budi->id => 80, $aisyah->id => 70]);
+    $this->actingAs($teacher)->post(route('admin.report-grades.submit', $assignment), ['term' => 'mid'])->assertSessionHasNoErrors();
+
+    $base = ['kktp' => 70, 'mid_weight_summative' => 50, 'mid_weight_test' => 50, 'final_weight_summative' => 50, 'final_weight_mid_test' => 0, 'final_weight_final_test' => 50];
+    $this->put(route('admin.report-grades.config.update', $assignment), [...$base, 'final_weight_mid_test' => 20, 'final_weight_final_test' => 30])
+        ->assertSessionHasNoErrors();
+    expect(GradingConfig::query()->value('final_weight_mid_test'))->toBe(20);
+
+    $this->put(route('admin.report-grades.config.update', $assignment), [...$base, 'kktp' => 75])->assertSessionHasErrors('config');
+    $this->get(route('admin.report-grades.weights', $assignment))
+        ->assertInertia(fn (Assert $page) => $page->where('submittedTerms', ['mid']));
+});
+
+test('kalimat capaian mengecilkan huruf awal TP kecuali nama diri', function (): void {
+    $describe = fn (string $summary): ?string => CompetencyDescriber::describe(Achievement::Good, [['sequence' => 1, 'summary' => $summary, 'kktp' => 70, 'score' => 85]]);
+
+    expect($describe('Mengenal bangun datar.'))->toBe('Menunjukkan penguasaan yang baik dalam mengenal bangun datar.')
+        ->and($describe('IPA terpadu'))->toBe('Menunjukkan penguasaan yang baik dalam IPA terpadu.')
+        ->and($describe("Al-Qur'an surah pendek"))->toBe("Menunjukkan penguasaan yang baik dalam Al-Qur'an surah pendek.");
 });

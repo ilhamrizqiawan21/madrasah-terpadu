@@ -26,7 +26,7 @@ type Config = {
 type Props = AssignmentHeaderProps & {
     config: Config;
     defaultKktp: number;
-    hasSubmission: boolean;
+    submittedTerms: ('mid' | 'final')[];
 };
 
 /**
@@ -34,11 +34,25 @@ type Props = AssignmentHeaderProps & {
  * Total tidak harus 100; sistem menormalkan (rata-rata tertimbang).
  */
 export default function ReportGradeWeights(props: Props) {
-    const { assignment, term, terms, config, defaultKktp, hasSubmission, can } =
-        props;
+    const {
+        assignment,
+        term,
+        terms,
+        config,
+        defaultKktp,
+        submittedTerms,
+        can,
+    } = props;
     const finalCode = terms.find((t) => t.value === 'final')?.code ?? 'SAS';
     const form = useForm<Config>(config);
-    const editable = can.edit && !hasSubmission;
+    const midSent = submittedTerms.includes('mid');
+    const finalSent = submittedTerms.includes('final');
+    const editable = can.edit && !finalSent;
+    // Kiriman STS mengunci KKTP & bobot STS; bobot rapor akhir masih bisa diatur.
+    const locked = (key: keyof Config): boolean =>
+        !editable ||
+        (midSent &&
+            ['kktp', 'mid_weight_summative', 'mid_weight_test'].includes(key));
 
     const submit = (event: FormEvent): void => {
         event.preventDefault();
@@ -58,7 +72,7 @@ export default function ReportGradeWeights(props: Props) {
                     max={100}
                     className="w-24 text-center tabular-nums"
                     value={form.data[key]}
-                    disabled={!editable}
+                    disabled={locked(key)}
                     onChange={(e) => form.setData(key, Number(e.target.value))}
                 />
                 {suffix && (
@@ -103,11 +117,11 @@ export default function ReportGradeWeights(props: Props) {
                     onSubmit={submit}
                     className="max-w-3xl space-y-6 rounded-xl border bg-card p-5"
                 >
-                    {hasSubmission && (
+                    {(midSent || finalSent) && (
                         <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
-                            Nilai sudah dikirim. Bobot dan KKTP tidak bisa
-                            diubah sampai kiriman dibatalkan wali kelas atau
-                            operator.
+                            {finalSent
+                                ? `Nilai ${finalCode} sudah dikirim. KKTP dan semua bobot terkunci sampai kiriman dibatalkan wali kelas atau operator.`
+                                : `Nilai STS sudah dikirim. KKTP dan bobot STS terkunci; bobot rapor ${finalCode} masih bisa diatur.`}
                         </p>
                     )}
                     <InputError

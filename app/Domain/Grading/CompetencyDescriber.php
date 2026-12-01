@@ -48,8 +48,21 @@ final class CompetencyDescriber
         return $sentence.'.';
     }
 
+    /**
+     * Ringkasan TP disisipkan di tengah kalimat: huruf awal kata kerja dikecilkan
+     * ("Mengenal" → "mengenal"), kecuali singkatan/nama diri (IPA, Al-Qur'an, Allah).
+     */
     private static function clean(string $summary): string
     {
-        return rtrim(trim($summary), '. ');
+        $text = rtrim(trim($summary), '. ');
+        $first = mb_substr($text, 0, 1);
+        $second = mb_substr($text, 1, 1);
+        $properNoun = preg_match('/^(Al-|Allah|Nabi|Rasul|Asmaul)/u', $text) === 1;
+
+        if (! $properNoun && $first !== mb_strtolower($first) && $second === mb_strtolower($second)) {
+            $text = mb_strtolower($first).mb_substr($text, 1);
+        }
+
+        return $text;
     }
 }

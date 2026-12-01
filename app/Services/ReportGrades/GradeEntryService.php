@@ -35,8 +35,15 @@ final class GradeEntryService
      */
     public function saveConfig(User $actor, TeachingAssignment $assignment, array $data): GradingConfig
     {
-        if ($this->submittedTerms($assignment) !== []) {
-            throw ValidationException::withMessages(['config' => 'KKTP dan bobot tidak bisa diubah setelah nilai dikirim. Minta admin membuka kiriman.']);
+        // Kiriman STS mengunci KKTP & bobot STS; bobot rapor akhir tetap bisa diatur sampai rapor akhir dikirim.
+        $submitted = $this->submittedTerms($assignment);
+        $current = $this->sheets->config($assignment);
+        $changed = array_keys(array_filter(GradingConfig::DEFAULTS, fn (int $v, string $key): bool => ($data[$key] ?? $current[$key]) !== $current[$key], ARRAY_FILTER_USE_BOTH));
+        if (in_array(ReportTerm::Final, $submitted, true) && $changed !== []) {
+            throw ValidationException::withMessages(['config' => 'Nilai rapor akhir sudah dikirim; KKTP dan bobot tidak bisa diubah. Minta wali kelas membatalkan kiriman.']);
+        }
+        if (in_array(ReportTerm::Mid, $submitted, true) && array_intersect($changed, ['kktp', 'mid_weight_summative', 'mid_weight_test']) !== []) {
+            throw ValidationException::withMessages(['config' => 'Nilai STS sudah dikirim; KKTP dan bobot STS tidak bisa diubah. Bobot rapor akhir tetap bisa diatur.']);
         }
         if ($data['mid_weight_summative'] + $data['mid_weight_test'] === 0
             || $data['final_weight_summative'] + $data['final_weight_mid_test'] + $data['final_weight_final_test'] === 0) {

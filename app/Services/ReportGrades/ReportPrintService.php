@@ -71,8 +71,12 @@ final class ReportPrintService
         $key = self::semesterKey($term, $year->semester);
         $count = 0;
 
-        foreach ($this->homeroom->students($classroom) as $student) {
-            $this->reportCards->storeGenerated($actor, $student, $year, $key, $this->render($classroom, $term, $student->id)->output());
+        // Data rapor satu kelas dibangun sekali; tiap PDF siswa memakai potongannya.
+        $data = $this->builder->build($classroom, $term);
+        $paper = $data['settings']['paper'] === 'f4' ? self::F4 : 'a4';
+        foreach ($this->homeroom->students($classroom)->values() as $index => $student) {
+            $pdf = $this->pdf->make('pdf.report-card-rdm', [...$data, 'students' => [$data['students'][$index]]], $paper, 'portrait', false);
+            $this->reportCards->storeGenerated($actor, $student, $year, $key, $pdf->output());
             $count++;
         }
 

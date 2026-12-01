@@ -204,7 +204,7 @@ export default function ReportMonitorDashboard({
                     <StatTile
                         label={`Rata-rata nilai ${current.code}`}
                         value={displayScore(stats.average)}
-                        hint="dari nilai rapor yang lengkap"
+                        hint="dari mapel yang sudah dikirim"
                     />
                 </div>
 
@@ -360,7 +360,7 @@ export default function ReportMonitorDashboard({
                         <div className="space-y-3 rounded-xl border bg-card p-4">
                             {distribution.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
-                                    Belum ada nilai rapor yang lengkap.
+                                    Belum ada mapel yang mengirim nilai.
                                 </p>
                             ) : (
                                 distribution.map((d) => (
@@ -396,9 +396,9 @@ export default function ReportMonitorDashboard({
                                 ))
                             )}
                             <p className="text-xs text-muted-foreground">
-                                Dihitung dari nilai rapor {current.code}{' '}
-                                terhadap interval ketercapaian (KKTP) tiap
-                                mapel.
+                                Dihitung dari nilai rapor {current.code} yang
+                                sudah dikirim terhadap interval ketercapaian
+                                (KKTP) tiap mapel.
                             </p>
                         </div>
                     </section>
