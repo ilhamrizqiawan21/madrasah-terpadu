@@ -10,6 +10,7 @@ use App\Models\Classroom;
 use App\Models\ReportCard;
 use App\Models\User;
 use App\Services\Documents\PdfRenderer;
+use App\Services\ReportGrades\GradeImportService;
 use App\Services\ReportGrades\HomeroomReportService;
 use App\Services\ReportGrades\LedgerService;
 use App\Services\ReportGrades\ReportContext;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
@@ -136,6 +138,32 @@ class ReportClassController extends Controller
         return back();
     }
 
+    public function recordsTemplate(Request $request, Classroom $classroom, GradeImportService $import): BinaryFileResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
+        $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Template_Kehadiran_{$term->value}_{$classroom->name}");
+
+        return response()->download($import->recordsTemplate($classroom, $term), "{$name}.xlsx")->deleteFileAfterSend();
+    }
+
+    public function recordsImport(Request $request, Classroom $classroom, GradeImportService $import): RedirectResponse
+    {
+        Gate::authorize('manageReport', $classroom);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:2048'],
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+        ], [], ['file' => 'berkas Excel']);
+        $result = $import->importRecords($this->user($request), $classroom, ReportTerm::from($data['term']), $request->file('file')->getRealPath());
+        $message = "Kehadiran & catatan {$result['saved']} siswa dari Excel disimpan.";
+        if ($result['errors'] !== []) {
+            $message .= ' '.count($result['errors']).' baris dilewati: '.implode('; ', array_slice($result['errors'], 0, 3));
+        }
+        Inertia::flash('toast', ['type' => $result['errors'] === [] ? 'success' : 'warning', 'message' => $message]);
+
+        return back();
+    }
+
     /** Isi catatan massal: hanya siswa yang catatannya masih kosong (FR-WAL-03). */
     public function batchNote(Request $request, Classroom $classroom): RedirectResponse
     {
@@ -189,6 +217,24 @@ class ReportClassController extends Controller
         $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', "Rapor_{$term->value}_{$classroom->name}".($studentId !== null ? "_{$studentId}" : '_semua'));
 
         return $this->printing->render($classroom, $term, $studentId)->stream("{$name}.pdf");
+    }
+
+    /** Sampul atau Identitas Peserta Didik (`jenis=sampul|identitas`) untuk satu siswa atau seluruh rombel. */
+    public function identity(Request $request, Classroom $classroom): HttpResponse
+    {
+        Gate::authorize('viewReport', $classroom);
+        $data = $request->validate([
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'jenis' => ['required', Rule::in(['sampul', 'identitas'])],
+            'student_id' => ['nullable', 'integer'],
+        ]);
+        $studentId = isset($data['student_id']) ? (int) $data['student_id'] : null;
+        if ($studentId !== null && ! $this->service->students($classroom)->contains('id', $studentId)) {
+            abort(404);
+        }
+        $name = preg_replace('/[^A-Za-z0-9.-]+/', '_', ucfirst($data['jenis'])."_{$classroom->name}".($studentId !== null ? "_{$studentId}" : '_semua'));
+
+        return $this->printing->renderIdentity($classroom, ReportTerm::from($data['term']), $data['jenis'] === 'sampul' ? 'cover' : 'identity', $studentId)->stream("{$name}.pdf");
     }
 
     /** Leger nilai rombel (T-1806): `format=pdf` (landscape) atau `format=excel`. */

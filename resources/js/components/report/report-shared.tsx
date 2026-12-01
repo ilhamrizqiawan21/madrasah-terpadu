@@ -1,9 +1,12 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
+import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
+import InputError from '@/components/input-error';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -352,5 +355,100 @@ export function AssignmentHeader({
                 )}
             </div>
         </div>
+    );
+}
+
+/**
+ * Dialog unggah Excel (rapor-sts FR-NIL-06/12, FR-WAL-02): unduh template berisi daftar siswa,
+ * isi, lalu unggah. Baris gagal dilaporkan lewat toast; > 20% gagal → berkas dibatalkan.
+ */
+export function ExcelImportDialog({
+    open,
+    onOpenChange,
+    title,
+    description,
+    templateUrl,
+    uploadUrl,
+    term,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description: string;
+    templateUrl: string;
+    uploadUrl: string;
+    term: Term;
+}) {
+    const form = useForm<{ term: Term; file: File | null }>({
+        term,
+        file: null,
+    });
+
+    const submit = (event: FormEvent): void => {
+        event.preventDefault();
+        form.transform((data) => ({ ...data, term }));
+        form.post(uploadUrl, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                onOpenChange(false);
+            },
+        });
+    };
+
+    const fileErrors = Object.entries(form.errors)
+        .filter(([key]) => key.startsWith('file'))
+        .map(([, message]) => message);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) {
+                    form.reset();
+                    form.clearErrors();
+                }
+
+                onOpenChange(next);
+            }}
+            title={title}
+            description={description}
+            onSubmit={submit}
+            processing={form.processing}
+            submitLabel="Unggah"
+        >
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                <li>
+                    Unduh{' '}
+                    <a
+                        href={templateUrl}
+                        className="font-medium text-primary underline underline-offset-2"
+                    >
+                        template Excel
+                    </a>{' '}
+                    (sudah berisi daftar siswa dan nilai yang ada).
+                </li>
+                <li>
+                    Isi kolom nilai. Jangan ubah kolom ID. Kosong = belum
+                    dinilai.
+                </li>
+                <li>Unggah berkasnya di sini (.xlsx, maks. 2 MB).</li>
+            </ol>
+            <div className="space-y-2">
+                <Label htmlFor="excel-file">Berkas Excel</Label>
+                <Input
+                    id="excel-file"
+                    type="file"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    onChange={(e) =>
+                        form.setData('file', e.target.files?.[0] ?? null)
+                    }
+                />
+                {fileErrors.map((message) => (
+                    <InputError key={message} message={message} />
+                ))}
+            </div>
+        </FormDialog>
     );
 }

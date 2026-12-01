@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\ReportGrades\GradeEntryService;
+use App\Services\ReportGrades\GradeImportService;
 use App\Services\ReportGrades\GradeSheetBuilder;
 use App\Services\ReportGrades\RdmTemplateExport;
 use App\Services\ReportGrades\ReportContext;
@@ -292,6 +293,53 @@ class ReportGradeController extends Controller
         return back();
     }
 
+    /** Template Excel nilai sumatif: satu sheet per SUM + satu sheet kosong untuk SUM baru. */
+    public function summativeTemplate(Request $request, TeachingAssignment $assignment, GradeImportService $import): BinaryFileResponse
+    {
+        Gate::authorize('viewGrades', $assignment);
+        $assignment->loadMissing(['subject:id,name', 'classroom:id,name']);
+
+        return response()->download($import->summativeTemplate($assignment), $this->fileName("Template_Sumatif_{$assignment->classroom->name}_{$assignment->subject->name}"))->deleteFileAfterSend();
+    }
+
+    public function summativeImport(Request $request, TeachingAssignment $assignment, GradeImportService $import): RedirectResponse
+    {
+        Gate::authorize('editGrades', $assignment);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:2048'],
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+        ], [], ['file' => 'berkas Excel']);
+        $this->flashImport($import->importSummative($this->user($request), $assignment, $request->file('file')->getRealPath(), ReportTerm::from($data['term'])), 'nilai sumatif');
+
+        return back();
+    }
+
+    public function testsTemplate(Request $request, TeachingAssignment $assignment, GradeImportService $import): BinaryFileResponse
+    {
+        Gate::authorize('viewGrades', $assignment);
+        $term = ReportTerm::tryFrom($request->string('term')->toString()) ?? ReportTerm::Mid;
+        $assignment->loadMissing(['subject:id,name', 'classroom:id,name']);
+
+        return response()->download($import->testTemplate($assignment, $term), $this->fileName("Template_Tes_{$term->value}_{$assignment->classroom->name}_{$assignment->subject->name}"))->deleteFileAfterSend();
+    }
+
+    public function testsImport(Request $request, TeachingAssignment $assignment, GradeImportService $import): RedirectResponse
+    {
+        Gate::authorize('editGrades', $assignment);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:2048'],
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+        ], [], ['file' => 'berkas Excel']);
+        $this->flashImport($import->importTests($this->user($request), $assignment, ReportTerm::from($data['term']), $request->file('file')->getRealPath()), 'nilai tes');
+
+        return back();
+    }
+
+    private function fileName(string $base): string
+    {
+        return preg_replace('/[^A-Za-z0-9.-]+/', '_', $base).'.xlsx';
+    }
+
     /**
      * Unduh nilai dalam tata letak template RDM (T-1803): `jenis=sumatif` (sheet SUM n)
      * atau `jenis=tes` (sheet STS/SAS/SAT sesuai `term`).
@@ -415,6 +463,20 @@ class ReportGradeController extends Controller
 
         /** @var array<int, int|float|string|null> */
         return $data['scores'];
+    }
+
+    /**
+     * Ringkasan hasil unggah Excel sebagai toast; baris yang dilewati disebut (maks. 3).
+     *
+     * @param  array{saved: int, created: int, errors: list<string>}  $result
+     */
+    private function flashImport(array $result, string $what): void
+    {
+        $message = "{$result['saved']} {$what} dari Excel disimpan".($result['created'] > 0 ? ", {$result['created']} SUM baru dibuat" : '').'.';
+        if ($result['errors'] !== []) {
+            $message .= ' '.count($result['errors']).' baris dilewati: '.implode('; ', array_slice($result['errors'], 0, 3)).(count($result['errors']) > 3 ? '; …' : '');
+        }
+        Inertia::flash('toast', ['type' => $result['errors'] === [] ? 'success' : 'warning', 'message' => $message]);
     }
 
     private function user(Request $request): User

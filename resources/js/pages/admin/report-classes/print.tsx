@@ -1,5 +1,12 @@
 import { Head, router } from '@inertiajs/react';
-import { FileSpreadsheet, FileText, Printer, Send } from 'lucide-react';
+import {
+    BookOpen,
+    FileSpreadsheet,
+    FileText,
+    IdCard,
+    Printer,
+    Send,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import ReportClassController from '@/actions/App/Http/Controllers/Admin/ReportClassController';
@@ -66,6 +73,15 @@ export default function ReportClassPrint({
             : ReportClassController.pdf.url(classroom.id, {
                   query: { term, student_id: studentId },
               });
+    const identityUrl = (
+        jenis: 'sampul' | 'identitas',
+        studentId?: number,
+    ): string =>
+        classroom === null
+            ? '#'
+            : ReportClassController.identity.url(classroom.id, {
+                  query: { term, jenis, student_id: studentId },
+              });
     const ledgerUrl = (format: 'pdf' | 'excel'): string =>
         classroom === null
             ? '#'
@@ -122,6 +138,32 @@ export default function ReportClassPrint({
                                             strokeWidth={1.75}
                                         />
                                         Semua Rapor
+                                    </a>
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <a
+                                        href={identityUrl('sampul')}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <BookOpen
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Sampul
+                                    </a>
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <a
+                                        href={identityUrl('identitas')}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <IdCard
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Identitas
                                     </a>
                                 </Button>
                                 <Button asChild variant="outline">
@@ -217,9 +259,7 @@ export default function ReportClassPrint({
                                             <th className="px-3 py-2">
                                                 Portal wali
                                             </th>
-                                            <th className="w-32 px-2 py-2">
-                                                Aksi
-                                            </th>
+                                            <th className="px-2 py-2">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -255,25 +295,62 @@ export default function ReportClassPrint({
                                                     )}
                                                 </td>
                                                 <td className="px-2 py-2 text-center">
-                                                    <Button
-                                                        asChild
-                                                        size="sm"
-                                                        variant="outline"
-                                                    >
-                                                        <a
-                                                            href={pdfUrl(s.id)}
-                                                            target="_blank"
-                                                            rel="noreferrer"
+                                                    <div className="flex justify-center gap-1 whitespace-nowrap">
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                            variant="outline"
                                                         >
-                                                            <Printer
-                                                                className="size-4"
-                                                                strokeWidth={
-                                                                    1.75
-                                                                }
-                                                            />
-                                                            Rapor {current.code}
-                                                        </a>
-                                                    </Button>
+                                                            <a
+                                                                href={pdfUrl(
+                                                                    s.id,
+                                                                )}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                            >
+                                                                <Printer
+                                                                    className="size-4"
+                                                                    strokeWidth={
+                                                                        1.75
+                                                                    }
+                                                                />
+                                                                Rapor{' '}
+                                                                {current.code}
+                                                            </a>
+                                                        </Button>
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                            variant="ghost"
+                                                        >
+                                                            <a
+                                                                href={identityUrl(
+                                                                    'sampul',
+                                                                    s.id,
+                                                                )}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                            >
+                                                                Sampul
+                                                            </a>
+                                                        </Button>
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                            variant="ghost"
+                                                        >
+                                                            <a
+                                                                href={identityUrl(
+                                                                    'identitas',
+                                                                    s.id,
+                                                                )}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                            >
+                                                                Identitas
+                                                            </a>
+                                                        </Button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}

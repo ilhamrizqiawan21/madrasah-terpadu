@@ -60,6 +60,15 @@ final class ReportPrintService
         return $this->pdf->make('pdf.report-card-rdm', $data, $paper, 'portrait', false);
     }
 
+    /** PDF Sampul (`cover`) atau Identitas Peserta Didik (`identity`) untuk satu siswa atau seluruh rombel. */
+    public function renderIdentity(Classroom $classroom, ReportTerm $term, string $mode, ?int $studentId = null): DomPdf
+    {
+        $data = [...$this->builder->identity($classroom, $term, $studentId), 'mode' => $mode];
+        $paper = $this->builder->settings($classroom, $term)['paper'] === 'f4' ? self::F4 : 'a4';
+
+        return $this->pdf->make('pdf.report-card-identity', $data, $paper, 'portrait', false);
+    }
+
     /** Simpan PDF rapor tiap siswa ke `report_cards` dan terbitkan ke portal wali. */
     public function publish(User $actor, Classroom $classroom, ReportTerm $term): int
     {

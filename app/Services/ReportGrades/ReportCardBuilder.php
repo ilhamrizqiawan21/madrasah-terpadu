@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\ReportGrades;
 
 use App\Enums\CharacterReviewStatus;
+use App\Enums\Gender;
+use App\Enums\GuardianRelation;
 use App\Enums\ReportTerm;
 use App\Enums\Semester;
 use App\Enums\SubjectCategory;
@@ -12,6 +14,7 @@ use App\Models\AcademicYear;
 use App\Models\CharacterReview;
 use App\Models\Classroom;
 use App\Models\ExtracurricularMember;
+use App\Models\Guardian;
 use App\Models\PromotionDecision;
 use App\Models\ReportPrintSetting;
 use App\Models\StaffProfile;
@@ -24,9 +27,11 @@ use App\Services\Academic\LessonScheduleExport;
 use App\Services\Character\CharacterReportService;
 use App\Services\Documents\Letterhead;
 use App\Services\Settings\SettingsRepository;
+use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data cetak rapor format RDM (ADR-043, T-1805): halaman 1 nilai + capaian kompetensi,
@@ -187,6 +192,65 @@ final class ReportCardBuilder
                 'character' => $character[$s->id] ?? [],
                 'promotion' => $this->promotionText($promotions->get($s->id), $classroom->grade),
             ])->all()),
+        ];
+    }
+
+    /**
+     * Data Sampul & Identitas Peserta Didik (rapor RDM, rapor-sts layar 07) untuk satu siswa
+     * (`$onlyStudentId`) atau seluruh rombel.
+     *
+     * @return array<string, mixed>
+     */
+    public function identity(Classroom $classroom, ReportTerm $term, ?int $onlyStudentId = null): array
+    {
+        $classroom->loadMissing(['unit', 'academicYear']);
+        /** @var Unit $unit */
+        $unit = $classroom->unit;
+        $kop = $this->letterhead->forUnit($unit);
+        $settings = $this->settings($classroom, $term);
+        $students = $this->homeroom->students($classroom)
+            ->when($onlyStudentId !== null, fn (Collection $c) => $c->where('id', $onlyStudentId))
+            ->values();
+        $full = Student::query()
+            ->with('guardians')
+            ->whereIn('id', $students->map(fn (Student $s): int => $s->id)->all())
+            ->get()
+            ->keyBy('id');
+        $photos = Storage::disk(StudentService::DISK);
+
+        return [
+            'kop' => $kop,
+            'unitName' => $unit->name,
+            'school' => ['name' => $kop['line2'] !== '' ? $kop['line2'] : $unit->name, 'address' => $kop['address']],
+            'place' => $settings['place'],
+            'printedOn' => CarbonImmutable::parse($settings['printed_on'])->translatedFormat('j F Y'),
+            'head' => ['title' => $kop['signer_title'], 'name' => $kop['signer_name'], 'nip' => $this->schedules->headNip($unit)],
+            'students' => array_values($students->map(function (Student $s) use ($full, $photos): array {
+                /** @var Student $st */
+                $st = $full->get($s->id) ?? $s;
+                $guardian = $st->guardians->first(fn (Guardian $g): bool => $g->relation === GuardianRelation::Guardian) ?? $st->guardians->first();
+                $photo = null;
+                if ($st->photo_path !== null && $photos->exists($st->photo_path)) {
+                    $mime = $photos->mimeType($st->photo_path);
+                    $photo = is_string($mime) && str_starts_with($mime, 'image/') ? "data:{$mime};base64,".base64_encode((string) $photos->get($st->photo_path)) : null;
+                }
+
+                return [
+                    'name' => $st->name,
+                    'nis' => $st->nis,
+                    'nisn' => $st->nisn,
+                    'birth' => trim(($st->birth_place ?? '').($st->birth_date !== null ? ', '.$st->birth_date->translatedFormat('j F Y') : ''), ', '),
+                    'gender' => $st->gender === Gender::Male ? 'Laki-laki' : 'Perempuan',
+                    'religion' => $st->religion ?? 'Islam',
+                    'address' => $st->address,
+                    'father' => $st->father_name,
+                    'mother' => $st->mother_name,
+                    'father_job' => $st->father_occupation,
+                    'mother_job' => $st->mother_occupation,
+                    'guardian' => $guardian === null ? null : ['name' => $guardian->name, 'address' => $guardian->address, 'phone' => $guardian->phone],
+                    'photo' => $photo,
+                ];
+            })->all()),
         ];
     }
 

@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ClipboardCheck, MessageSquareText, Save } from 'lucide-react';
+import { ClipboardCheck, MessageSquareText, Save, Upload } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import ReportClassController from '@/actions/App/Http/Controllers/Admin/ReportClassController';
@@ -13,7 +13,11 @@ import type {
     Term,
     TermOption,
 } from '@/components/report/report-shared';
-import { ClassroomPicker, TermTabs } from '@/components/report/report-shared';
+import {
+    ClassroomPicker,
+    ExcelImportDialog,
+    TermTabs,
+} from '@/components/report/report-shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -80,6 +84,7 @@ export default function ReportClassRecords({
     const [draft, setDraft] = useState<Draft>(() => draftFrom(rows));
     const [saving, setSaving] = useState(false);
     const [bulkOpen, setBulkOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const bulk = useForm({ term, note: '' });
 
     useEffect(() => setDraft(draftFrom(rows)), [rows]);
@@ -185,6 +190,16 @@ export default function ReportClassRecords({
                                         strokeWidth={1.75}
                                     />
                                     Isi dari presensi
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setImportOpen(true)}
+                                >
+                                    <Upload
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Upload Excel
                                 </Button>
                                 <Button
                                     variant="outline"
@@ -357,6 +372,23 @@ export default function ReportClassRecords({
                     </>
                 )}
             </div>
+
+            {classroom !== null && (
+                <ExcelImportDialog
+                    open={importOpen}
+                    onOpenChange={setImportOpen}
+                    title="Upload kehadiran & catatan"
+                    description="Kolom Sakit, Izin, Alpa (hari) dan Catatan Wali Kelas per siswa."
+                    templateUrl={ReportClassController.recordsTemplate.url(
+                        classroom.id,
+                        { query: { term } },
+                    )}
+                    uploadUrl={ReportClassController.recordsImport.url(
+                        classroom.id,
+                    )}
+                    term={term}
+                />
+            )}
 
             <FormDialog
                 open={bulkOpen}

@@ -45,6 +45,10 @@ Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->va
         Route::post('{assignment}/sumatif', 'storeScope')->whereNumber('assignment')->middleware('throttle:60,1')->name('scopes.store');
         Route::put('{assignment}/sumatif/{scope}', 'updateScope')->whereNumber(['assignment', 'scope'])->middleware('throttle:60,1')->name('scopes.update');
         Route::delete('{assignment}/sumatif/{scope}', 'destroyScope')->whereNumber(['assignment', 'scope'])->name('scopes.destroy');
+        Route::get('{assignment}/sumatif/template', 'summativeTemplate')->whereNumber('assignment')->name('summative.template');
+        Route::post('{assignment}/sumatif/impor', 'summativeImport')->whereNumber('assignment')->middleware('throttle:10,1')->name('summative.import');
+        Route::get('{assignment}/tes/template', 'testsTemplate')->whereNumber('assignment')->name('tests.template');
+        Route::post('{assignment}/tes/impor', 'testsImport')->whereNumber('assignment')->middleware('throttle:10,1')->name('tests.import');
         Route::get('{assignment}/tes', 'tests')->whereNumber('assignment')->name('tests');
         Route::put('{assignment}/tes', 'updateTests')->whereNumber('assignment')->middleware('throttle:60,1')->name('tests.update');
         Route::put('{assignment}/capaian/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
@@ -63,9 +67,12 @@ Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->va
         Route::get('status-nilai', 'status')->name('status');
         Route::get('cetak-rapor', 'print')->name('print');
         Route::put('{classroom}/kehadiran', 'updateRecords')->whereNumber('classroom')->name('records.update');
+        Route::get('{classroom}/kehadiran/template', 'recordsTemplate')->whereNumber('classroom')->name('records.template');
+        Route::post('{classroom}/kehadiran/impor', 'recordsImport')->whereNumber('classroom')->middleware('throttle:10,1')->name('records.import');
         Route::post('{classroom}/catatan-massal', 'batchNote')->whereNumber('classroom')->name('records.batch-note');
         Route::post('{classroom}/kunci', 'lock')->whereNumber('classroom')->name('lock');
         Route::delete('{classroom}/kunci', 'unlock')->whereNumber('classroom')->name('unlock');
+        Route::get('{classroom}/identitas', 'identity')->whereNumber('classroom')->name('identity');
         Route::get('{classroom}/pdf', 'pdf')->whereNumber('classroom')->name('pdf');
         Route::get('{classroom}/leger', 'ledger')->whereNumber('classroom')->name('ledger');
         Route::post('{classroom}/terbitkan', 'publish')->whereNumber('classroom')->middleware('throttle:6,1')->name('publish');

@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, FileSpreadsheet, Save } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, Save, Upload } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
@@ -9,6 +9,7 @@ import InputError from '@/components/input-error';
 import type { AssignmentHeaderProps } from '@/components/report/report-shared';
 import {
     AssignmentHeader,
+    ExcelImportDialog,
     roundScore,
 } from '@/components/report/report-shared';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ export default function ReportGradeTests(props: Props) {
     const [draft, setDraft] = useState(() => draftFrom(students));
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
+    const [importOpen, setImportOpen] = useState(false);
 
     useEffect(() => setDraft(draftFrom(students)), [students]);
 
@@ -158,6 +160,18 @@ export default function ReportGradeTests(props: Props) {
                                     Export RDM
                                 </a>
                             </Button>
+                            {editable && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setImportOpen(true)}
+                                >
+                                    <Upload
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Upload
+                                </Button>
+                            )}
                             {editable && (
                                 <Button
                                     onClick={save}
@@ -269,6 +283,18 @@ export default function ReportGradeTests(props: Props) {
                     </div>
                 )}
             </div>
+            <ExcelImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                title={`Upload nilai ${current.code}`}
+                description={`Satu sheet berisi nilai tes ${current.code} per siswa.`}
+                templateUrl={ReportGradeController.testsTemplate.url(
+                    assignment.id,
+                    { query: { term } },
+                )}
+                uploadUrl={ReportGradeController.testsImport.url(assignment.id)}
+                term={term}
+            />
         </StaffLayout>
     );
 }

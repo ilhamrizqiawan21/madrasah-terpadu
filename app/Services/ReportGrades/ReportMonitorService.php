@@ -55,6 +55,8 @@ final class ReportMonitorService
         $classes = [];
         $allScores = [];
         $distribution = [];
+        // Rombel tanpa wali kelas & tanpa mapel (mis. rombel cadangan) tidak dipantau.
+        $classrooms = $classrooms->filter(fn (Classroom $c): bool => $c->homeroom_teacher_id !== null || $byClass->has($c->id))->values();
         foreach ($classrooms as $classroom) {
             $list = $byClass->get($classroom->id) ?? collect();
             $scores = [];

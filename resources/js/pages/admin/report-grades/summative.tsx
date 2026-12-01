@@ -1,5 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, FileSpreadsheet, Lock, Plus, Trash2 } from 'lucide-react';
+import {
+    ArrowLeft,
+    FileSpreadsheet,
+    Lock,
+    Plus,
+    Trash2,
+    Upload,
+} from 'lucide-react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
@@ -11,6 +18,7 @@ import InputError from '@/components/input-error';
 import type { AssignmentHeaderProps } from '@/components/report/report-shared';
 import {
     AssignmentHeader,
+    ExcelImportDialog,
     IntervalLegend,
     achievementOf,
     achievementVariant,
@@ -103,7 +111,8 @@ export default function ReportGradeSummative(props: Props) {
         lockedScopeIds,
         can,
     } = props;
-    const editable = can.edit;
+    // Kelas yang sudah dikunci wali kelas tidak menerima nilai baru.
+    const editable = can.edit && !props.locked;
     const shown = scopes.filter((s) => s.counted);
     const hidden = scopes.length - shown.length;
 
@@ -112,6 +121,7 @@ export default function ReportGradeSummative(props: Props) {
     const [fillAll, setFillAll] = useState('');
     const [deleting, setDeleting] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const form = useForm<ScopeForm>({
         summary: '',
         kktp: defaultKktp,
@@ -288,6 +298,18 @@ export default function ReportGradeSummative(props: Props) {
                                     Export
                                 </a>
                             </Button>
+                            {editable && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setImportOpen(true)}
+                                >
+                                    <Upload
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Upload
+                                </Button>
+                            )}
                             {editable && (
                                 <Button onClick={() => openScope(null)}>
                                     <Plus
@@ -690,6 +712,20 @@ export default function ReportGradeSummative(props: Props) {
                     </Button>
                 )}
             </FormDialog>
+
+            <ExcelImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                title="Upload nilai sumatif"
+                description="Satu sheet per SUM (SUM1, SUM2, …). Sheet SUM baru yang ringkasannya diisi akan dibuat sebagai SUM baru."
+                templateUrl={ReportGradeController.summativeTemplate.url(
+                    assignment.id,
+                )}
+                uploadUrl={ReportGradeController.summativeImport.url(
+                    assignment.id,
+                )}
+                term={term}
+            />
 
             <ConfirmDialog
                 open={deleting}
