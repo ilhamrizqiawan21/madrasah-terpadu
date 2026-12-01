@@ -219,6 +219,9 @@ class BehaviorRecordController extends Controller
             abort(404);
         }
 
-        return Storage::disk('local')->response($behaviorRecord->evidence_path);
+        return Storage::disk('local')->response($behaviorRecord->evidence_path, headers: [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

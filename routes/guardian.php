@@ -74,7 +74,9 @@ Route::prefix('anak/{student}')
         Route::middleware('feature:'.Feature::Attendance->value)->group(function (): void {
             Route::get('presensi', [AttendanceController::class, 'index'])->name('students.attendance.index');
             Route::get('izin', [LeaveRequestController::class, 'create'])->name('students.leave.create');
-            Route::post('izin', [LeaveRequestController::class, 'store'])->name('students.leave.store');
+            Route::post('izin', [LeaveRequestController::class, 'store'])
+                ->middleware('throttle:10,1')
+                ->name('students.leave.store');
             Route::get('izin/{leaveRequest}/lampiran', [LeaveRequestController::class, 'attachment'])
                 ->whereNumber('leaveRequest')
                 ->name('students.leave.attachment');
@@ -86,6 +88,7 @@ Route::prefix('anak/{student}')
                 ->name('students.payments.receipt');
             Route::post('tagihan/{invoice}/bukti-transfer', [TransferProofController::class, 'store'])
                 ->whereNumber('invoice')
+                ->middleware('throttle:10,1')
                 ->name('students.invoices.transfer-proof.store');
             Route::get('bukti-transfer/{transferProof}/berkas', [TransferProofController::class, 'file'])
                 ->whereNumber('transferProof')

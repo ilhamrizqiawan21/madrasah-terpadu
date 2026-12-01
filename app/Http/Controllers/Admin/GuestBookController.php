@@ -161,7 +161,10 @@ class GuestBookController extends Controller
     {
         abort_if($guestBookEntry->photo_path === null || ! Storage::disk('local')->exists($guestBookEntry->photo_path), 404);
 
-        return Storage::disk('local')->response($guestBookEntry->photo_path);
+        return Storage::disk('local')->response($guestBookEntry->photo_path, headers: [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
     }
 
     public function destroy(Request $request, GuestBookEntry $guestBookEntry): RedirectResponse

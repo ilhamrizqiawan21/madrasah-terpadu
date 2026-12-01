@@ -237,7 +237,10 @@ class BehaviorRecordService
 
     private function storeEvidence(UploadedFile $file): string
     {
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $ext = strtolower($file->extension() ?: 'jpg');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'jpg';
+        }
         $filename = Str::uuid()->toString().'.'.$ext;
         $dir = 'behavior/evidence';
         Storage::disk('local')->putFileAs($dir, $file, $filename);

@@ -53,7 +53,10 @@ final class TransferProofService
             ]);
         }
 
-        $ext = strtolower($photo->getClientOriginalExtension() ?: 'jpg');
+        $ext = strtolower($photo->extension() ?: 'jpg');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'jpg';
+        }
         $path = $photo->storeAs(
             "transfer-proofs/{$student->id}",
             Str::uuid()->toString().".{$ext}",

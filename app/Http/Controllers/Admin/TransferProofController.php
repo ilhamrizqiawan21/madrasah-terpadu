@@ -90,7 +90,10 @@ class TransferProofController extends Controller
         Gate::authorize('review', $transferProof);
         abort_unless(Storage::disk('local')->exists($transferProof->proof_path), 404);
 
-        return Storage::disk('local')->response($transferProof->proof_path);
+        return Storage::disk('local')->response($transferProof->proof_path, headers: [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function approve(Request $request, TransferProof $transferProof): RedirectResponse

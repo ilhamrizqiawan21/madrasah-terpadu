@@ -292,7 +292,10 @@ final class ExamQuestionService
 
     private function storeImage(UploadedFile $image): string
     {
-        $ext = strtolower($image->getClientOriginalExtension() ?: 'png');
+        $ext = strtolower($image->extension() ?: 'png');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'png';
+        }
         $filename = Str::uuid()->toString().'.'.$ext;
         $path = self::IMAGE_DIR.'/'.$filename;
 

@@ -284,7 +284,10 @@ class StaffUserController extends Controller
         $path = $staffUser->staffProfile?->photo_path;
         abort_if($path === null || ! Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, max-age=300']);
+        return Storage::disk('local')->response($path, headers: [
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function actor(Request $request): User

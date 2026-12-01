@@ -142,7 +142,10 @@ class CbtQuestionController extends Controller
         $disk = Storage::disk(ExamQuestionService::DISK);
         abort_unless($disk->exists($question->image_path), 404);
 
-        return $disk->response($question->image_path);
+        return $disk->response($question->image_path, headers: [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private function actor(Request $request): User

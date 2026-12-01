@@ -129,7 +129,9 @@ class LeaveRequestController extends Controller
     {
         abort_if($leaveRequest->attachment_path === null || ! Storage::disk('local')->exists($leaveRequest->attachment_path), 404);
 
-        return response()->file(Storage::disk('local')->path($leaveRequest->attachment_path));
+        return response()->file(Storage::disk('local')->path($leaveRequest->attachment_path), [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function actor(Request $request): User

@@ -192,7 +192,9 @@ class PpdbController extends Controller
     {
         abort_if($applicant->photo_path === null || ! Storage::disk('local')->exists($applicant->photo_path), 404);
 
-        return Storage::disk('local')->response($applicant->photo_path);
+        return Storage::disk('local')->response($applicant->photo_path, null, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /** Berkas persyaratan dari formulir online (ADR-040). PDF dibuka di tab, gambar ditampilkan. */
@@ -368,16 +370,32 @@ class PpdbController extends Controller
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
         $base = PpdbApplicant::query()->whereIn('ppdb_wave_id', $waves->pluck('id'));
 
-        $rows = $waves->map(function (PpdbWave $w): array {
-            $q = fn () => PpdbApplicant::query()->where('ppdb_wave_id', $w->id);
+        $statsByWave = $waves->isEmpty() ? collect() : (clone $base)
+            ->selectRaw('ppdb_wave_id')
+            ->selectRaw('COUNT(*) as registered')
+            ->selectRaw('SUM(CASE WHEN status != ? THEN 1 ELSE 0 END) as paid', [PpdbApplicant::REGISTERED])
+            ->selectRaw("SUM(CASE WHEN decision = 'passed' THEN 1 ELSE 0 END) as passed")
+            ->selectRaw("SUM(CASE WHEN decision = 'failed' THEN 1 ELSE 0 END) as failed")
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as converted', [PpdbApplicant::CONVERTED])
+            ->selectRaw("SUM(CASE WHEN gender = 'L' THEN 1 ELSE 0 END) as male")
+            ->selectRaw("SUM(CASE WHEN gender = 'P' THEN 1 ELSE 0 END) as female")
+            ->selectRaw('COALESCE(SUM(fee_amount), 0) as fee_total')
+            ->groupBy('ppdb_wave_id')
+            ->toBase()
+            ->get()
+            ->keyBy('ppdb_wave_id');
+
+        $rows = $waves->map(function (PpdbWave $w) use ($statsByWave): array {
+            /** @var object{registered: int|string, paid: int|string, passed: int|string, failed: int|string, converted: int|string, male: int|string, female: int|string, fee_total: int|string}|null $s */
+            $s = $statsByWave->get($w->id);
 
             return [
                 'unit' => $w->unit->code, 'wave' => $w->name, 'quota' => $w->quota,
-                'registered' => $q()->count(), 'paid' => $q()->where('status', '!=', PpdbApplicant::REGISTERED)->count(),
-                'passed' => $q()->where('decision', 'passed')->count(), 'failed' => $q()->where('decision', 'failed')->count(),
-                'converted' => $q()->where('status', PpdbApplicant::CONVERTED)->count(),
-                'male' => $q()->where('gender', 'L')->count(), 'female' => $q()->where('gender', 'P')->count(),
-                'fee_total' => (int) $q()->sum('fee_amount'),
+                'registered' => (int) ($s->registered ?? 0), 'paid' => (int) ($s->paid ?? 0),
+                'passed' => (int) ($s->passed ?? 0), 'failed' => (int) ($s->failed ?? 0),
+                'converted' => (int) ($s->converted ?? 0),
+                'male' => (int) ($s->male ?? 0), 'female' => (int) ($s->female ?? 0),
+                'fee_total' => (int) ($s->fee_total ?? 0),
             ];
         })->values()->all();
 

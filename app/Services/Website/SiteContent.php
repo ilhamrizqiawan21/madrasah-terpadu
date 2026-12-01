@@ -273,8 +273,14 @@ final class SiteContent
     public static function siteUrl(string $url): string
     {
         $url = trim($url);
-        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $url) === 1) {
+        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, '//')) {
             return $url;
+        }
+
+        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $matches) === 1) {
+            return in_array(strtolower($matches[1]), ['http', 'https', 'mailto', 'tel'], true)
+                ? $url
+                : '#';
         }
 
         $base = rtrim((string) (parse_url(url('/'), PHP_URL_PATH) ?? ''), '/');

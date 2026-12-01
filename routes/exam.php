@@ -17,7 +17,9 @@ Route::middleware('feature:'.Feature::Cbt->value)
     ->name('exam.')
     ->group(function (): void {
         Route::get('masuk', [ExamAuthController::class, 'create'])->name('login');
-        Route::post('masuk', [ExamAuthController::class, 'store'])->name('login.store');
+        Route::post('masuk', [ExamAuthController::class, 'store'])
+            ->middleware('throttle:300,1')
+            ->name('login.store');
 
         Route::middleware(['auth:student', 'exam.active'])->group(function (): void {
             Route::get('/', ExamDashboardController::class)->name('index');
@@ -28,18 +30,22 @@ Route::middleware('feature:'.Feature::Cbt->value)
 
             Route::post('{exam}/mulai', [ExamSessionController::class, 'start'])
                 ->whereNumber('exam')
+                ->middleware('throttle:20,1')
                 ->name('sessions.start');
             Route::get('{exam}/kerjakan', [ExamSessionController::class, 'show'])
                 ->whereNumber('exam')
                 ->name('sessions.show');
             Route::post('{exam}/jawaban', [ExamSessionController::class, 'syncAnswers'])
                 ->whereNumber('exam')
+                ->middleware('throttle:120,1')
                 ->name('sessions.answers');
             Route::post('{exam}/pelanggaran', [ExamSessionController::class, 'recordViolation'])
                 ->whereNumber('exam')
+                ->middleware('throttle:120,1')
                 ->name('sessions.violations');
             Route::post('{exam}/selesai', [ExamSessionController::class, 'submit'])
                 ->whereNumber('exam')
+                ->middleware('throttle:20,1')
                 ->name('sessions.submit');
         });
     });

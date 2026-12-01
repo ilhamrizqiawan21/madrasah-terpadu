@@ -23,6 +23,14 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-12-01 · Gemini — **Audit keamanan backend putaran 2 (siap tinjau Claude)**:
+
+- Ditutup celah **Stored XSS via spoofing ekstensi berkas klien** (`TransferProofService::submit`, `BehaviorRecordService::storeEvidence`, `ExamQuestionService::storeImage`): ekstensi berkas kini diturunkan dari MIME tervalidasi (`$file->extension()` + whitelist `jpg/jpeg/png/webp`), bukan `getClientOriginalExtension()` yang bisa menyimpan berkas ber-MIME gambar sebagai `.html`.
+- Ditambah header eksplisit `X-Content-Type-Options: nosniff` + `Cache-Control` (`private, no-store` / `private, max-age=300`) pada 6 endpoint saji berkas privat (`Guardian\TransferProofController::file`, `Admin\TransferProofController::file`, `Admin\BehaviorRecordController::evidence`, `Admin\CbtQuestionController::image`, `Admin\GuestBookController::photo`, `Admin\StaffUserController::photo`).
+- Catatan arsitektur untuk Claude (`docs/security-review.md` §6.B): area kiosk `/kantin/*` (`routes/web.php`) belum memakai `feature:wallet` (berbeda dengan `/admin/kantin/*` & `/wali/.../dompet/*`); dibiarkan agar tidak memutus alur `CanteenCashier` sebelum diputuskan Claude.
+- **Pengecekan N+1**: Dipindai seluruh controller & service. Ditemukan dan diperbaiki N+1 nyata di `PpdbController::report` (`8 × N` query `PpdbApplicant` per gelombang diganti menjadi 1 query agregat `GROUP BY ppdb_wave_id`).
+- Verifikasi: `tests/Feature/Security/` 8/8 lulus (118 asersi), `PpdbTest` + `PpdbSiteTest` 12/12 lulus (161 asersi), Pint & PHPStan (0 galat) pada seluruh berkas yang diubah.
+
 2026-12-01 · Gemini — **Perbaikan duplikasi logika berbahaya (A, B, C — siap tinjau Claude)**:
 
 - **A (Top-up dibatalkan)**: Ditambah `WalletEntry::excludeCancelledTopups()` sebagai sumber tunggal pengecualian `topup-cancel:*`, dipakai di `FoundationDashboardService` (`topupsQuery` + `recentCash`), `StaffDashboardService::financeWallet`, dan `CanteenReportService::build` (sebelumnya `StaffDashboardService`, `CanteenReportService`, dan `recentCash` tetap menghitung isi saldo tunai yang dibatalkan).
@@ -34,9 +42,10 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 2026-12-01 · Gemini — **Audit keamanan backend & hardening**:
 
 - Ditutup celah IDOR gambar soal CBT (`ExamQuestionImageController`: wajib punya `ExamSession` `InProgress` untuk `$exam` + `X-Content-Type-Options: nosniff` + `Cache-Control: private, no-store`).
-- Ditambah IP rate-limit (`throttle:20,1`) di `POST /ujian/masuk` (`routes/exam.php`), serta throttle di endpoint sesi ujian, koreksi transaksi kantin (`canteen.reverse`), dan unggah berkas wali (`izin`, `bukti-transfer`).
+- Ditambah IP rate-limit longgar (`throttle:300,1`, aman untuk lab NAT 30–40 siswa bersamaan; limiter per NIS 5/menit tetap aktif) di `POST /ujian/masuk` (`routes/exam.php`), serta throttle di endpoint sesi ujian, koreksi transaksi kantin (`canteen.reverse`), dan unggah berkas wali (`izin`, `bukti-transfer`).
 - Diperkuat `SiteContent::siteUrl()` agar menolak skema berbahaya (`javascript:`, `data:`, `vbscript:`) dan hanya mengizinkan `http`/`https`/`mailto`/`tel`.
 - Ditambah `X-Content-Type-Options: nosniff` di `Admin\PpdbController::photo`, `Guardian\LeaveRequestController::attachment`, dan `Admin\LeaveRequestController::attachment`.
+- **Tinjauan Claude (2026-12-01): diterima & di-commit.** Batas IP `POST /ujian/masuk` dilonggarkan ke 300/menit (lab di balik NAT tidak kena 429; batas 5/menit per NIS tetap di `ExamAuthController`), `package-lock.json` dikembalikan. Pest paralel 1044 hijau, PHPStan/Pint/tsc/vp hijau. Sisa kecil: gambar soal masih bisa diambil setelah `deadline_at` selama sesi belum ditutup.
 - Tes regresi baru: `tests/Feature/Security/BackendHardeningTest.php` (4 tes). Catatan produksi: `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`, `LOG_LEVEL=warning/error`, serta nyalakan 2FA (`REQUIRE_TWO_FACTOR=true`, `TWO_FACTOR_ENABLED=true`) sebelum produksi.
 
 2026-12-01 · Claude — **Celah penggajian ditutup (amandemen ADR-044)**: JP dari semua unit ke slip unit profil, kolom `payroll_slips.teaching_hours_source` (migrasi `2026_12_01_100004`, sudah dijalankan lokal), guru dicabut dari jadwal → 0 JP, kolom JP/minggu + peringatan di Penggajian (tarif 0, selisih jadwal, salinan bulan lalu). Slip lama sebelum migrasi tanpa asal JP (tidak diberi label). Data lokal: draf Nov Guru Uji 30 JP vs jadwal 21. Tes `Accounting/TeachingLoadPayrollTest` (6). Pest 1036 hijau.
