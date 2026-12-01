@@ -17,6 +17,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Billing\ManualPaymentService;
 use App\Services\Features\FeatureFlags;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -130,4 +131,18 @@ test('laporan bulanan penggajian menghitung hari terlambat dan SPJ K7 BOS bisa d
 
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.bos', ['year' => $this->year, 'export' => 'spj']))->assertOk()->assertHeader('content-type', 'application/pdf');
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.zis', ['export' => 'mutasi']))->assertOk();
+});
+
+test('proyeksi "bulan ini" ikut menghitung tagihan yang jatuh tempo setelah hari ini', function (): void {
+    app(FeatureFlags::class)->update([Feature::Billing->value => true], $this->treasurer);
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00', 'Asia/Makassar'));
+    $student = Student::factory()->create(['unit_id' => $this->unit->id]);
+    $fee = FeeType::factory()->create(['unit_id' => $this->unit->id, 'name' => 'SPP']);
+    Invoice::factory()->create([
+        'student_id' => $student->id, 'fee_type_id' => $fee->id, 'amount' => 150_000, 'status' => InvoiceStatus::Unpaid,
+        'due_date' => '2026-12-10', 'period' => '2026-12-01',
+    ]);
+
+    $this->actingAs($this->treasurer)->get(route('admin.reports.finance.projection', ['period' => 'this_month']))
+        ->assertInertia(fn (Assert $page) => $page->where('rows.0.current', 150_000));
 });

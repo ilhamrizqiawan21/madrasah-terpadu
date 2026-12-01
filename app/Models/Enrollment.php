@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,19 @@ class Enrollment extends Model
 {
     /** @use HasFactory<EnrollmentFactory> */
     use HasFactory;
+
+    public const string SCOPE_EXISTING_STUDENT = 'existing_student';
+
+    /**
+     * Keanggotaan rombel milik siswa yang sudah dihapus (soft delete, ADR-042) disembunyikan,
+     * agar daftar kelas tidak memuat siswa yang relasinya null. Riwayat lain (nilai, keuangan)
+     * tetap tersimpan; siswa yang dipulihkan otomatis muncul kembali. Lewati dengan
+     * `withoutGlobalScope(Enrollment::SCOPE_EXISTING_STUDENT)` bila memang butuh semua baris.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(self::SCOPE_EXISTING_STUDENT, fn (Builder $query) => $query->whereHas('student'));
+    }
 
     /**
      * @return BelongsTo<Student, $this>

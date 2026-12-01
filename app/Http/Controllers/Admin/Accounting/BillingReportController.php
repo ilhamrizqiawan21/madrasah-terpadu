@@ -80,7 +80,15 @@ class BillingReportController extends Controller
         $range = PeriodRange::fromRequest($request, 'this_month');
         $withArrears = $request->boolean('with_arrears');
         $start = $range->start?->toDateString();
-        $end = $range->end?->addDay()->toDateString();
+        // Proyeksi melihat ke depan: "bulan/tahun ini" mencakup sampai akhir periode, bukan s.d. hari ini,
+        // agar tagihan yang jatuh tempo setelah hari ini ikut terhitung.
+        $periodEnd = match ($range->period) {
+            'this_month' => $range->end?->endOfMonth(),
+            'this_year' => $range->end?->endOfYear(),
+            'this_week' => $range->end?->endOfWeek(CarbonImmutable::SUNDAY),
+            default => $range->end,
+        };
+        $end = $periodEnd?->addDay()->toDateString();
 
         $current = $this->invoiceQuery($f)->where('status', '!=', InvoiceStatus::Cancelled->value)
             ->when($start !== null, fn (Builder $q) => $q->where('due_date', '>=', $start))
