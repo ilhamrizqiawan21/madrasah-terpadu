@@ -23,6 +23,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-12-01 · Claude — **Data demo beban mengajar**: `php artisan db:seed --class=TeachingLoadDemoSeeder` (setelah `ReportCardsDemoSeeder`). MI semester aktif: JP 6–8 + istirahat zuhur (8 JP/hari), target JP/minggu tiap mapel (36 JP/kelas), guru kelas (PP, BIN, MTK, IPA, SBdP) + guru mapel (PAI 3 guru, Arab+B. Daerah, PJOK), 8 guru contoh baru `guru2.uji`…`guru9.uji`, jadwal penuh tanpa bentrok (penempatan + tukar), gaji pokok/tarif per JP terisi. Penugasan MI dibagi ulang, jadi pemilik mapel di rapor demo ikut berubah (guru.uji kini guru kelas 1-A).
+
 2026-12-01 · Claude — **Beban Mengajar Guru + honor di penggajian (ADR-044)**, permintaan klien: menu Akademik › Beban Mengajar Guru (filter guru, mapel × kelas, JP/minggu, Excel), draf gaji mengambil JP/minggu dari jadwal, tombol "Ambil JP dari jadwal" di Penggajian. Rumus dipilih pemilik: honor = JP/minggu × tarif. Tes `Accounting/TeachingLoadPayrollTest` (3). Di data lokal banyak penugasan belum dijadwalkan & tanpa target JP (tampil "belum diatur").
 
 2026-12-01 · Claude — **Sisa inspeksi rapor selesai**: unggah Excel nilai sumatif/tes & kehadiran (T-1808, `GradeImportService`), cetak Sampul & Identitas (T-1809, `pdf.report-card-identity`), rombel tanpa wali & mapel disembunyikan di Pemantauan; tombol Upload/Tambah Sumatif disembunyikan saat kelas dikunci. Tes `ReportExcelImportTest` (6). Demo `/madrasah-demo` belum diperbarui.
