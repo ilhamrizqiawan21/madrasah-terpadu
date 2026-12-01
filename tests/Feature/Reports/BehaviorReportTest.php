@@ -136,3 +136,24 @@ it('authorizes reports.view and matches behavior report counts across modes and 
         ->get(route('admin.reports.behavior.excel', ['mode' => 'records', 'date_from' => '2026-11-01', 'date_to' => '2026-11-30']))
         ->assertOk();
 });
+
+it('includes records on the last day of the period', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::Admin->value);
+    $unit = Unit::factory()->create();
+    $year = AcademicYear::factory()->create(['is_active' => true]);
+    $student = Student::factory()->create(['unit_id' => $unit->id]);
+    $rule = PointRule::query()->create([
+        'unit_id' => $unit->id, 'code' => 'P-02', 'category' => PointCategory::Violation,
+        'name' => 'Terlambat', 'points' => 3, 'is_active' => true,
+    ]);
+    BehaviorRecord::query()->create([
+        'student_id' => $student->id, 'academic_year_id' => $year->id, 'point_rule_id' => $rule->id,
+        'category' => PointCategory::Violation, 'points' => 3, 'occurred_on' => '2026-12-01',
+        'recorded_by' => $admin->id, 'status' => BehaviorRecordStatus::Active,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.behavior.index', ['mode' => 'records', 'date_from' => '2026-12-01', 'date_to' => '2026-12-01']))
+        ->assertInertia(fn (Assert $page) => $page->where('summary.records', 1)->has('rows.data', 1));
+});

@@ -42,19 +42,19 @@ class BehaviorReportService
         $summary = [
             'records' => BehaviorRecord::query()
                 ->where('status', BehaviorRecordStatus::Active->value)
-                ->whereBetween('occurred_on', [$dateFrom, $dateTo])
+                ->whereDate('occurred_on', '>=', $dateFrom)->whereDate('occurred_on', '<=', $dateTo)
                 ->whereHas('student', $studentFilter)
                 ->count(),
             'positive_points' => (int) BehaviorRecord::query()
                 ->where('status', BehaviorRecordStatus::Active->value)
                 ->whereIn('category', [PointCategory::Achievement->value, PointCategory::GoodDeed->value])
-                ->whereBetween('occurred_on', [$dateFrom, $dateTo])
+                ->whereDate('occurred_on', '>=', $dateFrom)->whereDate('occurred_on', '<=', $dateTo)
                 ->whereHas('student', $studentFilter)
                 ->sum('points'),
             'violation_points' => (int) BehaviorRecord::query()
                 ->where('status', BehaviorRecordStatus::Active->value)
                 ->where('category', PointCategory::Violation->value)
-                ->whereBetween('occurred_on', [$dateFrom, $dateTo])
+                ->whereDate('occurred_on', '>=', $dateFrom)->whereDate('occurred_on', '<=', $dateTo)
                 ->whereHas('student', $studentFilter)
                 ->sum('points'),
             'open_followups' => DisciplineFollowup::query()
@@ -90,7 +90,7 @@ class BehaviorReportService
         $items = BehaviorRecord::query()
             ->with(['student:id,nis,name,unit_id', 'student.unit:id,code', 'pointRule:id,name', 'recorder:id,name'])
             ->where('status', BehaviorRecordStatus::Active->value)
-            ->whereBetween('occurred_on', [$dateFrom, $dateTo])
+            ->whereDate('occurred_on', '>=', $dateFrom)->whereDate('occurred_on', '<=', $dateTo)
             ->whereHas('student', $studentFilter)
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
@@ -127,7 +127,7 @@ class BehaviorReportService
         $items = BehaviorRecord::query()
             ->with(['student:id,nis,name,unit_id', 'student.unit:id,code'])
             ->where('status', BehaviorRecordStatus::Active->value)
-            ->whereBetween('occurred_on', [$dateFrom, $dateTo])
+            ->whereDate('occurred_on', '>=', $dateFrom)->whereDate('occurred_on', '<=', $dateTo)
             ->whereHas('student', $studentFilter)
             ->get();
 

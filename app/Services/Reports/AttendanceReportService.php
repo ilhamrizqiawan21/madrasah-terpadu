@@ -122,7 +122,7 @@ class AttendanceReportService
             ? collect()
             : AttendanceDay::query()
                 ->whereIn('student_id', $allStudentIds)
-                ->whereBetween('school_date', [$start, $end])
+                ->whereBetween('school_date', [$start, $end.' 23:59:59'])
                 ->get()
                 ->groupBy('student_id');
 
@@ -184,7 +184,7 @@ class AttendanceReportService
             ? collect()
             : AttendanceDay::query()
                 ->whereIn('student_id', $studentIds)
-                ->whereBetween('school_date', [$start, $end])
+                ->whereBetween('school_date', [$start, $end.' 23:59:59'])
                 ->get()
                 ->groupBy('student_id');
 

@@ -45,9 +45,9 @@ use App\Services\Billing\ManualPaymentService;
 use App\Services\Wallet\CanteenPosService;
 use App\Services\Wallet\WalletService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -118,8 +118,12 @@ class ActiveStudentsDemoSeeder extends Seeder
         Carbon::setTestNow(is_string($moment) ? CarbonImmutable::parse($moment, 'Asia/Makassar') : $moment);
     }
 
-    /** Wali (ayah) + identitas orang tua untuk siswa aktif yang belum punya wali. @param Collection<int, Student> $students */
-    private function guardians(Collection $students): void
+    /**
+     * Wali (ayah) + identitas orang tua untuk siswa aktif yang belum punya wali.
+     *
+     * @param  EloquentCollection<int, Student>  $students
+     */
+    private function guardians(EloquentCollection $students): void
     {
         foreach ($students as $i => $student) {
             if ($student->guardians()->exists()) {
@@ -177,8 +181,12 @@ class ActiveStudentsDemoSeeder extends Seeder
         Carbon::setTestNow();
     }
 
-    /** Pola bayar: lunas s.d. Nov, menunggak 1–3 bulan, atau belum bayar. @param Collection<int, Student> $students */
-    private function payments(Collection $students): void
+    /**
+     * Pola bayar: lunas s.d. Nov, menunggak 1–3 bulan, atau belum bayar.
+     *
+     * @param  EloquentCollection<int, Student>  $students
+     */
+    private function payments(EloquentCollection $students): void
     {
         $payments = app(ManualPaymentService::class);
         foreach ($students as $i => $student) {
@@ -220,8 +228,12 @@ class ActiveStudentsDemoSeeder extends Seeder
         Carbon::setTestNow();
     }
 
-    /** Dompet, isi saldo Sep–Des, dan jajan kantin 3 minggu terakhir termasuk hari ini. @param Collection<int, Student> $students */
-    private function canteen(Collection $students): void
+    /**
+     * Dompet, isi saldo Sep–Des, dan jajan kantin 3 minggu terakhir termasuk hari ini.
+     *
+     * @param  EloquentCollection<int, Student>  $students
+     */
+    private function canteen(EloquentCollection $students): void
     {
         $wallets = app(WalletService::class);
         $pos = app(CanteenPosService::class);
@@ -261,8 +273,12 @@ class ActiveStudentsDemoSeeder extends Seeder
         Carbon::setTestNow();
     }
 
-    /** Presensi harian hari sekolah 13 Jul s.d. hari ini: hadir, terlambat, izin, sakit, alpa. @param Collection<int, Student> $students */
-    private function attendance(Collection $students, AcademicYear $year): void
+    /**
+     * Presensi harian hari sekolah 13 Jul s.d. hari ini: hadir, terlambat, izin, sakit, alpa.
+     *
+     * @param  EloquentCollection<int, Student>  $students
+     */
+    private function attendance(EloquentCollection $students, AcademicYear $year): void
     {
         $existing = AttendanceDay::query()->whereIn('student_id', $students->modelKeys())->get(['student_id', 'school_date'])
             ->mapWithKeys(fn (AttendanceDay $d): array => [$d->student_id.':'.$d->school_date->toDateString() => true]);
@@ -302,8 +318,12 @@ class ActiveStudentsDemoSeeder extends Seeder
         }
     }
 
-    /** Pengajuan izin/sakit dari wali: disetujui, ditolak, menunggu. @param Collection<int, Student> $students */
-    private function leaveRequests(Collection $students): void
+    /**
+     * Pengajuan izin/sakit dari wali: disetujui, ditolak, menunggu.
+     *
+     * @param  EloquentCollection<int, Student>  $students
+     */
+    private function leaveRequests(EloquentCollection $students): void
     {
         foreach ($students->take(14)->values() as $i => $student) {
             $guardianUser = $student->guardians()->first()?->user_id;
@@ -396,13 +416,14 @@ class ActiveStudentsDemoSeeder extends Seeder
             if ($reporter === null || HelpdeskTicket::query()->where('reporter_user_id', $reporter->id)->where('subject', $subject)->exists()) {
                 continue;
             }
+            $resolved = $k === 2;
             HelpdeskTicket::query()->create([
                 'unit_id' => $mi->id, 'ticket_code' => 'TKT-'.$this->today->format('ym').'-'.str_pad((string) (900 + $k), 3, '0', STR_PAD_LEFT),
                 'reporter_user_id' => $reporter->id, 'category' => $category, 'priority' => $priority,
                 'subject' => $subject, 'description' => $description, 'status' => $status,
-                'response' => $status === 'resolved' ? 'Sudah diperbaiki teknisi, terima kasih.' : null,
-                'responded_by' => $status === 'resolved' ? $this->admin->id : null,
-                'responded_at' => $status === 'resolved' ? now() : null,
+                'response' => $resolved ? 'Sudah diperbaiki teknisi, terima kasih.' : null,
+                'responded_by' => $resolved ? $this->admin->id : null,
+                'responded_at' => $resolved ? now() : null,
             ]);
         }
     }
@@ -411,9 +432,9 @@ class ActiveStudentsDemoSeeder extends Seeder
      * Data bertanggal hari ini/bulan ini agar laporan "bulan ini" langsung terisi walau hari ini tanggal 1:
      * izin siswa, catatan perilaku BK, pengeluaran kas, dan pengaduan dari admin.
      *
-     * @param  Collection<int, Student>  $students
+     * @param  EloquentCollection<int, Student>  $students
      */
-    private function today(Collection $students, Unit $mi): void
+    private function today(EloquentCollection $students, Unit $mi): void
     {
         $date = $this->today->toDateString();
         foreach ($students->slice(20, 3)->values() as $k => $student) {
