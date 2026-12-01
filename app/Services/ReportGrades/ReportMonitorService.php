@@ -168,7 +168,7 @@ final class ReportMonitorService
                 foreach ($list as $a) {
                     $sheet = $sheets[$a->id];
                     if (! $sheet['summative_filled']) {
-                        $missing['Sumatif LM'] = true;
+                        $missing['Sumatif (SUM)'] = true;
                     }
                     if (! $sheet['test_filled']) {
                         $missing["Nilai {$sheet['test_code']}"] = true;

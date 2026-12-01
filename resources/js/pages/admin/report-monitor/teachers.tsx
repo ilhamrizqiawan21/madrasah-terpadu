@@ -74,7 +74,7 @@ export default function ReportMonitorTeachers({ rows, term, terms }: Props) {
                                     <th className="w-10 px-2 py-2">No</th>
                                     <th className="min-w-56 px-3 py-2">Guru</th>
                                     <th className="px-2 py-2">Mapel-kelas</th>
-                                    <th className="px-2 py-2">Jumlah LM</th>
+                                    <th className="px-2 py-2">Jumlah SUM</th>
                                     <th className="px-2 py-2">
                                         Sumatif lengkap
                                     </th>

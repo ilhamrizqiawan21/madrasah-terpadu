@@ -141,7 +141,7 @@ export default function ReportGradeWeights(props: Props) {
                             STS dengan 0.
                         </p>
                         <div className="flex flex-wrap gap-6">
-                            {field('mid_weight_summative', 'Sumatif LM')}
+                            {field('mid_weight_summative', 'Sumatif (SUM)')}
                             {field('mid_weight_test', 'STS')}
                         </div>
                     </section>
@@ -151,11 +151,11 @@ export default function ReportGradeWeights(props: Props) {
                             Bobot Nilai Rapor {finalCode}
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            Dipakai untuk rapor akhir semester. Sumatif LM
+                            Dipakai untuk rapor akhir semester. Sumatif (SUM)
                             dihitung dari semua lingkup materi semester ini.
                         </p>
                         <div className="flex flex-wrap gap-6">
-                            {field('final_weight_summative', 'Sumatif LM')}
+                            {field('final_weight_summative', 'Sumatif (SUM)')}
                             {field('final_weight_mid_test', 'STS')}
                             {field('final_weight_final_test', finalCode)}
                         </div>

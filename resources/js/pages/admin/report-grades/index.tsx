@@ -125,7 +125,7 @@ export default function ReportGradeIndex({
                                                         {item.classroom}
                                                     </span>
                                                     <span className="block truncate text-xs text-muted-foreground">
-                                                        {item.scopes_count} LM
+                                                        {item.scopes_count} SUM
                                                         {showTeacher &&
                                                             ` · ${item.teacher}`}
                                                     </span>

@@ -79,7 +79,7 @@ export default function ReportMonitorLedger({
     const current = terms.find((t) => t.value === term) ?? terms[0];
     const modes: { value: Mode; label: string }[] = [
         { value: 'report', label: `Nilai Rapor ${current.code}` },
-        { value: 'summative', label: 'Rerata Sumatif LM' },
+        { value: 'summative', label: 'Rerata SUM' },
         { value: 'test', label: `Nilai Tes ${current.code}` },
     ];
 

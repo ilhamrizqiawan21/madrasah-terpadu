@@ -174,7 +174,7 @@ final class GradeEntryService
                     continue;
                 }
                 if ($this->scopeLocked($scope, $submitted)) {
-                    throw ValidationException::withMessages(['entries' => "Nilai LM {$scope->sequence} sudah dikirim dan tidak bisa diubah."]);
+                    throw ValidationException::withMessages(['entries' => "Nilai SUM {$scope->sequence} sudah dikirim dan tidak bisa diubah."]);
                 }
                 $summativeRows[] = ['assessment_scope_id' => $scope->id, 'student_id' => $entry['student_id'], 'score' => $value, 'created_at' => $now, 'updated_at' => $now];
             }

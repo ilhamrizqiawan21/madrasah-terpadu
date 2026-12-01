@@ -296,7 +296,7 @@ export default function ReportClassStatus({
                                             </th>
                                             <th className="px-3 py-2">Guru</th>
                                             <th className="px-2 py-2">
-                                                Sumatif LM
+                                                Sumatif (SUM)
                                             </th>
                                             <th className="px-2 py-2">
                                                 {current.code}
@@ -373,7 +373,7 @@ export default function ReportClassStatus({
                                                         </td>
                                                         <td className="px-2 py-2 text-center">
                                                             <span className="tabular-nums">
-                                                                {row.scopes} LM
+                                                                {row.scopes} SUM
                                                             </span>{' '}
                                                             <StatusBadge
                                                                 variant={

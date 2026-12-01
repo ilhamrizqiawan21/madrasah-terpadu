@@ -92,7 +92,7 @@ final class LedgerService
             'year' => $year->label(),
             'mode' => $mode,
             'mode_label' => match ($mode) {
-                'summative' => 'Rerata Sumatif LM',
+                'summative' => 'Rerata SUM',
                 'test' => "Nilai Tes {$code}",
                 default => "Nilai Rapor {$code}",
             },

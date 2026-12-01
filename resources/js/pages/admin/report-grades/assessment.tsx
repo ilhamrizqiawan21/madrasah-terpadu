@@ -364,7 +364,7 @@ export default function ReportGradeAssessment(props: Props) {
                 open={describing !== null}
                 onOpenChange={(open) => !open && setDescribing(null)}
                 title={`Capaian kompetensi ${describing?.name ?? ''}`}
-                description="Kosongkan atau pilih Kembalikan ke otomatis untuk memakai kalimat dari nilai LM."
+                description="Kosongkan atau pilih Kembalikan ke otomatis untuk memakai kalimat dari nilai SUM."
                 onSubmit={(e) => saveDescription(e)}
                 processing={form.processing}
             >

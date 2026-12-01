@@ -305,7 +305,7 @@ export default function ReportGradeSummative(props: Props) {
                     <p className="text-sm text-muted-foreground">
                         {hidden} lingkup materi setelah tengah semester tidak
                         ditampilkan di STS. Pilih tab {props.terms[1]?.code}{' '}
-                        untuk melihat semua LM.
+                        untuk melihat semua SUM.
                     </p>
                 )}
 
@@ -359,7 +359,7 @@ export default function ReportGradeSummative(props: Props) {
                                                 className="rounded px-2 py-1 font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                 title={s.summary}
                                             >
-                                                LM {s.sequence}
+                                                SUM {s.sequence}
                                                 {lockedScopeIds.includes(
                                                     s.id,
                                                 ) && (
@@ -426,11 +426,11 @@ export default function ReportGradeSummative(props: Props) {
 
                 {shown.length > 0 && (
                     <div className="rounded-xl border bg-card p-4 text-sm">
-                        <h2 className="mb-2 font-semibold">Keterangan LM</h2>
+                        <h2 className="mb-2 font-semibold">Keterangan SUM</h2>
                         <ul className="space-y-1">
                             {shown.map((s) => (
                                 <li key={s.id}>
-                                    <b>LM {s.sequence}</b> = {s.summary}{' '}
+                                    <b>SUM {s.sequence}</b> = {s.summary}{' '}
                                     <span className="text-muted-foreground tabular-nums">
                                         (KKTP {s.kktp}
                                         {s.include_in_mid
@@ -450,7 +450,7 @@ export default function ReportGradeSummative(props: Props) {
                 onOpenChange={setOpen}
                 title={
                     editing
-                        ? `Ubah Nilai LM ${editing.sequence}`
+                        ? `Ubah Nilai SUM ${editing.sequence}`
                         : 'Tambah Nilai'
                 }
                 description={`${assignment.subject} · ${assignment.classroom}`}
@@ -461,7 +461,7 @@ export default function ReportGradeSummative(props: Props) {
             >
                 {editingLocked && (
                     <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                        LM ini sudah ikut terkirim. Minta wali kelas atau
+                        SUM ini sudah ikut terkirim. Minta wali kelas atau
                         operator membatalkan kiriman untuk mengubahnya.
                     </p>
                 )}
@@ -475,7 +475,7 @@ export default function ReportGradeSummative(props: Props) {
                 />
                 <div className="grid gap-3 sm:grid-cols-[6rem_1fr]">
                     <div className="space-y-2">
-                        <Label htmlFor="lm-seq">TP/LM ke</Label>
+                        <Label htmlFor="lm-seq">SUM ke</Label>
                         <Input
                             id="lm-seq"
                             readOnly
@@ -686,7 +686,7 @@ export default function ReportGradeSummative(props: Props) {
                         onClick={() => setDeleting(true)}
                     >
                         <Trash2 className="size-4" strokeWidth={1.75} />
-                        Hapus LM {editing.sequence}
+                        Hapus SUM {editing.sequence}
                     </Button>
                 )}
             </FormDialog>
@@ -694,8 +694,8 @@ export default function ReportGradeSummative(props: Props) {
             <ConfirmDialog
                 open={deleting}
                 onOpenChange={setDeleting}
-                title={`Hapus LM ${editing?.sequence ?? ''}?`}
-                description={`Nilai ${filledInEditing} siswa di LM ini ikut terhapus permanen. Nomor LM sesudahnya bergeser agar tetap sama dengan sheet SUM di template RDM.`}
+                title={`Hapus SUM ${editing?.sequence ?? ''}?`}
+                description={`Nilai ${filledInEditing} siswa di SUM ini ikut terhapus permanen. Nomor SUM sesudahnya bergeser agar tetap sama dengan sheet SUM di template RDM.`}
                 confirmLabel="Hapus"
                 loading={busy}
                 onConfirm={destroy}
