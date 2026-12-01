@@ -282,7 +282,8 @@ final class ReportCardBuilder
                 $groups[$group] = 0;
                 $rows[] = ['number' => (string) ++$number, 'letter' => null, 'name' => $group, 'score' => null, 'description' => null, 'header' => true];
             }
-            $rows[] = ['number' => '', 'letter' => chr(65 + $groups[$group]++).'.', 'name' => $assignment->subject->name, 'score' => $score, 'description' => $description, 'header' => false];
+            // Huruf sub-mapel A–Z (PAI hanya 4 sub-mapel); modulo menjaga chr() tetap di rentang huruf.
+            $rows[] = ['number' => '', 'letter' => chr(65 + ($groups[$group]++ % 26)).'.', 'name' => $assignment->subject->name, 'score' => $score, 'description' => $description, 'header' => false];
         }
 
         // Sub-mapel diletakkan tepat di bawah induknya walau urutan cetaknya terpisah.
