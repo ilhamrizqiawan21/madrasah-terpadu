@@ -120,7 +120,7 @@ export function TermTabs({
         <div
             role="tablist"
             aria-label="Jenis rapor"
-            className="inline-flex rounded-lg border bg-card p-1"
+            className="flex max-w-full flex-wrap gap-0.5 rounded-lg border bg-card p-1"
         >
             {terms.map((t) => (
                 <button
@@ -128,6 +128,8 @@ export function TermTabs({
                     type="button"
                     role="tab"
                     aria-selected={t.value === term}
+                    aria-label={`${t.label} (${t.code})`}
+                    title={`${t.label} (${t.code})`}
                     onClick={() => onChange(t.value)}
                     className={cn(
                         'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -136,7 +138,10 @@ export function TermTabs({
                             : 'text-muted-foreground hover:text-foreground',
                     )}
                 >
-                    {t.label} ({t.code})
+                    {/* Layar sempit: cukup kode (STS/SAS/SAT) agar baris tidak melebar. */}
+                    <span className="hidden @4xl:inline">{t.label} (</span>
+                    {t.code}
+                    <span className="hidden @4xl:inline">)</span>
                 </button>
             ))}
         </div>
@@ -302,7 +307,7 @@ export function AssignmentHeader({
             <div className="flex flex-wrap items-center gap-3">
                 <nav
                     aria-label="Menu mapel-kelas"
-                    className="inline-flex rounded-lg border bg-card p-1"
+                    className="flex max-w-full flex-wrap gap-0.5 rounded-lg border bg-card p-1"
                 >
                     {tabs.map((t) => (
                         <Link
