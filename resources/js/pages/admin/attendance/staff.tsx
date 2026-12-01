@@ -27,6 +27,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatClock } from '@/lib/format';
 
 type AttendanceItem = {
     id: number;
@@ -191,7 +192,7 @@ export default function StaffAttendanceIndex({ rows, filters }: Props) {
                                         key={row.user_id}
                                         className="hover:bg-muted/30"
                                     >
-                                        <td className="px-4 py-3">
+                                        <td className="px-4 py-3 text-left">
                                             <div className="font-medium">
                                                 {row.name}
                                             </div>
@@ -213,14 +214,16 @@ export default function StaffAttendanceIndex({ rows, filters }: Props) {
                                             )}
                                         </td>
                                         <td className="px-4 py-3">
-                                            {row.attendance?.check_in_time ??
-                                                '—'}
+                                            {formatClock(
+                                                row.attendance?.check_in_time,
+                                            )}
                                         </td>
                                         <td className="px-4 py-3">
-                                            {row.attendance?.check_out_time ??
-                                                '—'}
+                                            {formatClock(
+                                                row.attendance?.check_out_time,
+                                            )}
                                         </td>
-                                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                                        <td className="px-4 py-3 text-left text-xs text-muted-foreground">
                                             {row.attendance?.note ?? '—'}
                                         </td>
                                         <td className="px-4 py-3 text-center">

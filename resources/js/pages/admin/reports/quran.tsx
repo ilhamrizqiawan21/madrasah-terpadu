@@ -396,7 +396,7 @@ export default function QuranReportPage({
                                     {rows.data.map((r) =>
                                         filters.mode === 'teacher' ? (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5 font-medium">
+                                                <td className="px-4 py-2.5 text-left font-medium">
                                                     {r.teacher_name}
                                                 </td>
                                                 <td className="px-4 py-2.5 text-center tabular-nums">

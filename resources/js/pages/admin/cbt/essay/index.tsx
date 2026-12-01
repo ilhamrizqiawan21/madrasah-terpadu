@@ -196,7 +196,7 @@ export default function CbtEssayIndex({
                                         <td className="px-3 py-2 font-mono text-xs tabular-nums">
                                             {session.nis}
                                         </td>
-                                        <td className="px-3 py-2 font-medium">
+                                        <td className="px-3 py-2 text-left font-medium">
                                             {session.name}
                                         </td>
                                         {essayQuestions.map((q) => (

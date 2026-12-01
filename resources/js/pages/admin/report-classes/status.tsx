@@ -346,8 +346,8 @@ export default function ReportClassStatus({
                                                         <td
                                                             className={
                                                                 letter
-                                                                    ? 'py-2 pr-3 pl-6'
-                                                                    : 'px-3 py-2'
+                                                                    ? 'py-2 pr-3 pl-6 text-left'
+                                                                    : 'px-3 py-2 text-left'
                                                             }
                                                         >
                                                             <Link

@@ -411,7 +411,7 @@ export default function BehaviorReportPage({
                                     {rows.data.map((r) =>
                                         filters.mode === 'top_points' ? (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium">
                                                         {r.student_name}
                                                     </div>
@@ -438,7 +438,7 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5 tabular-nums">
                                                     {r.triggered_at}
                                                 </td>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium">
                                                         {r.student_name}
                                                     </div>
@@ -459,7 +459,7 @@ export default function BehaviorReportPage({
                                             </tr>
                                         ) : filters.mode === 'rewards' ? (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium">
                                                         {r.student_name}
                                                     </div>
@@ -474,7 +474,7 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5 text-center tabular-nums">
                                                     {r.cost_points}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-center">
+                                                <td className="px-4 py-2.5 text-right tabular-nums">
                                                     <MoneyText
                                                         amount={Number(
                                                             r.voucher_amount,
@@ -495,7 +495,7 @@ export default function BehaviorReportPage({
                                                 <td className="px-4 py-2.5 tabular-nums">
                                                     {r.date}
                                                 </td>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium">
                                                         {r.student_name}
                                                     </div>

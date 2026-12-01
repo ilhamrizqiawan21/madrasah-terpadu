@@ -177,7 +177,7 @@ export default function StudentBillingCardPage({
                             <tbody className="divide-y divide-border">
                                 {invoices.map((inv) => (
                                     <tr key={inv.id}>
-                                        <td className="px-3 py-2">
+                                        <td className="px-3 py-2 text-left">
                                             <div className="font-medium">
                                                 {inv.description}
                                             </div>
@@ -188,7 +188,7 @@ export default function StudentBillingCardPage({
                                         <td className="px-3 py-2">
                                             <DateText value={inv.due_date} />
                                         </td>
-                                        <td className="px-3 py-2 text-center">
+                                        <td className="px-3 py-2 text-right tabular-nums">
                                             <MoneyText
                                                 amount={
                                                     inv.amount -
@@ -196,12 +196,12 @@ export default function StudentBillingCardPage({
                                                 }
                                             />
                                         </td>
-                                        <td className="px-3 py-2 text-center">
+                                        <td className="px-3 py-2 text-right tabular-nums">
                                             <MoneyText
                                                 amount={inv.paid_total}
                                             />
                                         </td>
-                                        <td className="px-3 py-2 text-center font-medium">
+                                        <td className="px-3 py-2 text-right font-medium tabular-nums">
                                             <MoneyText amount={inv.remaining} />
                                         </td>
                                         <td className="px-3 py-2 text-center">

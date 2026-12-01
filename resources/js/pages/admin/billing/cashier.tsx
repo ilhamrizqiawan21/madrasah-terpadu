@@ -570,7 +570,7 @@ export default function CashierIndex({
                                                     )}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 text-left">
                                                 {p.student_name}{' '}
                                                 <span className="text-xs text-muted-foreground tabular-nums">
                                                     ({p.student_nis})
@@ -579,7 +579,7 @@ export default function CashierIndex({
                                             <td className="px-3 py-2 text-muted-foreground">
                                                 {p.method_label}
                                             </td>
-                                            <td className="px-3 py-2 text-center font-medium">
+                                            <td className="px-3 py-2 text-right font-medium tabular-nums">
                                                 <MoneyText amount={p.amount} />
                                             </td>
                                             <td className="px-3 py-2 text-muted-foreground">

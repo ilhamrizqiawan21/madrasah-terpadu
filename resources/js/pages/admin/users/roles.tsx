@@ -209,7 +209,7 @@ export default function RolePermissions({
                                                 key={row.label}
                                                 className="border-b border-border last:border-0"
                                             >
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     {row.label}
                                                 </td>
                                                 {(

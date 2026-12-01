@@ -289,7 +289,7 @@ export default function ExtracurricularMembers(props: Props) {
                                     <tbody className="divide-y divide-border">
                                         {members.map((m) => (
                                             <tr key={m.id}>
-                                                <td className="px-3 py-2">
+                                                <td className="px-3 py-2 text-left">
                                                     <div className="font-medium">
                                                         {m.student_name}
                                                     </div>

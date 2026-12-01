@@ -185,19 +185,19 @@ export default function ProjectionReport(props: Props) {
                                         <td className="px-4 py-2 text-center tabular-nums">
                                             {r.students}
                                         </td>
-                                        <td className="px-4 py-2 text-center">
+                                        <td className="px-4 py-2 text-right tabular-nums">
                                             <MoneyText amount={r.arrears} />
                                         </td>
-                                        <td className="px-4 py-2 text-center">
+                                        <td className="px-4 py-2 text-right tabular-nums">
                                             <MoneyText amount={r.current} />
                                         </td>
-                                        <td className="px-4 py-2 text-center font-medium">
+                                        <td className="px-4 py-2 text-right font-medium tabular-nums">
                                             <MoneyText amount={r.target} />
                                         </td>
-                                        <td className="px-4 py-2 text-center text-success">
+                                        <td className="px-4 py-2 text-right text-success tabular-nums">
                                             <MoneyText amount={r.paid} />
                                         </td>
-                                        <td className="px-4 py-2 text-center">
+                                        <td className="px-4 py-2 text-right tabular-nums">
                                             <MoneyText amount={r.remaining} />
                                         </td>
                                         <td className="px-4 py-2 text-center tabular-nums">

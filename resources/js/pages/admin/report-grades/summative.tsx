@@ -652,7 +652,7 @@ export default function ReportGradeSummative(props: Props) {
                                         <td className="px-2 py-1.5 text-center tabular-nums">
                                             {i + 1}
                                         </td>
-                                        <td className="px-3 py-1.5">
+                                        <td className="px-3 py-1.5 text-left">
                                             {s.name}
                                         </td>
                                         <td className="px-2 py-1.5 text-center">

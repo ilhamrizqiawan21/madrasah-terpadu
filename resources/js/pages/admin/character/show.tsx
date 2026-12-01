@@ -400,7 +400,7 @@ export default function CharacterShow(props: Props) {
                                 <tbody className="divide-y divide-border">
                                     {rows.map((row) => (
                                         <tr key={row.student_id}>
-                                            <td className="px-4 py-3">
+                                            <td className="px-4 py-3 text-left">
                                                 <div className="font-medium">
                                                     {row.name}
                                                 </div>
@@ -643,7 +643,7 @@ function AssessmentDialog({
                                     !c.used && 'text-muted-foreground',
                                 )}
                             >
-                                <td className="px-3 py-2">
+                                <td className="px-3 py-2 text-left">
                                     <div className="first-letter:uppercase">
                                         {c.phrase}
                                     </div>

@@ -958,7 +958,7 @@ function LoadList({ loads }: { loads: Load[] }) {
             <tbody className="divide-y divide-border">
                 {loads.map((l) => (
                     <tr key={l.assignment_id}>
-                        <td className="px-1 py-1.5">
+                        <td className="px-1 py-1.5 text-left">
                             <div className="font-medium">
                                 {l.subject} · {l.classroom}
                             </div>
@@ -971,7 +971,7 @@ function LoadList({ loads }: { loads: Load[] }) {
                         </td>
                         <td
                             className={cn(
-                                'px-1 py-1.5 text-right font-medium tabular-nums',
+                                'px-1 py-1.5 text-center font-medium tabular-nums',
                                 l.remaining === 0 &&
                                     'font-normal text-muted-foreground',
                             )}

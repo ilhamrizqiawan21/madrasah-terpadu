@@ -237,35 +237,35 @@ export default function FinanceZisReport(props: Props) {
                         <tbody className="divide-y divide-border">
                             {categories.map((c) => (
                                 <tr key={c.key}>
-                                    <td className="px-4 py-2 font-medium">
+                                    <td className="px-4 py-2 text-left font-medium">
                                         {c.label}
                                     </td>
-                                    <td className="px-4 py-2 text-center">
+                                    <td className="px-4 py-2 text-right tabular-nums">
                                         <MoneyText amount={c.opening} />
                                     </td>
-                                    <td className="px-4 py-2 text-center text-success">
+                                    <td className="px-4 py-2 text-right text-success tabular-nums">
                                         <MoneyText amount={c.in} />
                                     </td>
-                                    <td className="px-4 py-2 text-center">
+                                    <td className="px-4 py-2 text-right tabular-nums">
                                         <MoneyText amount={c.out} />
                                     </td>
-                                    <td className="px-4 py-2 text-center font-semibold">
+                                    <td className="px-4 py-2 text-right font-semibold tabular-nums">
                                         <MoneyText amount={c.closing} />
                                     </td>
                                 </tr>
                             ))}
                             <tr className="bg-muted/30 font-semibold">
                                 <td className="px-4 py-2">Jumlah</td>
-                                <td className="px-4 py-2 text-center">
+                                <td className="px-4 py-2 text-right tabular-nums">
                                     <MoneyText amount={total('opening')} />
                                 </td>
-                                <td className="px-4 py-2 text-center">
+                                <td className="px-4 py-2 text-right tabular-nums">
                                     <MoneyText amount={total('in')} />
                                 </td>
-                                <td className="px-4 py-2 text-center">
+                                <td className="px-4 py-2 text-right tabular-nums">
                                     <MoneyText amount={total('out')} />
                                 </td>
-                                <td className="px-4 py-2 text-center">
+                                <td className="px-4 py-2 text-right tabular-nums">
                                     <MoneyText amount={total('closing')} />
                                 </td>
                             </tr>

@@ -321,10 +321,10 @@ export default function InvoiceShowPage({
                                     <tbody className="divide-y divide-border">
                                         {adjustments.map((adj) => (
                                             <tr key={adj.id}>
-                                                <td className="px-3 py-2">
+                                                <td className="px-3 py-2 text-left">
                                                     {adj.reason}
                                                 </td>
-                                                <td className="px-3 py-2 text-center">
+                                                <td className="px-3 py-2 text-right tabular-nums">
                                                     <MoneyText
                                                         amount={adj.amount}
                                                     />
@@ -387,7 +387,7 @@ export default function InvoiceShowPage({
                                                 <td className="px-3 py-2 text-muted-foreground">
                                                     {pay.method}
                                                 </td>
-                                                <td className="px-3 py-2 text-center">
+                                                <td className="px-3 py-2 text-right tabular-nums">
                                                     <MoneyText
                                                         amount={
                                                             pay.allocated_amount

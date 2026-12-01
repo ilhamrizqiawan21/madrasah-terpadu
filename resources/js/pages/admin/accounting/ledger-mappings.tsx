@@ -134,7 +134,7 @@ export default function LedgerMappings({
 
                                     return (
                                         <tr key={r.id}>
-                                            <td className="px-3 py-2.5">
+                                            <td className="px-3 py-2.5 text-left">
                                                 <span className="font-medium">
                                                     {r.name}
                                                 </span>

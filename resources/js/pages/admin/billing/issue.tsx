@@ -754,7 +754,7 @@ export default function BillingIssuePage({
                                         <tbody className="divide-y divide-border">
                                             {preview.items.map((item) => (
                                                 <tr key={item.key}>
-                                                    <td className="px-3 py-2">
+                                                    <td className="px-3 py-2 text-left">
                                                         <div className="font-medium">
                                                             {item.student_name}
                                                         </div>
@@ -923,7 +923,7 @@ export default function BillingIssuePage({
                                             <td className="px-3 py-2 text-center tabular-nums">
                                                 {run.invoice_count}
                                             </td>
-                                            <td className="px-3 py-2 text-center">
+                                            <td className="px-3 py-2 text-right tabular-nums">
                                                 <MoneyText
                                                     amount={run.total_amount}
                                                 />

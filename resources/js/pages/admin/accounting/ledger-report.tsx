@@ -151,7 +151,7 @@ export default function LedgerReport({
                                     <td className="px-3 py-2 tabular-nums">
                                         {l.code}
                                     </td>
-                                    <td className="px-3 py-2 font-medium">
+                                    <td className="px-3 py-2 text-left font-medium">
                                         {l.name}
                                     </td>
                                     {[
@@ -257,7 +257,7 @@ export default function LedgerReport({
                                         <td className="px-3 py-2 whitespace-nowrap">
                                             {r.ref}
                                         </td>
-                                        <td className="px-3 py-2">
+                                        <td className="px-3 py-2 text-left">
                                             {r.description}
                                             <span className="ml-2 text-xs text-muted-foreground">
                                                 {r.source}

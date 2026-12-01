@@ -336,7 +336,7 @@ export default function ReportMonitorDashboard({
                                                 <td className="px-3 py-2">
                                                     {p.teacher}
                                                 </td>
-                                                <td className="px-3 py-2">
+                                                <td className="px-3 py-2 text-left">
                                                     {p.subject}
                                                 </td>
                                                 <td className="px-3 py-2">

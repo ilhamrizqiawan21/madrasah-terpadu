@@ -186,7 +186,7 @@ export default function Cleanliness({
 
                                         return (
                                             <tr key={r.classroom_id}>
-                                                <td className="py-2 pr-2 font-medium whitespace-nowrap">
+                                                <td className="py-2 pr-2 text-left font-medium whitespace-nowrap">
                                                     {r.label}
                                                 </td>
                                                 {ASPECTS.map((a) => (

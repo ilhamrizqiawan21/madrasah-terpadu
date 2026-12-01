@@ -251,7 +251,7 @@ export default function OpeningBalancesPage() {
                                             <td className="px-3 py-2 tabular-nums">
                                                 {r.row}
                                             </td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 text-left">
                                                 <div className="font-medium">
                                                     {r.student_name ?? '—'}
                                                 </div>
@@ -259,7 +259,7 @@ export default function OpeningBalancesPage() {
                                                     {r.nis}
                                                 </div>
                                             </td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 text-left">
                                                 <div>{r.description}</div>
                                                 {r.error && (
                                                     <div className="text-xs text-destructive">
@@ -270,7 +270,7 @@ export default function OpeningBalancesPage() {
                                             <td className="px-3 py-2">
                                                 <DateText value={r.due_date} />
                                             </td>
-                                            <td className="px-3 py-2 text-center">
+                                            <td className="px-3 py-2 text-right tabular-nums">
                                                 <MoneyText amount={r.amount} />
                                             </td>
                                             <td className="px-3 py-2 text-center">

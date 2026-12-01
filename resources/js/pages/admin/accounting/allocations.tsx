@@ -129,7 +129,7 @@ export default function CashAllocations({
                             <tbody className="divide-y divide-border">
                                 {expenseAccounts.map((e) => (
                                     <tr key={e.id}>
-                                        <td className="px-3 py-2.5 font-medium">
+                                        <td className="px-3 py-2.5 text-left font-medium">
                                             {e.name}
                                         </td>
                                         <td className="px-3 py-2.5">

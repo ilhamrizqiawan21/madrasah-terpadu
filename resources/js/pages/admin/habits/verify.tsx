@@ -271,7 +271,7 @@ export default function HabitVerifyIndex({
                                             key={row.student_id}
                                             className="hover:bg-muted/25"
                                         >
-                                            <td className="px-3 py-2.5">
+                                            <td className="px-3 py-2.5 text-left">
                                                 <div className="font-medium text-foreground">
                                                     {row.student_name}
                                                 </div>

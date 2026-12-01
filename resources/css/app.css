@@ -399,3 +399,14 @@ table > thead > tr > th {
 table > thead > tr {
     border-bottom: 1px solid var(--border);
 }
+
+/*
+ * Isi tabel data rata tengah secara bawaan (aturan 03). Di dalam @layer base agar kelas
+ * per sel (`text-left` untuk nama/teks panjang, `text-right` untuk uang) tetap menang.
+ * Hanya tabel ber-<thead>; tabel tata letak (mis. surat akun wali) tidak tersentuh.
+ */
+@layer base {
+    table:has(> thead) > tbody > tr > td {
+        text-align: center;
+    }
+}

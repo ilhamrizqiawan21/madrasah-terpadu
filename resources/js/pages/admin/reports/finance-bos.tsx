@@ -227,7 +227,7 @@ export default function FinanceBosReport({
                                 <tbody className="divide-y divide-border">
                                     {r.tranches.map((t) => (
                                         <tr key={t.name + t.received_date}>
-                                            <td className="px-4 py-2">
+                                            <td className="px-4 py-2 text-left">
                                                 {t.name}
                                                 <span className="block text-xs text-muted-foreground">
                                                     <DateText
@@ -235,16 +235,16 @@ export default function FinanceBosReport({
                                                     />
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText amount={t.amount} />
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText amount={t.budget} />
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText amount={t.spent} />
                                             </td>
-                                            <td className="px-4 py-2 text-center font-medium">
+                                            <td className="px-4 py-2 text-right font-medium tabular-nums">
                                                 <MoneyText
                                                     amount={t.amount - t.spent}
                                                 />
@@ -343,19 +343,19 @@ export default function FinanceBosReport({
                                                     {r.receipt ?? '—'}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 text-left">
                                                 {r.activity}
                                                 <span className="block text-xs text-muted-foreground">
                                                     {r.unit}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 text-left">
                                                 {r.vendor ?? '—'}
                                                 <span className="block text-xs text-muted-foreground">
                                                     {r.description}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2 text-center">
+                                            <td className="px-3 py-2 text-right tabular-nums">
                                                 <MoneyText amount={r.amount} />
                                             </td>
                                         </tr>

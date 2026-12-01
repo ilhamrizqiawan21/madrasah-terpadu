@@ -272,7 +272,7 @@ export default function AdminWalletsIndex({
                                 <tbody className="divide-y divide-border">
                                     {recentTopups.map((row) => (
                                         <tr key={row.id}>
-                                            <td className="py-2">
+                                            <td className="py-2 text-left">
                                                 <div className="font-medium">
                                                     {row.student_name}
                                                 </div>
@@ -280,12 +280,12 @@ export default function AdminWalletsIndex({
                                                     {row.student_nis}
                                                 </div>
                                             </td>
-                                            <td className="px-2 py-2 text-center font-medium text-primary">
+                                            <td className="px-2 py-2 text-right font-medium text-primary tabular-nums">
                                                 <MoneyText
                                                     amount={row.amount}
                                                 />
                                             </td>
-                                            <td className="px-2 py-2 text-center">
+                                            <td className="px-2 py-2 text-right tabular-nums">
                                                 <MoneyText
                                                     amount={row.balance_after}
                                                 />

@@ -366,7 +366,7 @@ export default function HabitReportPage({
                                             </tr>
                                         ) : (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5 font-medium">
+                                                <td className="px-4 py-2.5 text-left font-medium">
                                                     {r.item_name}
                                                 </td>
                                                 <td className="px-4 py-2.5 text-muted-foreground">

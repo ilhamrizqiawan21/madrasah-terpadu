@@ -427,7 +427,7 @@ export default function AttendanceReportPage({
                                     {rows.data.map((r) =>
                                         filters.mode === 'daily' ? (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium text-foreground">
                                                         {r.student_name}
                                                     </div>
@@ -487,7 +487,7 @@ export default function AttendanceReportPage({
                                             </tr>
                                         ) : (
                                             <tr key={r.id}>
-                                                <td className="px-4 py-2.5">
+                                                <td className="px-4 py-2.5 text-left">
                                                     <div className="font-medium text-foreground">
                                                         {r.student_name}
                                                     </div>

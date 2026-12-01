@@ -214,7 +214,7 @@ export default function TeachingLoads({
                                                         </th>
                                                     </>
                                                 )}
-                                                <td className="px-3 py-2">
+                                                <td className="px-3 py-2 text-left">
                                                     {r.subject}
                                                 </td>
                                                 <td className="px-3 py-2">

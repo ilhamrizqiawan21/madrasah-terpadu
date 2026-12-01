@@ -202,7 +202,7 @@ export default function StaffLeavesIndex({
                                         key={leave.id}
                                         className="hover:bg-muted/30"
                                     >
-                                        <td className="px-4 py-3 font-medium">
+                                        <td className="px-4 py-3 text-left font-medium">
                                             {leave.staff_name}
                                         </td>
                                         <td className="px-4 py-3">
@@ -213,7 +213,7 @@ export default function StaffLeavesIndex({
                                             <DateText value={leave.starts_on} />{' '}
                                             — <DateText value={leave.ends_on} />
                                         </td>
-                                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                                        <td className="px-4 py-3 text-left text-xs text-muted-foreground">
                                             {leave.reason}
                                         </td>
                                         <td className="px-4 py-3">

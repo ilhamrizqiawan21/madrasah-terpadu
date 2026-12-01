@@ -31,6 +31,7 @@ import {
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
+import { formatClock } from '@/lib/format';
 
 type BiometricRow = {
     id: number;
@@ -135,7 +136,7 @@ export default function BiometricLogsIndex({
                         <DateText value={row.scanned_date} />
                     </div>
                     <div className="text-xs text-muted-foreground">
-                        {row.scanned_time} WITA
+                        {formatClock(row.scanned_time)} WITA
                     </div>
                 </div>
             ),

@@ -263,18 +263,18 @@ export default function FinancePayrollReport(props: Props) {
                                 <tbody className="divide-y divide-border">
                                     {monthSlips.map((s) => (
                                         <tr key={s.id}>
-                                            <td className="px-4 py-2">
+                                            <td className="px-4 py-2 text-left">
                                                 {s.name}
                                                 <span className="block text-xs text-muted-foreground">
                                                     {s.position ?? '—'}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText
                                                     amount={s.base_salary}
                                                 />
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText
                                                     amount={s.allowance}
                                                 />
@@ -282,12 +282,12 @@ export default function FinancePayrollReport(props: Props) {
                                             <td className="px-4 py-2 text-center tabular-nums">
                                                 {s.late} hari
                                             </td>
-                                            <td className="px-4 py-2 text-center">
+                                            <td className="px-4 py-2 text-right tabular-nums">
                                                 <MoneyText
                                                     amount={s.deductions}
                                                 />
                                             </td>
-                                            <td className="px-4 py-2 text-center font-semibold">
+                                            <td className="px-4 py-2 text-right font-semibold tabular-nums">
                                                 <MoneyText amount={s.net} />
                                             </td>
                                             <td className="px-4 py-2 text-center">
@@ -357,16 +357,16 @@ export default function FinancePayrollReport(props: Props) {
                                     <td className="px-4 py-2 text-center tabular-nums">
                                         {m.count}
                                     </td>
-                                    <td className="px-4 py-2 text-center">
+                                    <td className="px-4 py-2 text-right tabular-nums">
                                         <MoneyText amount={m.gross} />
                                     </td>
-                                    <td className="px-4 py-2 text-center">
+                                    <td className="px-4 py-2 text-right tabular-nums">
                                         <MoneyText amount={m.deductions} />
                                     </td>
-                                    <td className="px-4 py-2 text-center font-medium">
+                                    <td className="px-4 py-2 text-right font-medium tabular-nums">
                                         <MoneyText amount={m.net} />
                                     </td>
-                                    <td className="px-4 py-2 text-center">
+                                    <td className="px-4 py-2 text-right tabular-nums">
                                         <MoneyText amount={m.paid} />
                                     </td>
                                 </tr>
@@ -400,7 +400,7 @@ export default function FinancePayrollReport(props: Props) {
                             <tbody className="divide-y divide-border">
                                 {staff.map((s) => (
                                     <tr key={s.name}>
-                                        <td className="px-4 py-2">
+                                        <td className="px-4 py-2 text-left">
                                             {s.name}
                                             <span className="block text-xs text-muted-foreground">
                                                 {s.position ?? '—'}
@@ -412,13 +412,13 @@ export default function FinancePayrollReport(props: Props) {
                                         <td className="px-4 py-2 text-center tabular-nums">
                                             {s.teaching_hours}
                                         </td>
-                                        <td className="px-4 py-2 text-center">
+                                        <td className="px-4 py-2 text-right tabular-nums">
                                             <MoneyText amount={s.gross} />
                                         </td>
-                                        <td className="px-4 py-2 text-center">
+                                        <td className="px-4 py-2 text-right tabular-nums">
                                             <MoneyText amount={s.deductions} />
                                         </td>
-                                        <td className="px-4 py-2 text-center font-semibold">
+                                        <td className="px-4 py-2 text-right font-semibold tabular-nums">
                                             <MoneyText amount={s.net} />
                                         </td>
                                     </tr>
