@@ -33,11 +33,13 @@ export function PageHeader({
     return (
         <div
             className={cn(
-                'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between',
+                // Baris boleh melipat: bila judul + aksi tidak muat, aksi turun ke baris berikutnya
+                // alih-alih menekan judul sampai terlipat per kata.
+                'flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
                 className,
             )}
         >
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 items-start gap-3 sm:min-w-64 sm:flex-1">
                 {Icon && (
                     <span
                         aria-hidden
@@ -61,7 +63,7 @@ export function PageHeader({
                 </div>
             </div>
             {actions && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="flex max-w-full flex-wrap items-center gap-2 sm:justify-end">
                     {actions}
                 </div>
             )}
