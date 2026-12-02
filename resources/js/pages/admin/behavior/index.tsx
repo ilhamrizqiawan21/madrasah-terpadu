@@ -570,15 +570,22 @@ export default function BehaviorRecordsIndex({
                                     <SelectValue placeholder="Pilih aturan" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {rules.map((r) => (
-                                        <SelectItem
-                                            key={r.id}
-                                            value={String(r.id)}
-                                        >
-                                            {r.code} · {r.name} ({r.points}{' '}
-                                            poin)
-                                        </SelectItem>
-                                    ))}
+                                    {rules.length === 0 ? (
+                                        <div className="px-2 py-2 text-xs text-muted-foreground">
+                                            Belum ada aturan poin aktif. Atur di
+                                            menu Tata Tertib &amp; Poin.
+                                        </div>
+                                    ) : (
+                                        rules.map((r) => (
+                                            <SelectItem
+                                                key={r.id}
+                                                value={String(r.id)}
+                                            >
+                                                {r.code} · {r.name} ({r.points}{' '}
+                                                poin)
+                                            </SelectItem>
+                                        ))
+                                    )}
                                 </SelectContent>
                             </Select>
                             <InputError message={form.errors.point_rule_id} />

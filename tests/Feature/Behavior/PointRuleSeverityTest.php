@@ -12,6 +12,7 @@ use App\Models\PointRule;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\PointRuleSeeder;
+use Database\Seeders\ProductionSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -161,6 +162,14 @@ test('halaman aturan poin menyaring berdasarkan tingkat dan mengirim daftar ting
             ->where('rules.data.0.code', 'P-B1')
             ->where('rules.data.0.severity', 'berat')
         );
+});
+
+test('ProductionSeeder menyemai aturan poin awal secara idempoten tanpa akun pengguna', function (): void {
+    $this->seed(ProductionSeeder::class);
+    $this->seed(ProductionSeeder::class);
+
+    expect(PointRule::query()->whereNull('unit_id')->where('code', 'P-01')->exists())->toBeTrue()
+        ->and(User::query()->count())->toBe(0);
 });
 
 test('migrasi pengisi tingkat mengubah aturan bawaan P-01, P-02, P-04 menjadi sedang tanpa menyentuh yang lain', function (): void {
