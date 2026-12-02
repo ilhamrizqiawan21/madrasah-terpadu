@@ -174,6 +174,11 @@ class LegacyImportFinance extends Command
             if (! str_contains($text, 'AKSI / KOREKSI')) {
                 continue;
             }
+            if (preg_match('/^MI-022[4-8]$/', $nis)) {
+                $this->bump('siswa uji coba (tagihan dilewati)');
+
+                continue;
+            }
             $student = DB::table('students')->where('nis', $nis)->first();
             if ($student === null) {
                 $this->bump('siswa tidak ada di aplikasi (dilewati)');
@@ -352,6 +357,9 @@ class LegacyImportFinance extends Command
 
             return;
         }
+
+        // Bila sebelumnya pembayaran ini hanya dibukukan sebagai kas (siswa belum ada saat itu), ganti dengan yang bertaut tagihan.
+        DB::table('cash_entries')->where('reference_no', $ref)->where('source_type', 'legacy')->delete();
 
         $paymentId = DB::table('payments')->insertGetId([
             'student_id' => $inv['student_id'], 'method' => $viaOnline ? 'midtrans' : 'cash', 'amount' => $amount,
