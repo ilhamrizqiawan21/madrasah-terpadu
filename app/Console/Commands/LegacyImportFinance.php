@@ -170,6 +170,7 @@ class LegacyImportFinance extends Command
         $pattern = '/(.+?)\s+(?:BOLEH CICIL\s+|WAJIB LUNAS\s+)?(\d{4}-\d\d-\d\d)\s+Rp ([\d.]+)\s+Rp ([\d.]+)\s+Rp ([\d.]+)\s+([A-Z ]+)$/';
 
         foreach ($tagihan as $nis => $text) {
+            $nis = (string) $nis; // kunci JSON numerik (mis. "2026005") dibaca PHP sebagai int
             $text = (string) preg_replace('/\s+/', ' ', (string) $text);
             if (! str_contains($text, 'AKSI / KOREKSI')) {
                 continue;
