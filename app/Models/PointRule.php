@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use Database\Factories\PointRuleFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property PointCategory $category
+ * @property PointSeverity|null $severity
  * @property-read Unit|null $unit
  */
 class PointRule extends Model
@@ -26,6 +28,7 @@ class PointRule extends Model
         'name',
         'category',
         'level',
+        'severity',
         'points',
         'is_active',
     ];
@@ -34,6 +37,7 @@ class PointRule extends Model
     {
         return [
             'category' => PointCategory::class,
+            'severity' => PointSeverity::class,
             'points' => 'integer',
             'is_active' => 'boolean',
         ];

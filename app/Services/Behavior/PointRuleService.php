@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Behavior;
 
 use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use App\Models\PointRule;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -45,7 +46,7 @@ class PointRuleService
             $this->audit->record(
                 action: 'point_rule.created',
                 subject: $rule,
-                after: $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'points', 'is_active']),
+                after: $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'severity', 'points', 'is_active']),
                 userId: $actor->id,
             );
 
@@ -61,14 +62,14 @@ class PointRuleService
         $normalized = $this->normalizeAndValidate($data, $rule->id);
 
         return DB::transaction(function () use ($actor, $rule, $normalized): PointRule {
-            $before = $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'points', 'is_active']);
+            $before = $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'severity', 'points', 'is_active']);
             $rule->update($normalized);
 
             $this->audit->record(
                 action: 'point_rule.updated',
                 subject: $rule,
                 before: $before,
-                after: $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'points', 'is_active']),
+                after: $rule->only(['unit_id', 'code', 'name', 'category', 'level', 'severity', 'points', 'is_active']),
                 userId: $actor->id,
             );
 
@@ -138,6 +139,7 @@ class PointRuleService
                         $name = $cells[$headerMap['nama']] ?? '';
                         $rawCategory = $cells[$headerMap['kategori']] ?? '';
                         $level = $headerMap['level'] !== null ? trim($cells[$headerMap['level']] ?? '') : '';
+                        $rawSeverity = $headerMap['tingkat'] !== null ? trim($cells[$headerMap['tingkat']] ?? '') : '';
                         $rawPoints = $cells[$headerMap['poin']] ?? '';
 
                         $category = PointCategory::fromInput($rawCategory);
@@ -147,6 +149,21 @@ class PointRuleService
                             $errors[] = "Baris {$rowIndex}: data tidak valid (kode, nama, kategori, atau poin <= 0).";
 
                             continue;
+                        }
+
+                        $severity = null;
+                        if ($category === PointCategory::Violation) {
+                            if ($rawSeverity !== '') {
+                                $parsedSeverity = PointSeverity::fromInput($rawSeverity);
+                                if ($parsedSeverity === null) {
+                                    $errors[] = "Baris {$rowIndex}: tingkat keparahan tidak valid (gunakan ringan, sedang, atau berat).";
+
+                                    continue;
+                                }
+                                $severity = $parsedSeverity->value;
+                            } else {
+                                $severity = PointSeverity::Ringan->value;
+                            }
                         }
 
                         $existing = PointRule::query()
@@ -164,6 +181,7 @@ class PointRuleService
                             'name' => $name,
                             'category' => $category->value,
                             'level' => $category === PointCategory::Achievement && $level !== '' ? $level : null,
+                            'severity' => $severity,
                             'points' => $points,
                             'is_active' => true,
                         ];
@@ -207,10 +225,10 @@ class PointRuleService
         return response()->streamDownload(function (): void {
             $writer = new Writer;
             $writer->openToFile('php://output');
-            $writer->addRow(Row::fromValues(['kode', 'nama', 'kategori', 'level', 'poin']));
-            $writer->addRow(Row::fromValues(['P-01', 'Terlambat masuk sekolah', 'pelanggaran', '', 3]));
-            $writer->addRow(Row::fromValues(['PR-01', 'Juara lomba tingkat kabupaten', 'prestasi', 'Kabupaten', 20]));
-            $writer->addRow(Row::fromValues(['KB-01', 'Menjaga kebersihan kelas', 'kebaikan', '', 3]));
+            $writer->addRow(Row::fromValues(['kode', 'nama', 'kategori', 'level', 'tingkat', 'poin']));
+            $writer->addRow(Row::fromValues(['P-01', 'Terlambat masuk sekolah', 'pelanggaran', '', 'ringan', 3]));
+            $writer->addRow(Row::fromValues(['PR-01', 'Juara lomba tingkat kabupaten', 'prestasi', 'Kabupaten', '', 20]));
+            $writer->addRow(Row::fromValues(['KB-01', 'Menjaga kebersihan kelas', 'kebaikan', '', '', 3]));
             $writer->close();
         }, 'template-aturan-poin.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -219,7 +237,7 @@ class PointRuleService
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{unit_id: int|null, code: string, name: string, category: string, level: string|null, points: int, is_active: bool}
+     * @return array{unit_id: int|null, code: string, name: string, category: string, level: string|null, severity: string|null, points: int, is_active: bool}
      */
     private function normalizeAndValidate(array $data, ?int $ignoreId = null): array
     {
@@ -254,12 +272,19 @@ class PointRuleService
             ? trim((string) $data['level'])
             : null;
 
+        $severity = null;
+        if ($category === PointCategory::Violation) {
+            $rawSeverity = isset($data['severity']) && $data['severity'] !== '' ? (string) $data['severity'] : PointSeverity::Ringan->value;
+            $severity = PointSeverity::from($rawSeverity)->value;
+        }
+
         return [
             'unit_id' => $unitId,
             'code' => $code,
             'name' => trim($data['name']),
             'category' => $category->value,
             'level' => $level,
+            'severity' => $severity,
             'points' => $points,
             'is_active' => $data['is_active'] ?? true,
         ];
@@ -267,7 +292,7 @@ class PointRuleService
 
     /**
      * @param  list<string>  $cells
-     * @return array{kode: int, nama: int, kategori: int, level: int|null, poin: int}|null
+     * @return array{kode: int, nama: int, kategori: int, level: int|null, tingkat: int|null, poin: int}|null
      */
     private function resolveHeaderMap(array $cells): ?array
     {
@@ -277,6 +302,10 @@ class PointRuleService
         $kategori = array_search('kategori', $normalized, true);
         $poin = array_search('poin', $normalized, true);
         $level = array_search('level', $normalized, true);
+        $tingkat = array_search('tingkat', $normalized, true);
+        if ($tingkat === false) {
+            $tingkat = array_search('severity', $normalized, true);
+        }
 
         if ($kode === false || $nama === false || $kategori === false || $poin === false) {
             return null;
@@ -287,6 +316,7 @@ class PointRuleService
             'nama' => (int) $nama,
             'kategori' => (int) $kategori,
             'level' => $level !== false ? (int) $level : null,
+            'tingkat' => $tingkat !== false ? (int) $tingkat : null,
             'poin' => (int) $poin,
         ];
     }

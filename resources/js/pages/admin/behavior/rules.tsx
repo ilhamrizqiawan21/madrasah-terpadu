@@ -39,17 +39,24 @@ type PointRuleRow = {
     category: 'violation' | 'achievement' | 'good_deed';
     category_label: string;
     level: string | null;
+    severity: 'ringan' | 'sedang' | 'berat' | null;
+    severity_label: string | null;
     points: number;
     is_active: boolean;
 };
 
 type UnitOption = { id: number; code: string; name: string };
 type CategoryOption = { value: string; label: string };
+type SeverityOption = {
+    value: 'ringan' | 'sedang' | 'berat';
+    label: string;
+};
 
 type Filters = {
     search: string;
     unit_id: string;
     category: string;
+    severity: string;
     status: string;
 };
 
@@ -57,6 +64,7 @@ type Props = {
     rules: PaginatedResource<PointRuleRow>;
     units: UnitOption[];
     categories: CategoryOption[];
+    severities: SeverityOption[];
     filters: Filters;
     canManage: boolean;
 };
@@ -67,6 +75,7 @@ type RuleForm = {
     name: string;
     category: 'violation' | 'achievement' | 'good_deed';
     level: string;
+    severity: 'ringan' | 'sedang' | 'berat';
     points: string;
 };
 
@@ -92,10 +101,24 @@ function categoryVariant(
     return 'muted';
 }
 
+function severityVariant(
+    severity: PointRuleRow['severity'],
+): StatusBadgeVariant {
+    if (severity === 'berat') {
+        return 'destructive';
+    }
+    if (severity === 'sedang') {
+        return 'warning';
+    }
+
+    return 'muted';
+}
+
 export default function PointRulesIndex({
     rules,
     units,
     categories,
+    severities,
     filters,
     canManage,
 }: Props) {
@@ -112,6 +135,7 @@ export default function PointRulesIndex({
         name: '',
         category: 'violation',
         level: '',
+        severity: 'ringan',
         points: '5',
     });
 
@@ -125,6 +149,7 @@ export default function PointRulesIndex({
             search,
             unit_id: filters.unit_id,
             category: filters.category,
+            severity: filters.severity,
             status: filters.status,
             ...next,
         };
@@ -135,6 +160,7 @@ export default function PointRulesIndex({
                     search: merged.search || undefined,
                     unit_id: merged.unit_id || undefined,
                     category: merged.category || undefined,
+                    severity: merged.severity || undefined,
                     status: merged.status || undefined,
                     page: page && page > 1 ? page : undefined,
                 },
@@ -161,6 +187,7 @@ export default function PointRulesIndex({
             name: '',
             category: 'violation',
             level: '',
+            severity: 'ringan',
             points: '5',
         });
         form.clearErrors();
@@ -175,6 +202,7 @@ export default function PointRulesIndex({
             name: row.name,
             category: row.category,
             level: row.level ?? '',
+            severity: row.severity ?? 'ringan',
             points: String(row.points),
         });
         form.clearErrors();
@@ -195,6 +223,8 @@ export default function PointRulesIndex({
                 form.data.category === 'achievement'
                     ? form.data.level || null
                     : null,
+            severity:
+                form.data.category === 'violation' ? form.data.severity : null,
             points: Number(form.data.points),
         };
 
@@ -293,6 +323,19 @@ export default function PointRulesIndex({
                     {row.category_label}
                 </StatusBadge>
             ),
+        },
+        {
+            key: 'severity',
+            label: 'Tingkat',
+            align: 'center',
+            render: (row) =>
+                row.severity && row.severity_label ? (
+                    <StatusBadge variant={severityVariant(row.severity)}>
+                        {row.severity_label}
+                    </StatusBadge>
+                ) : (
+                    <span className="text-sm text-muted-foreground">—</span>
+                ),
         },
         {
             key: 'unit',
@@ -457,6 +500,30 @@ export default function PointRulesIndex({
                             {categories.map((cat) => (
                                 <SelectItem key={cat.value} value={cat.value}>
                                     {cat.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    <Select
+                        value={filters.severity || 'semua'}
+                        onValueChange={(value) =>
+                            visitFilters({
+                                severity: value === 'semua' ? '' : value,
+                            })
+                        }
+                    >
+                        <SelectTrigger
+                            className="w-[150px]"
+                            aria-label="Filter tingkat"
+                        >
+                            <SelectValue placeholder="Semua tingkat" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="semua">Semua tingkat</SelectItem>
+                            {severities.map((sev) => (
+                                <SelectItem key={sev.value} value={sev.value}>
+                                    {sev.label}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -630,6 +697,38 @@ export default function PointRulesIndex({
                             <InputError message={form.errors.points} />
                         </div>
                     </div>
+
+                    {form.data.category === 'violation' ? (
+                        <div className="space-y-2">
+                            <Label htmlFor="rule-severity">
+                                Tingkat keparahan
+                            </Label>
+                            <Select
+                                value={form.data.severity}
+                                onValueChange={(v) =>
+                                    form.setData(
+                                        'severity',
+                                        v as RuleForm['severity'],
+                                    )
+                                }
+                            >
+                                <SelectTrigger id="rule-severity">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {severities.map((sev) => (
+                                        <SelectItem
+                                            key={sev.value}
+                                            value={sev.value}
+                                        >
+                                            {sev.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <InputError message={form.errors.severity} />
+                        </div>
+                    ) : null}
 
                     {form.data.category === 'achievement' ? (
                         <div className="space-y-2">
