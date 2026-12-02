@@ -19,8 +19,10 @@ use App\Services\Behavior\PointLedgerService;
 use App\Services\Behavior\RewardRedemptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BehaviorController extends Controller
 {
@@ -61,6 +63,9 @@ class BehaviorController extends Controller
                 'points' => $rec->points,
                 'occurred_on' => $rec->occurred_on->toDateString(),
                 'note' => $rec->note,
+                'evidence_url' => $rec->evidence_path !== null
+                    ? route('guardian.students.behavior.evidence', ['student' => $student->id, 'behaviorRecord' => $rec->id], false)
+                    : null,
             ])
             ->values()
             ->all();
@@ -169,5 +174,23 @@ class BehaviorController extends Controller
         $this->redemptions->request($actor, $student, $offer);
 
         return back()->with('success', 'Pengajuan penukaran reward berhasil dikirim ke BK.');
+    }
+
+    public function evidence(Student $student, BehaviorRecord $behaviorRecord): StreamedResponse
+    {
+        abort_unless(
+            $behaviorRecord->student_id === $student->id
+            && $behaviorRecord->status === BehaviorRecordStatus::Active,
+            404,
+        );
+
+        if ($behaviorRecord->evidence_path === null || ! Storage::disk('local')->exists($behaviorRecord->evidence_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($behaviorRecord->evidence_path, headers: [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

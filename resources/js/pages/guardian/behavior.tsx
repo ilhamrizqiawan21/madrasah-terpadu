@@ -1,5 +1,11 @@
 import { Head, router } from '@inertiajs/react';
-import { BookOpenCheck, Gift, ShieldAlert, Ticket } from 'lucide-react';
+import {
+    BookOpenCheck,
+    Gift,
+    Image as ImageIcon,
+    ShieldAlert,
+    Ticket,
+} from 'lucide-react';
 import { useState } from 'react';
 import BehaviorController from '@/actions/App/Http/Controllers/Guardian/BehaviorController';
 import { DateText } from '@/components/app/date-text';
@@ -8,6 +14,12 @@ import { MoneyText } from '@/components/app/money-text';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import GuardianLayout from '@/layouts/guardian-layout';
 
 type RecordItem = {
@@ -20,6 +32,7 @@ type RecordItem = {
     points: number;
     occurred_on: string;
     note: string | null;
+    evidence_url: string | null;
 };
 
 type FollowupItem = {
@@ -120,6 +133,10 @@ export default function GuardianBehavior({
     const [submittingOfferId, setSubmittingOfferId] = useState<number | null>(
         null,
     );
+    const [previewEvidence, setPreviewEvidence] = useState<{
+        title: string;
+        url: string;
+    } | null>(null);
 
     function redeem(offerId: number) {
         setSubmittingOfferId(offerId);
@@ -376,6 +393,25 @@ export default function GuardianBehavior({
                                                 {rec.note}
                                             </p>
                                         ) : null}
+                                        {rec.evidence_url ? (
+                                            <div className="pt-1">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-8 gap-1.5 text-xs"
+                                                    onClick={() =>
+                                                        setPreviewEvidence({
+                                                            title: rec.rule_name,
+                                                            url: rec.evidence_url!,
+                                                        })
+                                                    }
+                                                >
+                                                    <ImageIcon className="size-3.5" />
+                                                    Lihat bukti foto
+                                                </Button>
+                                            </div>
+                                        ) : null}
                                     </div>
                                     <span className="shrink-0 font-semibold tabular-nums">
                                         {rec.category === 'violation'
@@ -388,6 +424,32 @@ export default function GuardianBehavior({
                     )}
                 </section>
             </div>
+
+            <Dialog
+                open={previewEvidence !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPreviewEvidence(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Bukti foto — {previewEvidence?.title}
+                        </DialogTitle>
+                    </DialogHeader>
+                    {previewEvidence ? (
+                        <div className="overflow-hidden rounded-md border border-border bg-muted/30">
+                            <img
+                                src={previewEvidence.url}
+                                alt={`Bukti ${previewEvidence.title}`}
+                                className="max-h-[70vh] w-full object-contain"
+                            />
+                        </div>
+                    ) : null}
+                </DialogContent>
+            </Dialog>
         </GuardianLayout>
     );
 }

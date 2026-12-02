@@ -104,6 +104,9 @@ Route::prefix('anak/{student}')
 
         Route::middleware('feature:'.Feature::Behavior->value)->group(function (): void {
             Route::get('perilaku', [BehaviorController::class, 'index'])->name('students.behavior.index');
+            Route::get('perilaku/{behaviorRecord}/bukti', [BehaviorController::class, 'evidence'])
+                ->whereNumber('behaviorRecord')
+                ->name('students.behavior.evidence');
             Route::post('perilaku/tukar', [BehaviorController::class, 'requestRedemption'])
                 ->middleware('feature:'.Feature::Rewards->value)
                 ->name('students.behavior.redeem');
