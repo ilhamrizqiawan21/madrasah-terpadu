@@ -32,8 +32,14 @@ class MemorizationMaterialService
                 'arabic_text' => isset($data['arabic_text']) && trim((string) $data['arabic_text']) !== ''
                     ? trim((string) $data['arabic_text'])
                     : null,
+                'latin_text' => isset($data['latin_text']) && trim((string) $data['latin_text']) !== ''
+                    ? trim((string) $data['latin_text'])
+                    : null,
                 'translation' => isset($data['translation']) && trim((string) $data['translation']) !== ''
                     ? trim((string) $data['translation'])
+                    : null,
+                'category' => isset($data['category']) && trim((string) $data['category']) !== ''
+                    ? trim((string) $data['category'])
                     : null,
                 'source' => isset($data['source']) && trim((string) $data['source']) !== ''
                     ? trim((string) $data['source'])
@@ -67,8 +73,14 @@ class MemorizationMaterialService
                 'arabic_text' => isset($data['arabic_text']) && trim((string) $data['arabic_text']) !== ''
                     ? trim((string) $data['arabic_text'])
                     : null,
+                'latin_text' => isset($data['latin_text']) && trim((string) $data['latin_text']) !== ''
+                    ? trim((string) $data['latin_text'])
+                    : null,
                 'translation' => isset($data['translation']) && trim((string) $data['translation']) !== ''
                     ? trim((string) $data['translation'])
+                    : null,
+                'category' => isset($data['category']) && trim((string) $data['category']) !== ''
+                    ? trim((string) $data['category'])
                     : null,
                 'source' => isset($data['source']) && trim((string) $data['source']) !== ''
                     ? trim((string) $data['source'])

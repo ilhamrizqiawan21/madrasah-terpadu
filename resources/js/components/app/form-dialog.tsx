@@ -38,7 +38,7 @@ export function FormDialog({
 }: FormDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className={cn('sm:max-w-lg', contentClassName)}>
+            <DialogContent className={cn('max-h-[92vh] max-w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-lg', contentClassName)}>
                 {/* noValidate: pesan validasi berbahasa Indonesia dari server tampil inline, bukan tooltip browser berbahasa Inggris. */}
                 <form onSubmit={onSubmit} noValidate className="space-y-4">
                     <DialogHeader>

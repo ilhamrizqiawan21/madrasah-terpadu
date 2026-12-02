@@ -878,7 +878,7 @@ export default function StaffUsersIndex({
                 onSubmit={submit}
                 processing={form.processing}
                 submitLabel="Simpan profil pegawai"
-                contentClassName="sm:max-w-3xl"
+                contentClassName="sm:max-w-4xl"
             >
                 <FieldSelect
                     id="staff-unit"

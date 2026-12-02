@@ -38,7 +38,9 @@ type MaterialRow = {
     kind_label: string;
     title: string;
     arabic_text: string | null;
+    latin_text: string | null;
     translation: string | null;
+    category: string | null;
     source: string | null;
     sort_order: number;
     is_active: boolean;
@@ -58,7 +60,9 @@ type MaterialForm = {
     kind: 'hadith' | 'prayer';
     title: string;
     arabic_text: string;
+    latin_text: string;
     translation: string;
+    category: string;
     source: string;
     sort_order: string;
 };
@@ -79,7 +83,9 @@ export default function MemorizationMaterialsIndex({
         kind: 'hadith',
         title: '',
         arabic_text: '',
+        latin_text: '',
         translation: '',
+        category: '',
         source: '',
         sort_order: '1',
     });
@@ -109,7 +115,9 @@ export default function MemorizationMaterialsIndex({
             kind: 'hadith',
             title: '',
             arabic_text: '',
+            latin_text: '',
             translation: '',
+            category: '',
             source: '',
             sort_order: '1',
         });
@@ -124,7 +132,9 @@ export default function MemorizationMaterialsIndex({
             kind: row.kind,
             title: row.title,
             arabic_text: row.arabic_text ?? '',
+            latin_text: row.latin_text ?? '',
             translation: row.translation ?? '',
+            category: row.category ?? '',
             source: row.source ?? '',
             sort_order: String(row.sort_order),
         });
@@ -142,7 +152,9 @@ export default function MemorizationMaterialsIndex({
             kind: form.data.kind,
             title: form.data.title,
             arabic_text: form.data.arabic_text || null,
+            latin_text: form.data.latin_text || null,
             translation: form.data.translation || null,
+            category: form.data.category || null,
             source: form.data.source || null,
             sort_order: Number(form.data.sort_order) || 1,
         };
@@ -200,9 +212,19 @@ export default function MemorizationMaterialsIndex({
                             className="text-base"
                         />
                     ) : null}
+                    {row.latin_text ? (
+                        <div className="text-sm italic text-muted-foreground">
+                            {row.latin_text}
+                        </div>
+                    ) : null}
                     {row.translation ? (
                         <div className="text-xs text-muted-foreground">
                             {row.translation}
+                        </div>
+                    ) : null}
+                    {row.category ? (
+                        <div className="text-xs text-muted-foreground">
+                            Kategori: {row.category}
                         </div>
                     ) : null}
                     {row.source ? (
@@ -464,6 +486,34 @@ export default function MemorizationMaterialsIndex({
                             }
                         />
                         <InputError message={form.errors.arabic_text} />
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="mat-latin">Teks Latin (opsional)</Label>
+                        <Textarea
+                            id="mat-latin"
+                            rows={2}
+                            value={form.data.latin_text}
+                            onChange={(e) =>
+                                form.setData('latin_text', e.target.value)
+                            }
+                        />
+                        <InputError message={form.errors.latin_text} />
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="mat-category">
+                            Kategori (opsional)
+                        </Label>
+                        <Input
+                            id="mat-category"
+                            value={form.data.category}
+                            onChange={(e) =>
+                                form.setData('category', e.target.value)
+                            }
+                            placeholder="Al-Qur'an / As-Sunnah / Arbain Nawawi"
+                        />
+                        <InputError message={form.errors.category} />
                     </div>
 
                     <div className="space-y-2">
