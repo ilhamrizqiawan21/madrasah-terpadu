@@ -90,7 +90,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const targetUrl = event.notification.data?.url || '/wali';
+    const targetUrl =
+        event.notification.data?.url ||
+        new URL('wali', self.registration.scope).href;
 
     event.waitUntil(
         self.clients

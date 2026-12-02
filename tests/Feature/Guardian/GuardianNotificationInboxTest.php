@@ -6,6 +6,7 @@ use App\Enums\Role as RoleEnum;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -76,4 +77,50 @@ test('wali dapat menandai semua notifikasi sebagai sudah dibaca', function (): v
         ->assertRedirect();
 
     expect($wali->unreadNotifications()->count())->toBe(0);
+});
+
+test('tautan notifikasi di kotak masuk mengikuti subpath APP_URL tanpa menggandakan awalan', function (): void {
+    $wali = createInboxGuardian();
+
+    DatabaseNotification::query()->create([
+        'id' => (string) Str::uuid(),
+        'type' => 'App\\Notifications\\SampleNotification',
+        'notifiable_type' => User::class,
+        'notifiable_id' => $wali->id,
+        'data' => [
+            'title' => 'Pengajuan Sakit Disetujui',
+            'body' => 'Isi',
+            'url' => '/wali/anak/1/izin',
+            'category' => 'attendance',
+        ],
+        'read_at' => null,
+    ]);
+
+    DatabaseNotification::query()->create([
+        'id' => (string) Str::uuid(),
+        'type' => 'App\\Notifications\\SampleNotification',
+        'notifiable_type' => User::class,
+        'notifiable_id' => $wali->id,
+        'data' => [
+            'title' => 'Sudah Berawalan',
+            'body' => 'Isi',
+            'url' => '/madrasah-terpadu/wali/anak/1/perilaku',
+            'category' => 'behavior',
+        ],
+        'read_at' => null,
+    ]);
+
+    URL::forceRootUrl('https://ilham.didzacorp.com/madrasah-terpadu');
+
+    try {
+        $this->actingAs($wali)
+            ->get('https://ilham.didzacorp.com/wali/notifikasi')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notifications.data.0.url', '/madrasah-terpadu/wali/anak/1/izin')
+                ->where('notifications.data.1.url', '/madrasah-terpadu/wali/anak/1/perilaku')
+            );
+    } finally {
+        URL::forceRootUrl(null);
+    }
 });

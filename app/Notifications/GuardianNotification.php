@@ -85,12 +85,20 @@ abstract class GuardianNotification extends Notification implements ShouldQueue,
 
     public function toWebPush(object $notifiable, object $notification): WebPushMessage
     {
+        $target = $this->url($notifiable);
+        if (! str_starts_with($target, 'http://') && ! str_starts_with($target, 'https://')) {
+            $basePath = rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/');
+            if ($basePath !== '' && str_starts_with($target, '/') && $target !== $basePath && ! str_starts_with($target, $basePath.'/')) {
+                $target = $basePath.$target;
+            }
+        }
+
         return (new WebPushMessage)
             ->title($this->title($notifiable))
             ->body($this->body($notifiable))
             ->tag($this->tag($notifiable))
             ->data([
-                'url' => $this->url($notifiable),
+                'url' => $target,
                 'category' => $this->category()->value,
             ]);
     }

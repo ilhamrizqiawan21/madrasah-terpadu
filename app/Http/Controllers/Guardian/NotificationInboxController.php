@@ -36,7 +36,7 @@ class NotificationInboxController extends Controller
                         'id' => $item->id,
                         'title' => is_string($payload['title'] ?? null) ? $payload['title'] : 'Pemberitahuan',
                         'body' => is_string($payload['body'] ?? null) ? $payload['body'] : '',
-                        'url' => is_string($payload['url'] ?? null) ? $payload['url'] : null,
+                        'url' => self::resolveUrl(is_string($payload['url'] ?? null) ? $payload['url'] : null),
                         'category' => is_string($payload['category'] ?? null) ? $payload['category'] : null,
                         'read_at' => $item->read_at?->toIso8601String(),
                         'created_at' => $item->created_at?->toIso8601String(),
@@ -75,5 +75,26 @@ class NotificationInboxController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Semua notifikasi ditandai sudah dibaca.']);
 
         return back();
+    }
+
+    /**
+     * Pastikan URL relatif notifikasi mengikuti subpath aplikasi (mis. /madrasah-terpadu).
+     */
+    private static function resolveUrl(?string $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+            return $raw;
+        }
+
+        $basePath = rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/');
+        if ($basePath !== '' && str_starts_with($raw, '/') && $raw !== $basePath && ! str_starts_with($raw, $basePath.'/')) {
+            return $basePath.$raw;
+        }
+
+        return $raw;
     }
 }
