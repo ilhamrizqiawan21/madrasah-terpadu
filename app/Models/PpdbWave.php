@@ -99,6 +99,7 @@ class PpdbWave extends Model
 
     /**
      * Persyaratan berkas: satu baris `requirements` = satu slot unggah. Baris berakhiran `*` = wajib.
+     * Baris berawalan `#` adalah ketentuan info saja (bukan kotak unggah).
      *
      * @return list<array{key: int, label: string, required: bool}>
      */
@@ -107,6 +108,9 @@ class PpdbWave extends Model
         $slots = [];
         foreach (preg_split('/\R/', (string) $this->requirements) ?: [] as $line) {
             $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
             $required = str_ends_with($line, '*');
             $label = trim(mb_substr($required ? rtrim($line, '* ') : $line, 0, 100));
             if ($label !== '' && count($slots) < PpdbApplicantDocument::MAX_FILES) {
@@ -115,6 +119,28 @@ class PpdbWave extends Model
         }
 
         return $slots;
+    }
+
+    /**
+     * Ketentuan non-dokumen (baris berawalan `#`) untuk ditampilkan sebagai informasi saja.
+     *
+     * @return list<string>
+     */
+    public function requirementNotes(): array
+    {
+        $notes = [];
+        foreach (preg_split('/\R/', (string) $this->requirements) ?: [] as $line) {
+            $line = trim($line);
+            if (! str_starts_with($line, '#')) {
+                continue;
+            }
+            $text = trim(ltrim($line, '# '));
+            if ($text !== '') {
+                $notes[] = mb_substr($text, 0, 200);
+            }
+        }
+
+        return $notes;
     }
 
     public function label(): string

@@ -288,9 +288,10 @@ export default function PpdbWaves({
                 },
                 {
                     key: 'requirements',
-                    label: 'Syarat berkas: satu baris satu berkas, akhiri * bila wajib',
+                    label: 'Syarat: satu baris satu syarat, akhiri * bila wajib unggah, awali # bila info saja',
                     type: 'textarea',
-                    placeholder: 'Kartu Keluarga *\nAkta Lahir *\nIjazah/SKL',
+                    placeholder:
+                        '# Usia minimal 6 tahun\nKartu Keluarga *\nAkta Lahir *\nIjazah/SKL',
                     wide: true,
                 },
                 {

@@ -230,3 +230,22 @@ test('nomor HP yang sudah punya akun wali dipakai ulang: tidak ada akun ganda da
     $html = $this->get(route('site.ppdb.registered'))->assertSee('sudah punya akun')->assertSee('Akun calon siswa')->getContent();
     expect(substr_count((string) $html, 'Kata sandi</dt>'))->toBe(1);
 });
+
+test('baris persyaratan berawalan # tampil sebagai ketentuan info saja dan bukan kotak unggah', function (): void {
+    $wave = publicWave(['requirements' => "# Usia minimal 6 tahun\nKartu Keluarga *\nAkta Lahir"]);
+
+    expect($wave->requirementSlots())->toHaveCount(2)
+        ->and($wave->requirementNotes())->toBe(['Usia minimal 6 tahun']);
+
+    $this->get('/ppdb')
+        ->assertOk()
+        ->assertSee('Ketentuan pendaftaran')
+        ->assertSee('Usia minimal 6 tahun')
+        ->assertSee('Kartu Keluarga');
+
+    $this->get(route('site.ppdb.create', ['gelombang' => $wave->id]))
+        ->assertOk()
+        ->assertSee('Kartu Keluarga')
+        ->assertSee('Akta Lahir')
+        ->assertDontSee('name="documents[2]"', false);
+});

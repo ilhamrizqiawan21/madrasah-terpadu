@@ -42,6 +42,14 @@
                                             </dd>
                                         </div>
                                     @endif
+                                    @if ($wave->requirementNotes() !== [])
+                                        <div class="sm:col-span-2">
+                                            <dt class="text-sm text-ink-soft">Ketentuan pendaftaran</dt>
+                                            <dd class="mt-0.5">
+                                                <ul class="list-disc space-y-1 pl-5">@foreach ($wave->requirementNotes() as $note)<li>{{ $note }}</li>@endforeach</ul>
+                                            </dd>
+                                        </div>
+                                    @endif
                                 </dl>
                                 <a href="{{ route('site.ppdb.create', ['gelombang' => $wave->id]) }}" class="mt-6 inline-flex items-center justify-center rounded-full bg-primary px-5 py-3 font-semibold text-white transition hover:bg-primary-deep">Daftar di gelombang ini</a>
                             </li>
