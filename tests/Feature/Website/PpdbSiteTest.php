@@ -226,5 +226,7 @@ test('nomor HP yang sudah punya akun wali dipakai ulang: tidak ada akun ganda da
     $this->post('/ppdb/daftar', onlinePayload($wave->id, ['name' => 'Adik Fauzan']))->assertSessionHasNoErrors();
 
     expect(User::query()->where('username', '081234567890')->count())->toBe(1);
-    $this->get(route('site.ppdb.registered'))->assertSee('sudah punya akun')->assertDontSee('Kata sandi</dt>', false);
+    // Hanya satu kata sandi yang tampil: akun calon siswa (ADR-047). Akun wali yang sudah ada tidak menampilkan sandi.
+    $html = $this->get(route('site.ppdb.registered'))->assertSee('sudah punya akun')->assertSee('Akun calon siswa')->getContent();
+    expect(substr_count((string) $html, 'Kata sandi</dt>'))->toBe(1);
 });

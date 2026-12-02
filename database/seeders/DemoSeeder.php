@@ -172,6 +172,21 @@ class DemoSeeder extends Seeder
             }
         }
 
+        // Akun siswa demo (ADR-047), tertaut ke siswa pertama.
+        $demoStudent = Student::query()->orderBy('id')->first();
+        if ($demoStudent !== null) {
+            $studentUser = User::query()->firstOrCreate(
+                ['username' => 'siswa.uji'],
+                ['name' => $demoStudent->name, 'password' => self::DEFAULT_PASSWORD, 'is_active' => true],
+            );
+            if (! $studentUser->hasRole(RoleEnum::Student->value)) {
+                $studentUser->assignRole(RoleEnum::Student->value);
+            }
+            if ($demoStudent->user_id === null) {
+                $demoStudent->forceFill(['user_id' => $studentUser->id])->save();
+            }
+        }
+
         $this->call(LegacyMenusDemoSeeder::class);
     }
 }

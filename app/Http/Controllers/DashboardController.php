@@ -40,6 +40,10 @@ class DashboardController extends Controller
             return redirect()->route('guardian.home');
         }
 
+        if ($user->hasRole(Role::Student->value)) {
+            return redirect()->route('student.home');
+        }
+
         return Inertia::render('no-access');
     }
 }

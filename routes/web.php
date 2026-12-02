@@ -16,6 +16,7 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SitePpdbController;
+use App\Http\Controllers\Student\HomeController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -103,6 +104,10 @@ Route::middleware(['auth:web'])->group(function (): void {
             require __DIR__.'/cooperative.php';
             require __DIR__.'/website.php';
         });
+
+    Route::get('siswa', HomeController::class)
+        ->middleware('role:'.Role::Student->value)
+        ->name('student.home');
 
     Route::prefix('wali')
         ->name('guardian.')

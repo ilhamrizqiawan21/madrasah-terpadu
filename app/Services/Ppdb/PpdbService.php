@@ -6,6 +6,7 @@ namespace App\Services\Ppdb;
 
 use App\Enums\GuardianRelation;
 use App\Enums\PaymentOrderStatus;
+use App\Enums\Role;
 use App\Enums\StudentStatus;
 use App\Exceptions\GuardianAccountException;
 use App\Models\CashEntry;
@@ -20,6 +21,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Guardians\GuardianService;
 use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
+use App\Support\InitialPassword;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -161,7 +163,7 @@ final class PpdbService
      *
      * @param  array<string, mixed>  $data  isian formulir publik (sudah divalidasi)
      * @param  array<string, UploadedFile>  $documents  berkas persyaratan per nama persyaratan (ADR-040/045, sudah divalidasi)
-     * @return array{applicant: PpdbApplicant, account: array{username: string, password: string|null}|null} account = akun portal wali yang dibuat (ADR-045); password null = nomor HP sudah punya akun
+     * @return array{applicant: PpdbApplicant, account: array{username: string, password: string|null}|null, student_account: array{username: string, password: string}} account = akun portal wali yang dibuat (ADR-045); password null = nomor HP sudah punya akun. student_account = akun masuk siswa (ADR-047)
      */
     public function registerOnline(array $data, ?UploadedFile $photo, array $documents = []): array
     {
@@ -213,10 +215,11 @@ final class PpdbService
                 }
 
                 $account = $this->createGuardianAccount($applicant);
+                $studentAccount = $this->createStudentAccount($applicant);
 
                 $this->audit->record('ppdb.applicant_registered_online', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name, 'documents' => count($stored)]);
 
-                return ['applicant' => $applicant->setRelation('wave', $wave), 'account' => $account];
+                return ['applicant' => $applicant->setRelation('wave', $wave), 'account' => $account, 'student_account' => $studentAccount];
             });
         } catch (\Throwable $e) {
             $disk->delete([...($path !== false ? [$path] : []), ...array_column($stored, 'path')]);
@@ -231,7 +234,12 @@ final class PpdbService
         }
         $files = [...($applicant->photo_path !== null ? [$applicant->photo_path] : []), ...$applicant->documents()->pluck('path')->all()];
         $this->audit->record('ppdb.applicant_deleted', $applicant, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name], null, $actor->id);
+        $userId = $applicant->user_id;
         $applicant->delete();
+        // Akun siswa dari pendaftaran (ADR-047) ikut dihapus agar nomor pendaftaran tidak menyisakan akun yatim.
+        if ($userId !== null) {
+            User::withTrashed()->whereKey($userId)->forceDelete();
+        }
         Storage::disk('local')->delete($files);
     }
 
@@ -437,6 +445,11 @@ final class PpdbService
                     }
                 }
 
+                // ADR-047: akun siswa dari pendaftaran ikut menjadi akun siswa (username `siswa.<NIS>`).
+                if ($a->user_id !== null) {
+                    $student->forceFill(['user_id' => $a->user_id])->save();
+                }
+
                 $a->forceFill(['status' => PpdbApplicant::CONVERTED, 'student_id' => $student->id, 'converted_at' => CarbonImmutable::now()])->save();
                 $this->audit->record('ppdb.converted', $a, null, ['student_id' => $student->id], $actor->id);
                 $converted++;
@@ -484,6 +497,34 @@ final class PpdbService
         return ['username' => $guardian['phone'], 'password' => $result['outcome'] === GuardianService::OUTCOME_CREATED ? $result['password'] : null];
     }
 
+    /**
+     * Akun masuk siswa (ADR-047): username `siswa.<nomor pendaftaran>` huruf kecil, sandi acak yang ditampilkan sekali.
+     * Sengaja bukan NIS polos: login dengan NIS dipetakan ke wali utama (ARCHITECTURE §9) dan form login menurunkan
+     * huruf identitas. Peran `siswa` tanpa izin staf; hanya membuka beranda siswa.
+     *
+     * @return array{username: string, password: string}
+     */
+    private function createStudentAccount(PpdbApplicant $applicant): array
+    {
+        $password = InitialPassword::generate();
+        $username = self::studentUsername($applicant->registration_number);
+        $user = User::query()->create([
+            'name' => $applicant->name,
+            'username' => $username,
+            'password' => $password,
+            'is_active' => true,
+        ]);
+        $user->assignRole(Role::Student->value);
+        $applicant->forceFill(['user_id' => $user->id])->save();
+
+        return ['username' => $username, 'password' => $password];
+    }
+
+    public static function studentUsername(string $registrationNumber): string
+    {
+        return 'siswa.'.mb_strtolower($registrationNumber);
+    }
+
     private function nextNumber(PpdbWave $wave): string
     {
         $prefix = mb_strtoupper($wave->unit->code).'-';
@@ -494,7 +535,8 @@ final class PpdbService
 
         do {
             $candidate = $prefix.str_pad((string) ++$last, 4, '0', STR_PAD_LEFT);
-        } while (PpdbApplicant::query()->where('registration_number', $candidate)->exists() || Student::query()->where('nis', $candidate)->exists());
+        } while (PpdbApplicant::query()->where('registration_number', $candidate)->exists() || Student::query()->where('nis', $candidate)->exists()
+            || User::withTrashed()->where('username', self::studentUsername($candidate))->exists());
 
         return $candidate;
     }

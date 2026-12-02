@@ -290,8 +290,7 @@ export default function PpdbWaves({
                     key: 'requirements',
                     label: 'Syarat berkas: satu baris satu berkas, akhiri * bila wajib',
                     type: 'textarea',
-                    placeholder:
-                        'Kartu Keluarga *\nAkta Lahir *\nIjazah/SKL',
+                    placeholder: 'Kartu Keluarga *\nAkta Lahir *\nIjazah/SKL',
                     wide: true,
                 },
                 {

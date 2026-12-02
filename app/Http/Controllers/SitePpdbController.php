@@ -70,7 +70,7 @@ class SitePpdbController extends Controller
 
         $data = $this->registrationData($request);
         $documents = $this->documentsBySlot($request, (int) $data['ppdb_wave_id']);
-        ['applicant' => $applicant, 'account' => $account] = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
+        ['applicant' => $applicant, 'account' => $account, 'student_account' => $studentAccount] = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
 
         $request->session()->put('ppdb_verified_applicant_id', $applicant->id);
 
@@ -83,12 +83,13 @@ class SitePpdbController extends Controller
             'paid' => $applicant->status === PpdbApplicant::PAID,
             'documents' => count($documents),
             'account' => $account,
+            'student_account' => $studentAccount,
         ]);
     }
 
     public function registered(Request $request): View|RedirectResponse
     {
-        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool, documents: int, account: array{username: string, password: string|null}|null}|null $result */
+        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool, documents: int, account: array{username: string, password: string|null}|null, student_account?: array{username: string, password: string}}|null $result */
         $result = $request->session()->get('ppdb_registered');
         if ($result === null) {
             return redirect()->route('site.ppdb.index');

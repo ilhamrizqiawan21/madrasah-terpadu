@@ -19,6 +19,7 @@ enum Role: string
     case GateOfficer = 'petugas_gerbang';
     case CanteenCashier = 'kasir_kantin';
     case Guardian = 'wali';
+    case Student = 'siswa';
 
     public function label(): string
     {
@@ -31,11 +32,12 @@ enum Role: string
             self::GateOfficer => 'Petugas Gerbang',
             self::CanteenCashier => 'Kasir Kantin',
             self::Guardian => 'Wali Murid',
+            self::Student => 'Siswa',
         };
     }
 
     /**
-     * Roles that work inside the staff area. Guardians use the guardian portal.
+     * Roles that work inside the staff area. Guardians and students use their own portals.
      *
      * @return list<self>
      */

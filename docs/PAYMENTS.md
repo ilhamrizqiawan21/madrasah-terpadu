@@ -10,11 +10,12 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 3. Callback JavaScript Snap (`onSuccess`, `onPending`, `onError`, `onClose`) hanya untuk navigasi UI.
 4. `gross_amount` selalu dihitung server dari database. Browser hanya mengirim **id tagihan**, **nominal top-up** yang divalidasi rentangnya, atau pendaftar PPDB terverifikasi (`ppdb_waves.form_fee`).
 
-| `purpose`      | Awalan `order_id` | Pemilik order      | Sumber `gross_amount`           |
-| -------------- | ----------------- | ------------------ | ------------------------------- |
-| `invoices`     | `INV-` + ULID     | `student`+`guardian` | Sisa tagihan di `invoices`     |
+| `purpose`      | Awalan `order_id` | Pemilik order        | Sumber `gross_amount`            |
+| -------------- | ----------------- | -------------------- | -------------------------------- |
+| `invoices`     | `INV-` + ULID     | `student`+`guardian` | Sisa tagihan di `invoices`       |
 | `wallet_topup` | `TOP-` + ULID     | `student`+`guardian` | Input tervalidasi rentang top-up |
-| `ppdb_fee`     | `PPD-` + ULID     | `ppdb_applicant`   | `ppdb_waves.form_fee`           |
+| `ppdb_fee`     | `PPD-` + ULID     | `ppdb_applicant`     | `ppdb_waves.form_fee`            |
+
 5. Pemrosesan idempoten: notifikasi yang sama boleh datang berkali-kali dan urutannya tidak dijamin.
 6. Server Key hanya di `.env` dan `config('services.midtrans.server_key')`. Client Key boleh ke frontend.
 

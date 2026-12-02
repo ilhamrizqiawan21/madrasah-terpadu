@@ -29,6 +29,18 @@
                 </div>
             @endif
 
+            @if (! empty($result['student_account']))
+                <div class="mt-6 rounded-2xl bg-white p-6 ring-1 ring-line sm:p-8">
+                    <h2 class="text-xl font-bold">Akun calon siswa</h2>
+                    <p class="mt-2 text-ink-soft">Calon siswa masuk di <a href="{{ route('login') }}" class="font-semibold text-primary hover:underline">halaman login</a> untuk melihat status pendaftaran. Setelah diterima, akun yang sama menjadi akun siswa.</p>
+                    <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div><dt class="text-sm text-ink-soft">Nama pengguna</dt><dd class="font-mono text-lg font-semibold">{{ $result['student_account']['username'] }}</dd></div>
+                        <div><dt class="text-sm text-ink-soft">Kata sandi</dt><dd class="font-mono text-lg font-semibold">{{ $result['student_account']['password'] }}</dd></div>
+                    </dl>
+                    <p class="mt-4 rounded-xl bg-primary-soft p-4 text-sm">Kata sandi hanya tampil sekali di halaman ini. Foto atau catat sekarang. Bila hilang, minta panitia mengatur ulang.</p>
+                </div>
+            @endif
+
             @if ($errors->has('ppdb'))
                 <div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{{ $errors->first('ppdb') }}</div>
             @endif

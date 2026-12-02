@@ -138,7 +138,7 @@ class FortifyServiceProvider extends ServiceProvider
         $userId = DB::table('students')
             ->join('guardian_student', 'guardian_student.student_id', '=', 'students.id')
             ->join('guardians', 'guardians.id', '=', 'guardian_student.guardian_id')
-            ->where('students.nis', $nis)
+            ->whereRaw('LOWER(students.nis) = ?', [Str::lower($nis)])
             ->whereNull('students.deleted_at')
             ->whereNull('guardians.deleted_at')
             ->orderByDesc('guardian_student.is_primary')

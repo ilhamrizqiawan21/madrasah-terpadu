@@ -125,6 +125,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::WalletTopup,
             ],
             RoleEnum::Guardian->value => [],
+            RoleEnum::Student->value => [],
         ];
     }
 }

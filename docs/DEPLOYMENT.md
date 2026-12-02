@@ -52,6 +52,8 @@ stdout_logfile=/var/www/madrasah-terpadu/storage/logs/worker.log
 
 Cron (user deploy): `* * * * * cd /var/www/madrasah-terpadu && php artisan schedule:run >> /dev/null 2>&1`
 
+**Tanpa Supervisor** (mis. server bersama tanpa root): pakai cron saja, dengan PHP ≥ 8.4 eksplisit dan `flock` agar tidak bertumpuk: `* * * * * cd <app> && /usr/bin/flock -n /tmp/madrasah-queue.lock /usr/bin/php8.4 artisan queue:work --queue=payments,default,notifications --stop-when-empty --max-time=55 --tries=3`. **Tanpa worker, webhook Midtrans tidak melunasi apa pun** (job konfirmasi menunggu di antrean).
+
 ## 5. Deploy berikutnya
 
 ```bash

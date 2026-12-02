@@ -656,3 +656,20 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 **Alternatif:** (1) hanya memperbaiki key bila penyebabnya key dashboard yang berubah, tanpa mengubah kode (lebih ketat, tetapi bergantung pada kebenaran konfigurasi tiap lingkungan); (2) menaikkan frekuensi rekonsiliasi (misalnya tiap 10 menit) tanpa mengubah webhook (lebih sederhana, tetapi tetap ada jeda).
 
 **Tindak lanjut bila diterima:** ubah `MidtransWebhookController`, tes `MidtransWebhookTest` (tanda tangan salah + order pending → lunas; order tak dikenal → 403 tanpa panggilan HTTP; throttle per order), perbarui PAYMENTS §1/§4 dan HANDOFF.
+
+## ADR-047 — Akun siswa dibuat saat pendaftaran PPDB online (Diterima, 2026-12-02; permintaan klien, pemilik memilih rancangan ini)
+
+**Konteks:** aplikasi lama klien membuat akun siswa **dan** orang tua saat pendaftaran berhasil. Aplikasi ini hanya membuat akun wali (ADR-045); siswa tidak punya akun (PRD §3, hanya NIS + PIN untuk ujian CBT).
+
+**Keputusan:**
+
+1. Peran baru `siswa` (`Role::Student`), tanpa izin staf, di luar `Role::staff()` dan `adminArea()`. Membuka hanya beranda siswa `/siswa` (`student.home`).
+2. Saat daftar online dibuat akun siswa: username **`siswa.<nomor pendaftaran huruf kecil>`** (mis. `siswa.mi-0013`), sandi acak `InitialPassword`, tampil sekali di halaman "Pendaftaran terkirim" bersama akun wali. Username sengaja **bukan NIS polos**: login dengan NIS sudah dipetakan ke wali utama (ARCHITECTURE §9) dan form login menurunkan huruf identitas, jadi akun siswa ber-username NIS akan merebut login wali.
+3. Tabel: `ppdb_applicants.user_id` dan `students.user_id` (nullable, unik, `nullOnDelete`; migrasi `2026_12_02_100002`). Saat konversi, `students.user_id` diisi dari pendaftar, jadi akun yang sama menjadi akun siswa. NIS = nomor pendaftaran (tidak berubah).
+4. Menghapus pendaftar yang belum membayar ikut menghapus akun siswanya. Nomor pendaftaran yang usernamenya sudah terpakai dilewati (`nextNumber`).
+5. Pendaftar yang dibuat panitia di kantor (bukan online) tidak mendapat akun siswa otomatis.
+6. Pencarian NIS saat login dibuat tidak peka huruf (`LOWER(students.nis)`), karena NIS kini bisa berhuruf (`MI-0013`) dan form login menurunkan hurufnya (di SQLite, bedanya terlihat; di MariaDB kolasi sudah tidak peka).
+
+**Beranda siswa (baca-saja):** status pendaftaran (nomor, gelombang, biaya formulir, hasil seleksi) sampai diterima; sesudahnya NIS, unit, dan kelas.
+
+**Belum (butuh keputusan/rancangan sendiri):** jadwal, tugas, dan nilai untuk siswa; kirim sandi lewat WhatsApp; reset sandi siswa oleh panitia (kini lewat Pengguna); siswa yang sudah ada (impor/kantor) belum punya akun.
