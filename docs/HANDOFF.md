@@ -23,6 +23,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-12-02 · Claude — **P-24 (ADR-048) ditinjau dan diterima**; ditambah migrasi `2026_12_02_200002` yang mengisi `P-01`, `P-02`, `P-04` bawaan menjadi `sedang` (database lama), keterangan "memakai rombel tahun ajaran aktif" di rekap, dan catatan di controller bahwa akses rekap memakai nama peran karena wali kelas adalah relasi rombel. **Jalankan `php artisan migrate` di server.** Belum: tinjauan visual browser untuk Aturan Poin, Perilaku wali, Rekap Bulanan; konfirmasi klien atas tingkat awal P-01..P-05 dan tata tertib resmi (impor Excel). Status ADR-048 masih Usulan sampai pemilik menerimanya.
+
 2026-12-02 · Gemini — **P-24 / Fase 19 selesai (ADR-048 diterima pemilik, `T-1901`–`T-1904`)**:
 
 - `T-1901` (`87cfc9e`): migrasi `2026_12_02_200001_add_severity_to_point_rules_table`, enum `PointSeverity`, `PointRule`, `PointRuleService` (termasuk templat & impor Excel kolom `tingkat`), `PointRuleController` + `admin/behavior/rules.tsx` (kolom, filter, form), `PointRuleSeeder` (`P-01` sedang, `P-02` sedang, `P-03` ringan, `P-04` sedang, `P-05` ringan; tidak menimpa ubahan admin).

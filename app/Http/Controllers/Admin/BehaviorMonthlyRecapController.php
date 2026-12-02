@@ -24,6 +24,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /**
  * Rekap bulanan adab siswa untuk staf (ADR-048, T-1903).
  * Akses: Admin (semua unit), Kepala Unit (unitnya), BK (sesuai cakupan unit), Wali Kelas (rombel perwaliannya).
+ * Cakupan memakai nama peran, bukan middleware izin: wali kelas adalah relasi rombel (`homeroom_teacher_id`), bukan peran atau izin.
+ * Rekap membaca rombel tahun ajaran aktif saja.
  */
 class BehaviorMonthlyRecapController extends Controller
 {

@@ -162,3 +162,23 @@ test('halaman aturan poin menyaring berdasarkan tingkat dan mengirim daftar ting
             ->where('rules.data.0.severity', 'berat')
         );
 });
+
+test('migrasi pengisi tingkat mengubah aturan bawaan P-01, P-02, P-04 menjadi sedang tanpa menyentuh yang lain', function (): void {
+    $unit = Unit::factory()->create(['code' => 'MI']);
+    foreach (['P-01', 'P-02', 'P-03', 'P-04', 'P-05'] as $code) {
+        PointRule::factory()->create([
+            'unit_id' => null, 'code' => $code, 'category' => PointCategory::Violation->value, 'severity' => PointSeverity::Ringan->value,
+        ]);
+    }
+    PointRule::factory()->create([
+        'unit_id' => $unit->id, 'code' => 'P-01', 'category' => PointCategory::Violation->value, 'severity' => PointSeverity::Ringan->value,
+    ]);
+
+    (require database_path('migrations/2026_12_02_200002_backfill_default_point_rule_severity.php'))->up();
+
+    $global = PointRule::query()->whereNull('unit_id')->whereIn('code', ['P-01', 'P-02', 'P-03', 'P-04', 'P-05'])->orderBy('code')->pluck('severity', 'code')->map(fn ($s) => $s?->value)->all();
+    expect($global)->toBe([
+        'P-01' => 'sedang', 'P-02' => 'sedang', 'P-03' => 'ringan', 'P-04' => 'sedang', 'P-05' => 'ringan',
+    ])
+        ->and(PointRule::query()->where('unit_id', $unit->id)->sole()->severity)->toBe(PointSeverity::Ringan);
+});

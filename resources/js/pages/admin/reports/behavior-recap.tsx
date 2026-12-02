@@ -222,7 +222,7 @@ export default function BehaviorMonthlyRecapPage({
             <div className="space-y-6">
                 <PageHeader
                     title="Rekap Bulanan Adab"
-                    description={`Rekap pelanggaran per tingkat keparahan dan kebaikan siswa bulan ${monthLabel}.`}
+                    description={`Rekap pelanggaran per tingkat keparahan dan kebaikan siswa bulan ${monthLabel}. Memakai rombel tahun ajaran aktif.`}
                     actions={
                         <ExportButtons
                             pdfHref={BehaviorMonthlyRecapController.exportPdf.url(
