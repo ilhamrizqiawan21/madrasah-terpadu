@@ -15,6 +15,8 @@ type RecordItem = {
     rule_name: string;
     category: 'violation' | 'achievement' | 'good_deed';
     category_label: string;
+    severity: 'ringan' | 'sedang' | 'berat' | null;
+    severity_label: string | null;
     points: number;
     occurred_on: string;
     note: string | null;
@@ -73,6 +75,17 @@ function categoryVariant(category: RecordItem['category']): StatusBadgeVariant {
     }
     if (category === 'achievement') {
         return 'success';
+    }
+
+    return 'muted';
+}
+
+function severityVariant(severity: RecordItem['severity']): StatusBadgeVariant {
+    if (severity === 'berat') {
+        return 'destructive';
+    }
+    if (severity === 'sedang') {
+        return 'warning';
     }
 
     return 'muted';
@@ -339,6 +352,16 @@ export default function GuardianBehavior({
                                             >
                                                 {rec.category_label}
                                             </StatusBadge>
+                                            {rec.severity &&
+                                            rec.severity_label ? (
+                                                <StatusBadge
+                                                    variant={severityVariant(
+                                                        rec.severity,
+                                                    )}
+                                                >
+                                                    {rec.severity_label}
+                                                </StatusBadge>
+                                            ) : null}
                                             <span className="text-xs text-muted-foreground">
                                                 <DateText
                                                     value={rec.occurred_on}

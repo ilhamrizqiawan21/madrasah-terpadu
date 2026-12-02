@@ -6,6 +6,7 @@ use App\Enums\BehaviorRecordStatus;
 use App\Enums\Feature;
 use App\Enums\PointAccount;
 use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\BehaviorRecord;
@@ -63,6 +64,7 @@ it('records behavior for multiple students simultaneously, snapshots points, and
         'code' => 'P-01',
         'name' => 'Terlambat apel pagi',
         'category' => PointCategory::Violation,
+        'severity' => PointSeverity::Sedang,
         'points' => 5,
     ]);
 

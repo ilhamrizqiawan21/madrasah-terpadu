@@ -6,6 +6,8 @@ namespace App\Services\Behavior;
 
 use App\Enums\BehaviorRecordStatus;
 use App\Enums\PointAccount;
+use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use App\Models\AcademicYear;
 use App\Models\BehaviorRecord;
 use App\Models\PointRule;
@@ -160,18 +162,20 @@ class BehaviorRecordService
                     userId: $actor->id,
                 );
 
-                $this->notifier->notifyStudentGuardians(
-                    $student,
-                    new BehaviorRecordedNotification(
-                        recordId: $record->id,
-                        studentId: $student->id,
-                        studentName: $student->name,
-                        categoryValue: $rule->category->value,
-                        ruleName: $rule->name,
-                        points: $rule->points,
-                        dateLabel: $dateLabel,
-                    ),
-                );
+                if ($this->shouldNotifyGuardians($rule)) {
+                    $this->notifier->notifyStudentGuardians(
+                        $student,
+                        new BehaviorRecordedNotification(
+                            recordId: $record->id,
+                            studentId: $student->id,
+                            studentName: $student->name,
+                            categoryValue: $rule->category->value,
+                            ruleName: $rule->name,
+                            points: $rule->points,
+                            dateLabel: $dateLabel,
+                        ),
+                    );
+                }
 
                 $records->push($record);
             }
@@ -246,5 +250,17 @@ class BehaviorRecordService
         Storage::disk('local')->putFileAs($dir, $file, $filename);
 
         return $dir.'/'.$filename;
+    }
+
+    /**
+     * Kebaikan dan prestasi selalu diberitahukan; pelanggaran hanya untuk tingkat sedang dan berat (ADR-048).
+     */
+    private function shouldNotifyGuardians(PointRule $rule): bool
+    {
+        if ($rule->category !== PointCategory::Violation) {
+            return true;
+        }
+
+        return in_array($rule->severity, [PointSeverity::Sedang, PointSeverity::Berat], true);
     }
 }

@@ -43,7 +43,7 @@ class BehaviorController extends Controller
             : 0;
 
         $records = BehaviorRecord::query()
-            ->with('pointRule:id,code,name')
+            ->with('pointRule:id,code,name,severity')
             ->where('student_id', $student->id)
             ->when($activeYear !== null, fn ($q) => $q->where('academic_year_id', $activeYear->id))
             ->where('status', BehaviorRecordStatus::Active->value)
@@ -56,6 +56,8 @@ class BehaviorController extends Controller
                 'rule_name' => $rec->pointRule->name,
                 'category' => $rec->category->value,
                 'category_label' => $rec->category->label(),
+                'severity' => $rec->pointRule->severity?->value,
+                'severity_label' => $rec->pointRule->severity?->label(),
                 'points' => $rec->points,
                 'occurred_on' => $rec->occurred_on->toDateString(),
                 'note' => $rec->note,
