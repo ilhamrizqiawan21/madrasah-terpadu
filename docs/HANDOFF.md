@@ -12,12 +12,12 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-02 · Claude. Merapikan dokumen sebelum instalasi server: HANDOFF diringkas (isi lama diarsipkan), `DEPLOYMENT.md` diperbarui sebagai panduan instalasi, README disegarkan.
+2026-12-02 · Gemini (Hydrogen). Membuka fitur Keuangan Siswa (`billing`), Kantin (`wallet`), Midtrans (`midtrans`), dan Kelayakan Ujian (`exam_eligibility`) secara bawaan sesuai arahan pemilik (ADR-049).
 
 ## Keadaan sekarang
 
-- **Cabang `main` sinkron dengan remote** (kecuali commit dokumen terbaru bila belum di-push). Seluruh paket sampai P-24 selesai dan ditinjau.
-- **Selesai hari ini (2026-12-02):** Midtrans sandbox terbukti ujung-ke-ujung untuk SPP wali dan biaya formulir PPDB (ADR-046); akun siswa PPDB (ADR-047); `#` di syarat PPDB = catatan info; beranda siswa (jadwal, tugas, nilai CBT, rapor); tes fitur portal wali dan reward (T-1415); **P-24 / ADR-048**: tingkat keparahan pelanggaran (`ringan/sedang/berat`), notifikasi wali hanya sedang dan berat, rekap bulanan adab untuk admin, kepala unit, BK, dan wali kelas. Tata tertib bersifat **kustom** (diatur madrasah lewat Aturan Poin atau impor Excel; `P-01..P-05` hanya contoh awal).
+- **Cabang `main` sinkron dengan remote** (kecuali commit dokumen/kode terbaru bila belum di-push). Seluruh paket sampai P-24 selesai dan ditinjau.
+- **Selesai hari ini (2026-12-02):** Midtrans sandbox terbukti ujung-ke-ujung untuk SPP wali dan biaya formulir PPDB (ADR-046); akun siswa PPDB (ADR-047); `#` di syarat PPDB = catatan info; beranda siswa (jadwal, tugas, nilai CBT, rapor); tes fitur portal wali dan reward (T-1415); **P-24 / ADR-048**: tingkat keparahan pelanggaran (`ringan/sedang/berat`), notifikasi wali hanya sedang dan berat, rekap bulanan adab untuk admin, kepala unit, BK, dan wali kelas. Tata tertib bersifat **kustom** (diatur madrasah lewat Aturan Poin atau impor Excel; `P-01..P-05` hanya contoh awal). **ADR-049:** `Feature::defaultEnabled()` mengaktifkan `billing`, `midtrans`, `wallet`, dan `exam_eligibility` secara bawaan (`heldUntilCutover()` = `false`, hanya `dormitory` yang masih nonaktif bawaan).
 - **Migrasi baru sejak 2026-12-02:** `2026_12_02_100000–100002` (slot berkas PPDB, order PPDB, akun siswa), `2026_12_02_200001` (kolom `point_rules.severity`), `2026_12_02_200002` (isi tingkat `sedang` untuk P-01/P-02/P-04). **Wajib `php artisan migrate --force` di server.**
 - **Akun demo klien** (lokal saja): akun `*.uji` + wali `081200000001`, sandi `password-uji-lokal`. Jangan ikut ke produksi (T-1416).
 

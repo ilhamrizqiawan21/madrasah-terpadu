@@ -13,6 +13,7 @@ type FeatureItem = {
     label: string;
     description: string;
     enabled: boolean;
+    is_finance: boolean;
     held_until_cutover: boolean;
 };
 
@@ -67,13 +68,13 @@ export default function FeatureSettings({
             key: 'modules',
             title: 'Modul sekolah',
             note: null,
-            items: features.filter((feature) => !feature.held_until_cutover),
+            items: features.filter((feature) => !feature.is_finance),
         },
         {
             key: 'finance',
             title: 'Keuangan & kelayakan ujian',
-            note: 'Biarkan nonaktif selama masa paralel; tagihan dan pembayaran masih di aplikasi lama.',
-            items: features.filter((feature) => feature.held_until_cutover),
+            note: 'Tagihan siswa, pembayaran online, saldo kantin, dan kelayakan ujian.',
+            items: features.filter((feature) => feature.is_finance),
         },
     ];
 

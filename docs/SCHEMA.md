@@ -383,7 +383,7 @@ Unik (`student_id`,`habit_item_id`,`log_date`). Indeks (`log_date`,`verification
 ### `feature_flags` (T-211 ✅)
 
 `key string(50) unique`, `enabled bool`, `updated_by → users null` (null on delete), timestamps. Kunci yang diizinkan = enum `App\Enums\Feature`: `attendance`, `behavior`, `rewards`, `habits`, `quran`, `attitude`, `cbt`, `staff_attendance`, `lesson_schedule`, `assignments`, `report_cards`, `cash_book`, `dormitory`, `billing`, `midtrans`, `wallet`, `exam_eligibility`.
-Tanpa baris → bawaan dari enum: `billing`, `midtrans`, `wallet`, `exam_eligibility` (ADR-021) dan `dormitory` (T-1606) **nonaktif**, lainnya aktif; baris hanya ditulis untuk modul yang diubah admin. Dibaca/ditulis hanya lewat `App\Services\Features\FeatureFlags` (`enabled()`, cache `feature_flags.values` dibuang setelah commit, perubahan diaudit `feature_flags_updated` berisi modul yang berubah); menu dan middleware `feature:<key>` memakai nilai ini.
+Tanpa baris → bawaan dari enum: `dormitory` (T-1606) **nonaktif**, lainnya termasuk `billing`, `midtrans`, `wallet`, `exam_eligibility` **aktif** (ADR-049, memperbarui ADR-021); baris hanya ditulis untuk modul yang diubah admin. Dibaca/ditulis hanya lewat `App\Services\Features\FeatureFlags` (`enabled()`, cache `feature_flags.values` dibuang setelah commit, perubahan diaudit `feature_flags_updated` berisi modul yang berubah); menu dan middleware `feature:<key>` memakai nilai ini.
 
 ### `student_cards` — perluasan RFID (T-501, ADR-022)
 

@@ -58,13 +58,14 @@ function navigationRoutes(User $user): array
     return $routes;
 }
 
-test('tanpa baris tersimpan, modul uang dan kelayakan ujian nonaktif sedangkan modul lain aktif', function (): void {
+test('tanpa baris tersimpan, modul asrama nonaktif sedangkan modul lain termasuk keuangan aktif', function (): void {
     $flags = app(FeatureFlags::class);
 
-    expect($flags->enabled(Feature::Billing))->toBeFalse()
-        ->and($flags->enabled(Feature::Midtrans))->toBeFalse()
-        ->and($flags->enabled(Feature::Wallet))->toBeFalse()
-        ->and($flags->enabled(Feature::ExamEligibility))->toBeFalse()
+    expect($flags->enabled(Feature::Billing))->toBeTrue()
+        ->and($flags->enabled(Feature::Midtrans))->toBeTrue()
+        ->and($flags->enabled(Feature::Wallet))->toBeTrue()
+        ->and($flags->enabled(Feature::ExamEligibility))->toBeTrue()
+        ->and($flags->enabled(Feature::Dormitory))->toBeFalse()
         ->and($flags->enabled(Feature::Attendance))->toBeTrue()
         ->and($flags->enabled(Feature::Behavior))->toBeTrue()
         ->and($flags->enabled(Feature::Quran))->toBeTrue()
@@ -93,7 +94,7 @@ test('peran selain admin ditolak membuka dan menyimpan kunci fitur', function (R
     RoleEnum::UnitHead,
 ]);
 
-test('admin melihat semua modul beserta status dan catatan masa paralel', function (): void {
+test('admin melihat semua modul beserta statusnya', function (): void {
     $this->actingAs(featureAdmin())
         ->get(route('admin.settings.features.edit'))
         ->assertOk()
@@ -102,8 +103,9 @@ test('admin melihat semua modul beserta status dan catatan masa paralel', functi
             ->has('features', count(Feature::cases()))
             ->where('features', fn ($features): bool => collect($features)->contains(
                 fn (array $feature): bool => $feature['key'] === Feature::Billing->value
-                    && $feature['enabled'] === false
-                    && $feature['held_until_cutover'] === true,
+                    && $feature['enabled'] === true
+                    && $feature['is_finance'] === true
+                    && $feature['held_until_cutover'] === false,
             )));
 });
 
@@ -112,17 +114,17 @@ test('admin menyalakan dan mematikan modul, perubahan tersimpan dan diaudit', fu
 
     $this->actingAs($admin)
         ->put(route('admin.settings.features.update'), featurePayload([
-            Feature::Billing->value => true,
+            Feature::Dormitory->value => true,
             Feature::Behavior->value => false,
         ]))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
     $flags = app(FeatureFlags::class);
-    expect($flags->enabled(Feature::Billing))->toBeTrue()
+    expect($flags->enabled(Feature::Dormitory))->toBeTrue()
         ->and($flags->enabled(Feature::Behavior))->toBeFalse();
 
-    $row = FeatureFlag::query()->where('key', Feature::Billing->value)->sole();
+    $row = FeatureFlag::query()->where('key', Feature::Dormitory->value)->sole();
     expect($row->enabled)->toBeTrue()
         ->and($row->updated_by)->toBe($admin->id);
 
@@ -131,8 +133,8 @@ test('admin menyalakan dan mematikan modul, perubahan tersimpan dan diaudit', fu
 
     $audit = AuditLog::query()->where('action', 'feature_flags_updated')->sole();
     expect($audit->user_id)->toBe($admin->id)
-        ->and($audit->before)->toBe([Feature::Behavior->value => true, Feature::Billing->value => false])
-        ->and($audit->after)->toBe([Feature::Behavior->value => false, Feature::Billing->value => true]);
+        ->and($audit->before)->toBe([Feature::Behavior->value => true, Feature::Dormitory->value => false])
+        ->and($audit->after)->toBe([Feature::Behavior->value => false, Feature::Dormitory->value => true]);
 });
 
 test('menyimpan tanpa perubahan tidak menulis audit', function (): void {
@@ -163,10 +165,14 @@ test('validasi menolak kunci yang hilang, nilai bukan boolean, dan kunci tidak d
 test('rute modul nonaktif menghasilkan 404 walau pengguna punya izin', function (): void {
     $admin = featureAdmin();
 
+    $this->actingAs($admin)->get(route('admin.dormitory.index'))->assertNotFound();
+
+    app(FeatureFlags::class)->update([
+        Feature::Billing->value => false,
+        Feature::Behavior->value => false,
+    ], $admin);
+
     $this->actingAs($admin)->get(route('admin.invoices.index'))->assertNotFound();
-
-    app(FeatureFlags::class)->update([Feature::Behavior->value => false], $admin);
-
     $this->actingAs($admin)->get(route('admin.behavior.index'))->assertNotFound();
     $this->actingAs($admin)->get(route('admin.quran.index'))->assertOk();
 });
@@ -174,8 +180,10 @@ test('rute modul nonaktif menghasilkan 404 walau pengguna punya izin', function 
 test('rute modul yang dinyalakan kembali dapat dibuka', function (): void {
     $admin = featureAdmin();
 
-    app(FeatureFlags::class)->update([Feature::Billing->value => true], $admin);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
+    $this->actingAs($admin)->get(route('admin.invoices.index'))->assertNotFound();
 
+    app(FeatureFlags::class)->update([Feature::Billing->value => true], $admin);
     $this->actingAs($admin)->get(route('admin.invoices.index'))->assertOk();
 });
 
@@ -183,26 +191,36 @@ test('menu dari server tidak memuat modul nonaktif', function (): void {
     $admin = featureAdmin();
 
     expect(navigationRoutes($admin))
-        ->not->toContain('admin.invoices.index')
-        ->toContain('admin.attendance.index', 'admin.behavior.index', 'admin.settings.features.edit');
+        ->not->toContain('admin.dormitory.index')
+        ->toContain('admin.invoices.index', 'admin.wallets.index', 'admin.attendance.index', 'admin.behavior.index', 'admin.settings.features.edit');
 
     app(FeatureFlags::class)->update([
-        Feature::Billing->value => true,
+        Feature::Dormitory->value => true,
+        Feature::Billing->value => false,
         Feature::Attendance->value => false,
     ], $admin);
 
     expect(navigationRoutes($admin))
-        ->toContain('admin.invoices.index')
-        ->not->toContain('admin.attendance.index');
+        ->toContain('admin.dormitory.index')
+        ->not->toContain('admin.invoices.index', 'admin.attendance.index');
 });
 
 test('grup menu tanpa item aktif tidak dikirim', function (): void {
-    $this->actingAs(featureAdmin())
+    $admin = featureAdmin();
+
+    app(FeatureFlags::class)->update([
+        Feature::Billing->value => false,
+        Feature::Midtrans->value => false,
+        Feature::ExamEligibility->value => false,
+        Feature::Wallet->value => false,
+    ], $admin);
+
+    $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertInertia(function (Assert $page): void {
             $keys = array_column($page->toArray()['props']['navigation'], 'key');
 
-            expect($keys)->not->toContain('keuangan');
+            expect($keys)->not->toContain('keuangan', 'kantin');
         });
 });
 
@@ -215,9 +233,9 @@ test('status kunci fitur dibaca dari cache dan cache dibuang setelah perubahan',
     expect(DB::getQueryLog())->toBe([]);
     DB::disableQueryLog();
 
-    $flags->update([Feature::Wallet->value => true], featureAdmin());
+    $flags->update([Feature::Wallet->value => false], featureAdmin());
 
-    expect($flags->enabled(Feature::Wallet))->toBeTrue();
+    expect($flags->enabled(Feature::Wallet))->toBeFalse();
 });
 
 test('kunci fitur yang tidak dikenal ditolak oleh layanan', function (): void {

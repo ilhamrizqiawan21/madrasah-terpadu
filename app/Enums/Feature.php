@@ -79,15 +79,23 @@ enum Feature: string
     public function defaultEnabled(): bool
     {
         // Asrama menunggu konfirmasi cakupan dari klien (T-1606).
-        return ! $this->heldUntilCutover() && $this !== self::Dormitory;
+        return $this !== self::Dormitory;
     }
 
     /**
-     * Alur uang tetap di aplikasi lama selama masa paralel (ADR-021); kelayakan ujian
-     * bergantung pada tagihan, jadi ikut ditunda.
+     * Modul keuangan yang dahulu ditunda selama masa paralel (ADR-021),
+     * kini dibuka secara bawaan (ADR-049).
+     */
+    public function isFinance(): bool
+    {
+        return in_array($this, [self::Billing, self::Midtrans, self::Wallet, self::ExamEligibility], true);
+    }
+
+    /**
+     * Masa paralel berakhir (ADR-049); tidak ada modul yang lagi ditahan hingga peralihan.
      */
     public function heldUntilCutover(): bool
     {
-        return in_array($this, [self::Billing, self::Midtrans, self::Wallet, self::ExamEligibility], true);
+        return false;
     }
 }

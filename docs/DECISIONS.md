@@ -690,3 +690,15 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 **Risiko:** (1) klasifikasi tingkat yang keliru membuat wali tidak diberi tahu soal hal yang dianggap penting; mitigasi: tampil di portal dan rekap staf, ubah tingkat tanpa kehilangan data. (2) Catatan lama berisi `severity=ringan` otomatis; setelah migrasi, atur ulang aturan yang seharusnya sedang/berat sebelum produksi. (3) Catatan konseling rahasia tidak ikut rekap atau portal wali.
 
 **Alternatif:** (1) menurunkan tingkat dari jumlah poin (≤3 ringan, 4–7 sedang, ≥8 berat): tanpa kolom baru, tetapi kebijakan terikat angka poin; (2) satu notifikasi harian untuk pelanggaran ringan: lebih informatif, tetapi butuh penjadwal dan menambah kompleksitas; dapat menyusul.
+
+## ADR-049 — Pembukaan modul Keuangan Siswa, Kantin, Midtrans, dan Kelayakan Ujian secara bawaan (Diterima pemilik 2026-12-02; memperbarui ADR-021)
+
+**Konteks:** ADR-021 sebelumnya menahan 4 kunci fitur (`billing`, `midtrans`, `wallet`, `exam_eligibility`) sebagai nonaktif secara bawaan selama masa paralel dengan aplikasi lama. Pemilik menginstruksikan pada 2026-12-02 agar seluruh fitur Keuangan Siswa dan Kantin beserta Midtrans dan Kelayakan Ujian dibuka langsung secara bawaan di semua lingkungan (tidak lagi disembunyikan).
+
+**Keputusan:**
+
+- `App\Enums\Feature::defaultEnabled()` mengembalikan `true` untuk semua modul kecuali `Dormitory` (T-1606).
+- `App\Enums\Feature::heldUntilCutover()` mengembalikan `false` (tidak ada modul yang ditahan masa paralel), sedangkan `isFinance()` mengelompokkan `billing`, `midtrans`, `wallet`, dan `exam_eligibility` pada layar **Pengaturan › Kunci fitur** tanpa catatan penahanan masa paralel.
+- Admin tetap dapat mematikan/menyalakan masing-masing kunci fitur per modul lewat Pengaturan › Kunci fitur.
+
+**Akibat:** `Feature.php`, `FeatureFlagController.php`, `resources/js/pages/admin/settings/features.tsx`, `FeatureFlagsTest.php`, `GuardianLayoutTest.php`, `SCHEMA.md`, dan `HANDOFF.md` diperbarui. Menu **Keuangan Siswa**, **Kantin**, laporan keuangan/kantin, serta tagihan & dompet di portal wali aktif otomatis pada instalasi baru maupun yang tabel `feature_flags`-nya kosong.

@@ -27,6 +27,7 @@ class FeatureFlagController extends Controller
                 'label' => $feature->label(),
                 'description' => $feature->description(),
                 'enabled' => $values[$feature->value],
+                'is_finance' => $feature->isFinance(),
                 'held_until_cutover' => $feature->heldUntilCutover(),
             ], Feature::cases()),
         ]);

@@ -113,10 +113,14 @@ test('halaman riwayat, akun, dan kunci fitur tagihan wali bekerja sesuai aturan'
 
     $this->actingAs($wali)->get(route('guardian.history'))->assertOk();
     $this->actingAs($wali)->get(route('guardian.account'))->assertOk();
-    $this->actingAs($wali)->get(route('guardian.billing'))->assertNotFound();
+    $this->actingAs($wali)->get(route('guardian.billing'))->assertOk();
 
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
+
+    $this->actingAs($wali)->get(route('guardian.billing'))->assertNotFound();
+
     app(FeatureFlags::class)->update([Feature::Billing->value => true], $admin);
 
     $this->actingAs($wali)->get(route('guardian.billing'))->assertOk();
