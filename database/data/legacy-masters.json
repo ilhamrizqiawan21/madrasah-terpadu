@@ -1,0 +1,1047 @@
+{
+ "unit": [
+  [
+   "MI",
+   "MI Darul Istiqomah"
+  ],
+  [
+   "RA",
+   "RA Darul Istiqamah"
+  ],
+  [
+   "TPQ",
+   "TPQ Darul Istiqamah"
+  ]
+ ],
+ "alamat_unit": "Jl. Tamalaki, Laloeha, Kec. Kolaka, Kabupaten Kolaka, Sulawesi Tenggara 93561",
+ "tahun_ajaran": [
+  "2026/2027"
+ ],
+ "gedung": [
+  [
+   "02",
+   "Gedung Baru MI & RA (5 Kelas)",
+   "MI"
+  ],
+  [
+   "GD-RA",
+   "Gedung Khadijah (RA Ceria)",
+   "RA"
+  ],
+  [
+   "01",
+   "Gedung Lama MI (6 kelas)",
+   "MI"
+  ],
+  [
+   "GD-TPQ",
+   "Gedung Tahfidz & TPQ Utama",
+   "TPQ"
+  ]
+ ],
+ "ruangan": [
+  [
+   "GD-TPQ",
+   "Halaqah Qur'an Utama",
+   "HLQ-01",
+   40
+  ],
+  [
+   "02",
+   "Laboratorium Komputer & CBT",
+   "LAB-IT",
+   35
+  ],
+  [
+   "GD-RA",
+   "Ruang Sentra Bermain RA-A",
+   "R-RA1",
+   20
+  ],
+  [
+   "GD-RA",
+   "Ruang Sentra Bermain RA-B",
+   "R-RB1",
+   20
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 1-A",
+   "R-101",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 1-B",
+   "R-102",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 2 - B",
+   "R-103",
+   30
+  ],
+  [
+   "01",
+   "Ruang Teori Kelas 2-A",
+   "R-201",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 3-A",
+   "R-301",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 4-A",
+   "R-401",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 5-A",
+   "R-501",
+   30
+  ],
+  [
+   "02",
+   "Ruang Teori Kelas 6-A",
+   "R-601",
+   30
+  ]
+ ],
+ "rombel": [
+  [
+   "0 Besar",
+   "RA"
+  ],
+  [
+   "0 Kecil",
+   "RA"
+  ],
+  [
+   "A",
+   "MI"
+  ],
+  [
+   "B",
+   "MI"
+  ],
+  [
+   "Reguler",
+   "TPQ"
+  ]
+ ],
+ "jurusan": [
+  [
+   "Program Sains Terpadu",
+   "MI"
+  ],
+  [
+   "Program Tahfidzul Qur'an",
+   "MI"
+  ]
+ ],
+ "kelas": [
+  [
+   "Kelas 1",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 1",
+   "B",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 2",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 2",
+   "B",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 3",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 4",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 5",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas 6",
+   "A",
+   "MI",
+   30
+  ],
+  [
+   "Kelas A",
+   "0 Kecil",
+   "RA",
+   30
+  ],
+  [
+   "Kelas B",
+   "0 Besar",
+   "RA",
+   30
+  ],
+  [
+   "Kelas TPQ",
+   "Reguler",
+   "TPQ",
+   200
+  ]
+ ],
+ "jam_pelajaran": [
+  [
+   "MI/RA umum",
+   1,
+   "JP 1",
+   "07:30",
+   "08:05",
+   "pelajaran"
+  ],
+  [
+   "",
+   2,
+   "JP 2",
+   "08:05",
+   "08:40",
+   "pelajaran"
+  ],
+  [
+   "",
+   3,
+   "JP 3",
+   "08:40",
+   "09:15",
+   "pelajaran"
+  ],
+  [
+   "",
+   4,
+   "JP 4",
+   "09:15",
+   "09:50",
+   "pelajaran"
+  ],
+  [
+   "",
+   5,
+   "Istirahat",
+   "09:50",
+   "10:05",
+   "istirahat"
+  ],
+  [
+   "",
+   6,
+   "JP 5",
+   "10:05",
+   "10:40",
+   "pelajaran"
+  ],
+  [
+   "",
+   7,
+   "JP 6",
+   "10:40",
+   "11:15",
+   "pelajaran"
+  ],
+  [
+   "",
+   8,
+   "JP 7",
+   "11:15",
+   "11:50",
+   "pelajaran"
+  ],
+  [
+   "",
+   9,
+   "Sholat Duhur",
+   "11:50",
+   "12:30",
+   "istirahat"
+  ],
+  [
+   "",
+   10,
+   "JP 8",
+   "12:30",
+   "13:05",
+   "pelajaran"
+  ],
+  [
+   "RA",
+   1,
+   "FREE PLAY",
+   "07:30",
+   "08:00",
+   "istirahat"
+  ],
+  [
+   "RA",
+   2,
+   "RP 2",
+   "08:00",
+   "08:30",
+   "pelajaran"
+  ],
+  [
+   "RA",
+   3,
+   "SHOLAT DUHA",
+   "08:30",
+   "09:00",
+   "istirahat"
+  ],
+  [
+   "RA",
+   4,
+   "SNACK TIME",
+   "09:00",
+   "09:30",
+   "istirahat"
+  ],
+  [
+   "RA",
+   5,
+   "RP 3",
+   "09:30",
+   "10:30",
+   "pelajaran"
+  ],
+  [
+   "RA",
+   6,
+   "RP 4",
+   "10:30",
+   "12:00",
+   "pelajaran"
+  ],
+  [
+   "RA",
+   7,
+   "PRAYING (SHOLAT DUHUR)",
+   "12:00",
+   "12:30",
+   "istirahat"
+  ]
+ ],
+ "mapel": [
+  [
+   "MP-AH",
+   "Alquran Hadist",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "MP-AQD",
+   "Aqidah",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "MP-BA",
+   "Bahasa Arab",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "MP-BIN",
+   "Bahasa Indonesia",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-BI",
+   "Bahasa Inggris",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-FIQ",
+   "Fiqih",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "KB - FP",
+   "Free Play",
+   "Muatan Lokal",
+   "RA"
+  ],
+  [
+   "MP-IPAS",
+   "IPAS",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-KO",
+   "KO",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-MTK",
+   "Matematika",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "KB - MST",
+   "Montessori",
+   "Nasional",
+   "RA"
+  ],
+  [
+   "KB - OCT",
+   "Opening Cicle Time",
+   "Muatan Lokal",
+   "RA"
+  ],
+  [
+   "MP-PJOK",
+   "PJOK",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-PKN",
+   "PKN",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "MP-SBDP",
+   "SBDP",
+   "Nasional",
+   "MI"
+  ],
+  [
+   "KB - SAMC",
+   "Science/Art/Movie/Cooking",
+   "Muatan Lokal",
+   "RA"
+  ],
+  [
+   "MP-SKI",
+   "SKI",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "MP-TFZ",
+   "Tahfidz",
+   "Muatan Lokal",
+   "MI"
+  ],
+  [
+   "KB - TF",
+   "Tahfidz",
+   "Muatan Lokal",
+   "RA"
+  ],
+  [
+   "KB - VMDH",
+   "Vocab/Mufrodat/Doa/Hadits",
+   "Nasional",
+   "RA"
+  ]
+ ],
+ "tujuan_pembelajaran": [
+  [
+   "TP-THF-01",
+   "Alquran Hadist",
+   "Kelas 1 - A",
+   "Mampu menghafal Juz 30 (Surat An-Naba s/d An-Nas) dengan makhraj dan tajwid yang tartil."
+  ],
+  [
+   "TP-MAT-01",
+   "Aqidah",
+   "Kelas 1 - A",
+   "Menguasai operasi bilangan cacah hingga 100 dan pemecahan masalah logika sederhana."
+  ],
+  [
+   "TP-PAI-01",
+   "Fiqih",
+   "Kelas 1 - A",
+   "Memahami rukun iman dan mempraktikkan tata cara shalat 5 waktu berjamaah dengan tertib."
+  ]
+ ],
+ "ekskul": [
+  [
+   "Pramuka Siaga Wajib",
+   "MI"
+  ]
+ ],
+ "jam_masuk": [
+  [
+   "TPQ",
+   "15:00",
+   "16:30",
+   "17:00"
+  ],
+  [
+   "RA",
+   "06:00",
+   "08:00",
+   "10:00"
+  ],
+  [
+   "MI",
+   "06:00",
+   "07:00",
+   "13:05"
+  ]
+ ],
+ "bk_rules": [
+  [
+   "Juara 1 Lomba Tahfidz Al-Qur'an Tingkat Kabupaten",
+   "prestasi",
+   50
+  ],
+  [
+   "Khatam Hafalan Al-Qur'an 30 Juz Mutqin",
+   "prestasi",
+   100
+  ],
+  [
+   "Meninggalkan Asrama Tanpa Izin Tertulis",
+   "pelanggaran",
+   -25
+  ],
+  [
+   "Terlambat Masuk Kelas / Halaqah",
+   "pelanggaran",
+   -5
+  ]
+ ],
+ "mutabaah": [
+  "Main HP maksimal 30 Menit per hari",
+  "Membantu Orang Tua di Rumah",
+  "Muroja'ah Hafalan Sebelum Tidur",
+  "Shalat Dhuha 4 Rakaat",
+  "Shalat Subuh Tepat Waktu",
+  "Tilawah Al-Qur'an/Yanbua Minimal 1 Halaman"
+ ],
+ "biaya": [
+  [
+   "Montesori RA",
+   "RA",
+   800000,
+   "sekali"
+  ],
+  [
+   "Outing Class RA",
+   "RA",
+   500000,
+   "sekali"
+  ],
+  [
+   "SPP MI",
+   "MI",
+   350000,
+   "bulanan"
+  ],
+  [
+   "SPP RA",
+   "RA",
+   450000,
+   "bulanan"
+  ],
+  [
+   "SPP TPQ",
+   "TPQ",
+   100000,
+   "bulanan"
+  ],
+  [
+   "Uang Pangkal MI",
+   "MI",
+   4500000,
+   "sekali"
+  ],
+  [
+   "Uang Pangkal RA",
+   "RA",
+   4300000,
+   "sekali"
+  ],
+  [
+   "Uang Pangkal TPQ",
+   "TPQ",
+   50000,
+   "sekali"
+  ]
+ ],
+ "biaya_catatan": "Jatuh tempo bulanan tiap tanggal 14; semua boleh cicil; semua gender.",
+ "kategori_keuangan": [
+  [
+   "KAS BANK MI",
+   "masuk",
+   "MI"
+  ],
+  [
+   "KAS BANK RA",
+   "masuk",
+   "RA"
+  ],
+  [
+   "KAS BANK TPQ",
+   "masuk",
+   "TPQ"
+  ],
+  [
+   "Kas Masjid & Infaq",
+   "masuk",
+   "TPQ"
+  ],
+  [
+   "Pencairan Dana BOP RA",
+   "masuk",
+   "RA"
+  ],
+  [
+   "Pencairan Dana BOS Pemerintah",
+   "masuk",
+   "MI"
+  ],
+  [
+   "Pencairan Dana BOS Pemerintah",
+   "masuk",
+   "RA"
+  ],
+  [
+   "Penerimaan Moterasi RA",
+   "masuk",
+   "RA"
+  ],
+  [
+   "Penerimaan Outing RA",
+   "masuk",
+   "RA"
+  ],
+  [
+   "Penerimaan SPP MI",
+   "masuk",
+   "MI"
+  ],
+  [
+   "Penerimaan SPP RA",
+   "masuk",
+   "RA"
+  ],
+  [
+   "Penerimaan SPP TPQ",
+   "masuk",
+   "TPQ"
+  ],
+  [
+   "Penerimaan Uang Pangkal MI",
+   "masuk",
+   "MI"
+  ],
+  [
+   "Penerimaan Uang Pangkal TPQ",
+   "masuk",
+   "TPQ"
+  ],
+  [
+   "Belanja BOP RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Belanja BOS: Belanja Operasional MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Belanja BOS: Belanja Operasional RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Belanja BOS: Belanja Peralatan MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Belanja BOS: Biaya Gaji Dan Honor MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Belanja BOS: Biaya Listrik, Air Dan WIFI MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Belanja BOS: Gaji Dan Honor RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Lain - Lain MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Lain - Lain RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Lain - Lain TPQ",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Biaya Listrik,Air Dan WIFI (RA)",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Listrik,Air Dan WIFI (TPQ)",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Biaya Listrik,Air Dan WIFI (MI)",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Operasional MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Operasional RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Operasional TPQ",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Biaya Pembangunan MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Pembangunan RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Pembangunan TPQ",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Biaya Peralatan MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Peralatan RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Peralatan TPQ",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Biaya Program (MI)",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Biaya Program RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Biaya Program TPQ",
+   "keluar",
+   "TPQ"
+  ],
+  [
+   "Gaji Guru & Staf MI",
+   "keluar",
+   "MI"
+  ],
+  [
+   "Gaji Guru & Staf RA",
+   "keluar",
+   "RA"
+  ],
+  [
+   "Gaji Imam, Guru & DKM (TPQ)",
+   "keluar",
+   "TPQ"
+  ]
+ ],
+ "kategori_produk": [
+  [
+   "Alat Tulis & Buku Tulis",
+   "koperasi",
+   "MI"
+  ],
+  [
+   "Makanan Berat & Halal",
+   "kantin",
+   "MI"
+  ],
+  [
+   "Minuman Sehat Dingin",
+   "kantin",
+   "MI"
+  ],
+  [
+   "Seragam & Atribut Sekolah",
+   "koperasi",
+   "MI"
+  ]
+ ],
+ "produk_kantin": [
+  [
+   "Nasi Ayam Geprek Crispy Sambal Bawang",
+   "Makanan Berat & Halal",
+   12000,
+   50
+  ],
+  [
+   "Nasi Goreng Telur Kampung Spesial",
+   "Makanan Berat & Halal",
+   10000,
+   40
+  ],
+  [
+   "Susu Segar Kurma Dingin",
+   "Minuman Sehat Dingin",
+   5000,
+   60
+  ]
+ ],
+ "aset": [
+  [
+   "AC-R101-001",
+   "AC Split Panasonic 1.5 PK",
+   "Ruang Teori Kelas 1-A",
+   "baik"
+  ],
+  [
+   "PC-LAB-001",
+   "Komputer PC All-in-One Client CBT",
+   "Laboratorium Komputer & CBT",
+   "baik"
+  ],
+  [
+   "LP-KTR-001",
+   "Laptop Lenovo L14 13.3 Inc",
+   "Laboratorium Komputer & CBT",
+   "baik"
+  ],
+  [
+   "Prt-eps-001",
+   "Printer Epson L3210",
+   "Ruang Teori Kelas 1-A",
+   "baik"
+  ],
+  [
+   "PRJ-EPS-001",
+   "Proyektor Epson LCD HD Wireless",
+   "Laboratorium Komputer & CBT",
+   "baik"
+  ]
+ ],
+ "kategori_buku": [
+  "Kajian Islam & Fiqih (DDC 200)",
+  "Sains & Teknologi (DDC 500)"
+ ],
+ "buku": [
+  [
+   "BK-SCI-003",
+   "Ensiklopedia Sains Islami untuk Pelajar",
+   "Sains & Teknologi (DDC 500)",
+   "Prof. Dr. Ir. H. Ahmad"
+  ],
+  [
+   "BK-FIQ-001",
+   "Ringkasan Fiqih Sunnah Sayyid Sabiq",
+   "Kajian Islam & Fiqih (DDC 200)",
+   "Sayyid Sabiq"
+  ],
+  [
+   "BK-SIR-002",
+   "Siroh Nabawiyah Ar-Rahiq Al-Makhtum",
+   "Kajian Islam & Fiqih (DDC 200)",
+   "Syaikh Shafiyyurrahman"
+  ]
+ ],
+ "armada": [
+  [
+   "Rute 1: Pomalaa - Wundulako - Laloeha",
+   "Pak Joko Santoso",
+   15,
+   250000
+  ],
+  [
+   "Rute 2: Latambaga - Kolaka Kota - Laloeha",
+   "Pak Rustam Effendi",
+   15,
+   200000
+  ]
+ ],
+ "bos_termin": [
+  [
+   "2026-08-31",
+   "BOS Reguler - Tahap II (Tahun 2026)",
+   "MI",
+   53000000
+  ],
+  [
+   "2026-08-31",
+   "BOS Reguler - Tahap II (Tahun 2026)",
+   "RA",
+   9900000
+  ]
+ ],
+ "rkas": [
+  [
+   "Belanja Operasional RA",
+   "RA",
+   3960000
+  ],
+  [
+   "Gaji Dan Honor RA",
+   "RA",
+   5940000
+  ],
+  [
+   "Biaya Listrik, Air Dan WIFI MI",
+   "MI",
+   2500000
+  ],
+  [
+   "Belanja Operasional MI",
+   "MI",
+   5500000
+  ],
+  [
+   "Belanja Peralatan MI",
+   "MI",
+   15000000
+  ],
+  [
+   "Biaya Gaji Dan Honor MI",
+   "MI",
+   30000000
+  ]
+ ],
+ "cms_menu": [
+  [
+   "Beranda",
+   "/"
+  ],
+  [
+   "Profil Sekolah",
+   "/profil-sekolah"
+  ],
+  [
+   "PPDB Online",
+   "/ppdb/daftar"
+  ],
+  [
+   "Informasi",
+   "#",
+   [
+    [
+     "Acara",
+     "/agenda"
+    ],
+    [
+     "Unduhan",
+     "/unduhan"
+    ]
+   ]
+  ],
+  [
+   "Hubungi Kami",
+   "/hubungi-kami"
+  ],
+  [
+   "Kebijakan Privasi",
+   "/kebijakan-privasi"
+  ],
+  [
+   "Kebijakan Pembayaran",
+   "/kebijakan-pembayaran-pengembalian-dana"
+  ]
+ ],
+ "cms_halaman": [
+  [
+   "Syarat & Ketentuan Tata Tertib Santri",
+   "/syarat-ketentuan"
+  ],
+  [
+   "Kebijakan Pembayaran & Pengembalian Dana (Refund)",
+   "/kebijakan-pembayaran-pengembalian-dana"
+  ],
+  [
+   "Kebijakan Privasi Perlindungan Data Pribadi",
+   "/kebijakan-privasi"
+  ],
+  [
+   "Hubungi Kami & Peta Lokasi",
+   "/hubungi-kami-peta-lokasi"
+  ],
+  [
+   "Profil Sekolah",
+   "/profil-sekolah"
+  ]
+ ],
+ "cms_berita": [
+  [
+   "Santri MI Darul Istiqamah Raih Juara 1 MHQ 5 Juz Tingkat Kabupaten Kolaka",
+   "prestasi",
+   "2026-08-12"
+  ],
+  [
+   "Pembukaan Pendaftaran Santri Baru (PPDB Online) TP 2026/2027 Resmi Dibuka",
+   "pengumuman",
+   "2026-08-10"
+  ]
+ ]
+}
