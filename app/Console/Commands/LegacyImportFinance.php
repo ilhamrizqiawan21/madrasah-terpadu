@@ -249,6 +249,15 @@ class LegacyImportFinance extends Command
     {
         $payRx = '/^(.*?) a\.n (.*?) \(NIS: (.*?)\) via (.*)$/u';
 
+        // Bersihkan kas kembar: entri legacy "PAY-n" yang ternyata sudah punya pasangan "KW-LAMA-n" (pembayaran bertaut tagihan).
+        $legacyPay = DB::table('cash_entries')->where('source_type', 'legacy')->where('reference_no', 'like', 'PAY-%')->pluck('reference_no', 'id');
+        foreach ($legacyPay as $entryId => $entryRef) {
+            if (DB::table('cash_entries')->where('reference_no', 'KW-LAMA-'.substr((string) $entryRef, 4))->exists()) {
+                DB::table('cash_entries')->where('id', $entryId)->delete();
+                $this->bump('kas kembar dihapus');
+            }
+        }
+
         foreach ($rows as $r) {
             if (count($r) < 7 || $r[1] === 'SALDO-AWAL' || str_starts_with($r[1], 'TOPUP')) {
                 if (str_starts_with($r[1] ?? '', 'TOPUP')) {
@@ -339,6 +348,9 @@ class LegacyImportFinance extends Command
             $unit = (string) DB::table('units')->where('id', $fee->unit_id)->value('code');
             if (DB::table('cash_entries')->where('unit_id', $fee->unit_id)->where('reference_no', $ref)->where('source_type', 'legacy')->exists()) {
                 return;
+            }
+            if (DB::table('cash_entries')->where('reference_no', $receipt)->exists()) {
+                return; // sudah dibukukan sebagai pembayaran bertaut tagihan (mis. siswa uji yang kini dilewati)
             }
             $acc = $this->account($unit, 'Tagihan · '.$fee->name, 'in', 'fee_'.$fee->id);
             DB::table('cash_entries')->insert([
