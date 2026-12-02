@@ -1,10 +1,43 @@
 import { Head, router } from '@inertiajs/react';
-import { LogOut } from 'lucide-react';
+import { Award, BookOpen, CalendarClock, FileText, LogOut } from 'lucide-react';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/auth-layout';
-import { formatRupiah } from '@/lib/format';
+import { formatDate, formatRupiah } from '@/lib/format';
 import { logout } from '@/routes';
+
+type ScheduleItem = {
+    id: number;
+    period: string;
+    starts_at: string;
+    ends_at: string;
+    subject: string;
+    teacher: string;
+    room: string | null;
+};
+
+type AssignmentItem = {
+    id: number;
+    title: string;
+    subject: string;
+    due_at: string;
+    submitted: boolean;
+    score: number | null;
+};
+
+type ExamResultItem = {
+    id: number;
+    title: string;
+    subject: string;
+    score: number | null;
+};
+
+type ReportCardItem = {
+    id: number;
+    academic_year: string;
+    semester: string;
+    published_at: string | null;
+};
 
 type Props = {
     name: string;
@@ -18,6 +51,10 @@ type Props = {
         decision: string;
         converted: boolean;
     } | null;
+    todaySchedule: ScheduleItem[];
+    assignments: AssignmentItem[];
+    examResults: ExamResultItem[];
+    reportCards: ReportCardItem[];
 };
 
 function Row({
@@ -35,7 +72,35 @@ function Row({
     );
 }
 
-export default function StudentHome({ name, student, applicant }: Props) {
+function Section({
+    icon: Icon,
+    title,
+    children,
+}: {
+    icon: React.ComponentType<{ className?: string }>;
+    title: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <section className="rounded-lg border border-border bg-card p-3">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Icon className="size-4 text-primary" />
+                {title}
+            </h3>
+            {children}
+        </section>
+    );
+}
+
+export default function StudentHome({
+    name,
+    student,
+    applicant,
+    todaySchedule,
+    assignments,
+    examResults,
+    reportCards,
+}: Props) {
     return (
         <>
             <Head title="Beranda siswa" />
@@ -89,6 +154,116 @@ export default function StudentHome({ name, student, applicant }: Props) {
                     </p>
                 ) : null}
 
+                {todaySchedule.length > 0 ? (
+                    <Section icon={CalendarClock} title="Jadwal hari ini">
+                        <ul className="divide-y divide-border text-sm">
+                            {todaySchedule.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="flex items-start justify-between gap-3 py-2"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium">
+                                            {item.subject}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {item.teacher}
+                                            {item.room ? ` · ${item.room}` : ''}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                        {item.starts_at.replace(':', '.')}–
+                                        {item.ends_at.replace(':', '.')}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
+                ) : null}
+
+                {assignments.length > 0 ? (
+                    <Section icon={BookOpen} title="Tugas terbaru">
+                        <ul className="divide-y divide-border text-sm">
+                            {assignments.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="flex items-start justify-between gap-3 py-2"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium">
+                                            {item.title}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {item.subject} · Tenggat{' '}
+                                            {formatDate(item.due_at)}
+                                        </p>
+                                    </div>
+                                    <div className="shrink-0">
+                                        {item.score !== null ? (
+                                            <StatusBadge variant="success">
+                                                Nilai {item.score}
+                                            </StatusBadge>
+                                        ) : item.submitted ? (
+                                            <StatusBadge variant="default">
+                                                Terkumpul
+                                            </StatusBadge>
+                                        ) : (
+                                            <StatusBadge variant="attention">
+                                                Belum
+                                            </StatusBadge>
+                                        )}
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
+                ) : null}
+
+                {examResults.length > 0 ? (
+                    <Section icon={Award} title="Nilai ujian CBT">
+                        <ul className="divide-y divide-border text-sm">
+                            {examResults.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="flex items-center justify-between gap-3 py-2"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium">
+                                            {item.title}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {item.subject}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 font-semibold tabular-nums">
+                                        {item.score ?? '—'}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
+                ) : null}
+
+                {reportCards.length > 0 ? (
+                    <Section icon={FileText} title="Rapor terbit">
+                        <ul className="divide-y divide-border text-sm">
+                            {reportCards.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="flex items-center justify-between gap-3 py-2"
+                                >
+                                    <span>
+                                        {item.academic_year} · {item.semester}
+                                    </span>
+                                    <StatusBadge variant="success">
+                                        Terbit
+                                    </StatusBadge>
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
+                ) : null}
+
                 <Button
                     variant="outline"
                     onClick={() => router.post(logout.url())}
@@ -103,7 +278,7 @@ export default function StudentHome({ name, student, applicant }: Props) {
 StudentHome.layout = (page: React.ReactNode) => (
     <AuthLayout
         title="Beranda siswa"
-        description="Status pendaftaran dan data siswa"
+        description="Status pendaftaran, jadwal, tugas, dan nilai siswa"
     >
         {page}
     </AuthLayout>
