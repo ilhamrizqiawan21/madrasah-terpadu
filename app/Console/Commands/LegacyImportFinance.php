@@ -179,7 +179,7 @@ class LegacyImportFinance extends Command
 
                 continue;
             }
-            $student = DB::table('students')->where('nis', $nis)->first();
+            $student = DB::table('students')->where('nis', str_replace(' ', '', (string) $nis))->first();
             if ($student === null) {
                 $this->bump('siswa tidak ada di aplikasi (dilewati)');
 
