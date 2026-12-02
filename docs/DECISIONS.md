@@ -639,3 +639,20 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Slip mencatat asal JP (`teaching_hours_source`: `schedule` / `previous` / `manual`). Guru yang JP bulan lalunya dari jadwal tetapi kini tidak ada di jadwal mendapat **0 JP** (tidak lagi menyalin JP lama); salinan bulan lalu hanya untuk JP yang diisi manual.
 - Peringatan per pegawai: tarif per JP Rp 0 padahal mengajar, JP draf berbeda dengan jadwal, JP disalin dari bulan lalu.
 - Tetap: yang dibayar JP rencana (jadwal/target), bukan JP yang benar-benar diajar.
+
+## ADR-045 — Webhook Midtrans yang tanda tangannya tidak cocok tetap dikonfirmasi lewat Get Status (Usulan, 2026-12-02; menunggu keputusan pemilik)
+
+**Konteks:** uji live sandbox (2026-12-02, wali 003, VA BCA, Rp450.000) membuktikan alur Snap, VA, dan simulator bayar berjalan, tetapi **semua** webhook (pending dan settlement, notifikasi id 7–15) ditolak 403 karena `signature_valid=0`. Pesanan baru lunas setelah `payments:reconcile`. `MIDTRANS_SERVER_KEY` di `.env` sah (API menerimanya, satu karakter diubah → 401), namun SHA512(order_id + status_code + gross_amount + key) tidak sama dengan `signature_key` dari Midtrans, juga untuk respons Get Status Midtrans sendiri. Berbagai variasi (urutan field, format gross_amount, SHA256/384, HMAC, client key, merchant id) sudah dicoba tanpa hasil. Penyebab belum diketahui; dugaan: key di dashboard sudah dibuat ulang dan key lama masih diterima API. Selama belum jelas, pembayaran online tidak otomatis tercatat (hanya lewat rekonsiliasi harian 01.00 WITA, jadi wali menunggu hingga sehari).
+
+**Usulan:** ubah PAYMENTS §1 butir 2 dan §4 langkah 2. Tanda tangan bukan lagi syarat tunggal; kebenaran status ditentukan **Get Status** (sudah wajib sebelum order lunas).
+
+- Webhook tanda tangan valid: tidak berubah.
+- Webhook tanda tangan tidak valid: tetap disimpan (`signature_valid=0`) dan dicatat peringatan, tetapi job `ProcessMidtransNotification` tetap dijalankan **hanya bila** `order_id` ada di `payment_orders` dan statusnya `pending`. Isi payload diabaikan; status dan nominal diambil dari Get Status, lalu aturan yang ada (nominal cocok, idempoten, `needs_review`) berlaku. Order tak dikenal atau sudah final: tetap 403 tanpa panggilan ke Midtrans.
+- Batasan: `throttle` khusus per `order_id` (maks. 1 Get Status per order per 30 detik dari jalur ini) agar webhook palsu tidak membanjiri API Midtrans; respons untuk notifikasi tak valid tetap 403 agar Midtrans menjadwalkan ulang.
+- Penanda `process_result` mencatat "dikonfirmasi tanpa tanda tangan" dan bendahara melihat jumlahnya di layar Pembayaran online, sehingga ketidakcocokan key terlihat dan bisa diperbaiki. Bila key sudah diperbaiki, jalur ini jarang terpakai.
+
+**Risiko:** penyerang yang mengirim notifikasi palsu paling banyak memicu satu pengecekan Get Status; status lunas tetap hanya dari Midtrans. Risiko lebih besar dari jalur ini tidak ada, karena versi sekarang pun mengandalkan Get Status untuk konfirmasi akhir.
+
+**Alternatif:** (1) hanya memperbaiki key bila penyebabnya key dashboard yang berubah, tanpa mengubah kode (lebih ketat, tetapi bergantung pada kebenaran konfigurasi tiap lingkungan); (2) menaikkan frekuensi rekonsiliasi (misalnya tiap 10 menit) tanpa mengubah webhook (lebih sederhana, tetapi tetap ada jeda).
+
+**Tindak lanjut bila diterima:** ubah `MidtransWebhookController`, tes `MidtransWebhookTest` (tanda tangan salah + order pending → lunas; order tak dikenal → 403 tanpa panggilan HTTP; throttle per order), perbarui PAYMENTS §1/§4 dan HANDOFF.
