@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Webhooks;
 
 use App\Domain\Payments\MidtransSignature;
+use App\Enums\PaymentOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMidtransNotification;
 use App\Models\PaymentNotification;
+use App\Models\PaymentOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
  * Penerima HTTP Notification Midtrans (T-703, PAYMENTS §4). Tanpa CSRF dan sesi pengguna;
- * keaslian dibuktikan signature, isinya dikonfirmasi ulang lewat Get Status di job.
+ * signature yang valid memicu konfirmasi; signature tidak valid hanya memicu konfirmasi ulang untuk order
+ * yang masih menunggu (ADR-046). Status akhir selalu dari Get Status di job.
  */
 class MidtransWebhookController extends Controller
 {
@@ -38,11 +42,20 @@ class MidtransWebhookController extends Controller
 
         if (! $valid) {
             // Jangan catat payload lengkap: cukup penanda untuk penelusuran.
-            Log::warning('Webhook Midtrans dengan signature tidak valid ditolak.', [
+            Log::warning('Webhook Midtrans dengan signature tidak valid.', [
                 'notification_id' => $notification->id,
                 'order_id' => $orderId,
                 'ip' => $request->ip(),
             ]);
+
+            // ADR-046: signature tidak valid tidak lagi menghentikan konfirmasi. Isi webhook diabaikan; status
+            // dan nominal tetap diambil dari Get Status. Hanya untuk order yang ada dan masih menunggu, paling
+            // banyak sekali per 30 detik per order, agar webhook palsu tidak membanjiri API Midtrans.
+            if ($orderId !== null && $this->shouldConfirmWithoutSignature($orderId)) {
+                ProcessMidtransNotification::dispatch($notification->id);
+
+                return response()->json(['status' => 'confirming']);
+            }
 
             return response()->json(['status' => 'invalid signature'], 403);
         }
@@ -50,5 +63,15 @@ class MidtransWebhookController extends Controller
         ProcessMidtransNotification::dispatch($notification->id);
 
         return response()->json(['status' => 'ok']);
+    }
+
+    private function shouldConfirmWithoutSignature(string $orderId): bool
+    {
+        $pending = PaymentOrder::query()
+            ->where('order_id', $orderId)
+            ->where('status', PaymentOrderStatus::Pending)
+            ->exists();
+
+        return $pending && Cache::add('midtrans-unsigned:'.$orderId, true, now()->addSeconds(30));
     }
 }

@@ -317,8 +317,13 @@ test('buat order PPDB dari halaman cek status setelah nomor dan tanggal lahir co
         ->assertOk();
 });
 
-test('webhook dengan signature salah ditolak 403 tanpa mengubah status pendaftar atau kas', function (): void {
+test('webhook dengan signature salah dan isi palsu tidak melunasi pendaftar bila Get Status masih pending (ADR-046)', function (): void {
     Http::fake([
+        'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+            'status_code' => '201',
+            'transaction_status' => 'pending',
+            'gross_amount' => '150000.00',
+        ], 200),
         'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
             'token' => 'snap-ppdb-tok',
             'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok',
@@ -332,7 +337,7 @@ test('webhook dengan signature salah ditolak 403 tanpa mengubah status pendaftar
     $body = ppdbWebhookBody($order->order_id);
     $body['signature_key'] = 'signature-palsu';
 
-    $this->postJson(route('webhooks.midtrans'), $body)->assertForbidden();
+    $this->postJson(route('webhooks.midtrans'), $body)->assertOk()->assertJson(['status' => 'confirming']);
 
     expect($order->fresh()->status)->toBe(PaymentOrderStatus::Pending)
         ->and($applicant->fresh()->status)->toBe(PpdbApplicant::REGISTERED)

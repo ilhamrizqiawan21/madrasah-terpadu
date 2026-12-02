@@ -640,7 +640,7 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Peringatan per pegawai: tarif per JP Rp 0 padahal mengajar, JP draf berbeda dengan jadwal, JP disalin dari bulan lalu.
 - Tetap: yang dibayar JP rencana (jadwal/target), bukan JP yang benar-benar diajar.
 
-## ADR-045 — Webhook Midtrans yang tanda tangannya tidak cocok tetap dikonfirmasi lewat Get Status (Usulan, 2026-12-02; menunggu keputusan pemilik)
+## ADR-046 — Webhook Midtrans yang tanda tangannya tidak cocok tetap dikonfirmasi lewat Get Status (Diterima, 2026-12-02; pemilik menyerahkan pilihan kepada Claude, diimplementasikan)
 
 **Konteks:** uji live sandbox (2026-12-02, wali 003, VA BCA, Rp450.000) membuktikan alur Snap, VA, dan simulator bayar berjalan, tetapi **semua** webhook (pending dan settlement, notifikasi id 7–15) ditolak 403 karena `signature_valid=0`. Pesanan baru lunas setelah `payments:reconcile`. `MIDTRANS_SERVER_KEY` di `.env` sah (API menerimanya, satu karakter diubah → 401), namun SHA512(order_id + status_code + gross_amount + key) tidak sama dengan `signature_key` dari Midtrans, juga untuk respons Get Status Midtrans sendiri. Berbagai variasi (urutan field, format gross_amount, SHA256/384, HMAC, client key, merchant id) sudah dicoba tanpa hasil. Penyebab belum diketahui; dugaan: key di dashboard sudah dibuat ulang dan key lama masih diterima API. Selama belum jelas, pembayaran online tidak otomatis tercatat (hanya lewat rekonsiliasi harian 01.00 WITA, jadi wali menunggu hingga sehari).
 

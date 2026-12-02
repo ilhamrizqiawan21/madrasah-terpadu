@@ -6,7 +6,7 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 ## 1. Prinsip
 
 1. Midtrans hanya untuk **uang masuk**: pelunasan tagihan (`purpose=invoices`), isi saldo kantin (`purpose=wallet_topup`), dan biaya formulir PPDB (`purpose=ppdb_fee`, ADR-041).
-2. **Satu-satunya** pemicu status lunas/saldo bertambah adalah notifikasi webhook yang (a) lolos `MidtransSignature`, lalu (b) dikonfirmasi Get Status API, dan (c) nominalnya cocok dengan database.
+2. **Satu-satunya** pemicu status lunas/saldo bertambah adalah notifikasi webhook yang (a) lolos `MidtransSignature` **atau** (ADR-046) tiba untuk order yang ada dan masih `pending`, lalu (b) dikonfirmasi Get Status API, dan (c) nominalnya cocok dengan database. Isi webhook tidak pernah dipercaya.
 3. Callback JavaScript Snap (`onSuccess`, `onPending`, `onError`, `onClose`) hanya untuk navigasi UI.
 4. `gross_amount` selalu dihitung server dari database. Browser hanya mengirim **id tagihan**, **nominal top-up** yang divalidasi rentangnya, atau pendaftar PPDB terverifikasi (`ppdb_waves.form_fee`).
 
@@ -93,7 +93,7 @@ Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans han
 `POST /webhooks/midtrans` (`MidtransWebhookController`, tanpa CSRF, `throttle:120,1`):
 
 1. Simpan baris `payment_notifications` (payload mentah, `signature_valid`).
-2. Signature tidak valid → respons **403**, log peringatan (tanpa payload lengkap), berhenti.
+2. Signature tidak valid → log peringatan (tanpa payload lengkap). **ADR-046:** bila order ada dan `pending`, dan belum dicek dalam 30 detik terakhir (`Cache::add midtrans-unsigned:<order_id>`), job konfirmasi tetap dijalankan dan respons **200** `{"status":"confirming"}`; selain itu respons **403** dan berhenti.
 3. Valid → dispatch `ProcessMidtransNotification(order_id)` ke antrean `payments` → respons **200** `{"status":"ok"}`.
 
 `ProcessMidtransNotification` (`MidtransNotificationProcessor`):
@@ -130,7 +130,7 @@ Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans han
 1. Webhook `settlement` valid → tagihan lunas, kuitansi dibuat, wali dapat notifikasi.
 2. Webhook yang sama dikirim 2x berturut-turut → hanya satu pembayaran.
 3. Dua webhook diproses bersamaan (tes MariaDB) → hanya satu pembayaran.
-4. Signature salah → 403, tidak ada perubahan.
+4. Signature salah: order tak dikenal/bukan pending/dalam jeda 30 detik → 403, tanpa panggilan Midtrans; order pending → tetap dikonfirmasi Get Status (lunas hanya bila Midtrans menyatakan lunas).
 5. Signature benar tetapi Get Status mengembalikan `pending` → tidak lunas.
 6. Nominal berbeda → `amount_mismatch`, tidak lunas, bendahara diberi tahu.
 7. `expire` → order `expired`, tagihan dapat dibayar lagi.

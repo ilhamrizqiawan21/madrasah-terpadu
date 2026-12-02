@@ -170,17 +170,53 @@ test('webhook yang sama dua kali hanya membuat satu pembayaran (§6 no. 2–3)',
         ->and(PaymentNotification::query()->orderBy('id')->pluck('process_result')->all())->toBe(['paid', 'duplicate']);
 })->group('mysql');
 
-test('signature salah ditolak 403 tanpa perubahan (§6 no. 4)', function (): void {
+test('signature salah untuk order tak dikenal ditolak 403 tanpa panggilan ke Midtrans (§6 no. 4, ADR-046)', function (): void {
     Http::fake();
-    $body = webhookBody('INV-01JWEBHOOKUJI');
+    $body = webhookBody('INV-TIDAK-ADA');
     $body['signature_key'] = str_repeat('a', 128);
 
     $this->postJson(route('webhooks.midtrans'), $body)->assertForbidden();
 
-    expect($this->order->fresh()->status)->toBe(PaymentOrderStatus::Pending)
-        ->and(Payment::query()->count())->toBe(0)
+    expect(Payment::query()->count())->toBe(0)
         ->and(PaymentNotification::query()->sole()->signature_valid)->toBeFalse();
     Http::assertNothingSent();
+});
+
+test('signature salah untuk order pending tetap dikonfirmasi lewat Get Status dan melunasi (ADR-046)', function (): void {
+    fakeMidtransStatus('settlement');
+    $body = webhookBody('INV-01JWEBHOOKUJI');
+    $body['signature_key'] = str_repeat('a', 128);
+
+    $this->postJson(route('webhooks.midtrans'), $body)->assertOk()->assertJson(['status' => 'confirming']);
+
+    expect($this->order->fresh()->status)->toBe(PaymentOrderStatus::Paid)
+        ->and(PaymentNotification::query()->sole()->signature_valid)->toBeFalse();
+});
+
+test('signature salah dengan isi palsu tidak melunasi bila Get Status masih pending (ADR-046)', function (): void {
+    fakeMidtransStatus('pending');
+    $body = webhookBody('INV-01JWEBHOOKUJI', 'settlement');
+    $body['signature_key'] = str_repeat('a', 128);
+
+    $this->postJson(route('webhooks.midtrans'), $body)->assertOk();
+
+    expect($this->order->fresh()->status)->toBe(PaymentOrderStatus::Pending)
+        ->and(Payment::query()->count())->toBe(0);
+});
+
+test('signature salah dibatasi sekali per order per 30 detik dan order yang sudah lunas ditolak (ADR-046)', function (): void {
+    fakeMidtransStatus('pending');
+    $body = webhookBody('INV-01JWEBHOOKUJI');
+    $body['signature_key'] = str_repeat('a', 128);
+
+    $this->postJson(route('webhooks.midtrans'), $body)->assertOk();
+    $this->postJson(route('webhooks.midtrans'), $body)->assertForbidden();
+    Http::assertSentCount(1);
+
+    $this->order->forceFill(['status' => PaymentOrderStatus::Paid])->save();
+    $this->travel(31)->seconds();
+    $this->postJson(route('webhooks.midtrans'), $body)->assertForbidden();
+    Http::assertSentCount(1);
 });
 
 test('signature benar tetapi Get Status masih pending tidak melunasi (§6 no. 5)', function (): void {
