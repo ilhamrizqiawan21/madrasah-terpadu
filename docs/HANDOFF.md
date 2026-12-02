@@ -23,7 +23,7 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
-2026-12-02 · Claude — **P-24 (ADR-048) ditinjau dan diterima**; ditambah migrasi `2026_12_02_200002` yang mengisi `P-01`, `P-02`, `P-04` bawaan menjadi `sedang` (database lama), keterangan "memakai rombel tahun ajaran aktif" di rekap, dan catatan di controller bahwa akses rekap memakai nama peran karena wali kelas adalah relasi rombel. **Jalankan `php artisan migrate` di server.** Belum: tinjauan visual browser untuk Aturan Poin, Perilaku wali, Rekap Bulanan; konfirmasi klien atas tingkat awal P-01..P-05 dan tata tertib resmi (impor Excel). Status ADR-048 masih Usulan sampai pemilik menerimanya.
+2026-12-02 · Claude — **P-24 (ADR-048) ditinjau dan diterima**; ditambah migrasi `2026_12_02_200002` yang mengisi `P-01`, `P-02`, `P-04` bawaan menjadi `sedang` (database lama), keterangan "memakai rombel tahun ajaran aktif" di rekap, dan catatan di controller bahwa akses rekap memakai nama peran karena wali kelas adalah relasi rombel. **Jalankan `php artisan migrate` di server.** Belum: tinjauan visual browser untuk Aturan Poin, Perilaku wali, Rekap Bulanan; tata tertib **kustom** (arahan pemilik 2026-12-02): P-01..P-05 hanya contoh awal, madrasah mengatur sendiri lewat Aturan Poin, tidak menunggu daftar resmi klien. Status ADR-048 masih Usulan sampai pemilik menerimanya.
 
 2026-12-02 · Gemini — **P-24 / Fase 19 selesai (ADR-048 diterima pemilik, `T-1901`–`T-1904`)**:
 
