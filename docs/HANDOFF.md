@@ -23,6 +23,8 @@ Aturan: singkat dan faktual. Jangan menyalin isi TODO/ADR; tautkan saja. Hapus b
 
 ## Terakhir diperbarui
 
+2026-12-02 · Claude — **Uji live Midtrans sandbox (browser terintegrasi, wali 003, VA BCA, Rp450.000)**: Snap terbuka, VA terbit, simulator membayar, `payments:reconcile 2026-12-02` menandai pesanan `paid`. **Temuan terbuka:** semua webhook (pending & settlement, notifikasi id 7–15) ditolak `signature_valid=0` (403), sehingga pesanan hanya selesai lewat rekonsiliasi. Tanda tangan Get Status dari Midtrans sendiri juga tidak cocok SHA512(order_id+status_code+gross_amount+`MIDTRANS_SERVER_KEY`), padahal key itu lolos autentikasi API (merchant M966837590). Variasi format gross_amount, client key, tanpa prefix `SB-` sudah dicoba, tidak cocok. Langkah: cek di dashboard Midtrans apakah Server Key `.env` sama dengan key merchant (kunci akses baru vs lama); bila tetap tak cocok, usulkan di `docs/DECISIONS.md` untuk menerima webhook berdasarkan konfirmasi Get Status saja.
+
 2026-12-02 · Claude (+ Gemini via `agy`) — **PPDB: slot berkas per persyaratan, akun wali otomatis, bayar formulir via Midtrans (ADR-045, ADR-041 diterima)**, permintaan klien (contoh aplikasi lama: akun otomatis + payment gateway):
 
 - **Slot berkas**: tiap baris `ppdb_waves.requirements` = satu kotak unggah di `/ppdb/daftar` (akhiri `*` = wajib, divalidasi server). Kolom baru `ppdb_applicant_documents.requirement` (migrasi `2026_12_02_100000`); panitia melihat berkas dengan nama persyaratannya (Pendaftar PPDB › ubah). `PpdbWave::requirementSlots()`.
