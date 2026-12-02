@@ -13,6 +13,22 @@
                 <p class="mt-5 rounded-xl bg-primary-soft p-4 text-sm">Catat atau foto nomor ini. Nomor ini dipakai untuk membayar formulir dan mengecek hasil seleksi.</p>
             </div>
 
+            @if (! empty($result['account']))
+                <div class="mt-6 rounded-2xl bg-white p-6 ring-1 ring-line sm:p-8">
+                    <h2 class="text-xl font-bold">Akun portal orang tua</h2>
+                    @if ($result['account']['password'] !== null)
+                        <p class="mt-2 text-ink-soft">Akun sudah dibuat. Masuk di <a href="{{ route('login') }}" class="font-semibold text-primary hover:underline">halaman login</a> memakai data berikut.</p>
+                        <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+                            <div><dt class="text-sm text-ink-soft">Nama pengguna</dt><dd class="font-mono text-lg font-semibold">{{ $result['account']['username'] }}</dd></div>
+                            <div><dt class="text-sm text-ink-soft">Kata sandi</dt><dd class="font-mono text-lg font-semibold">{{ $result['account']['password'] }}</dd></div>
+                        </dl>
+                        <p class="mt-4 rounded-xl bg-primary-soft p-4 text-sm">Kata sandi hanya tampil sekali di halaman ini. Foto atau catat sekarang. Bila hilang, minta panitia mengatur ulang.</p>
+                    @else
+                        <p class="mt-2 text-ink-soft">Nomor HP <span class="font-semibold tabular-nums">{{ $result['account']['username'] }}</span> sudah punya akun. Masuk memakai kata sandi akun tersebut.</p>
+                    @endif
+                </div>
+            @endif
+
             <h2 class="mt-10 text-xl font-bold">Langkah berikutnya</h2>
             <ol class="mt-4 grid gap-3">
                 @if (! $result['paid'])

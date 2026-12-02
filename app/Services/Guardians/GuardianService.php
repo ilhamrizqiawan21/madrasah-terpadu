@@ -65,7 +65,7 @@ final class GuardianService
      * @param  GuardianData  $data
      * @return array{guardian: Guardian, password: string|null, outcome: string}
      */
-    public function create(array $data, User $actor): array
+    public function create(array $data, ?User $actor): array
     {
         return DB::transaction(function () use ($data, $actor): array {
             $existing = User::withTrashed()
@@ -89,7 +89,7 @@ final class GuardianService
                     subject: $guardian,
                     before: $before,
                     after: $this->snapshot($guardian),
-                    userId: $actor->id,
+                    userId: $actor?->id,
                 );
 
                 return ['guardian' => $guardian, 'password' => null, 'outcome' => self::OUTCOME_LINKED_EXISTING];
@@ -128,7 +128,7 @@ final class GuardianService
                 action: 'created',
                 subject: $guardian,
                 after: [...$this->snapshot($guardian), 'shared_account' => $password === null],
-                userId: $actor->id,
+                userId: $actor?->id,
             );
 
             return [
