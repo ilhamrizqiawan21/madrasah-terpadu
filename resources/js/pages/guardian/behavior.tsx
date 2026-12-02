@@ -133,10 +133,13 @@ export default function GuardianBehavior({
     const [submittingOfferId, setSubmittingOfferId] = useState<number | null>(
         null,
     );
+    const [showAllRecords, setShowAllRecords] = useState(false);
     const [previewEvidence, setPreviewEvidence] = useState<{
         title: string;
         url: string;
     } | null>(null);
+
+    const visibleRecords = showAllRecords ? records : records.slice(0, 5);
 
     function redeem(offerId: number) {
         setSubmittingOfferId(offerId);
@@ -355,7 +358,7 @@ export default function GuardianBehavior({
                         />
                     ) : (
                         <div className="space-y-2">
-                            {records.map((rec) => (
+                            {visibleRecords.map((rec) => (
                                 <div
                                     key={rec.id}
                                     className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3.5 shadow-xs"
@@ -420,6 +423,21 @@ export default function GuardianBehavior({
                                     </span>
                                 </div>
                             ))}
+                            {records.length > 5 ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() =>
+                                        setShowAllRecords((prev) => !prev)
+                                    }
+                                >
+                                    {showAllRecords
+                                        ? 'Tampilkan lebih sedikit'
+                                        : `Lihat selengkapnya (${records.length - 5} lainnya)`}
+                                </Button>
+                            ) : null}
                         </div>
                     )}
                 </section>
