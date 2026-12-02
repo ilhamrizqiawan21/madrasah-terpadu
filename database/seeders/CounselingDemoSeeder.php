@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use App\Models\AcademicYear;
+use App\Models\BehaviorRecord;
 use App\Models\ClassCleanlinessAward;
 use App\Models\ClassCleanlinessScore;
 use App\Models\Classroom;
@@ -12,9 +15,11 @@ use App\Models\CounselingSession;
 use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
 use App\Models\GuardianSummons;
+use App\Models\PointRule;
 use App\Models\StudentAchievement;
 use App\Models\User;
 use App\Services\Behavior\AchievementService;
+use App\Services\Behavior\BehaviorRecordService;
 use App\Services\Behavior\CleanlinessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -95,6 +100,7 @@ class CounselingDemoSeeder extends Seeder
 
         $this->seedAchievements($counselor, $students->all(), $now);
         $this->seedCleanliness($counselor, $year->id, $now);
+        $this->seedSeverityViolations($counselor, $year, $students->all(), $now);
     }
 
     /**
@@ -154,6 +160,56 @@ class CounselingDemoSeeder extends Seeder
             if ($classroom !== null && ! ClassCleanlinessAward::query()->where(['classroom_id' => $classroom->id, 'period' => $period, 'kind' => $kind])->exists()) {
                 $service->award($counselor, $classroom, $period, $kind);
             }
+        }
+    }
+
+    /**
+     * Contoh pelanggaran lintas 3 tingkat keparahan pada beberapa siswa di 2 bulan (ADR-048, T-1904).
+     *
+     * @param  array<int, mixed>  $students
+     */
+    private function seedSeverityViolations(User $counselor, AcademicYear $year, array $students, CarbonImmutable $now): void
+    {
+        if ($students === []) {
+            return;
+        }
+
+        $ringan = PointRule::query()->firstOrCreate(
+            ['unit_id' => null, 'code' => 'P-03'],
+            ['name' => 'Terlambat masuk sekolah', 'category' => PointCategory::Violation->value, 'severity' => PointSeverity::Ringan->value, 'points' => 3, 'is_active' => true],
+        );
+        $sedang = PointRule::query()->firstOrCreate(
+            ['unit_id' => null, 'code' => 'P-01'],
+            ['name' => 'Tidak membawa alat sholat', 'category' => PointCategory::Violation->value, 'severity' => PointSeverity::Sedang->value, 'points' => 5, 'is_active' => true],
+        );
+        $berat = PointRule::query()->firstOrCreate(
+            ['unit_id' => null, 'code' => 'P-DEMO-BERAT'],
+            ['name' => 'Membawa barang terlarang / berkelahi', 'category' => PointCategory::Violation->value, 'severity' => PointSeverity::Berat->value, 'points' => 20, 'is_active' => true],
+        );
+
+        $prevMonthDate = $now->subMonthNoOverflow()->startOfMonth()->addDays(9)->toDateString();
+        $currMonthDate = $now->startOfMonth()->addDays(min(1, $now->day - 1))->toDateString();
+
+        $entries = [
+            [$students[0], $ringan, $prevMonthDate, 'Demo adab: terlambat bulan lalu'],
+            [$students[0], $sedang, $currMonthDate, 'Demo adab: alat sholat bulan ini'],
+            [$students[0], $berat, $currMonthDate, 'Demo adab: pelanggaran berat bulan ini'],
+            [$students[1] ?? $students[0], $sedang, $prevMonthDate, 'Demo adab: atribut bulan lalu'],
+            [$students[1] ?? $students[0], $ringan, $currMonthDate, 'Demo adab: terlambat bulan ini'],
+            [$students[2] ?? $students[0], $ringan, $currMonthDate, 'Demo adab: kebersihan bulan ini'],
+        ];
+
+        $records = app(BehaviorRecordService::class);
+        foreach ($entries as [$studentId, $rule, $occurredOn, $note]) {
+            $exists = BehaviorRecord::query()
+                ->where('student_id', (int) $studentId)
+                ->where('point_rule_id', $rule->id)
+                ->where('note', $note)
+                ->exists();
+            if ($exists) {
+                continue;
+            }
+            $records->recordMany($counselor, [(int) $studentId], $rule, $occurredOn, $note, null, $year);
         }
     }
 }

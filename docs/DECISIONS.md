@@ -674,7 +674,7 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 **Belum (butuh keputusan/rancangan sendiri):** jadwal, tugas, dan nilai untuk siswa; kirim sandi lewat WhatsApp; reset sandi siswa oleh panitia (kini lewat Pengguna); siswa yang sudah ada (impor/kantor) belum punya akun.
 
-## ADR-048 — Tingkat keparahan pelanggaran, notifikasi selektif, dan rekap bulanan adab (Usulan, 2026-12-02; permintaan klien, diadaptasi dari SIPESAN)
+## ADR-048 — Tingkat keparahan pelanggaran, notifikasi selektif, dan rekap bulanan adab (Diterima pemilik 2026-12-02; permintaan klien, diadaptasi dari SIPESAN)
 
 **Konteks:** klien meminta aplikasi merekam semua pelanggaran adab siswa agar orang tua mengetahui perkembangan anaknya. Pencatatan sudah ada (`behavior_records`, `point_rules`, ambang tindak lanjut BK, halaman Perilaku wali). SIPESAN hanya punya daftar 5 jenis pelanggaran berpoin 2–5 tanpa tingkat keparahan dan tanpa notifikasi; kelimanya sudah ada sebagai aturan `P-01`..`P-05` (`PointRuleSeeder`), jadi tidak ada data SIPESAN yang diimpor. Celahnya: (a) setiap catatan memicu notifikasi ke wali (`BehaviorRecordService`, tanpa syarat), sehingga pelanggaran kecil membanjiri wali; (b) tidak ada rekap berkala; (c) wali hanya melihat 30 catatan terakhir tahun ajaran aktif tanpa gambaran arah.
 

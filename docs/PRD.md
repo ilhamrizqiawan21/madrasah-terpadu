@@ -114,7 +114,7 @@ Data dibatasi per **unit** (MI/RA/TPQ) kecuali untuk `admin` dan `bendahara` yay
 
 ### 4.7 Buku Saku BK (berbasis SIPESAN)
 
-- **Aturan poin** (master): kode, nama, kategori (`pelanggaran`, `prestasi`, `kebaikan`), bobot poin, unit, aktif/nonaktif. Diturunkan dari tabel `jenis_pelanggaran` dan `tingkat_prestasi` di SIPESAN.
+- **Aturan poin** (master): kode, nama, kategori (`pelanggaran`, `prestasi`, `kebaikan`), tingkat keparahan pelanggaran (`ringan`, `sedang`, `berat` — ADR-048), bobot poin, unit, aktif/nonaktif. Diturunkan dari tabel `jenis_pelanggaran` dan `tingkat_prestasi` di SIPESAN.
 - **Catatan perilaku**: guru/BK mencatat siswa + aturan + tanggal + keterangan + bukti foto opsional. Poin disalin (snapshot) dari aturan saat dicatat, sehingga perubahan bobot tidak mengubah riwayat.
 - Dua akun poin per siswa per tahun ajaran:
     - **Poin pelanggaran** (bertambah) → memicu **ambang tindakan**.
@@ -122,7 +122,8 @@ Data dibatasi per **unit** (MI/RA/TPQ) kecuali untuk `admin` dan `bendahara` yay
 - **Ambang tindakan** (master per unit): mis. 25 = teguran lisan, 50 = SP1 + pemberitahuan wali, 75 = SP2 + panggilan orang tua, 100 = SP3. Saat ambang terlewati, sistem membuat **tindak lanjut** yang harus ditandai selesai oleh BK, dan mengirim notifikasi ke wali sesuai konfigurasi ambang.
 - Keterlambatan dari presensi gerbang **[TERBUKA]**: otomatis menjadi catatan pelanggaran atau tidak. Default: tidak otomatis; BK dapat membuat catatan dari daftar keterlambatan dengan satu klik.
 - Pembatalan catatan: hanya BK/admin, dengan alasan, menghasilkan entri poin pembalik.
-- Wali melihat riwayat catatan anaknya (tanpa nama pencatat bila diatur sekolah) dan menerima notifikasi tiap catatan.
+- Wali melihat riwayat catatan anaknya (tanpa nama pencatat bila diatur sekolah) dan menerima notifikasi untuk pelanggaran tingkat **sedang** dan **berat** serta catatan kebaikan/prestasi (pelanggaran **ringan** tetap tampil di portal wali dan dihitung ke ambang tindakan BK, tetapi tidak mengirim notifikasi dorong).
+- **Rekap bulanan adab** (staf: admin, kepala unit, BK, wali kelas): jumlah & poin pelanggaran per tingkat keparahan, kebaikan/prestasi, selisih bulan lalu, dan daftar siswa perlu perhatian, dengan ekspor PDF/Excel.
 - Poin direset per tahun ajaran (akun baru), riwayat tetap tersimpan.
 
 ### 4.8 Reward (tukar poin kebaikan)
