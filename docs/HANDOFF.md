@@ -389,6 +389,13 @@ Audit paritas menu selesai termasuk PPDB. Investigasi route `/agenda` menemukan 
 
 ## Temuan terbuka (belum ada tugasnya)
 
+- **Push tertahan (2026-12-02):** token GitHub di mesin server (`gh` dan kredensial git `store`) tidak valid lagi (`Invalid username or token`). 4 commit lokal belum ter-push (`a716b34`, `a95f084`, `085e8a8`, `ca128e6`, plus commit handoff ini). Perbaiki dengan `gh auth login -h github.com` lalu `git push`.
+- **Signature webhook Midtrans tidak cocok (akar belum diketahui):** SHA512(order_id+status_code+gross_amount+ServerKey) dari notifikasi dan dari respons Get Status sama-sama tidak cocok dengan Server Key di `.env`, padahal key itu valid (Get Status 200, merchant M966837590). Sudah dicoba: urutan/kombinasi bahan, Client Key, merchant id, transaction id. Dugaan: sisi akun sandbox (lebih dari satu kunci/merchant) — cek dasbor Midtrans › Settings › Access Keys. Sementara ditutup ADR-046 (konfirmasi lewat Get Status); jangan anggap `signature_valid` bermakna sebelum ini jelas.
+- **Worker antrean hanya lewat cron user** (`schedule:run` + `queue:work --stop-when-empty`, PHP 8.4 eksplisit): bukan Supervisor. Bila cron hilang, pelunasan Midtrans berhenti diproses. Di server produksi pakai Supervisor (DEPLOYMENT §3).
+- **Persyaratan PPDB non-dokumen** ("Usia minimal 6 tahun per 1 Juli 2027") ikut menjadi kotak unggah; perlu konvensi (mis. awalan `#` = hanya info) atau kolom terpisah.
+- **Portal siswa (ADR-047) baru beranda**: jadwal, tugas, nilai siswa belum ada; sandi siswa/wali belum dikirim lewat WhatsApp; siswa yang sudah ada (kantor/impor) belum punya akun.
+- **Belum diuji ulang setelah ADR-046:** isi saldo (top-up) online. Demo publik `/madrasah-demo` belum diperbarui (migrasi `2026_12_02_100000–100002`, build ulang, seeder peran).
+- Konsol browser halaman bayar wali: satu 404 saat memuat script dan satu pelanggaran CSP inline; nama merchant Snap "Edu-Tech" (pengaturan dasbor Midtrans).
 - Route publik di kode (`/`, `/berita`, `/agenda`, `/galeri`, `/unduhan`, `/sitemap.xml`) sudah terdaftar, tetapi domain produksi yang dicek masih menyajikan portofolio pribadi; semua path tersebut selain `/` memberi 404 Apache. Tes `tests/Feature/Website` lulus (11); audit `route:list` menemukan 605 route, 0 nama duplikat, 0 handler hilang. `composer check` berhenti di Larastan (42 galat lama); Pest penuh keluar 255 tanpa output. Perlu keputusan host/path deployment dan investigasi terpisah untuk kegagalan Pest penuh.
 - Sisa starter yang tidak terpakai: `components/app-header.tsx` + `layouts/app/app-header-layout.tsx` (tidak dirender di mana pun).
 - Halaman **Pengguna staf** belum memakai `SettingsShell`, padahal ada di sub-navigasi Pengaturan (mockup menaruhnya di sana sebagai "Pengguna & peran").
