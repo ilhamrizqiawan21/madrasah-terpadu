@@ -5,10 +5,16 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 
 ## 1. Prinsip
 
-1. Midtrans hanya untuk **uang masuk**: pelunasan tagihan (`purpose=invoices`) dan isi saldo kantin (`purpose=wallet_topup`).
+1. Midtrans hanya untuk **uang masuk**: pelunasan tagihan (`purpose=invoices`), isi saldo kantin (`purpose=wallet_topup`), dan biaya formulir PPDB (`purpose=ppdb_fee`, ADR-041).
 2. **Satu-satunya** pemicu status lunas/saldo bertambah adalah notifikasi webhook yang (a) lolos `MidtransSignature`, lalu (b) dikonfirmasi Get Status API, dan (c) nominalnya cocok dengan database.
 3. Callback JavaScript Snap (`onSuccess`, `onPending`, `onError`, `onClose`) hanya untuk navigasi UI.
-4. `gross_amount` selalu dihitung server dari database. Browser hanya mengirim **id tagihan** atau **nominal top-up** yang divalidasi rentangnya.
+4. `gross_amount` selalu dihitung server dari database. Browser hanya mengirim **id tagihan**, **nominal top-up** yang divalidasi rentangnya, atau pendaftar PPDB terverifikasi (`ppdb_waves.form_fee`).
+
+| `purpose`      | Awalan `order_id` | Pemilik order      | Sumber `gross_amount`           |
+| -------------- | ----------------- | ------------------ | ------------------------------- |
+| `invoices`     | `INV-` + ULID     | `student`+`guardian` | Sisa tagihan di `invoices`     |
+| `wallet_topup` | `TOP-` + ULID     | `student`+`guardian` | Input tervalidasi rentang top-up |
+| `ppdb_fee`     | `PPD-` + ULID     | `ppdb_applicant`   | `ppdb_waves.form_fee`           |
 5. Pemrosesan idempoten: notifikasi yang sama boleh datang berkali-kali dan urutannya tidak dijamin.
 6. Server Key hanya di `.env` dan `config('services.midtrans.server_key')`. Client Key boleh ke frontend.
 
@@ -34,7 +40,7 @@ Pengecekan siap produksi (T-1404): `MIDTRANS_IS_PRODUCTION=true` **dan** Server 
 Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans hanya punya satu URL notifikasi, jadi **jangan mengubah URL notifikasi di dasbor** selama aplikasi lama masih menerima pembayaran.
 
 - Setiap permintaan Snap dari aplikasi ini mengirim header **`X-Override-Notification: https://<domain>/webhooks/midtrans`** sehingga notifikasi order kita dikirim ke aplikasi ini saja, dan pengaturan dasbor (milik aplikasi lama) tidak tersentuh. Header ini terdokumentasi untuk Core API; untuk Snap, **verifikasi di sandbox** pada T-701/T-708 bahwa notifikasi benar datang ke URL override. Bila tidak berlaku untuk Snap, berhenti dan laporkan ke arsitek (alternatif: `X-Append-Notification` + aplikasi lama mengabaikan order berawalan kita).
-- `order_id` aplikasi ini selalu berawalan `INV-` / `TOP-` + ULID, sehingga tidak bentrok dengan order aplikasi lama. Webhook yang `order_id`-nya tidak dikenal dicatat di `payment_notifications` lalu diabaikan dengan respons 200 (bukan galat), supaya Midtrans tidak mengulang terus.
+- `order_id` aplikasi ini selalu berawalan `INV-` / `TOP-` / `PPD-` + ULID, sehingga tidak bentrok dengan order aplikasi lama. Webhook yang `order_id`-nya tidak dikenal dicatat di `payment_notifications` lalu diabaikan dengan respons 200 (bukan galat), supaya Midtrans tidak mengulang terus.
 - Sebelum memakai kunci produksi, pastikan akun benar-benar produksi: Server Key berawalan `Mid-server-` dan halaman bayar aplikasi lama beralamat `app.midtrans.com` (bukan `app.sandbox.midtrans.com`).
 
 ## 3. Membuat order (Snap)

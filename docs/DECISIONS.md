@@ -538,7 +538,19 @@ Menggantikan butir latar hangat di ADR-027.
 
 **Syarat server:** Nginx `client_max_body_size 32M` (sebelumnya 5M di DEPLOYMENT §3), PHP `upload_max_filesize` ≥ 5M dan `post_max_size` ≥ 32M (5 × 5 MB + pas foto 3 MB). Halaman 413 berbahasa Indonesia hanya tampil bila PHP yang menolak; bila Nginx yang menolak, yang tampil halaman 413 Nginx. Server uji ini (Apache + PHP 8.3) memakai 20M/25M: kiriman penuh 5 berkas besar sekaligus bisa ditolak dengan 413; naikkan `post_max_size` ke 32M bila perlu.
 
-## ADR-041 — Bayar biaya formulir PPDB lewat Midtrans (Usulan, 2026-11-30; menunggu keputusan pemilik)
+## ADR-045 — Slot berkas per persyaratan dan akun wali otomatis di PPDB online (Diterima, 2026-12-02; permintaan klien)
+
+**Konteks:** pendaftar online mengunggah berkas tanpa label (ADR-040) dan akun wali baru dibuat saat konversi. Aplikasi lama membuat akun saat daftar dan menaruh berkas di slot masing-masing.
+
+**Keputusan:**
+
+1. Tiap baris `ppdb_waves.requirements` menjadi satu slot unggah di formulir; baris berakhiran `*` wajib diunggah (divalidasi server, slot lain boleh menyusul). Berkas menyimpan nama persyaratannya (`ppdb_applicant_documents.requirement`). Batas PDF/JPG/PNG ≤ 5 MB dan privat tidak berubah; maksimal 10 slot.
+2. Saat pendaftaran online berhasil, akun **wali** dibuat dari nomor HP orang tua lewat `GuardianService` (login = nomor HP, sandi acak tampil sekali di halaman sukses). Nomor yang sudah punya akun dipakai ulang tanpa menampilkan sandi. Akun **siswa** tidak dibuat sebelum lulus; anak ditautkan saat konversi.
+3. Kegagalan membuat akun (mis. nomor milik akun terarsip) tidak menggagalkan pendaftaran.
+
+**Belum:** sandi via WhatsApp (kanal masih no-op), wajib ganti sandi login pertama, kartu status PPDB di portal wali, pembersihan akun wali bila pendaftar dihapus.
+
+## ADR-041 — Bayar biaya formulir PPDB lewat Midtrans (Diterima, 2026-12-02; disetujui pemilik)
 
 **Konteks:** ADR-039 menyisakan pembayaran formulir online. `PAYMENTS.md` §1.1 membatasi Midtrans untuk `invoices` dan `wallet_topup`, dan `payment_orders.student_id`/`guardian_id` wajib, padahal pendaftar PPDB belum punya keduanya. Jadi fitur ini mengubah aturan pembayaran dan skema, dan sesuai AI_RULES §9 butuh keputusan pemilik dulu.
 

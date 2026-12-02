@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\GuardianRelation;
+use App\Enums\PaymentOrderPurpose;
+use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
+use App\Services\Payments\GatewayHealthService;
+use App\Services\Payments\MidtransClient;
+use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Website\SiteContent;
 use Illuminate\Contracts\View\View;
@@ -26,6 +31,9 @@ class SitePpdbController extends Controller
     public function __construct(
         private readonly SiteContent $site,
         private readonly PpdbService $ppdb,
+        private readonly GatewayHealthService $gateway,
+        private readonly PaymentOrderService $paymentOrders,
+        private readonly MidtransClient $midtrans,
     ) {}
 
     public function index(): View
@@ -64,6 +72,8 @@ class SitePpdbController extends Controller
         $documents = $this->documentsBySlot($request, (int) $data['ppdb_wave_id']);
         ['applicant' => $applicant, 'account' => $account] = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
 
+        $request->session()->put('ppdb_verified_applicant_id', $applicant->id);
+
         return redirect()->route('site.ppdb.registered')->with('ppdb_registered', [
             'registration_number' => $applicant->registration_number,
             'name' => $applicant->name,
@@ -86,6 +96,7 @@ class SitePpdbController extends Controller
 
         return view('site.ppdb.registered', [
             'result' => $result,
+            'online_payment_enabled' => $this->gateway->isConfigured(),
             'contact' => $this->site->ppdbContact(),
             'meta' => ['title' => 'Pendaftaran terkirim', 'description' => null],
         ] + $this->site->shared());
@@ -93,11 +104,21 @@ class SitePpdbController extends Controller
 
     public function check(Request $request): View
     {
-        /** @var array<string, string>|null $result */
+        /** @var array<string, mixed>|null $result */
         $result = $request->session()->get('ppdb_check');
+
+        if ($result === null && $request->query('order_id') !== null && $request->session()->has('ppdb_verified_applicant_id')) {
+            $applicant = PpdbApplicant::query()
+                ->with('wave.academicYear', 'wave.unit')
+                ->find((int) $request->session()->get('ppdb_verified_applicant_id'));
+            if ($applicant !== null) {
+                $result = $this->checkPayload($applicant);
+            }
+        }
 
         return view('site.ppdb.check', [
             'result' => $result,
+            'online_payment_enabled' => $this->gateway->isConfigured(),
             'contact' => $this->site->ppdbContact(),
             'meta' => ['title' => 'Cek status pendaftaran PPDB', 'description' => null],
         ] + $this->site->shared());
@@ -120,16 +141,78 @@ class SitePpdbController extends Controller
             throw ValidationException::withMessages(['registration_number' => 'Data tidak ditemukan. Periksa kembali nomor pendaftaran dan tanggal lahir.']);
         }
 
-        return redirect()->route('site.ppdb.check')->with('ppdb_check', [
+        $request->session()->put('ppdb_verified_applicant_id', $applicant->id);
+
+        return redirect()->route('site.ppdb.check')->with('ppdb_check', $this->checkPayload($applicant));
+    }
+
+    public function pay(Request $request): RedirectResponse
+    {
+        abort_unless($this->gateway->isConfigured(), 404);
+
+        $applicantId = (int) $request->session()->get('ppdb_verified_applicant_id');
+        if ($applicantId <= 0) {
+            return redirect()->route('site.ppdb.check')
+                ->withErrors(['registration_number' => 'Masukkan nomor pendaftaran dan tanggal lahir terlebih dahulu untuk membayar.']);
+        }
+
+        $applicant = PpdbApplicant::query()->with('wave')->find($applicantId);
+        if ($applicant === null) {
+            return redirect()->route('site.ppdb.check')
+                ->withErrors(['registration_number' => 'Data pendaftar tidak ditemukan.']);
+        }
+
+        $order = $this->paymentOrders->createForPpdb($applicant);
+
+        return redirect()->route('site.ppdb.pay.show', $order);
+    }
+
+    public function showPayment(Request $request, PaymentOrder $paymentOrder): View|RedirectResponse
+    {
+        abort_unless($this->gateway->isConfigured(), 404);
+        abort_unless(
+            $paymentOrder->purpose === PaymentOrderPurpose::PpdbFee
+            && $paymentOrder->ppdb_applicant_id !== null
+            && $paymentOrder->ppdb_applicant_id === (int) $request->session()->get('ppdb_verified_applicant_id'),
+            404,
+        );
+
+        if (! $paymentOrder->isAwaitingPayment() || $paymentOrder->snap_token === null) {
+            return redirect()->route('site.ppdb.check');
+        }
+
+        $paymentOrder->loadMissing('ppdbApplicant.wave.unit');
+
+        return view('site.ppdb.pay', [
+            'order' => $paymentOrder,
+            'applicant' => $paymentOrder->ppdbApplicant,
+            'snap' => [
+                'token' => $paymentOrder->snap_token,
+                'redirect_url' => $paymentOrder->snap_redirect_url,
+                'client_key' => (string) config('services.midtrans.client_key'),
+                'script_url' => $this->midtrans->snapJsUrl(),
+            ],
+            'contact' => $this->site->ppdbContact(),
+            'meta' => ['title' => 'Pembayaran biaya formulir PPDB', 'description' => null],
+        ] + $this->site->shared());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkPayload(PpdbApplicant $applicant): array
+    {
+        return [
             'registration_number' => $applicant->registration_number,
             'name' => $applicant->name,
             'wave' => $applicant->wave->label(),
             'unit' => $applicant->wave->unit->name,
+            'form_fee' => $applicant->wave->form_fee,
             'status' => PpdbApplicant::STATUSES[$applicant->status] ?? $applicant->status,
             'status_key' => $applicant->status,
             'decision' => $applicant->decision === 'pending' ? 'Belum diumumkan' : (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision),
             'decision_key' => $applicant->decision,
-        ]);
+        ];
     }
 
     /**

@@ -29,10 +29,25 @@
                 </div>
             @endif
 
+            @if ($errors->has('ppdb'))
+                <div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{{ $errors->first('ppdb') }}</div>
+            @endif
+
             <h2 class="mt-10 text-xl font-bold">Langkah berikutnya</h2>
             <ol class="mt-4 grid gap-3">
                 @if (! $result['paid'])
-                    <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">1.</span><span>Bayar biaya formulir <strong class="tabular-nums">Rp {{ number_format($result['form_fee'], 0, ',', '.') }}</strong> di kantor sekolah dengan menyebut nomor pendaftaran.</span></li>
+                    <li class="flex gap-3">
+                        <span aria-hidden="true" class="font-bold tabular-nums text-primary">1.</span>
+                        <div class="grid gap-3">
+                            <span>Bayar biaya formulir <strong class="tabular-nums">Rp {{ number_format($result['form_fee'], 0, ',', '.') }}</strong> di kantor sekolah dengan menyebut nomor pendaftaran{{ $online_payment_enabled && $result['form_fee'] > 0 ? ', atau bayar online sekarang.' : '.' }}</span>
+                            @if ($online_payment_enabled && $result['form_fee'] > 0)
+                                <form method="POST" action="{{ route('site.ppdb.pay') }}">
+                                    @csrf
+                                    <button type="submit" class="inline-flex min-h-[2.75rem] items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-white transition hover:bg-primary-deep">Bayar sekarang</button>
+                                </form>
+                            @endif
+                        </div>
+                    </li>
                 @else
                     <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">1.</span><span>Gelombang ini tanpa biaya formulir. Administrasi Anda sudah lengkap.</span></li>
                 @endif

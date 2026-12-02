@@ -27,6 +27,7 @@ use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\ReceiptNumberSequence;
 use App\Services\Notifications\GuardianNotifier;
+use App\Services\Ppdb\PpdbService;
 use App\Services\Wallet\WalletService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +49,7 @@ final class MidtransNotificationProcessor
         private readonly GuardianNotifier $notifier,
         private readonly WalletService $wallets,
         private readonly ReceiptNumberSequence $receipts,
+        private readonly PpdbService $ppdb,
     ) {}
 
     /**
@@ -161,6 +163,7 @@ final class MidtransNotificationProcessor
         return match ($order->purpose) {
             PaymentOrderPurpose::Invoices => $this->settleInvoices($order),
             PaymentOrderPurpose::WalletTopup => $this->settleTopUp($order),
+            PaymentOrderPurpose::PpdbFee => $this->settlePpdbFee($order),
         };
     }
 
@@ -312,6 +315,27 @@ final class MidtransNotificationProcessor
         return 'paid';
     }
 
+    private function settlePpdbFee(PaymentOrder $order): string
+    {
+        $order->loadMissing('ppdbApplicant');
+
+        if ($order->ppdbApplicant === null) {
+            $this->flagForReview($order, PaymentReviewReason::NeedsReview, 'Data pendaftar PPDB tidak ditemukan.');
+
+            return 'paid_needs_review';
+        }
+
+        $outcome = $this->ppdb->payByGateway($order->ppdbApplicant, $order);
+
+        if ($outcome === 'overpaid') {
+            $this->flagForReview($order, PaymentReviewReason::Overpaid, 'Biaya formulir PPDB sudah dibayar lebih dulu di kasir; kelebihan belum dikembalikan dan perlu diputuskan bendahara.');
+
+            return 'paid_overpaid';
+        }
+
+        return 'paid';
+    }
+
     private function holdChallenge(PaymentOrder $order): string
     {
         $order->save();
@@ -373,14 +397,15 @@ final class MidtransNotificationProcessor
 
         Log::warning('Order Midtrans perlu ditinjau.', ['order_id' => $order->order_id, 'reason' => $reason->value]);
 
-        $order->loadMissing('student');
+        $order->loadMissing(['student', 'ppdbApplicant']);
         $treasurers = User::role(Role::Treasurer->value)->where('is_active', true)->orderBy('id')->get();
 
         if ($treasurers->isNotEmpty()) {
+            $payerName = $order->student->name ?? $order->ppdbApplicant->name ?? $order->order_id;
             $notification = new PaymentReviewRequiredNotification(
                 orderId: $order->order_id,
                 reason: $reason,
-                studentName: $order->student->name,
+                studentName: $payerName,
                 amount: $amount ?? $order->gross_amount,
                 detail: $detail,
             );

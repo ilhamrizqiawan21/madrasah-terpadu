@@ -57,6 +57,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PpdbApplicantDocument> $documents
+ * @property-read Collection<int, PaymentOrder> $paymentOrders
  * @property-read Unit $unit
  * @property-read PpdbWave $wave
  * @property-read Student|null $student
@@ -127,6 +128,14 @@ class PpdbApplicant extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(PpdbApplicantDocument::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<PaymentOrder, $this>
+     */
+    public function paymentOrders(): HasMany
+    {
+        return $this->hasMany(PaymentOrder::class);
     }
 
     /**

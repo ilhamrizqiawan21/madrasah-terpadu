@@ -40,6 +40,8 @@ Route::controller(SitePpdbController::class)->prefix('ppdb')->name('site.ppdb.')
     Route::get('daftar/berhasil', 'registered')->name('registered');
     Route::get('cek', 'check')->name('check');
     Route::post('cek', 'lookup')->middleware('throttle:10,1')->name('lookup');
+    Route::post('bayar', 'pay')->middleware('throttle:5,1')->name('pay');
+    Route::get('bayar/{paymentOrder:order_id}', 'showPayment')->middleware('throttle:30,1')->name('pay.show');
 });
 
 Route::get('branding/{asset}', BrandingAssetController::class)

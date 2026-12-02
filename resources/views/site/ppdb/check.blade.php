@@ -32,7 +32,18 @@
                         </div>
                     </dl>
                     @if ($result['status_key'] === 'registered')
-                        <p class="mt-6 rounded-xl bg-primary-soft p-4 text-sm">Biaya formulir belum tercatat. Silakan bayar di kantor sekolah dengan menyebut nomor pendaftaran.</p>
+                        <div class="mt-6 grid gap-4 rounded-xl bg-primary-soft p-4 text-sm">
+                            <p>Biaya formulir belum tercatat. Silakan bayar di kantor sekolah dengan menyebut nomor pendaftaran{{ $online_payment_enabled && ($result['form_fee'] ?? 0) > 0 ? ', atau bayar online sekarang.' : '.' }}</p>
+                            @if ($errors->has('ppdb'))
+                                <p role="alert" class="font-medium text-red-700">{{ $errors->first('ppdb') }}</p>
+                            @endif
+                            @if ($online_payment_enabled && ($result['form_fee'] ?? 0) > 0)
+                                <form method="POST" action="{{ route('site.ppdb.pay') }}">
+                                    @csrf
+                                    <button type="submit" class="inline-flex min-h-[2.75rem] items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-white transition hover:bg-primary-deep">Bayar sekarang</button>
+                                </form>
+                            @endif
+                        </div>
                     @elseif ($result['decision_key'] === 'passed' && $result['status_key'] !== 'converted')
                         <p class="mt-6 rounded-xl bg-primary-soft p-4 text-sm">Selamat. Panitia akan menghubungi untuk jadwal daftar ulang.</p>
                     @endif

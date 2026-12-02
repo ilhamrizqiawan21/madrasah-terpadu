@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Services\Ppdb;
 
 use App\Enums\GuardianRelation;
+use App\Enums\PaymentOrderStatus;
 use App\Enums\StudentStatus;
 use App\Exceptions\GuardianAccountException;
 use App\Models\CashEntry;
 use App\Models\Classroom;
+use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbWave;
 use App\Models\Student;
@@ -267,12 +269,78 @@ final class PpdbService
         });
     }
 
+    /**
+     * Pembayaran biaya formulir PPDB lewat Midtrans (ADR-041): catat ke Buku Kas unit (rekening bank),
+     * status lunas tanpa petugas kasir. Idempoten untuk order yang sama; bila kasir sudah menerima
+     * tunai lebih dulu, mengembalikan 'overpaid' tanpa mencatat kas ganda.
+     */
+    public function payByGateway(PpdbApplicant $applicant, PaymentOrder $order): string
+    {
+        return DB::transaction(function () use ($applicant, $order): string {
+            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+
+            $alreadyRecorded = CashEntry::query()
+                ->where('source_type', self::SOURCE)
+                ->where('source_id', $locked->id)
+                ->where('reference_no', $order->order_id)
+                ->exists();
+
+            if ($alreadyRecorded) {
+                return 'duplicate';
+            }
+
+            if ($locked->status !== PpdbApplicant::REGISTERED) {
+                return 'overpaid';
+            }
+
+            $now = CarbonImmutable::now(AppTimezone::name());
+            $amount = $order->gross_amount;
+
+            $locked->forceFill([
+                'status' => PpdbApplicant::PAID,
+                'fee_amount' => $amount,
+                'fee_paid_at' => $now,
+                'fee_received_by' => null,
+            ])->save();
+
+            if ($amount > 0) {
+                $this->ledger->record([
+                    'unit_id' => $locked->unit_id,
+                    'entry_date' => $now->toDateString(),
+                    'cash_account_id' => $this->ledger->systemAccount($locked->unit_id, self::SOURCE, 'Pendaftaran PPDB', 'in')->id,
+                    'amount' => $amount,
+                    'cash_box' => 'bank',
+                    'reference_no' => $order->order_id,
+                    'counterparty' => $locked->name,
+                    'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number} (Midtrans)",
+                    'source_type' => self::SOURCE,
+                    'source_id' => $locked->id,
+                ], null);
+            }
+
+            $this->audit->record('ppdb.fee_paid_gateway', $locked, null, [
+                'amount' => $amount,
+                'cash_box' => 'bank',
+                'order_id' => $order->order_id,
+            ]);
+
+            return 'paid';
+        });
+    }
+
     public function cancelPayment(PpdbApplicant $applicant, string $reason, User $actor): PpdbApplicant
     {
         return DB::transaction(function () use ($applicant, $reason, $actor): PpdbApplicant {
             $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== PpdbApplicant::PAID || $locked->fee_paid_at === null) {
                 throw ValidationException::withMessages(['reason' => 'Hanya pembayaran yang belum dikonversi menjadi siswa yang bisa dibatalkan.']);
+            }
+            $paidViaGateway = $locked->fee_received_by === null
+                || $locked->paymentOrders()->where('status', PaymentOrderStatus::Paid->value)->exists();
+            if ($paidViaGateway) {
+                throw ValidationException::withMessages([
+                    'reason' => 'Pembayaran formulir melalui Midtrans tidak dapat dibatalkan dari kasir. Lakukan pengembalian dana melalui dasbor Midtrans.',
+                ]);
             }
             $entry = CashEntry::query()->where('source_type', self::SOURCE)->where('source_id', $locked->id)->whereNull('reverses_entry_id')
                 ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))

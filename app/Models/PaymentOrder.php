@@ -23,8 +23,9 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $order_id
  * @property PaymentOrderPurpose $purpose
- * @property int $student_id
- * @property int $guardian_id
+ * @property int|null $student_id
+ * @property int|null $guardian_id
+ * @property int|null $ppdb_applicant_id
  * @property int $gross_amount
  * @property PaymentOrderStatus $status
  * @property string|null $snap_token
@@ -39,8 +40,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $reviewed_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
- * @property-read Student $student
- * @property-read Guardian $guardian
+ * @property-read Student|null $student
+ * @property-read Guardian|null $guardian
+ * @property-read PpdbApplicant|null $ppdbApplicant
  * @property-read User|null $reviewer
  * @property-read Payment|null $payment
  * @property-read Collection<int, PaymentOrderItem> $items
@@ -50,6 +52,7 @@ use Illuminate\Support\Carbon;
     'purpose',
     'student_id',
     'guardian_id',
+    'ppdb_applicant_id',
     'gross_amount',
     'status',
     'snap_token',
@@ -100,6 +103,14 @@ class PaymentOrder extends Model
     public function guardian(): BelongsTo
     {
         return $this->belongsTo(Guardian::class);
+    }
+
+    /**
+     * @return BelongsTo<PpdbApplicant, $this>
+     */
+    public function ppdbApplicant(): BelongsTo
+    {
+        return $this->belongsTo(PpdbApplicant::class);
     }
 
     /**

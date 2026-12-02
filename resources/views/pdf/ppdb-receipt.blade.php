@@ -31,7 +31,7 @@
     <table style="width: 100%; margin-top: 10px; page-break-inside: avoid;" class="center">
         <tr>
             <td style="width: 50%;">Penyetor,<div style="height: 40px;"></div>(..............................)</td>
-            <td style="width: 50%;">{{ $kop['city'] ? $kop['city'].', ' : '' }}{{ $paidAt->translatedFormat('j F Y') }}<br>Petugas Kasir PPDB,<div style="height: 28px;"></div><span class="bold" style="text-decoration: underline;">{{ $a->feeReceiver->name ?? '(..............................)' }}</span></td>
+            <td style="width: 50%;">{{ $kop['city'] ? $kop['city'].', ' : '' }}{{ $paidAt->translatedFormat('j F Y') }}<br>Petugas Kasir PPDB,<div style="height: 28px;"></div><span class="bold" style="text-decoration: underline;">{{ $a->feeReceiver?->name ?? ($a->fee_paid_at !== null ? 'Midtrans' : '(..............................)') }}</span></td>
         </tr>
     </table>
 @endsection

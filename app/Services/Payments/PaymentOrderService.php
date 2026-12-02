@@ -13,6 +13,7 @@ use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
+use App\Models\PpdbApplicant;
 use App\Models\Student;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Membuat order Midtrans Snap untuk wali (T-702, PAYMENTS §3).
@@ -86,9 +88,12 @@ final class PaymentOrderService
                 ]);
             }
 
-            $order = $this->newOrder($guardian, $student, PaymentOrderPurpose::Invoices, (int) $invoices->sum(
-                static fn (Invoice $invoice): int => $invoice->remaining(),
-            ));
+            $order = $this->newOrder(
+                purpose: PaymentOrderPurpose::Invoices,
+                grossAmount: (int) $invoices->sum(static fn (Invoice $invoice): int => $invoice->remaining()),
+                guardian: $guardian,
+                student: $student,
+            );
 
             foreach ($invoices as $invoice) {
                 PaymentOrderItem::query()->create([
@@ -131,7 +136,12 @@ final class PaymentOrderService
         }
 
         $order = DB::transaction(function () use ($guardian, $student, $amount): PaymentOrder {
-            $order = $this->newOrder($guardian, $student, PaymentOrderPurpose::WalletTopup, $amount);
+            $order = $this->newOrder(
+                purpose: PaymentOrderPurpose::WalletTopup,
+                grossAmount: $amount,
+                guardian: $guardian,
+                student: $student,
+            );
 
             PaymentOrderItem::query()->create([
                 'payment_order_id' => $order->id,
@@ -154,18 +164,87 @@ final class PaymentOrderService
     }
 
     /**
+     * Membuat atau memakai ulang order Midtrans Snap untuk biaya formulir PPDB (ADR-041).
+     * Nominal selalu diambil dari ppdb_waves.form_fee di database.
+     */
+    public function createForPpdb(PpdbApplicant $applicant): PaymentOrder
+    {
+        $order = DB::transaction(function () use ($applicant): PaymentOrder {
+            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->wave->form_fee <= 0) {
+                throw ValidationException::withMessages([
+                    'ppdb' => 'Gelombang ini tidak memiliki biaya formulir.',
+                ]);
+            }
+
+            if ($locked->status !== PpdbApplicant::REGISTERED) {
+                throw ValidationException::withMessages([
+                    'ppdb' => 'Biaya formulir pendaftar ini sudah lunas.',
+                ]);
+            }
+
+            // Satu order pending aktif per pendaftar (pakai ulang agar tidak menggandakan tagihan Snap).
+            $existing = PaymentOrder::query()
+                ->where('ppdb_applicant_id', $locked->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbFee->value)
+                ->where('status', PaymentOrderStatus::Pending->value)
+                ->where('expires_at', '>', now())
+                ->whereNotNull('snap_token')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($existing instanceof PaymentOrder && $existing->gross_amount === $locked->wave->form_fee) {
+                return $existing;
+            }
+
+            $order = $this->newOrder(
+                purpose: PaymentOrderPurpose::PpdbFee,
+                grossAmount: $locked->wave->form_fee,
+                ppdbApplicant: $locked,
+            );
+
+            PaymentOrderItem::query()->create([
+                'payment_order_id' => $order->id,
+                'invoice_id' => null,
+                'description' => Str::limit("Biaya formulir PPDB {$locked->wave->name}", 100, ''),
+                'amount' => $locked->wave->form_fee,
+            ]);
+
+            $this->audit->record('payment_order.created', $order, null, [
+                'order_id' => $order->order_id,
+                'purpose' => $order->purpose->value,
+                'ppdb_applicant_id' => $locked->id,
+                'gross_amount' => $order->gross_amount,
+            ]);
+
+            return $order;
+        });
+
+        if ($order->snap_token !== null) {
+            return $order;
+        }
+
+        return $this->requestSnapToken($order);
+    }
+
+    /**
      * Menyusun body Snap dari order yang tersimpan (PAYMENTS §3 langkah 4).
      *
      * @return array<string, mixed>
      */
-    public function snapPayload(PaymentOrder $order, Guardian $guardian): array
+    public function snapPayload(PaymentOrder $order, ?Guardian $guardian = null): array
     {
         $order->loadMissing('items');
 
         $items = $order->items
             ->sortBy('id')
             ->map(static fn (PaymentOrderItem $item): array => [
-                'id' => $item->invoice_id !== null ? "invoice-{$item->invoice_id}" : 'wallet-topup',
+                'id' => match (true) {
+                    $item->invoice_id !== null => "invoice-{$item->invoice_id}",
+                    $order->purpose === PaymentOrderPurpose::PpdbFee => "ppdb-{$order->ppdb_applicant_id}",
+                    default => 'wallet-topup',
+                },
                 'price' => $item->amount,
                 'quantity' => 1,
                 'name' => Str::limit($item->description, self::ITEM_NAME_MAX, ''),
@@ -175,6 +254,30 @@ final class PaymentOrderService
 
         $hours = (int) config('sekolah.payments.order_expiry_hours', 24);
 
+        if ($order->purpose === PaymentOrderPurpose::PpdbFee) {
+            $order->loadMissing('ppdbApplicant');
+            $applicant = $order->ppdbApplicant;
+            $customerName = $applicant !== null
+                ? (match ($applicant->guardian_type) {
+                    'mother' => $applicant->mother_name,
+                    'other' => $applicant->guardian_name,
+                    default => $applicant->father_name,
+                } ?: $applicant->name)
+                : 'Pendaftar PPDB';
+            $customerPhone = $applicant !== null
+                ? (($applicant->guardian_type === 'other' ? $applicant->guardian_phone : $applicant->parent_phone)
+                    ?? $applicant->parent_phone
+                    ?? $applicant->guardian_phone
+                    ?? '')
+                : '';
+            $finishUrl = route('site.ppdb.check');
+        } else {
+            $guardian ??= $order->guardian;
+            $customerName = $guardian->name ?? 'Wali Murid';
+            $customerPhone = $guardian->phone ?? '';
+            $finishUrl = route('guardian.payments.finish', $order);
+        }
+
         return [
             'transaction_details' => [
                 'order_id' => $order->order_id,
@@ -182,19 +285,26 @@ final class PaymentOrderService
             ],
             'item_details' => $items,
             'customer_details' => [
-                'first_name' => Str::limit($guardian->name, 50, ''),
-                'phone' => $guardian->phone,
+                'first_name' => Str::limit($customerName, 50, ''),
+                'phone' => $customerPhone,
             ],
             'enabled_payments' => array_values((array) config('sekolah.payments.enabled_payments', [])),
             'expiry' => ['unit' => 'hours', 'duration' => $hours],
             'callbacks' => [
-                'finish' => route('guardian.payments.finish', $order),
+                'finish' => $finishUrl,
             ],
         ];
     }
 
-    private function newOrder(Guardian $guardian, Student $student, PaymentOrderPurpose $purpose, int $grossAmount): PaymentOrder
-    {
+    private function newOrder(
+        PaymentOrderPurpose $purpose,
+        int $grossAmount,
+        ?Guardian $guardian = null,
+        ?Student $student = null,
+        ?PpdbApplicant $ppdbApplicant = null,
+    ): PaymentOrder {
+        $this->assertSingleOwner($purpose, $guardian, $student, $ppdbApplicant);
+
         if ($grossAmount <= 0) {
             throw ValidationException::withMessages(['invoice_ids' => 'Tidak ada sisa tagihan yang perlu dibayar.']);
         }
@@ -202,18 +312,35 @@ final class PaymentOrderService
         return PaymentOrder::query()->create([
             'order_id' => $purpose->orderPrefix().Str::ulid()->toBase32(),
             'purpose' => $purpose,
-            'student_id' => $student->id,
-            'guardian_id' => $guardian->id,
+            'student_id' => $student?->id,
+            'guardian_id' => $guardian?->id,
+            'ppdb_applicant_id' => $ppdbApplicant?->id,
             'gross_amount' => $grossAmount,
             'status' => PaymentOrderStatus::Pending,
             'expires_at' => now()->addHours((int) config('sekolah.payments.order_expiry_hours', 24)),
         ]);
     }
 
+    private function assertSingleOwner(
+        PaymentOrderPurpose $purpose,
+        ?Guardian $guardian,
+        ?Student $student,
+        ?PpdbApplicant $ppdbApplicant,
+    ): void {
+        $valid = match ($purpose) {
+            PaymentOrderPurpose::PpdbFee => $ppdbApplicant !== null && $student === null && $guardian === null,
+            PaymentOrderPurpose::Invoices, PaymentOrderPurpose::WalletTopup => $student !== null && $guardian !== null && $ppdbApplicant === null,
+        };
+
+        if (! $valid) {
+            throw new InvalidArgumentException("Pemilik order tidak sesuai untuk tujuan {$purpose->value}.");
+        }
+    }
+
     /**
      * Dipanggil setelah transaksi DB selesai: panggilan HTTP tidak boleh menahan kunci baris tagihan.
      */
-    private function requestSnapToken(PaymentOrder $order, Guardian $guardian): PaymentOrder
+    private function requestSnapToken(PaymentOrder $order, ?Guardian $guardian = null): PaymentOrder
     {
         try {
             $snap = $this->midtrans->createSnapTransaction($this->snapPayload($order, $guardian));
@@ -223,8 +350,12 @@ final class PaymentOrderService
             $this->audit->record('payment_order.snap_failed', $order, null, ['order_id' => $order->order_id]);
             Log::warning('Snap Midtrans gagal dibuat.', ['order_id' => $order->order_id, 'error' => $e->getMessage()]);
 
-            // Kunci galat mengikuti form pemanggil: portal tagihan membaca `payment`, form isi saldo `amount`.
-            $field = $order->purpose === PaymentOrderPurpose::WalletTopup ? 'amount' : 'payment';
+            // Kunci galat mengikuti form pemanggil: portal tagihan membaca `payment`, form isi saldo `amount`, PPDB `ppdb`.
+            $field = match ($order->purpose) {
+                PaymentOrderPurpose::WalletTopup => 'amount',
+                PaymentOrderPurpose::PpdbFee => 'ppdb',
+                default => 'payment',
+            };
 
             throw ValidationException::withMessages([
                 $field => 'Gagal menghubungi layanan pembayaran. Silakan coba lagi beberapa saat lagi.',

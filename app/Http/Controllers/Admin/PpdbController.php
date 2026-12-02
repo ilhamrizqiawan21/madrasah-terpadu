@@ -315,7 +315,7 @@ class PpdbController extends Controller
             'payments' => $paid->map(fn (PpdbApplicant $a): array => [
                 'id' => $a->id, 'registration_number' => $a->registration_number, 'name' => $a->name, 'wave' => $a->wave->name,
                 'amount' => $a->fee_amount, 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
-                'received_by' => $a->feeReceiver?->name, 'can_cancel' => $a->status === PpdbApplicant::PAID,
+                'received_by' => $a->feeReceiver->name ?? ($a->fee_paid_at !== null ? 'Midtrans' : null), 'can_cancel' => $a->status === PpdbApplicant::PAID && $a->fee_received_by !== null,
             ])->values()->all(),
             'filters' => ['unit_id' => $unitId, 'search' => $search],
             'units' => $this->unitOptions(),

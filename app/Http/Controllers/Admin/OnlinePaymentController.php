@@ -63,7 +63,10 @@ class OnlinePaymentController extends Controller
             ->when($to !== null, fn (Builder $q) => $q->where('created_at', '<=', $to?->endOfDay()->setTimezone((string) config('app.timezone'))))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
                 ->where('order_id', 'like', '%'.$search.'%')
-                ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', '%'.$search.'%'))))
+                ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', '%'.$search.'%'))
+                ->orWhereHas('ppdbApplicant', fn (Builder $p) => $p
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('registration_number', 'like', '%'.$search.'%'))))
             ->when($purpose !== null, fn (Builder $q) => $q->where('purpose', $purpose?->value))
             ->when($method !== '', fn (Builder $q) => $q->where('payment_type', $method));
 
@@ -77,10 +80,12 @@ class OnlinePaymentController extends Controller
             ])->filter()->implode(' · '),
             ['No', 'Order', 'Waktu', 'NIS', 'Siswa', 'Jenis', 'Rincian', 'Metode', 'Nominal', 'Status', 'Kuitansi'],
             fn (): array => TableExport::numbered($this->applyTab(clone $base, $tab)
-                ->with(['student:id,name,nis', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
+                ->with(['student:id,name,nis', 'ppdbApplicant:id,name,registration_number', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
                 ->orderBy('created_at')->get()
                 ->map(fn (PaymentOrder $o): array => [
-                    $o->order_id, $o->created_at->setTimezone('Asia/Makassar')->format('d/m/Y H.i'), $o->student->nis, $o->student->name,
+                    $o->order_id, $o->created_at->setTimezone('Asia/Makassar')->format('d/m/Y H.i'),
+                    $o->student->nis ?? $o->ppdbApplicant->registration_number ?? '—',
+                    $o->student->name ?? $o->ppdbApplicant->name ?? '—',
                     $o->purpose->label(), $o->items->pluck('description')->implode(', '), self::METHOD_LABELS[$o->payment_type] ?? $o->payment_type,
                     Money::format($o->gross_amount), $o->status->label(), $o->payment?->receipt_number,
                 ])),
@@ -96,7 +101,7 @@ class OnlinePaymentController extends Controller
         }
 
         $orders = $this->applyTab(clone $base, $tab)
-            ->with(['student:id,name,nis', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
+            ->with(['student:id,name,nis', 'ppdbApplicant:id,name,registration_number', 'items:id,payment_order_id,description', 'payment:id,payment_order_id,receipt_number'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -104,7 +109,7 @@ class OnlinePaymentController extends Controller
 
         $selectedId = $request->string('order')->toString();
         $selected = $selectedId !== ''
-            ? PaymentOrder::query()->with(['student:id,name,nis', 'items', 'reviewer:id,name', 'payment:id,payment_order_id,receipt_number'])->where('order_id', $selectedId)->first()
+            ? PaymentOrder::query()->with(['student:id,name,nis', 'ppdbApplicant:id,name,registration_number', 'items', 'reviewer:id,name', 'payment:id,payment_order_id,receipt_number'])->where('order_id', $selectedId)->first()
             : null;
 
         return Inertia::render('admin/billing/online-payments', [
@@ -215,8 +220,8 @@ class OnlinePaymentController extends Controller
         return [
             'order_id' => $order->order_id,
             'purpose_label' => $order->purpose->label(),
-            'student_name' => $order->student->name,
-            'student_nis' => $order->student->nis,
+            'student_name' => $order->student->name ?? $order->ppdbApplicant->name ?? '—',
+            'student_nis' => $order->student->nis ?? $order->ppdbApplicant->registration_number ?? '—',
             'summary' => $order->items->sortBy('id')->map(static fn (PaymentOrderItem $i): string => $i->description)->implode(', '),
             'gross_amount' => $order->gross_amount,
             'student_id' => $order->student_id,
