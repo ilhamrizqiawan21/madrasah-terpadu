@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $ppdb_applicant_id
+ * @property string|null $requirement nama persyaratan yang dipenuhi (baris syarat gelombang)
  * @property string $original_name
  * @property string $path disk "local" (privat)
  * @property string $mime_type
@@ -22,10 +23,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon $updated_at
  * @property-read PpdbApplicant $applicant
  */
-#[Fillable(['ppdb_applicant_id', 'original_name', 'path', 'mime_type', 'size'])]
+#[Fillable(['ppdb_applicant_id', 'requirement', 'original_name', 'path', 'mime_type', 'size'])]
 class PpdbApplicantDocument extends Model
 {
-    public const MAX_FILES = 5;
+    public const MAX_FILES = 10;
 
     /** Batas per berkas dalam KB (aturan validasi `max`). */
     public const MAX_KB = 5120;

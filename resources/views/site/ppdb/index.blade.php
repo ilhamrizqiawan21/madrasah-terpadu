@@ -34,16 +34,11 @@
                                         <dt class="text-sm text-ink-soft">Biaya formulir</dt>
                                         <dd class="mt-0.5 font-semibold tabular-nums">{{ $rupiah($wave->form_fee) }}</dd>
                                     </div>
-                                    @if ($wave->requirements)
+                                    @if ($wave->requirementSlots() !== [])
                                         <div class="sm:col-span-2">
-                                            <dt class="text-sm text-ink-soft">Berkas yang dibawa saat daftar ulang</dt>
-                                            @php $items = array_values(array_filter(array_map('trim', preg_split('/\R/', $wave->requirements) ?: []))); @endphp
+                                            <dt class="text-sm text-ink-soft">Berkas persyaratan (diunggah saat mendaftar atau dibawa saat daftar ulang)</dt>
                                             <dd class="mt-0.5">
-                                                @if (count($items) > 1)
-                                                    <ul class="list-disc space-y-1 pl-5">@foreach ($items as $item)<li>{{ $item }}</li>@endforeach</ul>
-                                                @else
-                                                    {{ $wave->requirements }}
-                                                @endif
+                                                <ul class="list-disc space-y-1 pl-5">@foreach ($wave->requirementSlots() as $slot)<li>{{ $slot['label'] }}@if ($slot['required']) <span class="text-sm text-ink-soft">(wajib diunggah)</span>@endif</li>@endforeach</ul>
                                             </dd>
                                         </div>
                                     @endif

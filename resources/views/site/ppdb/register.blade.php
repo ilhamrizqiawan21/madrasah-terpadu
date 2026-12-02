@@ -49,17 +49,24 @@
 
             <fieldset class="grid gap-3">
                 <legend class="mb-1 text-xl font-bold">Berkas persyaratan</legend>
-                @php
-                    $docErrors = collect($errors->get('documents.*'))->flatten()->merge($errors->get('documents'))->unique()->values();
-                    $requirements = $waves->pluck('requirements')->filter()->unique();
-                @endphp
-                <p class="text-ink-soft">Boleh diunggah sekarang atau diserahkan saat daftar ulang. Foto dokumen dengan jelas, satu berkas per dokumen.@if ($requirements->count() === 1) Yang diminta: {{ \Illuminate\Support\Str::of($requirements->first())->replaceMatches('/\R+/', ', ') }}.@endif</p>
-                <label for="documents" class="text-sm font-semibold">Pilih berkas</label>
-                <input id="documents" name="documents[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="site-input" data-documents
-                       aria-describedby="documents-hint{{ $docErrors->isNotEmpty() ? ' documents-error' : '' }}" @if ($docErrors->isNotEmpty()) aria-invalid="true" @endif>
-                <p id="documents-hint" class="text-sm text-ink-soft">PDF, JPG, atau PNG. Paling banyak {{ \App\Models\PpdbApplicantDocument::MAX_FILES }} berkas, masing-masing paling besar 5 MB.</p>
+                @php $docErrors = collect($errors->get('documents.*'))->flatten()->merge($errors->get('documents'))->unique()->values(); @endphp
+                <p class="text-ink-soft">Unggah di kotak yang sesuai. Foto dokumen dengan jelas. PDF, JPG, atau PNG, masing-masing paling besar 5 MB. Yang bertanda <span class="font-semibold">wajib</span> harus diunggah; yang lain boleh diserahkan saat daftar ulang.</p>
+                @foreach ($waves as $w)
+                    @php $slots = $w->requirementSlots(); @endphp
+                    <div data-doc-wave="{{ $w->id }}" class="grid gap-4" @if ($slots === []) data-doc-empty @endif>
+                        @forelse ($slots as $slot)
+                            <div class="grid gap-1">
+                                <label for="doc-{{ $w->id }}-{{ $slot['key'] }}" class="text-sm font-semibold">{{ $slot['label'] }} <span class="font-normal text-ink-soft">({{ $slot['required'] ? 'wajib' : 'boleh menyusul' }})</span></label>
+                                <input id="doc-{{ $w->id }}-{{ $slot['key'] }}" name="documents[{{ $slot['key'] }}]" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="site-input" data-documents @if ($slot['required']) required @endif
+                                       @if ($errors->has('documents.'.$slot['key'])) aria-invalid="true" @endif>
+                                @error('documents.'.$slot['key'])<p class="text-sm font-medium text-danger">{{ $message }}</p>@enderror
+                            </div>
+                        @empty
+                            <p class="text-sm text-ink-soft">Gelombang ini tidak meminta unggahan berkas. Serahkan persyaratan saat daftar ulang.</p>
+                        @endforelse
+                    </div>
+                @endforeach
                 <p data-documents-status class="text-sm text-ink-soft" aria-live="polite"></p>
-                @if ($docErrors->isNotEmpty())<p id="documents-error" class="text-sm font-medium text-danger">{{ $docErrors->implode(' ') }}</p>@endif
                 @if ($errors->any())<p class="text-sm text-ink-soft">Berkas yang tadi dipilih perlu dipilih ulang.</p>@endif
             </fieldset>
 
@@ -105,27 +112,37 @@
             type.addEventListener('change', sync); sync();
         })();
         (function () {
-            // Cegah kiriman yang pasti ditolak server: jumlah, jenis, dan ukuran berkas.
-            var input = document.querySelector('[data-documents]'); if (!input) return;
-            var status = document.querySelector('[data-documents-status]'), form = input.form;
-            var maxFiles = {{ \App\Models\PpdbApplicantDocument::MAX_FILES }}, maxBytes = {{ \App\Models\PpdbApplicantDocument::MAX_KB }} * 1024;
-            var problem = function () {
-                var files = Array.prototype.slice.call(input.files || []);
-                if (files.length > maxFiles) return 'Paling banyak ' + maxFiles + ' berkas. Anda memilih ' + files.length + '.';
-                for (var i = 0; i < files.length; i++) {
-                    if (!/\.(pdf|jpe?g|png)$/i.test(files[i].name)) return files[i].name + ': harus PDF, JPG, atau PNG.';
-                    if (files[i].size > maxBytes) return files[i].name + ': lebih dari 5 MB.';
-                }
+            // Tampilkan kotak unggah milik gelombang terpilih; kotak gelombang lain dinonaktifkan agar tidak ikut terkirim.
+            var select = document.querySelector('[name="ppdb_wave_id"]');
+            var blocks = Array.prototype.slice.call(document.querySelectorAll('[data-doc-wave]'));
+            var status = document.querySelector('[data-documents-status]');
+            if (!select || !status) return;
+            var maxBytes = {{ \App\Models\PpdbApplicantDocument::MAX_KB }} * 1024;
+            var active = function () { return Array.prototype.slice.call(document.querySelectorAll('[data-doc-wave]:not([hidden]) [data-documents]')); };
+            var sync = function () {
+                blocks.forEach(function (b) {
+                    var on = b.getAttribute('data-doc-wave') === select.value;
+                    b.hidden = !on;
+                    Array.prototype.forEach.call(b.querySelectorAll('input'), function (i) { i.disabled = !on; });
+                });
+            };
+            var problem = function (input) {
+                var f = input.files && input.files[0]; if (!f) return '';
+                if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) return f.name + ': harus PDF, JPG, atau PNG.';
+                if (f.size > maxBytes) return f.name + ': lebih dari 5 MB.';
                 return '';
             };
             var check = function () {
-                var p = problem(), n = (input.files || []).length;
-                input.setCustomValidity(p);
-                status.textContent = p || (n ? n + ' berkas dipilih.' : '');
-                status.className = p ? 'text-sm font-medium text-danger' : 'text-sm text-ink-soft';
+                var msg = '';
+                active().forEach(function (i) { var p = problem(i); i.setCustomValidity(p); if (p && !msg) msg = p; });
+                status.textContent = msg;
+                status.className = msg ? 'text-sm font-medium text-danger' : 'text-sm text-ink-soft';
+                return msg === '';
             };
-            input.addEventListener('change', check);
-            form.addEventListener('submit', function (e) { check(); if (problem()) { e.preventDefault(); input.focus(); } });
+            blocks.forEach(function (b) { b.addEventListener('change', check); });
+            select.addEventListener('change', function () { sync(); check(); });
+            select.form.addEventListener('submit', function (e) { if (!check()) e.preventDefault(); });
+            sync();
         })();
     </script>
 @endsection

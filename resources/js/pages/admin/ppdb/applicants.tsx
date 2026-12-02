@@ -62,7 +62,13 @@ type Applicant = {
     unit: string;
     wave: string;
     photo_url: string | null;
-    documents: { id: number; name: string; size: number; url: string }[];
+    documents: {
+        id: number;
+        requirement: string | null;
+        name: string;
+        size: number;
+        url: string;
+    }[];
     student_nis: string | null;
     whatsapp: string | null;
     guardian_display: string | null;
@@ -682,6 +688,11 @@ export default function PpdbApplicants({
                                         className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                                     >
                                         <span className="min-w-0 truncate">
+                                            {d.requirement && (
+                                                <strong className="mr-2">
+                                                    {d.requirement}
+                                                </strong>
+                                            )}
                                             {d.name}
                                         </span>
                                         <span className="flex shrink-0 items-center gap-3">

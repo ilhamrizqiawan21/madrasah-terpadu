@@ -158,21 +158,23 @@ final class PpdbService
      * transaksi, agar pendaftaran tidak lolos tepat saat kuota penuh atau batas tanggal lewat.
      *
      * @param  array<string, mixed>  $data  isian formulir publik (sudah divalidasi)
-     * @param  list<UploadedFile>  $documents  berkas persyaratan (ADR-040, sudah divalidasi)
+     * @param  array<string, UploadedFile>  $documents  berkas persyaratan per nama persyaratan (ADR-040/045, sudah divalidasi)
+     * @return array{applicant: PpdbApplicant, account: array{username: string, password: string|null}|null} account = akun portal wali yang dibuat (ADR-045); password null = nomor HP sudah punya akun
      */
-    public function registerOnline(array $data, ?UploadedFile $photo, array $documents = []): PpdbApplicant
+    public function registerOnline(array $data, ?UploadedFile $photo, array $documents = []): array
     {
         $disk = Storage::disk('local');
         $path = $photo !== null ? $disk->putFile(self::PHOTO_DIR, $photo) : false;
         $stored = [];
 
         try {
-            foreach ($documents as $file) {
+            foreach ($documents as $requirement => $file) {
                 $docPath = $disk->putFile(self::DOCUMENT_DIR, $file);
                 if ($docPath === false) {
                     throw ValidationException::withMessages(['documents' => 'Berkas persyaratan gagal disimpan. Coba kirim ulang.']);
                 }
                 $stored[] = [
+                    'requirement' => mb_substr((string) $requirement, 0, 100),
                     'path' => $docPath,
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 150),
                     'mime_type' => (string) $file->getMimeType(),
@@ -180,7 +182,7 @@ final class PpdbService
                 ];
             }
 
-            return DB::transaction(function () use ($data, $path, $stored): PpdbApplicant {
+            return DB::transaction(function () use ($data, $path, $stored): array {
                 $wave = PpdbWave::query()->with('unit')->whereKey((int) $data['ppdb_wave_id'])->lockForUpdate()->first();
                 if ($wave === null || ! $this->isOpen($wave)) {
                     throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran untuk gelombang ini sudah ditutup.']);
@@ -208,9 +210,11 @@ final class PpdbService
                     $applicant->documents()->create($doc);
                 }
 
+                $account = $this->createGuardianAccount($applicant);
+
                 $this->audit->record('ppdb.applicant_registered_online', $applicant, null, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name, 'documents' => count($stored)]);
 
-                return $applicant->setRelation('wave', $wave);
+                return ['applicant' => $applicant->setRelation('wave', $wave), 'account' => $account];
             });
         } catch (\Throwable $e) {
             $disk->delete([...($path !== false ? [$path] : []), ...array_column($stored, 'path')]);
@@ -389,6 +393,27 @@ final class PpdbService
         return $name !== null && trim($name) !== '' && $phone !== null && $phone !== ''
             ? ['name' => trim($name), 'phone' => $phone, 'relation' => $relation]
             : null;
+    }
+
+    /**
+     * Akun portal wali dibuat saat pendaftaran online (ADR-045): masuk memakai nomor HP, dan saat lulus
+     * serta dikonversi, anaknya ditautkan ke akun yang sama. Gagal membuat akun tidak menggagalkan pendaftaran.
+     *
+     * @return array{username: string, password: string|null}|null
+     */
+    private function createGuardianAccount(PpdbApplicant $applicant): ?array
+    {
+        $guardian = $this->guardianOf($applicant);
+        if ($guardian === null) {
+            return null;
+        }
+        try {
+            $result = $this->guardians->create([...$guardian, 'address' => $applicant->address, 'family_card_number' => $applicant->family_card_number, 'children' => []], null);
+        } catch (GuardianAccountException) {
+            return null;
+        }
+
+        return ['username' => $guardian['phone'], 'password' => $result['outcome'] === GuardianService::OUTCOME_CREATED ? $result['password'] : null];
     }
 
     private function nextNumber(PpdbWave $wave): string

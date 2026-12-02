@@ -97,6 +97,26 @@ class PpdbWave extends Model
         };
     }
 
+    /**
+     * Persyaratan berkas: satu baris `requirements` = satu slot unggah. Baris berakhiran `*` = wajib.
+     *
+     * @return list<array{key: int, label: string, required: bool}>
+     */
+    public function requirementSlots(): array
+    {
+        $slots = [];
+        foreach (preg_split('/\R/', (string) $this->requirements) ?: [] as $line) {
+            $line = trim($line);
+            $required = str_ends_with($line, '*');
+            $label = trim(mb_substr($required ? rtrim($line, '* ') : $line, 0, 100));
+            if ($label !== '' && count($slots) < PpdbApplicantDocument::MAX_FILES) {
+                $slots[] = ['key' => count($slots), 'label' => $label, 'required' => $required];
+            }
+        }
+
+        return $slots;
+    }
+
     public function label(): string
     {
         return "{$this->name} · {$this->academicYear->name}";

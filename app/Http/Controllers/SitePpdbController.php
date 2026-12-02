@@ -61,8 +61,8 @@ class SitePpdbController extends Controller
         }
 
         $data = $this->registrationData($request);
-        $documents = array_values(array_filter((array) $request->file('documents', []), fn (mixed $f): bool => $f instanceof UploadedFile));
-        $applicant = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
+        $documents = $this->documentsBySlot($request, (int) $data['ppdb_wave_id']);
+        ['applicant' => $applicant, 'account' => $account] = $this->ppdb->registerOnline($data, $request->file('photo'), $documents);
 
         return redirect()->route('site.ppdb.registered')->with('ppdb_registered', [
             'registration_number' => $applicant->registration_number,
@@ -72,12 +72,13 @@ class SitePpdbController extends Controller
             'form_fee' => $applicant->wave->form_fee,
             'paid' => $applicant->status === PpdbApplicant::PAID,
             'documents' => count($documents),
+            'account' => $account,
         ]);
     }
 
     public function registered(Request $request): View|RedirectResponse
     {
-        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool, documents: int}|null $result */
+        /** @var array{registration_number: string, name: string, wave: string, unit: string, form_fee: int, paid: bool, documents: int, account: array{username: string, password: string|null}|null}|null $result */
         $result = $request->session()->get('ppdb_registered');
         if ($result === null) {
             return redirect()->route('site.ppdb.index');
@@ -129,6 +130,33 @@ class SitePpdbController extends Controller
             'decision' => $applicant->decision === 'pending' ? 'Belum diumumkan' : (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision),
             'decision_key' => $applicant->decision,
         ]);
+    }
+
+    /**
+     * Berkas per slot persyaratan gelombang (ADR-045): `documents[<nomor slot>]` → nama persyaratan.
+     * Slot bertanda wajib harus terisi; slot di luar daftar gelombang diabaikan.
+     *
+     * @return array<string, UploadedFile>
+     */
+    private function documentsBySlot(Request $request, int $waveId): array
+    {
+        $wave = PpdbWave::query()->findOrFail($waveId);
+        $files = (array) $request->file('documents', []);
+        $result = [];
+        $errors = [];
+        foreach ($wave->requirementSlots() as $slot) {
+            $file = $files[$slot['key']] ?? null;
+            if ($file instanceof UploadedFile) {
+                $result[$slot['label']] = $file;
+            } elseif ($slot['required']) {
+                $errors['documents.'.$slot['key']] = "Berkas {$slot['label']} wajib diunggah.";
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $result;
     }
 
     /**

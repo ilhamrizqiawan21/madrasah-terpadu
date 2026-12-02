@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     Carbon::setTestNow('2026-12-10 09:00:00');
+    $this->seed(RolesAndPermissionsSeeder::class);
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
     $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
 });
@@ -29,7 +30,7 @@ function publicWave(array $extra = []): PpdbWave
 {
     return PpdbWave::query()->create([
         'unit_id' => test()->unit->id, 'academic_year_id' => test()->year->id, 'name' => 'Gelombang 1', 'quota' => 2,
-        'form_fee' => 150000, 'requirements' => 'KK, Akta', 'opens_on' => '2026-12-01', 'closes_on' => '2027-01-31', 'is_active' => true, ...$extra,
+        'form_fee' => 150000, 'requirements' => "KK\nAkta", 'opens_on' => '2026-12-01', 'closes_on' => '2027-01-31', 'is_active' => true, ...$extra,
     ]);
 }
 
@@ -70,7 +71,7 @@ test('gelombang terbuka tampil di beranda, menu, dan halaman PPDB tanpa kuota; g
 
     $this->get('/')->assertOk()->assertSee('href="/ppdb"', false)->assertSee('Penerimaan Siswa Baru')->assertSee('Gelombang 1')->assertDontSee('Gelombang 2');
     $this->get('/ppdb')->assertOk()
-        ->assertSee('Gelombang 1')->assertSee('Rp 150.000')->assertSee('KK, Akta')
+        ->assertSee('Gelombang 1')->assertSee('Rp 150.000')->assertSee('<li>KK</li>', false)
         ->assertSee('Segera dibuka')->assertSee('Gelombang 2')
         ->assertDontSee('137');
     $this->get('/sitemap.xml')->assertSee(url('/ppdb'), false);
@@ -150,39 +151,80 @@ test('berkas persyaratan: tersimpan privat, dibuka admin, terikat pendaftarnya, 
     $wave = publicWave();
 
     $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [
-        UploadedFile::fake()->create('kk.pdf', 800, 'application/pdf'),
-        UploadedFile::fake()->image('akta.jpg'),
+        0 => UploadedFile::fake()->create('kk.pdf', 800, 'application/pdf'),
+        1 => UploadedFile::fake()->image('akta.jpg'),
     ]]))->assertSessionHasNoErrors();
     $this->get(route('site.ppdb.registered'))->assertSee('2 berkas persyaratan diterima');
 
     $applicant = PpdbApplicant::query()->sole();
     $docs = $applicant->documents;
-    expect($docs)->toHaveCount(2)->and($docs[0]->original_name)->toBe('kk.pdf')->and($docs[1]->mime_type)->toBe('image/jpeg');
+    expect($docs)->toHaveCount(2)->and($docs[0]->original_name)->toBe('kk.pdf')->and($docs[0]->requirement)->toBe('KK')->and($docs[1]->requirement)->toBe('Akta')->and($docs[1]->mime_type)->toBe('image/jpeg');
     Storage::disk('local')->assertExists($docs->pluck('path')->all());
 
     $this->actingAs($admin)->get(route('admin.ppdb.applicants.document', [$applicant, $docs[1]]))->assertOk()->assertHeader('content-type', 'image/jpeg');
     $this->actingAs($admin)->get(route('admin.ppdb.applicants.index'))->assertInertia(fn ($page) => $page->where('applicants.data.0.documents.0.name', 'kk.pdf'));
 
-    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['name' => 'Calon Dua']))->assertSessionHasNoErrors();
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['name' => 'Calon Dua', 'documents' => [0 => UploadedFile::fake()->create('kk2.pdf', 10, 'application/pdf')]]))->assertSessionHasNoErrors();
     $other = PpdbApplicant::query()->where('name', 'Calon Dua')->sole();
     $this->actingAs($admin)->get(route('admin.ppdb.applicants.document', [$other, $docs[0]]))->assertNotFound();
     auth()->logout();
     $this->get(route('admin.ppdb.applicants.document', [$applicant, $docs[0]]))->assertRedirect(route('login'));
 
     $this->actingAs($admin)->delete(route('admin.ppdb.applicants.destroy', $applicant))->assertSessionHasNoErrors();
-    expect(PpdbApplicantDocument::query()->count())->toBe(0);
+    expect(PpdbApplicantDocument::query()->count())->toBe(1);
     Storage::disk('local')->assertMissing($docs->pluck('path')->all());
 });
 
-test('berkas persyaratan ditolak: lebih dari batas jumlah, jenis bukan PDF/JPG/PNG, atau lebih dari 5 MB', function (): void {
+test('berkas persyaratan ditolak: slot wajib kosong, jenis bukan PDF/JPG/PNG, atau lebih dari 5 MB', function (): void {
     Storage::fake('local');
     $wave = publicWave();
-    $many = array_map(fn (int $i) => UploadedFile::fake()->create("b{$i}.pdf", 10, 'application/pdf'), range(1, PpdbApplicantDocument::MAX_FILES + 1));
+    $wave->update(['requirements' => "KK *\nAkta"]);
+    $kk = fn () => UploadedFile::fake()->create('kk.pdf', 10, 'application/pdf');
 
-    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => $many]))->assertSessionHasErrors('documents');
-    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [UploadedFile::fake()->create('x.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]]))->assertSessionHasErrors('documents.0');
-    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [UploadedFile::fake()->create('besar.pdf', 6000, 'application/pdf')]]))->assertSessionHasErrors('documents.0');
+    $this->post('/ppdb/daftar', onlinePayload($wave->id))->assertSessionHasErrors('documents.0');
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [0 => $kk(), 1 => UploadedFile::fake()->create('x.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]]))->assertSessionHasErrors('documents.1');
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['documents' => [0 => UploadedFile::fake()->create('besar.pdf', 6000, 'application/pdf')]]))->assertSessionHasErrors('documents.0');
 
     expect(PpdbApplicant::query()->count())->toBe(0);
     expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+test('slot persyaratan: baris berakhiran * wajib, baris kosong dilewati, maksimal sepuluh', function (): void {
+    $wave = publicWave(['requirements' => "KK *\n\n Akta Lahir \nIjazah*"]);
+
+    expect($wave->requirementSlots())->toBe([
+        ['key' => 0, 'label' => 'KK', 'required' => true],
+        ['key' => 1, 'label' => 'Akta Lahir', 'required' => false],
+        ['key' => 2, 'label' => 'Ijazah', 'required' => true],
+    ]);
+});
+
+test('pendaftaran online membuat akun wali dari nomor HP; sandi tampil sekali dan bisa dipakai login', function (): void {
+    Storage::fake('local');
+    $wave = publicWave(['requirements' => null]);
+
+    $this->post('/ppdb/daftar', onlinePayload($wave->id))->assertSessionHasNoErrors();
+    $page = $this->get(route('site.ppdb.registered'))->assertOk()->assertSee('Akun portal orang tua')->assertSee('081234567890');
+    $user = User::query()->where('username', '081234567890')->sole();
+    expect($user->hasRole(RoleEnum::Guardian->value))->toBeTrue()->and($user->guardian->students()->count())->toBe(0);
+
+    preg_match('/Kata sandi<\/dt><dd[^>]*>([^<]+)</', $page->getContent(), $m);
+    expect($m[1] ?? '')->not->toBe('');
+    $this->post(route('login.store'), ['email' => '081234567890', 'password' => $m[1]])->assertSessionHasNoErrors();
+    $this->assertAuthenticatedAs($user);
+
+    foreach (['guardian.home', 'guardian.account', 'guardian.notifications.index', 'guardian.agenda'] as $route) {
+        $this->actingAs($user)->get(route($route))->assertOk();
+    }
+});
+
+test('nomor HP yang sudah punya akun wali dipakai ulang: tidak ada akun ganda dan sandi tidak ditampilkan', function (): void {
+    Storage::fake('local');
+    $wave = publicWave(['requirements' => null]);
+
+    $this->post('/ppdb/daftar', onlinePayload($wave->id))->assertSessionHasNoErrors();
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, ['name' => 'Adik Fauzan']))->assertSessionHasNoErrors();
+
+    expect(User::query()->where('username', '081234567890')->count())->toBe(1);
+    $this->get(route('site.ppdb.registered'))->assertSee('sudah punya akun')->assertDontSee('Kata sandi</dt>', false);
 });

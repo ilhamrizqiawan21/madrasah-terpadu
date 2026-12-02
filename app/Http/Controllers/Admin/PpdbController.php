@@ -462,7 +462,7 @@ class PpdbController extends Controller
             'average' => $a->average(),
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
             'documents' => $a->relationLoaded('documents') ? $a->documents->map(fn (PpdbApplicantDocument $d): array => [
-                'id' => $d->id, 'name' => $d->original_name, 'size' => $d->size,
+                'id' => $d->id, 'requirement' => $d->requirement, 'name' => $d->original_name, 'size' => $d->size,
                 'url' => route('admin.ppdb.applicants.document', [$a, $d]),
             ])->values()->all() : [],
             'student_nis' => $a->student?->nis,
