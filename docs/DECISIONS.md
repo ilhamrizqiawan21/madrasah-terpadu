@@ -673,3 +673,20 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 **Beranda siswa (baca-saja):** status pendaftaran (nomor, gelombang, biaya formulir, hasil seleksi) sampai diterima; sesudahnya NIS, unit, dan kelas.
 
 **Belum (butuh keputusan/rancangan sendiri):** jadwal, tugas, dan nilai untuk siswa; kirim sandi lewat WhatsApp; reset sandi siswa oleh panitia (kini lewat Pengguna); siswa yang sudah ada (impor/kantor) belum punya akun.
+
+## ADR-048 — Tingkat keparahan pelanggaran, notifikasi selektif, dan rekap bulanan adab (Usulan, 2026-12-02; permintaan klien, diadaptasi dari SIPESAN)
+
+**Konteks:** klien meminta aplikasi merekam semua pelanggaran adab siswa agar orang tua mengetahui perkembangan anaknya. Pencatatan sudah ada (`behavior_records`, `point_rules`, ambang tindak lanjut BK, halaman Perilaku wali). SIPESAN hanya punya daftar 5 jenis pelanggaran berpoin 2–5 tanpa tingkat keparahan dan tanpa notifikasi; kelimanya sudah ada sebagai aturan `P-01`..`P-05` (`PointRuleSeeder`), jadi tidak ada data SIPESAN yang diimpor. Celahnya: (a) setiap catatan memicu notifikasi ke wali (`BehaviorRecordService`, tanpa syarat), sehingga pelanggaran kecil membanjiri wali; (b) tidak ada rekap berkala; (c) wali hanya melihat 30 catatan terakhir tahun ajaran aktif tanpa gambaran arah.
+
+**Keputusan (arahan pemilik 2026-12-02):**
+
+1. **Tingkat keparahan.** Kolom baru `point_rules.severity` (`ringan` | `sedang` | `berat`, bawaan `ringan`), hanya bermakna untuk kategori pelanggaran. Diatur di menu Aturan Poin dan templat impor Excel-nya. Kolom `level` yang ada tetap untuk tingkat lomba prestasi; tidak dipakai ulang.
+2. **Notifikasi ke wali selektif.** Pelanggaran `sedang` dan `berat` memicu `BehaviorRecordedNotification`; `ringan` tidak. Pelanggaran ringan tetap tercatat, menambah poin, dan tampil di halaman Perilaku wali. Kebaikan dan prestasi tetap dinotifikasi seperti sekarang. Ambang tindak lanjut BK tetap dihitung dari akumulasi poin semua tingkat.
+3. **Rekap bulanan untuk staf** (bukan untuk wali), per bulan: jumlah dan poin pelanggaran per tingkat, kebaikan/prestasi, selisih dibanding bulan sebelumnya, dan daftar siswa yang paling perlu perhatian; ekspor PDF/Excel. Akses: admin (semua unit), kepala unit (unitnya), BK (sesuai cakupan unitnya), wali kelas (hanya rombel yang diampu). Memakai pola laporan yang ada (`BehaviorReportService`), tanpa modul baru dan tanpa ketergantungan pada kanal WhatsApp.
+4. **Aturan awal `P-01`..`P-05`** diberi tingkat saran: P-03 terlambat = ringan, P-05 kebersihan = ringan, P-04 atribut = sedang, P-01 alat sholat = sedang, P-02 Juz Amma = sedang. **Perlu konfirmasi klien** (kebijakan madrasah); mudah diubah di Aturan Poin.
+
+**Di luar keputusan ini (paket terpisah, belum diputuskan):** tren dan penanda membaik/memburuk di portal wali, riwayat lintas tahun ajaran (saldo poin dihitung per tahun ajaran, jadi dibaca dari catatan), form cepat pencatatan untuk guru di HP, audit peran yang boleh mencatat, jalur keberatan wali, rekap berkala ke wali lewat WhatsApp.
+
+**Risiko:** (1) klasifikasi tingkat yang keliru membuat wali tidak diberi tahu soal hal yang dianggap penting; mitigasi: tampil di portal dan rekap staf, ubah tingkat tanpa kehilangan data. (2) Catatan lama berisi `severity=ringan` otomatis; setelah migrasi, atur ulang aturan yang seharusnya sedang/berat sebelum produksi. (3) Catatan konseling rahasia tidak ikut rekap atau portal wali.
+
+**Alternatif:** (1) menurunkan tingkat dari jumlah poin (≤3 ringan, 4–7 sedang, ≥8 berat): tanpa kolom baru, tetapi kebijakan terikat angka poin; (2) satu notifikasi harian untuk pelanggaran ringan: lebih informatif, tetapi butuh penjadwal dan menambah kompleksitas; dapat menyusul.
