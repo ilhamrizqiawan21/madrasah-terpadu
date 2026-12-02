@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\AchievementController;
+use App\Http\Controllers\Admin\BehaviorMonthlyRecapController;
 use App\Http\Controllers\Admin\BehaviorRecordController;
 use App\Http\Controllers\Admin\CleanlinessController;
 use App\Http\Controllers\Admin\CounselingController;
@@ -34,6 +35,15 @@ Route::prefix('perilaku')
                     ->whereNumber('behaviorRecord')
                     ->middleware('permission:'.Permission::BehaviorView->value)
                     ->name('evidence');
+            });
+
+        Route::controller(BehaviorMonthlyRecapController::class)
+            ->prefix('rekap-bulanan')
+            ->name('monthly-recap.')
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('pdf', 'exportPdf')->name('pdf');
+                Route::get('excel', 'exportExcel')->name('excel');
             });
 
         Route::controller(AchievementController::class)->prefix('prestasi')->name('achievements.')->group(function (): void {

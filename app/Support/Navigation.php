@@ -431,6 +431,7 @@ final class Navigation
                     ['label' => 'Absensi Siswa', 'route' => 'admin.reports.index', 'permission' => $reports.'|'.Permission::AttendanceView->value, 'feature' => Feature::Attendance, 'homeroom_only' => true],
                     ['label' => 'Izin & Sakit Siswa', 'route' => 'admin.reports.student-leaves.index', 'permission' => $reports, 'feature' => Feature::Attendance],
                     ['label' => 'Poin BK', 'route' => 'admin.reports.behavior.index', 'permission' => $reports, 'feature' => Feature::Behavior],
+                    ['label' => 'Rekap Bulanan Adab', 'route' => 'admin.behavior.monthly-recap.index', 'permission' => $reports.'|'.Permission::BehaviorView->value.'|'.Permission::CbtTeach->value, 'feature' => Feature::Behavior, 'homeroom_only' => true, 'not_for' => [Role::Treasurer->value]],
                     ['label' => 'Mutabaah Ibadah', 'route' => 'admin.reports.habits.index', 'permission' => $reports, 'feature' => Feature::Habits, 'not_for' => [Role::Counselor->value]],
                     ['label' => 'Hafalan & PIB', 'route' => 'admin.reports.quran.index', 'permission' => $reports, 'feature' => Feature::Quran, 'not_for' => [Role::Counselor->value]],
                     ['section' => 'Operasional', 'label' => 'Rekap Absensi Pegawai', 'route' => 'admin.reports.staff-attendance.index', 'permission' => $reports, 'not_for' => [Role::Counselor->value]],
