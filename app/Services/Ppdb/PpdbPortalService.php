@@ -6,6 +6,7 @@ namespace App\Services\Ppdb;
 
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role;
+use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
 use App\Models\User;
@@ -35,6 +36,281 @@ final class PpdbPortalService
     public function __construct(
         private readonly AuditLogger $audit,
     ) {}
+
+    public function applicantForStudentUser(User $user): ?PpdbApplicant
+    {
+        return PpdbApplicant::query()
+            ->with([
+                'unit:id,code,name',
+                'wave.academicYear:id,name,starts_on',
+                'wave.unit:id,code,name',
+                'documents',
+                'student.enrollments.classroom.homeroomTeacher:id,name',
+                'feeReceiver:id,name',
+            ])
+            ->where('user_id', $user->id)
+            ->first();
+    }
+
+    /**
+     * Masa transisi (ADR-052 revisi 1 butir 6): portal pendaftar tetap tampil selama belum `converted`,
+     * atau sudah `converted` tetapi tanggal hari ini (WITA) masih sebelum `academic_years.starts_on`.
+     */
+    public function shouldShowPpdbPortal(?PpdbApplicant $applicant): bool
+    {
+        if ($applicant === null) {
+            return false;
+        }
+
+        if ($applicant->status !== PpdbApplicant::CONVERTED) {
+            return true;
+        }
+
+        $startsOn = $applicant->wave->academicYear->starts_on;
+
+        return $startsOn !== null && $this->today()->lt($startsOn);
+    }
+
+    /**
+     * @return list<array{
+     *     key: int,
+     *     label: string,
+     *     required: bool,
+     *     document_id: int|null,
+     *     status: string,
+     *     status_label: string,
+     *     original_name: string|null,
+     *     size: int|null,
+     *     review_note: string|null,
+     *     updated_at: string|null,
+     *     can_upload: bool
+     * }>
+     */
+    public function documentSlots(PpdbApplicant $applicant, bool $forStaff = false): array
+    {
+        $applicant->loadMissing(['wave', 'documents']);
+        $docsByRequirement = $applicant->documents->keyBy(
+            static fn (PpdbApplicantDocument $doc): string => mb_strtolower((string) $doc->requirement),
+        );
+
+        $beforeDeadline = $forStaff
+            || $applicant->wave->verification_deadline === null
+            || ! $this->today()->gt($applicant->wave->verification_deadline);
+        $notConverted = $applicant->status !== PpdbApplicant::CONVERTED;
+
+        $slots = [];
+        foreach ($applicant->wave->requirementSlots() as $slot) {
+            /** @var PpdbApplicantDocument|null $doc */
+            $doc = $docsByRequirement->get(mb_strtolower($slot['label']));
+            $status = $doc !== null ? $doc->status->value : 'unuploaded';
+            $statusLabel = $doc !== null ? $doc->status->label() : 'Belum diunggah';
+
+            $slots[] = [
+                'key' => $slot['key'],
+                'label' => $slot['label'],
+                'required' => $slot['required'],
+                'document_id' => $doc?->id,
+                'status' => $status,
+                'status_label' => $statusLabel,
+                'original_name' => $doc?->original_name,
+                'size' => $doc?->size,
+                'review_note' => $doc?->review_note,
+                'updated_at' => $doc?->updated_at?->toIso8601String(),
+                'can_upload' => $notConverted && $beforeDeadline && ($doc === null || $doc->status !== PpdbDocumentStatus::Accepted),
+            ];
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Ringkasan beranda portal: kartu "Perlu tindakan", linimasa 6 tahap, dan kontak panitia.
+     *
+     * @return array{
+     *     action_needed: array{title: string, description: string, action_label: string, target: string}|null,
+     *     timeline: list<array{step: int, title: string, meta: string, state: string}>,
+     *     contact: string|null
+     * }
+     */
+    public function homeSummary(PpdbApplicant $applicant, ?PaymentOrder $paidOrder = null): array
+    {
+        $applicant->loadMissing(['wave.academicYear', 'documents', 'student.enrollments.classroom']);
+        $wave = $applicant->wave;
+        $slots = $this->documentSlots($applicant);
+
+        $requiredSlots = array_values(array_filter($slots, static fn (array $s): bool => $s['required']));
+        $revisionSlots = array_values(array_filter($slots, static fn (array $s): bool => $s['status'] === PpdbDocumentStatus::Revision->value));
+        $acceptedCount = count(array_filter($slots, static fn (array $s): bool => $s['status'] === PpdbDocumentStatus::Accepted->value));
+        $totalSlots = count($slots);
+
+        $allRequiredAccepted = count($requiredSlots) > 0
+            ? count(array_filter($requiredSlots, static fn (array $s): bool => $s['status'] === PpdbDocumentStatus::Accepted->value)) === count($requiredSlots)
+            : ($totalSlots === 0 || $acceptedCount === $totalSlots);
+
+        $missingRequired = array_values(array_filter($requiredSlots, static fn (array $s): bool => $s['status'] === 'unuploaded'));
+
+        // Satu kartu "Perlu tindakan" paling mendesak (ADR-052 revisi 1 butir 2).
+        $actionNeeded = null;
+        if ($applicant->status === PpdbApplicant::REGISTERED && $wave->form_fee > 0) {
+            $actionNeeded = [
+                'title' => 'Biaya formulir belum dibayar',
+                'description' => 'Selesaikan pembayaran biaya formulir agar verifikasi berkas dapat diproses.',
+                'action_label' => 'Bayar sekarang',
+                'target' => 'billing',
+            ];
+        } elseif ($revisionSlots !== []) {
+            $first = $revisionSlots[0];
+            $count = count($revisionSlots);
+            $actionNeeded = [
+                'title' => "{$count} berkas perlu diunggah ulang",
+                'description' => $first['label'].($first['review_note'] ? ': '.$first['review_note'] : ''),
+                'action_label' => 'Unggah',
+                'target' => 'documents',
+            ];
+        } elseif ($missingRequired !== [] && ($wave->verification_deadline === null || ! $this->today()->gt($wave->verification_deadline))) {
+            $count = count($missingRequired);
+            $actionNeeded = [
+                'title' => "{$count} berkas wajib belum diunggah",
+                'description' => 'Lengkapi berkas persyaratan sebelum batas verifikasi.',
+                'action_label' => 'Lengkapi',
+                'target' => 'documents',
+            ];
+        } elseif ($wave->isAnnounced() && $applicant->decision === 'passed' && $applicant->reregistered_at === null && $applicant->status !== PpdbApplicant::CONVERTED) {
+            $actionNeeded = [
+                'title' => 'Hasil seleksi sudah diumumkan',
+                'description' => 'Lihat hasil seleksi dan lakukan konfirmasi daftar ulang.',
+                'action_label' => 'Buka pengumuman',
+                'target' => 'announcements',
+            ];
+        }
+
+        $feeMeta = $wave->form_fee === 0
+            ? 'Tanpa biaya formulir'
+            : ($applicant->isPaid()
+                ? 'Lunas · Rp '.number_format($applicant->fee_amount ?: $wave->form_fee, 0, ',', '.').($paidOrder?->payment_type ? ' · '.strtoupper($paidOrder->payment_type) : '')
+                : 'Belum dibayar · Rp '.number_format($wave->form_fee, 0, ',', '.'));
+
+        $docsDone = $totalSlots === 0 || ($allRequiredAccepted && $revisionSlots === []);
+        $docsMeta = $totalSlots === 0
+            ? 'Tidak ada syarat berkas unggah'
+            : "{$acceptedCount} dari {$totalSlots} diterima".($revisionSlots !== [] ? ' · '.count($revisionSlots).' perlu perbaikan' : '');
+
+        $testDone = $applicant->academic_score !== null || $applicant->interview_score !== null || $wave->isAnnounced();
+        $testMeta = $wave->test_schedule ?: 'Menunggu jadwal dari panitia';
+
+        $announced = $wave->isAnnounced();
+        $resultMeta = $announced
+            ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision)
+            : ($wave->announcement_on !== null
+                ? 'Diumumkan '.$wave->announcement_on->locale('id')->translatedFormat('d M Y')
+                : 'Menunggu pengumuman panitia');
+
+        $classroomName = $this->activeClassroomName($applicant);
+        $placementDone = $applicant->status === PpdbApplicant::CONVERTED;
+        $placementMeta = $placementDone
+            ? ($classroomName ?? 'Menunggu penempatan rombel')
+            : 'Setelah daftar ulang';
+
+        $timeline = [
+            [
+                'step' => 1,
+                'title' => 'Formulir terkirim',
+                'meta' => $applicant->created_at->timezone(AppTimezone::name())->locale('id')->translatedFormat('d M Y'),
+                'state' => 'done',
+            ],
+            [
+                'step' => 2,
+                'title' => $applicant->isPaid() || $wave->form_fee === 0 ? 'Biaya formulir lunas' : 'Biaya formulir',
+                'meta' => $feeMeta,
+                'state' => $applicant->isPaid() || $wave->form_fee === 0 ? 'done' : 'now',
+            ],
+            [
+                'step' => 3,
+                'title' => 'Verifikasi berkas',
+                'meta' => $docsMeta,
+                'state' => $docsDone ? 'done' : (($applicant->isPaid() || $wave->form_fee === 0) ? 'now' : 'upcoming'),
+            ],
+            [
+                'step' => 4,
+                'title' => 'Tes & wawancara',
+                'meta' => $testMeta,
+                'state' => $testDone ? 'done' : ($docsDone ? 'now' : 'upcoming'),
+            ],
+            [
+                'step' => 5,
+                'title' => 'Hasil seleksi',
+                'meta' => $resultMeta,
+                'state' => $announced ? 'done' : ($testDone ? 'now' : 'upcoming'),
+            ],
+            [
+                'step' => 6,
+                'title' => 'Penempatan rombel',
+                'meta' => $placementMeta,
+                'state' => $placementDone ? 'done' : ($announced && $applicant->decision === 'passed' ? 'now' : 'upcoming'),
+            ],
+        ];
+
+        return [
+            'action_needed' => $actionNeeded,
+            'timeline' => $timeline,
+            'contact' => $wave->contact,
+        ];
+    }
+
+    /**
+     * Data hasil seleksi & penempatan rombel. Hasil seleksi disembunyikan sebelum `announced_at`.
+     *
+     * @return array<string, mixed>
+     */
+    public function selectionSummary(PpdbApplicant $applicant): array
+    {
+        $applicant->loadMissing(['wave.academicYear', 'student.enrollments.classroom.homeroomTeacher:id,name']);
+        $wave = $applicant->wave;
+        $announced = $wave->isAnnounced();
+        $enrollment = $this->activeEnrollment($applicant);
+
+        return [
+            'announced' => $announced,
+            'announcement_on' => $wave->announcement_on?->toDateString(),
+            'decision' => $announced ? $applicant->decision : null,
+            'decision_label' => $announced ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision) : null,
+            'decision_note' => $announced ? $applicant->decision_note : null,
+            'show_scores' => $announced && $wave->show_scores,
+            'academic_score' => ($announced && $wave->show_scores) ? $applicant->academic_score : null,
+            'interview_score' => ($announced && $wave->show_scores) ? $applicant->interview_score : null,
+            'reregistration_deadline' => $wave->reregistration_deadline?->toDateString(),
+            'reregistered_at' => $applicant->reregistered_at?->toIso8601String(),
+            'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+            'placement' => $applicant->status === PpdbApplicant::CONVERTED ? [
+                'nis' => $applicant->student?->nis ?? $applicant->registration_number,
+                'classroom' => $enrollment?->classroom?->name,
+                'homeroom_teacher' => $enrollment?->classroom?->homeroomTeacher?->name,
+                'starts_on' => $wave->academicYear->starts_on?->toDateString(),
+            ] : null,
+        ];
+    }
+
+    /**
+     * @return \App\Models\Enrollment|null
+     */
+    private function activeEnrollment(PpdbApplicant $applicant): ?\App\Models\Enrollment
+    {
+        if ($applicant->student === null) {
+            return null;
+        }
+
+        $waveYearId = $applicant->wave->academic_year_id;
+
+        return $applicant->student->enrollments
+            ->sortByDesc('id')
+            ->firstWhere('academic_year_id', $waveYearId)
+            ?? $applicant->student->enrollments->sortByDesc('id')->first();
+    }
+
+    private function activeClassroomName(PpdbApplicant $applicant): ?string
+    {
+        return $this->activeEnrollment($applicant)?->classroom?->name;
+    }
 
     /**
      * Pastikan pengguna berhak mengakses data pendaftar (akun siswa terkait, wali terhubung,

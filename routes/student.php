@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Student\HomeController;
+use App\Http\Controllers\Student\PpdbPortalController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', HomeController::class)->name('home');
+
+Route::controller(PpdbPortalController::class)->name('portal.')->group(function (): void {
+    Route::get('berkas', 'documents')->name('documents');
+    Route::post('berkas', 'uploadDocument')->name('documents.upload');
+    Route::get('berkas/{document}/unduh', 'downloadDocument')->whereNumber('document')->name('documents.download');
+
+    Route::get('tagihan', 'billing')->name('billing');
+    Route::post('tagihan/bayar', 'payFormFee')->middleware('throttle:10,1')->name('billing.pay');
+    Route::get('tagihan/bayar/{paymentOrder:order_id}', 'showPayment')->name('payment.show');
+    Route::get('tagihan/bayar/{paymentOrder:order_id}/selesai', 'finishPayment')->name('payment.finish');
+
+    Route::get('pengumuman', 'announcements')->name('announcements');
+    Route::get('akun', 'account')->name('account');
+});

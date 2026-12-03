@@ -105,9 +105,12 @@ Route::middleware(['auth:web'])->group(function (): void {
             require __DIR__.'/website.php';
         });
 
-    Route::get('siswa', HomeController::class)
+    Route::prefix('siswa')
+        ->name('student.')
         ->middleware('role:'.Role::Student->value)
-        ->name('student.home');
+        ->group(function (): void {
+            require __DIR__.'/student.php';
+        });
 
     Route::prefix('wali')
         ->name('guardian.')

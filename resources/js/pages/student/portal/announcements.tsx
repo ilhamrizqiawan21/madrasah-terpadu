@@ -1,0 +1,156 @@
+import { Head } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+import { EmptyState } from '@/components/app/empty-state';
+import { StatusBadge } from '@/components/app/status-badge';
+import type { PortalApplicantHeader } from '@/layouts/student-portal-layout';
+import StudentPortalLayout from '@/layouts/student-portal-layout';
+import { formatDate } from '@/lib/format';
+
+type SelectionData = {
+    announced: boolean;
+    announcement_on: string | null;
+    decision: 'pending' | 'passed' | 'failed' | null;
+    decision_label: string | null;
+    decision_note: string | null;
+    show_scores: boolean;
+    academic_score: number | null;
+    interview_score: number | null;
+    reregistration_deadline: string | null;
+    reregistered_at: string | null;
+    converted: boolean;
+    placement: {
+        nis: string;
+        classroom: string | null;
+        homeroom_teacher: string | null;
+        starts_on: string | null;
+    } | null;
+};
+
+type AnnouncementItem = {
+    id: number;
+    title: string;
+    body: string;
+    published_at: string;
+};
+
+type Props = {
+    applicant: PortalApplicantHeader;
+    selection: SelectionData;
+    announcements: AnnouncementItem[];
+};
+
+export default function StudentPortalAnnouncements({
+    applicant,
+    selection,
+    announcements,
+}: Props) {
+    return (
+        <StudentPortalLayout applicant={applicant} title="Pengumuman">
+            <Head title="Pengumuman PPDB" />
+
+            <div className="space-y-4">
+                {selection.converted && selection.placement ? (
+                    <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                        <StatusBadge variant="success">
+                            Sudah jadi siswa
+                        </StatusBadge>
+                        <h2 className="mt-2 text-sm font-semibold">
+                            Penempatan rombel
+                        </h2>
+                        <p className="mt-1 text-2xl font-semibold">
+                            {selection.placement.classroom ??
+                                'Menunggu penempatan rombel'}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            {selection.placement.homeroom_teacher
+                                ? `Wali kelas ${selection.placement.homeroom_teacher} · `
+                                : ''}
+                            NIS {selection.placement.nis}
+                        </p>
+                        {selection.placement.starts_on ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                Mulai belajar{' '}
+                                {formatDate(selection.placement.starts_on)}
+                            </p>
+                        ) : null}
+                    </section>
+                ) : null}
+
+                <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                    {!selection.announced ? (
+                        <div>
+                            <StatusBadge variant="default">
+                                Belum diumumkan
+                            </StatusBadge>
+                            <h2 className="mt-2 text-sm font-semibold">
+                                Hasil seleksi belum diumumkan
+                            </h2>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {selection.announcement_on
+                                    ? `Dijadwalkan pada ${formatDate(selection.announcement_on)}.`
+                                    : 'Panitia akan mengumumkan hasil seleksi pada halaman ini.'}
+                            </p>
+                        </div>
+                    ) : (
+                        <div>
+                            <StatusBadge
+                                variant={
+                                    selection.decision === 'passed'
+                                        ? 'success'
+                                        : 'default'
+                                }
+                            >
+                                {selection.decision_label}
+                            </StatusBadge>
+                            <h2 className="mt-2 text-sm font-semibold">
+                                {selection.decision === 'passed'
+                                    ? `Selamat, ${applicant.name} diterima di ${applicant.unit}`
+                                    : `Mohon maaf, ${applicant.name} belum diterima pada gelombang ini`}
+                            </h2>
+                            {selection.show_scores &&
+                            (selection.academic_score !== null ||
+                                selection.interview_score !== null) ? (
+                                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                                    Nilai tes: {selection.academic_score ?? '—'}{' '}
+                                    · Wawancara:{' '}
+                                    {selection.interview_score ?? '—'}
+                                </p>
+                            ) : null}
+                            {selection.decision_note ? (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    {selection.decision_note}
+                                </p>
+                            ) : null}
+                        </div>
+                    )}
+                </section>
+
+                <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                    <h3 className="mb-2 text-sm font-semibold">
+                        Pengumuman panitia
+                    </h3>
+                    {announcements.length === 0 ? (
+                        <EmptyState
+                            title="Belum ada pengumuman panitia"
+                            description="Informasi jadwal tes dan daftar ulang dari panitia akan tampil di sini."
+                        />
+                    ) : (
+                        <ul className="divide-y divide-border">
+                            {announcements.map((item) => (
+                                <li key={item.id} className="py-2.5 text-sm">
+                                    <p className="font-medium">{item.title}</p>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        {formatDate(item.published_at)} ·{' '}
+                                        {item.body}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            </div>
+        </StudentPortalLayout>
+    );
+}
+
+StudentPortalAnnouncements.layout = (page: ReactNode) => page;

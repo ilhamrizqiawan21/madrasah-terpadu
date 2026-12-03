@@ -16,6 +16,7 @@ use App\Models\ReportCard;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Services\Ppdb\PpdbPortalService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -28,13 +29,19 @@ use Inertia\Response;
  */
 class HomeController extends Controller
 {
-    public function __invoke(Request $request, FeatureFlags $features): Response
+    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal, PpdbPortalController $ppdbPortal): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
+        $applicant = $portal->applicantForStudentUser($user);
+        if ($portal->shouldShowPpdbPortal($applicant)) {
+            assert($applicant instanceof PpdbApplicant);
+
+            return $ppdbPortal->home($request, $applicant);
+        }
+
         $student = Student::query()->with('unit')->where('user_id', $user->id)->first();
-        $applicant = PpdbApplicant::query()->with(['wave', 'unit'])->where('user_id', $user->id)->first();
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
         $enrollment = $student?->enrollments()
