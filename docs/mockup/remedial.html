@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Mockup — Menu Remedial (ADR-051)</title>
+        <style>
+            /* Token mengikuti docs/DESIGN.md §2 (mode terang). Mockup statis, bukan kode produksi. */
+            :root {
+                --primary: oklch(0.42 0.08 165);
+                --primary-foreground: oklch(0.98 0.005 85);
+                --background: color-mix(
+                    in oklch,
+                    var(--primary) 4%,
+                    oklch(0.985 0 none)
+                );
+                --foreground: oklch(0.22 0.02 160);
+                --card: oklch(1 0 0);
+                --muted: oklch(0.955 0.006 85);
+                --muted-foreground: oklch(0.48 0.015 160);
+                --border: oklch(0.9 0.008 85);
+                --table-header: color-mix(
+                    in oklab,
+                    var(--primary) 8%,
+                    var(--card)
+                );
+                --accent-attention: oklch(0.75 0.14 75);
+                --success: oklch(0.55 0.12 150);
+                --warning: oklch(0.68 0.14 70);
+                --destructive: oklch(0.55 0.19 27);
+                --tint-yellow: oklch(0.95 0.05 85);
+                --tint-yellow-fg: oklch(0.45 0.1 75);
+                --tint-teal: oklch(0.95 0.03 180);
+                --tint-teal-fg: oklch(0.42 0.08 180);
+                --tint-purple: oklch(0.95 0.03 300);
+                --tint-purple-fg: oklch(0.45 0.12 300);
+                --radius: 8px;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+                font-size: 14px;
+                color: var(--foreground);
+                background: #ece9e2;
+                display: grid;
+                grid-template-columns: 260px 1fr;
+            }
+            aside {
+                position: sticky;
+                top: 0;
+                height: 100vh;
+                overflow: auto;
+                padding: 24px 16px;
+                background: var(--card);
+                border-right: 1px solid var(--border);
+            }
+            aside b {
+                display: block;
+                margin-bottom: 4px;
+            }
+            aside p {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin: 0 0 16px;
+            }
+            aside h2 {
+                font-size: 12px;
+                color: var(--muted-foreground);
+                font-weight: 600;
+                margin: 16px 0 4px;
+            }
+            aside a {
+                display: flex;
+                gap: 8px;
+                padding: 6px 8px;
+                border-radius: 6px;
+                color: var(--foreground);
+                text-decoration: none;
+                font-size: 13px;
+            }
+            aside a:hover {
+                background: var(--muted);
+            }
+            aside a span {
+                color: var(--muted-foreground);
+                font-variant-numeric: tabular-nums;
+            }
+            main {
+                padding: 32px;
+                display: grid;
+                gap: 48px;
+            }
+            section > h1 {
+                font-size: 24px;
+                font-weight: 600;
+                margin: 0 0 4px;
+            }
+            section > .lead {
+                color: var(--muted-foreground);
+                margin: 0 0 16px;
+                max-width: 900px;
+            }
+
+            /* Bingkai layar staf */
+            .frame {
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+                display: grid;
+                grid-template-columns: 220px 1fr;
+                min-height: 560px;
+            }
+            .side {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                padding: 16px 12px;
+                font-size: 13px;
+            }
+            .side .brand {
+                font-weight: 600;
+                margin-bottom: 16px;
+            }
+            .side .grp {
+                opacity: 0.75;
+                font-size: 12px;
+                margin: 12px 0 4px;
+            }
+            .side .it {
+                padding: 6px 8px;
+                border-radius: 6px;
+                opacity: 0.9;
+            }
+            .side .it.on {
+                background: color-mix(in oklab, white 18%, transparent);
+                font-weight: 600;
+                opacity: 1;
+            }
+            .content {
+                display: grid;
+                grid-template-rows: auto 1fr;
+            }
+            .topbar {
+                background: var(--card);
+                border-bottom: 1px solid var(--border);
+                padding: 10px 20px;
+                display: flex;
+                justify-content: space-between;
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
+            .page {
+                padding: 20px 24px;
+                display: grid;
+                gap: 16px;
+                align-content: start;
+            }
+            .crumb {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .ph {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 16px;
+            }
+            .ph h2 {
+                margin: 0;
+                font-size: 20px;
+                font-weight: 600;
+            }
+            .ph p {
+                margin: 2px 0 0;
+                color: var(--muted-foreground);
+            }
+            .actions {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+            .btn {
+                border: 1px solid var(--border);
+                background: var(--card);
+                color: var(--foreground);
+                border-radius: 6px;
+                padding: 8px 14px;
+                font: inherit;
+                font-weight: 500;
+            }
+            .btn.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                border-color: var(--primary);
+            }
+            .btn.icon {
+                padding: 8px 10px;
+            }
+            .btn.sm {
+                padding: 4px 10px;
+                font-size: 13px;
+            }
+            .filters {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .sel,
+            .inp {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 7px 10px;
+                min-width: 150px;
+                color: var(--foreground);
+            }
+            .sel::after {
+                content: ' ▾';
+                color: var(--muted-foreground);
+            }
+            .inp.score {
+                min-width: 0;
+                width: 72px;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .inp.focus {
+                outline: 2px solid var(--primary);
+                outline-offset: 1px;
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+            }
+            .card .hd {
+                padding: 10px 16px;
+                background: var(--muted);
+                border-bottom: 1px solid var(--border);
+                display: flex;
+                justify-content: space-between;
+                font-weight: 600;
+                border-radius: var(--radius) var(--radius) 0 0;
+            }
+            .card .hd small {
+                font-weight: 400;
+                color: var(--muted-foreground);
+            }
+            .card .bd {
+                padding: 12px 16px;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                background: var(--card);
+            }
+            th {
+                background: var(--table-header);
+                font-weight: 600;
+                font-size: 13px;
+                padding: 9px 12px;
+                text-align: center;
+                border-bottom: 1px solid var(--border);
+            }
+            td {
+                padding: 8px 12px;
+                border-bottom: 1px solid var(--border);
+                text-align: center;
+                vertical-align: middle;
+            }
+            td.l,
+            th.l {
+                text-align: left;
+            }
+            td.r {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            td .sub {
+                display: block;
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .tbl {
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            .badge {
+                display: inline-block;
+                border-radius: 999px;
+                padding: 2px 10px;
+                font-size: 12px;
+                font-weight: 500;
+                border: 1px solid transparent;
+            }
+            .b-ok {
+                color: var(--success);
+                border-color: color-mix(in oklab, var(--success) 40%, white);
+                background: color-mix(in oklab, var(--success) 8%, white);
+            }
+            .b-warn {
+                color: oklch(0.5 0.12 70);
+                border-color: color-mix(in oklab, var(--warning) 45%, white);
+                background: color-mix(in oklab, var(--warning) 10%, white);
+            }
+            .b-bad {
+                color: var(--destructive);
+                border-color: color-mix(
+                    in oklab,
+                    var(--destructive) 35%,
+                    white
+                );
+                background: color-mix(in oklab, var(--destructive) 6%, white);
+            }
+            .b-mute {
+                color: var(--muted-foreground);
+                border-color: var(--border);
+                background: var(--muted);
+            }
+            .r-mark {
+                display: inline-block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--primary);
+                border: 1px solid var(--primary);
+                border-radius: 4px;
+                padding: 0 4px;
+                margin-left: 4px;
+            }
+            .note {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .attn {
+                border-left: 4px solid var(--accent-attention);
+                background: color-mix(
+                    in oklab,
+                    var(--accent-attention) 10%,
+                    white
+                );
+                padding: 10px 14px;
+                border-radius: 6px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+            }
+            .info {
+                border-left: 4px solid var(--primary);
+                background: color-mix(in oklab, var(--primary) 6%, white);
+                padding: 10px 14px;
+                border-radius: 6px;
+            }
+            .grid2 {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+            .stats {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .stat {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 12px 14px;
+                border-top: 3px solid var(--c);
+            }
+            .stat .n {
+                font-size: 24px;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat .t {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .sugg {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 0;
+                border-bottom: 1px solid var(--border);
+            }
+            .sugg:last-child {
+                border-bottom: 0;
+            }
+
+            /* Dialog */
+            .overlay {
+                background: color-mix(
+                    in oklab,
+                    var(--foreground) 35%,
+                    transparent
+                );
+                padding: 32px;
+                display: grid;
+                place-items: center;
+                border-radius: var(--radius);
+            }
+            .dialog {
+                background: var(--card);
+                border-radius: var(--radius);
+                width: 560px;
+                box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+            }
+            .dialog .dh {
+                padding: 16px 20px;
+                border-bottom: 1px solid var(--border);
+            }
+            .dialog .dh h3 {
+                margin: 0;
+                font-size: 18px;
+            }
+            .dialog .db {
+                padding: 16px 20px;
+                display: grid;
+                gap: 14px;
+            }
+            .dialog .df {
+                padding: 12px 20px;
+                border-top: 1px solid var(--border);
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+            }
+            .field label {
+                display: block;
+                font-weight: 500;
+                margin-bottom: 4px;
+            }
+            .field .sel,
+            .field .inp {
+                width: 100%;
+            }
+            .field .hint {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .field .err {
+                color: var(--destructive);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .seg {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .seg span {
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 6px 10px;
+            }
+            .seg span.on {
+                border-color: var(--primary);
+                background: color-mix(in oklab, var(--primary) 8%, white);
+                font-weight: 600;
+            }
+
+            /* Portal wali */
+            .phones {
+                display: flex;
+                gap: 24px;
+                flex-wrap: wrap;
+            }
+            .phone {
+                width: 360px;
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: 20px;
+                overflow: hidden;
+                font-size: 16px;
+            }
+            .phone .ph-top {
+                background: var(--card);
+                padding: 12px 16px;
+                border-bottom: 1px solid var(--border);
+                font-size: 13px;
+                color: var(--muted-foreground);
+            }
+            .phone .ph-body {
+                padding: 16px;
+                display: grid;
+                gap: 12px;
+            }
+            .gcard {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 14px 16px;
+            }
+            .gcard h4 {
+                margin: 0 0 8px;
+                font-size: 16px;
+            }
+            .gitem {
+                padding: 10px 0;
+                border-top: 1px solid var(--border);
+            }
+            .gitem:first-of-type {
+                border-top: 0;
+            }
+            .gitem .meta {
+                color: var(--muted-foreground);
+                font-size: 14px;
+            }
+            .bottomnav {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                background: var(--card);
+                border-top: 1px solid var(--border);
+                text-align: center;
+                font-size: 12px;
+                padding: 8px 0;
+                color: var(--muted-foreground);
+            }
+            .bottomnav .on {
+                color: var(--foreground);
+                font-weight: 600;
+            }
+            .states {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .state {
+                background: var(--card);
+                border: 1px dashed var(--border);
+                border-radius: var(--radius);
+                padding: 14px;
+                font-size: 13px;
+            }
+            .state b {
+                display: block;
+                margin-bottom: 6px;
+            }
+            .sk {
+                height: 10px;
+                background: var(--muted);
+                border-radius: 4px;
+                margin: 6px 0;
+            }
+        </style>
+    </head>
+    <body>
+        <aside>
+            <nav aria-label="Daftar mockup remedial">
+                <b>Mockup menu Remedial</b>
+                <p>
+                    ADR-051 (diterima sementara 2026-12-04). Pelengkap
+                    <code>menu.html</code>; pola layar mengikuti mockup 01, 10,
+                    11, 19. Nama dan angka hanya ilustrasi data.
+                </p>
+                <h2>Guru mapel</h2>
+                <a href="#r1"><span>R1</span>Rapor › Remedial (daftar)</a>
+                <a href="#r2"><span>R2</span>Buat remedial (dialog)</a>
+                <a href="#r3"><span>R3</span>Nilai remedial (detail)</a>
+                <h2>Wali kelas &amp; pemantau</h2>
+                <a href="#r4"><span>R4</span>Remedial Kelas</a>
+                <a href="#r5"><span>R5</span>Rekap Remedial</a>
+                <h2>Wali murid &amp; siswa</h2>
+                <a href="#r6"><span>R6</span>Kartu remedial di portal</a>
+                <h2>Wajib</h2>
+                <a href="#r7"><span>R7</span>Empat keadaan</a>
+            </nav>
+        </aside>
+        <main>
+            <!-- R1 -->
+            <section id="r1">
+                <h1>R1 · Guru — Rapor › Remedial</h1>
+                <p class="lead">
+                    Hanya penugasan guru itu sendiri. Panel "Perlu remedial"
+                    menyarankan komponen yang punya siswa di bawah KKTP. Satu
+                    klik "Buat" membuka dialog R2 dengan komponen terisi. Kunci
+                    fitur <code>report_cards</code>, izin
+                    <code>grades.input</code>.
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="it">Beranda</div>
+                        <div class="grp">Rapor</div>
+                        <div class="it">Penilaian Rapor</div>
+                        <div class="it on">Remedial</div>
+                        <div class="grp">Ujian</div>
+                        <div class="it">Ujian CBT</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span>☰ Rapor / Remedial</span
+                            ><span>MI · 2026/2027 Ganjil</span>
+                        </div>
+                        <div class="page">
+                            <div class="ph">
+                                <div>
+                                    <h2>Remedial</h2>
+                                    <p>
+                                        Perbaikan nilai siswa yang belum
+                                        mencapai KKTP. Nilai asli tetap
+                                        tersimpan.
+                                    </p>
+                                </div>
+                                <div class="actions">
+                                    <button class="btn primary">
+                                        Buat remedial
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="filters">
+                                <span class="sel">Matematika · 4A</span
+                                ><span class="sel">Rapor STS</span
+                                ><span class="sel">Semua status</span>
+                            </div>
+                            <div class="card">
+                                <div class="hd">
+                                    Perlu remedial
+                                    <small>dari nilai yang sudah diisi</small>
+                                </div>
+                                <div class="bd">
+                                    <div class="sugg">
+                                        <div>
+                                            <b>LM 2 · Pecahan senilai</b>
+                                            <span class="note">KKTP 70</span
+                                            ><span class="sub note"
+                                                >5 siswa di bawah KKTP · nilai
+                                                terendah 52</span
+                                            >
+                                        </div>
+                                        <button class="btn sm">Buat</button>
+                                    </div>
+                                    <div class="sugg">
+                                        <div>
+                                            <b>Tes STS</b>
+                                            <span class="note"
+                                                >KKTP penugasan 70</span
+                                            ><span class="sub note"
+                                                >3 siswa di bawah KKTP</span
+                                            >
+                                        </div>
+                                        <button class="btn sm">Buat</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th class="l">Komponen</th>
+                                            <th>Metode</th>
+                                            <th>Jadwal</th>
+                                            <th>Peserta</th>
+                                            <th>Tuntas</th>
+                                            <th>Status</th>
+                                            <th>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="l">
+                                                LM 1 · Bilangan cacah<span
+                                                    class="sub"
+                                                    >Remedial ke-1</span
+                                                >
+                                            </td>
+                                            <td>Tes tulis</td>
+                                            <td>12 Sep 2026</td>
+                                            <td class="r">4</td>
+                                            <td class="r">3</td>
+                                            <td>
+                                                <span class="badge b-ok"
+                                                    >Selesai</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Lihat
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                LM 1 · Bilangan cacah<span
+                                                    class="sub"
+                                                    >Remedial ke-2 · 1
+                                                    siswa</span
+                                                >
+                                            </td>
+                                            <td>Lisan</td>
+                                            <td>19 Sep 2026</td>
+                                            <td class="r">1</td>
+                                            <td class="r">—</td>
+                                            <td>
+                                                <span class="badge b-warn"
+                                                    >Berjalan</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Nilai
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                LM 3 · Pengukuran<span
+                                                    class="sub"
+                                                    >Remedial ke-1</span
+                                                >
+                                            </td>
+                                            <td>Tugas</td>
+                                            <td>—</td>
+                                            <td class="r">2</td>
+                                            <td class="r">—</td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Draf</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Ubah
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="note">
+                                Maksimal 2 kali remedial per komponen. Setelah
+                                itu tombol "Buat" diganti "Catat bimbingan"
+                                (catatan tanpa mengubah nilai).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R2 -->
+            <section id="r2">
+                <h1>R2 · Guru — Dialog "Buat remedial"</h1>
+                <p class="lead">
+                    <code>FormDialog</code>. Peserta terisi otomatis dari nilai
+                    di bawah KKTP. Guru boleh mengeluarkan siswa (wajib alasan)
+                    atau menambah siswa. Metode CBT tampil tetapi nonaktif
+                    sampai tahap 2.
+                </p>
+                <div class="overlay">
+                    <div class="dialog" role="dialog" aria-labelledby="r2t">
+                        <div class="dh">
+                            <h3 id="r2t">Buat remedial</h3>
+                            <span class="note"
+                                >Matematika · 4A · Rapor STS</span
+                            >
+                        </div>
+                        <div class="db">
+                            <div class="field">
+                                <label>Komponen nilai</label
+                                ><span class="sel"
+                                    >LM 2 · Pecahan senilai (KKTP 70)</span
+                                >
+                            </div>
+                            <div class="field">
+                                <label>Metode</label>
+                                <div class="seg">
+                                    <span>Tugas</span
+                                    ><span class="on">Tes tulis</span
+                                    ><span>Lisan</span><span>Praktik</span
+                                    ><span
+                                        aria-disabled="true"
+                                        style="opacity: 0.5"
+                                        >CBT (segera)</span
+                                    >
+                                </div>
+                            </div>
+                            <div class="grid2">
+                                <div class="field">
+                                    <label>Tanggal</label
+                                    ><span class="inp">15/09/2026 📅</span>
+                                </div>
+                                <div class="field">
+                                    <label>Remedial ke-</label
+                                    ><span class="inp">1</span>
+                                    <div class="hint">
+                                        Otomatis dari riwayat komponen ini.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Petunjuk untuk siswa (opsional)</label
+                                ><span
+                                    class="inp"
+                                    style="display: block; min-height: 56px"
+                                    >Kerjakan 10 soal pecahan senilai di kelas,
+                                    jam ke-3.</span
+                                >
+                                <div class="hint">
+                                    Tampil di portal wali dan siswa.
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Peserta (5)</label>
+                                <div class="tbl">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th class="l">Siswa</th>
+                                                <th>Nilai</th>
+                                                <th>Ikut</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td class="l">
+                                                    Aisyah Rahma<span
+                                                        class="sub"
+                                                        >NIS 2301</span
+                                                    >
+                                                </td>
+                                                <td class="r">52</td>
+                                                <td>☑</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="l">
+                                                    Fikri Ramadhan<span
+                                                        class="sub"
+                                                        >NIS 2309</span
+                                                    >
+                                                </td>
+                                                <td class="r">61</td>
+                                                <td>☑</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="l">
+                                                    Nadia Putri<span class="sub"
+                                                        >NIS 2317</span
+                                                    >
+                                                </td>
+                                                <td class="r">66</td>
+                                                <td>
+                                                    ☐
+                                                    <span class="note"
+                                                        >Sakit panjang</span
+                                                    >
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="hint">
+                                    + Tambah siswa lain · 2 siswa lagi di bawah
+                                </div>
+                            </div>
+                            <div class="info note">
+                                Nilai dipakai = nilai tertinggi antara nilai
+                                asli dan nilai remedial, paling tinggi sama
+                                dengan KKTP (70). Nilai tidak pernah turun
+                                karena remedial.
+                            </div>
+                        </div>
+                        <div class="df">
+                            <button class="btn">Batal</button
+                            ><button class="btn">Simpan draf</button
+                            ><button class="btn primary">
+                                Jadwalkan &amp; beri tahu wali
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R3 -->
+            <section id="r3">
+                <h1>R3 · Guru — Nilai remedial</h1>
+                <p class="lead">
+                    Isian cepat seperti Penilaian Rapor: Tab/Enter turun ke
+                    baris berikutnya, kolom "Nilai dipakai" dihitung langsung.
+                    Bila nilai mapel ini sudah dikirim, layar hanya-baca dengan
+                    tombol "Buka kiriman" (pemegang <code>grades.manage</code>,
+                    tercatat di audit).
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="grp">Rapor</div>
+                        <div class="it">Penilaian Rapor</div>
+                        <div class="it on">Remedial</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span
+                                >☰ Rapor / Remedial / LM 2 · Pecahan
+                                senilai</span
+                            ><span>MI · 2026/2027 Ganjil</span>
+                        </div>
+                        <div class="page">
+                            <div class="ph">
+                                <div>
+                                    <h2>
+                                        LM 2 · Pecahan senilai — remedial ke-1
+                                    </h2>
+                                    <p>
+                                        Matematika · 4A · Rapor STS · Tes tulis
+                                        · 15 Sep 2026 · KKTP 70
+                                    </p>
+                                </div>
+                                <div class="actions">
+                                    <span class="badge b-warn">Berjalan</span
+                                    ><button
+                                        class="btn icon"
+                                        aria-label="Ekspor PDF"
+                                    >
+                                        PDF</button
+                                    ><button class="btn primary">
+                                        Simpan nilai
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th class="l">Siswa</th>
+                                            <th>Nilai asli</th>
+                                            <th>Nilai remedial</th>
+                                            <th>Nilai dipakai</th>
+                                            <th>Hasil</th>
+                                            <th class="l">Catatan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="l">
+                                                Aisyah Rahma<span class="sub"
+                                                    >NIS 2301</span
+                                                >
+                                            </td>
+                                            <td class="r">52</td>
+                                            <td>
+                                                <span class="inp score"
+                                                    >82</span
+                                                >
+                                            </td>
+                                            <td class="r">
+                                                <b>70</b
+                                                ><span class="r-mark">R</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge b-ok"
+                                                    >Tuntas</span
+                                                >
+                                            </td>
+                                            <td class="l note">
+                                                Dibatasi KKTP
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                Fikri Ramadhan<span class="sub"
+                                                    >NIS 2309</span
+                                                >
+                                            </td>
+                                            <td class="r">61</td>
+                                            <td>
+                                                <span class="inp score focus"
+                                                    >64</span
+                                                >
+                                            </td>
+                                            <td class="r">
+                                                <b>64</b
+                                                ><span class="r-mark">R</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Belum tuntas</span
+                                                >
+                                            </td>
+                                            <td class="l note">
+                                                Bisa remedial ke-2
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                Raka Pratama<span class="sub"
+                                                    >NIS 2322</span
+                                                >
+                                            </td>
+                                            <td class="r">58</td>
+                                            <td>
+                                                <span class="inp score"
+                                                    >50</span
+                                                >
+                                            </td>
+                                            <td class="r"><b>58</b></td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Belum tuntas</span
+                                                >
+                                            </td>
+                                            <td class="l note">
+                                                Nilai asli tetap dipakai
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                Salsa Nabila<span class="sub"
+                                                    >NIS 2330</span
+                                                >
+                                            </td>
+                                            <td class="r">67</td>
+                                            <td>
+                                                <span class="note"
+                                                    >Tidak hadir</span
+                                                >
+                                            </td>
+                                            <td class="r"><b>67</b></td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Tidak hadir</span
+                                                >
+                                            </td>
+                                            <td class="l note">—</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="note">
+                                Di Penilaian Rapor, sel LM 2 menampilkan nilai
+                                dipakai dengan tanda
+                                <span class="r-mark">R</span>; nilai asli ada di
+                                tooltip. Ekspor RDM mengirim nilai dipakai.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R4 -->
+            <section id="r4">
+                <h1>R4 · Wali kelas — Rapor Kelas › Remedial Kelas</h1>
+                <p class="lead">
+                    Hanya-baca. Siswa × mapel untuk komponen yang masih di bawah
+                    KKTP. Peringatan muncul juga di layar kunci rapor, tetapi
+                    tidak memblokir penguncian (keputusan tetap di wali kelas).
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="grp">Rapor Kelas</div>
+                        <div class="it">Kehadiran &amp; Catatan</div>
+                        <div class="it on">Remedial Kelas</div>
+                        <div class="it">Cetak Rapor</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span>☰ Rapor Kelas / Remedial Kelas</span
+                            ><span>4A · Rapor STS</span>
+                        </div>
+                        <div class="page">
+                            <div class="ph">
+                                <div>
+                                    <h2>Remedial Kelas 4A</h2>
+                                    <p>Rapor STS · 2026/2027 Ganjil</p>
+                                </div>
+                                <div class="actions">
+                                    <button
+                                        class="btn icon"
+                                        aria-label="Ekspor PDF"
+                                    >
+                                        PDF</button
+                                    ><button
+                                        class="btn icon"
+                                        aria-label="Ekspor Excel"
+                                    >
+                                        XLS
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="attn">
+                                <span
+                                    ><b>3 siswa belum dinilai remedial</b> di 2
+                                    mapel. Sebaiknya selesai sebelum guru
+                                    mengirim nilai mapel itu.</span
+                                ><button class="btn sm">Lihat</button>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th class="l">Siswa</th>
+                                            <th>Matematika</th>
+                                            <th>B. Indonesia</th>
+                                            <th>IPAS</th>
+                                            <th>Fikih</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="l">Aisyah Rahma</td>
+                                            <td>
+                                                <span class="badge b-ok"
+                                                    >Tuntas (R)</span
+                                                >
+                                            </td>
+                                            <td>—</td>
+                                            <td>—</td>
+                                            <td>—</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">Fikri Ramadhan</td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Belum tuntas · ke-1</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-warn"
+                                                    >Dijadwalkan 16 Sep</span
+                                                >
+                                            </td>
+                                            <td>—</td>
+                                            <td>—</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">Raka Pratama</td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Belum tuntas · ke-1</span
+                                                >
+                                            </td>
+                                            <td>—</td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Belum dibuat</span
+                                                >
+                                            </td>
+                                            <td>—</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="note">
+                                "—" = sudah mencapai KKTP. Status berteks, bukan
+                                warna saja.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R5 -->
+            <section id="r5">
+                <h1>
+                    R5 · Kepala unit / pemantau — Pemantauan Rapor › Rekap
+                    Remedial
+                </h1>
+                <p class="lead">
+                    Pola laporan (mockup 11): filter, kartu ringkas, tabel,
+                    ekspor. Izin <code>grades.monitor</code>, dibatasi unit
+                    pengguna. Bisa menjadi bukti tindak lanjut KKTP saat
+                    supervisi.
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="grp">Pemantauan Rapor</div>
+                        <div class="it">Pemantauan Nilai</div>
+                        <div class="it on">Rekap Remedial</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span>☰ Pemantauan Rapor / Rekap Remedial</span
+                            ><span>MI · 2026/2027 Ganjil</span>
+                        </div>
+                        <div class="page">
+                            <div class="ph">
+                                <div>
+                                    <h2>Rekap Remedial</h2>
+                                    <p>MI · Rapor STS · semua rombel</p>
+                                </div>
+                                <div class="actions">
+                                    <button
+                                        class="btn icon"
+                                        aria-label="Ekspor PDF"
+                                    >
+                                        PDF</button
+                                    ><button
+                                        class="btn icon"
+                                        aria-label="Ekspor Excel"
+                                    >
+                                        XLS
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="filters">
+                                <span class="sel">Rapor STS</span
+                                ><span class="sel">Semua rombel</span
+                                ><span class="sel">Semua mapel</span>
+                            </div>
+                            <div class="stats">
+                                <div
+                                    class="stat"
+                                    style="--c: var(--tint-yellow-fg)"
+                                >
+                                    <div class="n">46</div>
+                                    <div class="t">Nilai di bawah KKTP</div>
+                                </div>
+                                <div
+                                    class="stat"
+                                    style="--c: var(--tint-purple-fg)"
+                                >
+                                    <div class="n">38</div>
+                                    <div class="t">Sudah diremedial</div>
+                                </div>
+                                <div
+                                    class="stat"
+                                    style="--c: var(--tint-teal-fg)"
+                                >
+                                    <div class="n">31</div>
+                                    <div class="t">Tuntas setelah remedial</div>
+                                </div>
+                                <div
+                                    class="stat"
+                                    style="--c: var(--destructive)"
+                                >
+                                    <div class="n">8</div>
+                                    <div class="t">Belum ada remedial</div>
+                                </div>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th class="l">Mapel</th>
+                                            <th class="l">Rombel</th>
+                                            <th>Di bawah KKTP</th>
+                                            <th>Diremedial</th>
+                                            <th>Tuntas</th>
+                                            <th>Belum tuntas</th>
+                                            <th>Belum diremedial</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="l">Matematika</td>
+                                            <td class="l">4A</td>
+                                            <td class="r">8</td>
+                                            <td class="r">8</td>
+                                            <td class="r">6</td>
+                                            <td class="r">2</td>
+                                            <td class="r">0</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">Matematika</td>
+                                            <td class="l">4B</td>
+                                            <td class="r">6</td>
+                                            <td class="r">2</td>
+                                            <td class="r">2</td>
+                                            <td class="r">0</td>
+                                            <td class="r"><b>4</b></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">IPAS</td>
+                                            <td class="l">5A</td>
+                                            <td class="r">5</td>
+                                            <td class="r">5</td>
+                                            <td class="r">4</td>
+                                            <td class="r">1</td>
+                                            <td class="r">0</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R6 -->
+            <section id="r6">
+                <h1>R6 · Portal wali &amp; siswa — kartu Remedial</h1>
+                <p class="lead">
+                    Kartu di Beranda (urutan "Perlu tindakan"), hanya muncul
+                    bila ada remedial terjadwal atau hasil 14 hari terakhir.
+                    Notifikasi push: "Remedial Matematika · Sen, 15 Sep" saat
+                    dijadwalkan dan "Hasil remedial Matematika: tuntas" saat
+                    dinilai. Nilai asli di bawah KKTP tidak dikirim lewat
+                    notifikasi.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">
+                            MI Darul Istiqamah · Aisyah Rahma ▾
+                        </div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Remedial</h4>
+                                <div class="gitem">
+                                    <b>Matematika · Pecahan senilai</b>
+                                    <div class="meta">
+                                        Tes tulis · Senin, 15 Sep · jam ke-3
+                                    </div>
+                                    <div class="meta">
+                                        Kerjakan 10 soal pecahan senilai di
+                                        kelas.
+                                    </div>
+                                </div>
+                                <div class="gitem">
+                                    <b>B. Indonesia · Teks narasi</b>
+                                    <div class="meta">Selesai 9 Sep</div>
+                                    <span class="badge b-ok">Tuntas</span>
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Hari ini</h4>
+                                <div class="meta">
+                                    Masuk 06.52 · Tepat waktu
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Tagihan</span
+                            ><span>Riwayat</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- R7 -->
+            <section id="r7">
+                <h1>R7 · Empat keadaan (DESIGN §5)</h1>
+                <p class="lead">Berlaku di R1, R3, R4, dan R5.</p>
+                <div class="states">
+                    <div class="state">
+                        <b>Memuat</b>
+                        <div class="sk"></div>
+                        <div class="sk" style="width: 80%"></div>
+                        <div class="sk" style="width: 60%"></div>
+                    </div>
+                    <div class="state">
+                        <b>Kosong</b>Belum ada siswa di bawah KKTP untuk
+                        penugasan ini. Isi nilai di Penilaian Rapor dulu.<br /><button
+                            class="btn sm"
+                            style="margin-top: 8px"
+                        >
+                            Ke Penilaian Rapor
+                        </button>
+                    </div>
+                    <div class="state">
+                        <b>Galat</b>Nilai remedial gagal disimpan karena nilai
+                        mapel ini sudah dikirim. Minta operator membuka
+                        kiriman.<br /><button
+                            class="btn sm"
+                            style="margin-top: 8px"
+                        >
+                            Coba lagi
+                        </button>
+                    </div>
+                    <div class="state">
+                        <b>Berhasil</b>Toast: "Nilai remedial 4 siswa disimpan."
+                    </div>
+                </div>
+            </section>
+        </main>
+    </body>
+</html>
