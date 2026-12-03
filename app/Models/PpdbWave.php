@@ -23,13 +23,24 @@ use Illuminate\Support\Carbon;
  * @property string|null $requirements
  * @property CarbonImmutable|null $opens_on
  * @property CarbonImmutable|null $closes_on
+ * @property CarbonImmutable|null $verification_deadline
+ * @property string|null $test_schedule
+ * @property CarbonImmutable|null $announcement_on
+ * @property string|null $contact
+ * @property CarbonImmutable|null $announced_at
+ * @property bool $show_scores
+ * @property CarbonImmutable|null $reregistration_deadline
  * @property bool $is_active
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Unit $unit
  * @property-read AcademicYear $academicYear
  */
-#[Fillable(['unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements', 'opens_on', 'closes_on', 'is_active'])]
+#[Fillable([
+    'unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements',
+    'opens_on', 'closes_on', 'verification_deadline', 'test_schedule', 'announcement_on', 'contact',
+    'announced_at', 'show_scores', 'reregistration_deadline', 'is_active',
+])]
 class PpdbWave extends Model
 {
     public const STATUS_OPEN = 'open';
@@ -55,7 +66,18 @@ class PpdbWave extends Model
      */
     protected function casts(): array
     {
-        return ['quota' => 'integer', 'form_fee' => 'integer', 'is_active' => 'boolean', 'opens_on' => 'immutable_date', 'closes_on' => 'immutable_date'];
+        return [
+            'quota' => 'integer',
+            'form_fee' => 'integer',
+            'is_active' => 'boolean',
+            'opens_on' => 'immutable_date',
+            'closes_on' => 'immutable_date',
+            'verification_deadline' => 'immutable_date',
+            'announcement_on' => 'immutable_date',
+            'announced_at' => 'immutable_datetime',
+            'show_scores' => 'boolean',
+            'reregistration_deadline' => 'immutable_date',
+        ];
     }
 
     /**
@@ -141,6 +163,11 @@ class PpdbWave extends Model
         }
 
         return $notes;
+    }
+
+    public function isAnnounced(): bool
+    {
+        return $this->announced_at !== null;
     }
 
     public function label(): string

@@ -52,7 +52,9 @@ use Illuminate\Support\Carbon;
  * @property string $decision
  * @property string|null $decision_note
  * @property int|null $student_id
+ * @property int|null $user_id
  * @property CarbonImmutable|null $converted_at
+ * @property CarbonImmutable|null $reregistered_at
  * @property int|null $created_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -61,6 +63,7 @@ use Illuminate\Support\Carbon;
  * @property-read Unit $unit
  * @property-read PpdbWave $wave
  * @property-read Student|null $student
+ * @property-read User|null $user
  * @property-read User|null $feeReceiver
  */
 #[Fillable([
@@ -99,6 +102,7 @@ class PpdbApplicant extends Model
             'birth_date' => 'immutable_date',
             'fee_paid_at' => 'immutable_datetime',
             'converted_at' => 'immutable_datetime',
+            'reregistered_at' => 'immutable_datetime',
             'sibling_student_ids' => 'array',
             'fee_amount' => 'integer',
             'academic_score' => 'integer',
@@ -136,6 +140,14 @@ class PpdbApplicant extends Model
     public function paymentOrders(): HasMany
     {
         return $this->hasMany(PaymentOrder::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**

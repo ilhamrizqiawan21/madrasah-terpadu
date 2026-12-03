@@ -441,3 +441,9 @@ Tambah `kind string` (`qr|rfid`). Untuk `rfid`, `token_hash` = SHA-256 dari UID 
 ### Tambahan `subjects`
 
 `report_group string(100) null` (induk mapel di rapor, mis. Pendidikan Agama Islam) dan `report_position smallint` (urutan cetak).
+
+## N. PPDB & Portal Pendaftar (ADR-039..041, ADR-045, ADR-047, ADR-052)
+
+- `ppdb_waves`: `unit_id`, `academic_year_id`, `name`, `quota`, `form_fee`, `requirements text null`, `opens_on date null`, `closes_on date null`, `verification_deadline date null`, `test_schedule string(255) null`, `announcement_on date null`, `contact string(150) null`, `announced_at datetime null`, `show_scores bool (false)`, `reregistration_deadline date null`, `is_active bool`. Unik (`unit_id`, `academic_year_id`, `name`).
+- `ppdb_applicants`: `unit_id`, `ppdb_wave_id`, `registration_number` unik, data biodata & orang tua/wali, `photo_path null`, `status` (`registered|paid|converted`), `source` (`office|online`), `fee_amount`, `fee_paid_at null`, `fee_received_by null`, `academic_score`, `interview_score`, `decision` (`pending|passed|failed`), `decision_note null`, `student_id null`, `user_id null` unik (`nullOnDelete`), `converted_at null`, `reregistered_at null`, `created_by null`.
+- `ppdb_applicant_documents`: `ppdb_applicant_id` (cascade), `requirement string(100) null`, `original_name`, `path` (disk `local`), `mime_type`, `size`, `status` (`pending|accepted|revision`, bawaan `pending`), `review_note text null`, `reviewed_by null`, `reviewed_at datetime null`.

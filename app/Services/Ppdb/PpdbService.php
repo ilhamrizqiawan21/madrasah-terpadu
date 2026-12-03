@@ -56,7 +56,7 @@ final class PpdbService
     ) {}
 
     /**
-     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, is_active: bool}  $data
+     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline?: ?string, test_schedule?: ?string, announcement_on?: ?string, contact?: ?string, show_scores?: bool, reregistration_deadline?: ?string, is_active: bool}  $data
      */
     public function saveWave(?PpdbWave $wave, array $data, User $actor): PpdbWave
     {
@@ -64,7 +64,10 @@ final class PpdbService
             if ($wave !== null && $wave->applicants()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
                 throw ValidationException::withMessages(['unit_id' => 'Unit dan tahun ajaran tidak bisa diubah setelah ada pendaftar.']);
             }
-            $fields = ['name', 'quota', 'form_fee', 'opens_on', 'closes_on', 'is_active'];
+            $fields = [
+                'name', 'quota', 'form_fee', 'opens_on', 'closes_on', 'verification_deadline',
+                'test_schedule', 'announcement_on', 'contact', 'show_scores', 'reregistration_deadline', 'is_active',
+            ];
             $before = $wave?->only($fields);
             $wave ??= new PpdbWave;
             $wave->fill($data)->save();
@@ -473,19 +476,31 @@ final class PpdbService
         });
     }
 
+    public static function normalizedGuardianPhone(PpdbApplicant $a): ?string
+    {
+        $raw = match ($a->guardian_type) {
+            'other' => $a->guardian_phone,
+            default => $a->parent_phone,
+        };
+
+        $phone = $raw !== null ? PhoneNumber::normalize($raw) : null;
+
+        return $phone !== null && $phone !== '' ? $phone : null;
+    }
+
     /**
      * @return array{name: string, phone: string, relation: GuardianRelation}|null
      */
     private function guardianOf(PpdbApplicant $a): ?array
     {
-        [$name, $phone, $relation] = match ($a->guardian_type) {
-            'mother' => [$a->mother_name, $a->parent_phone, GuardianRelation::Mother],
-            'other' => [$a->guardian_name, $a->guardian_phone, GuardianRelation::tryFrom((string) $a->guardian_relation) ?? GuardianRelation::Guardian],
-            default => [$a->father_name, $a->parent_phone, GuardianRelation::Father],
+        [$name, $relation] = match ($a->guardian_type) {
+            'mother' => [$a->mother_name, GuardianRelation::Mother],
+            'other' => [$a->guardian_name, GuardianRelation::tryFrom((string) $a->guardian_relation) ?? GuardianRelation::Guardian],
+            default => [$a->father_name, GuardianRelation::Father],
         };
-        $phone = $phone !== null ? PhoneNumber::normalize($phone) : null;
+        $phone = self::normalizedGuardianPhone($a);
 
-        return $name !== null && trim($name) !== '' && $phone !== null && $phone !== ''
+        return $name !== null && trim($name) !== '' && $phone !== null
             ? ['name' => trim($name), 'phone' => $phone, 'relation' => $relation]
             : null;
     }

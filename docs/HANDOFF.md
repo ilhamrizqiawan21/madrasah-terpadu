@@ -18,6 +18,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ADR-052 **diterima pemilik** + mockup `docs/mockup/ppdb-portal.html` (P1–P9). **Disetujui pemilik 2026-12-03, eksekutor Gemini.** Paket P-27 (Fase 22): T-2201, T-2203–T-2206; T-2202 (wajib ganti sandi) ditunda. Gemini mulai dari T-2201; setiap tugas ditinjau Claude sebelum lanjut. T-2203 bagian pembayaran wajib ditinjau Claude terhadap PAYMENTS.md.
 
+- **T-2201 selesai implementasi (2026-12-03, Gemini) — menunggu tinjauan Claude:** migrasi `2026_12_04_200001_add_portal_columns_to_ppdb_tables`, enum `PpdbDocumentStatus`, pembaruan model `PpdbApplicantDocument`/`PpdbWave`/`PpdbApplicant`, `PpdbPortalService` (`assertCanAccessApplicant`, `uploadDocument`, `reviewDocument`), serta tes `tests/Feature/Ppdb/PpdbPortalServiceTest.php`. Diverifikasi `php -l`; Pest/Pint/PHPStan belum dijalankan di server ini (`vendor --no-dev`, tanpa `pdo_sqlite`). **Wajib `php artisan migrate --force` di server** untuk migrasi baru sebelum lanjut ke T-2203.
+
 ## Audit P-25 (Claude, 2026-12-03)
 
 Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi dev. Pest **tidak bisa** dijalankan di server ini (tidak ada `pdo_sqlite`, dan user DB hanya punya akses ke DB produksi). Hasil: Pint gagal di 4 berkas, PHPStan menemukan 49 galat.

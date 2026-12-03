@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\PpdbDocumentStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,11 +21,16 @@ use Illuminate\Support\Carbon;
  * @property string $path disk "local" (privat)
  * @property string $mime_type
  * @property int $size bita
+ * @property PpdbDocumentStatus $status
+ * @property string|null $review_note
+ * @property int|null $reviewed_by
+ * @property CarbonImmutable|null $reviewed_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read PpdbApplicant $applicant
+ * @property-read User|null $reviewer
  */
-#[Fillable(['ppdb_applicant_id', 'requirement', 'original_name', 'path', 'mime_type', 'size'])]
+#[Fillable(['ppdb_applicant_id', 'requirement', 'original_name', 'path', 'mime_type', 'size', 'status', 'review_note', 'reviewed_by', 'reviewed_at'])]
 class PpdbApplicantDocument extends Model
 {
     public const MAX_FILES = 10;
@@ -38,7 +45,11 @@ class PpdbApplicantDocument extends Model
      */
     protected function casts(): array
     {
-        return ['size' => 'integer'];
+        return [
+            'size' => 'integer',
+            'status' => PpdbDocumentStatus::class,
+            'reviewed_at' => 'immutable_datetime',
+        ];
     }
 
     /**
@@ -47,5 +58,13 @@ class PpdbApplicantDocument extends Model
     public function applicant(): BelongsTo
     {
         return $this->belongsTo(PpdbApplicant::class, 'ppdb_applicant_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }
