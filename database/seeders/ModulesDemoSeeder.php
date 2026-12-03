@@ -123,7 +123,8 @@ class ModulesDemoSeeder extends Seeder
             throw new RuntimeException('ModulesDemoSeeder dilarang berjalan di lingkungan produksi.');
         }
 
-        $this->admin = User::query()->where('username', 'admin.uji')->firstOrFail();
+        $this->admin = User::query()->where('username', 'admin.uji')->first()
+            ?? User::role('admin')->orderBy('id')->firstOrFail();
         $this->treasurer = User::query()->where('username', 'bendahara.uji')->first() ?? $this->admin;
         $this->cashier = User::query()->where('username', 'kantin.uji')->first() ?? $this->admin;
         $this->year = AcademicYear::query()->where('is_active', true)->firstOrFail();
@@ -133,11 +134,17 @@ class ModulesDemoSeeder extends Seeder
         Model::unguard();
 
         try {
-            foreach ([
+            $sections = [
                 'featureFlags', 'settings', 'lessonSchedules', 'extracurriculars', 'learningObjectives', 'graduations',
                 'billing', 'payments', 'examPeriods', 'wallets', 'cashBook', 'bos', 'zis', 'payroll', 'ledger', 'cooperative', 'paymentOrders',
                 'staffAttendance', 'dormitory', 'guestBook', 'helpdesk', 'facilities', 'ppdb', 'websiteMenus', 'extras',
-            ] as $section) {
+            ];
+            // `app:demo-fill` membatasi bagian lewat DEMO_SECTIONS (dipisah koma) agar data asli tidak tercampur.
+            $only = array_filter(array_map('trim', explode(',', (string) env('DEMO_SECTIONS', ''))));
+            if ($only !== []) {
+                $sections = array_values(array_intersect($sections, $only));
+            }
+            foreach ($sections as $section) {
                 $this->section($section);
             }
         } finally {
@@ -223,6 +230,10 @@ class ModulesDemoSeeder extends Seeder
         $subjects = Subject::query()->where('unit_id', $unit->id)->orderBy('id')->pluck('id')->values();
         $teachers = User::query()->whereIn('username', ['guru.uji', 'ust.rahman', 'ust.ilham', 'ust.fajar', 'ustzh.aminah', 'ustzh.fatimah', 'kepala.uji'])
             ->orderBy('id')->pluck('id')->values();
+        if ($teachers->count() < $classrooms->count()) {
+            // Data asli tanpa akun guru demo: pakai akun berperan guru.
+            $teachers = User::role('guru')->where('is_active', true)->orderBy('id')->limit(max(1, $classrooms->count()))->pluck('id')->values();
+        }
         $rooms = Room::query()->whereHas('building', fn ($q) => $q->where('unit_id', $unit->id))->pluck('id')->values();
 
         if ($classrooms->isEmpty() || $periods->isEmpty() || $subjects->isEmpty() || $teachers->count() < $classrooms->count()) {
@@ -256,6 +267,11 @@ class ModulesDemoSeeder extends Seeder
         $students = $this->activeStudents($unit->id)->values();
         $grades = ['A', 'A', 'B', 'B', 'B', 'C'];
         $statuses = ['present', 'present', 'present', 'present', 'excused', 'absent'];
+        if (! Extracurricular::query()->where('unit_id', $unit->id)->exists()) {
+            foreach (['Pramuka', 'Tahfidz', 'Kaligrafi', 'Futsal'] as $name) {
+                Extracurricular::query()->create(['unit_id' => $unit->id, 'name' => $name, 'coach_type' => 'external', 'coach_name' => 'Pembina (contoh)']);
+            }
+        }
 
         foreach (Extracurricular::query()->where('unit_id', $unit->id)->orderBy('id')->get() as $e => $ekskul) {
             foreach ($students as $i => $student) {
@@ -960,8 +976,8 @@ class ModulesDemoSeeder extends Seeder
         foreach ($rows as [$name, $institution, $phone, $purpose, $meet, $daysAgo]) {
             $arrived = $this->today->subDays($daysAgo)->setTime(8 + $daysAgo % 4, 15);
             GuestBookEntry::query()->create(['unit_id' => $unit->id, 'visit_date' => $arrived->toDateString(), 'visitor_name' => $name,
-                'institution' => $institution, 'phone' => $phone, 'purpose' => $purpose, 'meet_with' => $meet, 'arrived_at' => $arrived,
-                'left_at' => $daysAgo === 0 ? null : $arrived->addMinutes(45), 'recorded_by' => $this->admin->id]);
+                'institution' => $institution, 'phone' => $phone, 'purpose' => $purpose, 'meet_with' => $meet, 'arrived_at' => $arrived->format('H:i'),
+                'left_at' => $daysAgo === 0 ? null : $arrived->addMinutes(45)->format('H:i'), 'recorded_by' => $this->admin->id]);
         }
     }
 

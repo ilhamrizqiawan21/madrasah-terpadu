@@ -44,7 +44,7 @@ class WebsiteDemoSeeder extends Seeder
         $this->page(WebsitePage::HOME_SLUG, 'Beranda', [
             ['type' => 'hero', 'title' => "Belajar Al-Qur'an dan adab sejak usia empat tahun",
                 'subtitle' => 'Raudhatul Athfal, Madrasah Ibtidaiyah, dan TPQ Darul Istiqamah berada dalam satu yayasan di Laloeha, Kolaka. Anak dapat bersekolah di sini dari usia empat tahun sampai lulus kelas 6.',
-                'image' => $img('halaman-sekolah'), 'button_text' => 'Lihat profil sekolah', 'button_url' => '/profil-sekolah'],
+                'image' => $img('kampus-pagi'), 'button_text' => 'Lihat profil sekolah', 'button_url' => '/profil-sekolah'],
             ['type' => 'programs', 'title' => 'Tiga jenjang dalam satu yayasan',
                 'subtitle' => 'Anak yang lulus RA dapat melanjutkan ke MI di kampus yang sama, dengan guru dan kebiasaan harian yang sudah dikenalnya.',
                 'item1_name' => 'Raudhatul Athfal', 'item1_meta' => 'Usia 4 sampai 6 tahun', 'item1_image' => $img('kelas-ra'), 'item1_url' => '',

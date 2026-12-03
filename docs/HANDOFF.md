@@ -103,3 +103,14 @@ npm run build && php artisan serve --host=127.0.0.1 --port=8000
 ```
 
 Periksa 1280 / 768 / 360 px, keyboard saja, empat keadaan (muat, kosong, galat, sukses), lalu jalankan skill `antislop-ui`. Bersihkan data uji yang diketik ke DB lokal sebelum selesai.
+
+## Data contoh (dummy) di DB klien — 2026-12-04
+
+Atas permintaan klien (sudah tahu dan setuju), menu kosong diisi data contoh langsung di DB `madrasah_terpadu`. Backup sebelum pengisian: `storage/backups/pre-demo-202612032236.sql.gz`.
+
+- `php artisan app:demo-fill --seeder=... [--sections=...] [--teacher=...] [--assign-homerooms]` menjalankan seeder demo (sementara lingkungan staging, notifikasi dipalsukan) dan mencatat setiap baris baru di tabel `demo_records` (±26 ribu baris). Akun demo yang dibuat dinonaktifkan.
+- **Hapus semua data contoh:** `php artisan app:demo-purge` (konfirmasi) atau `--batch=`. Wali kelas contoh dicatat sebagai `classrooms#homeroom_teacher_id` dan hanya dikosongkan.
+- Data asli yang **diubah** seeder (bukan dibuat) tidak tercatat; pulihkan dari backup bila perlu. Bagian keuangan diisi saat `php artisan down` agar transaksi asli tidak ikut tercatat. Order PPDB asli #2 dan siswa #228 yang masuk bersamaan sudah dikeluarkan dari catatan.
+- Gambar landing baru (AI via Figma, file "Gambar landing madrasah (contoh)"): `database/seeders/website-samples/{kampus-pagi,kelas-matematika,perpustakaan,pramuka,salat-duha}.webp`; hero beranda + 4 item galeri. Ganti dengan foto asli sebelum situs diumumkan.
+- Masih kosong (tidak ada seeder): karakter/P5, `grading_configs`, `teacher_unavailabilities`, `invoice_reminders`, `cash_box_channels`, `exam_eligibility_reminders`.
+- Bug lama ditemukan: menghapus pendaftar PPDB yang punya `payment_orders` → 500 (FK `payment_orders_pp…`), log 2026-12-04 06:36.

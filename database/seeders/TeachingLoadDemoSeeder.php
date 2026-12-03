@@ -131,7 +131,7 @@ class TeachingLoadDemoSeeder extends Seeder
             ->whereHas('staffProfile', fn ($q) => $q->where('unit_id', $classrooms->first()?->unit_id))->orderBy('id')->pluck('id')->all();
         $guruUji = (int) User::query()->where('username', 'guru.uji')->value('id');
         // Guru kelas: guru.uji di 1-A, guru lama lain lalu guru baru 'class' untuk kelas berikutnya.
-        $classTeachers = array_values(array_unique([$guruUji, ...array_diff($existing, [$guruUji]), ...array_map(fn (User $u): int => $u->id, array_filter($new, fn (User $u, string $k): bool => self::NEW_TEACHERS[$k][1] === 'class', ARRAY_FILTER_USE_BOTH))]));
+        $classTeachers = array_values(array_filter(array_unique([$guruUji, ...array_diff($existing, [$guruUji]), ...array_map(fn (User $u): int => $u->id, array_filter($new, fn (User $u, string $k): bool => self::NEW_TEACHERS[$k][1] === 'class', ARRAY_FILTER_USE_BOTH))])));
         // Guru kelas = satu per rombel; guru contoh sisanya menjadi guru mapel (beban ≤ 28 JP agar jadwal tanpa bentrok).
         $classTeachers = array_slice($classTeachers, 0, $classrooms->count());
         $pai = [$new['guru5.uji']->id, $new['guru8.uji']->id, $new['guru9.uji']->id];
