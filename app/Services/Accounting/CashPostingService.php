@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Accounting;
 
+use App\Domain\Payments\MidtransChannel;
 use App\Enums\PaymentMethod;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\FeeType;
 use App\Models\Payment;
+use App\Models\PaymentOrder;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\Wallet;
@@ -48,7 +50,11 @@ final class CashPostingService
             $groups[$feeType->id]['items'][] = $alloc->invoice->description;
         }
 
-        $cashBoxId = $this->cashBoxes->defaultFor($student->unit_id, $payment->method === PaymentMethod::Cash ? 'cash' : 'bank')->id;
+        $cashBoxId = match ($payment->method) {
+            PaymentMethod::Cash => $this->cashBoxes->defaultFor($student->unit_id, 'cash')->id,
+            PaymentMethod::Midtrans => $this->cashBoxes->resolveForChannel($student->unit_id, $payment->channel, 'bank')->id,
+            default => $this->cashBoxes->defaultFor($student->unit_id, 'bank')->id,
+        };
 
         foreach ($groups as $group) {
             /** @var FeeType $fee */
@@ -80,13 +86,21 @@ final class CashPostingService
         }
         $student = Student::query()->whereKey((int) Wallet::query()->whereKey($entry->wallet_id)->value('student_id'))->firstOrFail();
         $online = ! str_starts_with($entry->idempotency_key, 'topup-cash:');
+        $cashBoxId = $this->cashBoxes->defaultFor($student->unit_id, $online ? 'bank' : 'cash')->id;
+        if ($online && $entry->reference_type === PaymentOrder::class && $entry->reference_id !== null) {
+            $order = PaymentOrder::query()->find($entry->reference_id);
+            if ($order instanceof PaymentOrder) {
+                $channel = MidtransChannel::fromStatus($order->last_status_payload ?? []);
+                $cashBoxId = $this->cashBoxes->resolveForChannel($student->unit_id, $channel, 'bank')->id;
+            }
+        }
 
         $this->ledger->record([
             'unit_id' => $student->unit_id,
             'entry_date' => $entry->created_at->timezone(AppTimezone::name())->toDateString(),
             'cash_account_id' => $this->walletAccount($student->unit_id)->id,
             'amount' => $entry->amount,
-            'cash_box_id' => $this->cashBoxes->defaultFor($student->unit_id, $online ? 'bank' : 'cash')->id,
+            'cash_box_id' => $cashBoxId,
             'reference_no' => 'TOPUP-'.$entry->id,
             'counterparty' => $student->name,
             'description' => mb_substr(($entry->description ?? 'Isi saldo kantin').($online ? ' (online)' : ' (tunai)'), 0, 255),

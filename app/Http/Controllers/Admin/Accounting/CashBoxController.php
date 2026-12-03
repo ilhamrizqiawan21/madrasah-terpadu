@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Domain\Payments\MidtransChannel;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\CashBox;
+use App\Models\CashBoxChannel;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\User;
@@ -77,6 +79,19 @@ class CashBoxController extends Controller
                 ->flip()
                 ->all();
 
+        $channelRules = CashBoxChannel::query()
+            ->with(['unit:id,code,name', 'cashBox:id,name,is_active'])
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->orderBy('unit_id')
+            ->orderBy('channel')
+            ->get();
+
+        $channelOptions = array_map(
+            fn (string $k, string $v): array => ['value' => $k, 'label' => "{$v} ({$k})"],
+            array_keys(MidtransChannel::LABELS),
+            MidtransChannel::LABELS,
+        );
+
         return Inertia::render('admin/accounting/cash-boxes', [
             'rows' => $boxes->map(fn (CashBox $b): array => [
                 'id' => $b->id,
@@ -94,6 +109,20 @@ class CashBoxController extends Controller
                 'is_default' => $b->is_default,
                 'used' => isset($used[$b->id]),
             ])->values()->all(),
+            'channelRules' => $channelRules->map(fn (CashBoxChannel $r): array => [
+                'id' => $r->id,
+                'unit_id' => $r->unit_id,
+                'unit_code' => $r->unit->code,
+                'unit_name' => $r->unit->name,
+                'channel' => $r->channel,
+                'channel_label' => MidtransChannel::label($r->channel),
+                'cash_box_id' => $r->cash_box_id,
+                'cash_box_name' => $r->cashBox->name,
+                'cash_box_active' => $r->cashBox->is_active,
+            ])->values()->all(),
+            'unmappedChannels' => $this->cashBoxes->detectedUnmappedChannels($unitId),
+            'channelOptions' => $channelOptions,
+            'activeCashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($unitId),
             'filters' => ['search' => $search, 'unit' => $unitId, 'kind' => $kind],
             'unitScoped' => $boundUnitId !== null,
             'unitOptions' => self::scopedUnitOptions($boundUnitId),
@@ -206,6 +235,48 @@ class CashBoxController extends Controller
         $this->cashBoxes->delete($cashBox, $actor);
 
         return CashAccountController::done('Rekening kas dihapus.');
+    }
+
+    public function saveChannel(Request $request): RedirectResponse
+    {
+        $actor = CashAccountController::actor($request);
+        $boundUnitId = self::boundUnitId($actor);
+
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'channel' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/i'],
+            'cash_box_id' => ['required', 'integer', Rule::exists('cash_boxes', 'id')],
+        ], [], [
+            'unit_id' => 'unit',
+            'channel' => 'kanal pembayaran',
+            'cash_box_id' => 'rekening tujuan',
+        ]);
+
+        if ($boundUnitId !== null && (int) $data['unit_id'] !== $boundUnitId) {
+            abort(403);
+        }
+
+        $this->cashBoxes->setChannelRule(
+            (int) $data['unit_id'],
+            (string) $data['channel'],
+            (int) $data['cash_box_id'],
+            $actor,
+        );
+
+        return CashAccountController::done('Aturan kanal Midtrans disimpan.');
+    }
+
+    public function destroyChannel(Request $request, CashBoxChannel $channelRule): RedirectResponse
+    {
+        $actor = CashAccountController::actor($request);
+        $boundUnitId = self::boundUnitId($actor);
+        if ($boundUnitId !== null && $channelRule->unit_id !== $boundUnitId) {
+            abort(403);
+        }
+
+        $this->cashBoxes->deleteChannelRule($channelRule, $actor);
+
+        return CashAccountController::done('Aturan kanal Midtrans dihapus.');
     }
 
     public static function boundUnitId(User $user): ?int

@@ -40,6 +40,8 @@ Route::prefix('akuntansi')
             Route::patch('rekening-kas/{cashBox}/aktif', 'toggleActive')->whereNumber('cashBox')->name('cash-boxes.toggle');
             Route::patch('rekening-kas/{cashBox}/bawaan', 'setDefault')->whereNumber('cashBox')->name('cash-boxes.default');
             Route::delete('rekening-kas/{cashBox}', 'destroy')->whereNumber('cashBox')->name('cash-boxes.destroy');
+            Route::post('rekening-kas/kanal', 'saveChannel')->name('cash-boxes.channels.save');
+            Route::delete('rekening-kas/kanal/{channelRule}', 'destroyChannel')->whereNumber('channelRule')->name('cash-boxes.channels.destroy');
         });
 
         // Pembukuan berpasangan (ADR-037).

@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $student_id
  * @property PaymentMethod $method
+ * @property string|null $channel
  * @property int $amount
  * @property Carbon $paid_at
  * @property int|null $received_by
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'student_id',
     'method',
+    'channel',
     'amount',
     'paid_at',
     'received_by',

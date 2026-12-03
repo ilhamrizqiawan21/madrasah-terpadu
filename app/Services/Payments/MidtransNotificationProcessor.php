@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments;
 
 use App\Domain\Billing\InvoiceStatusResolver;
+use App\Domain\Payments\MidtransChannel;
 use App\Domain\Payments\MidtransOutcome;
 use App\Domain\Payments\MidtransStatusMapper;
 use App\Enums\PaymentMethod;
@@ -161,13 +162,13 @@ final class MidtransNotificationProcessor
         ]);
 
         return match ($order->purpose) {
-            PaymentOrderPurpose::Invoices => $this->settleInvoices($order),
+            PaymentOrderPurpose::Invoices => $this->settleInvoices($order, MidtransChannel::fromStatus($status)),
             PaymentOrderPurpose::WalletTopup => $this->settleTopUp($order),
             PaymentOrderPurpose::PpdbFee => $this->settlePpdbFee($order),
         };
     }
 
-    private function settleInvoices(PaymentOrder $order): string
+    private function settleInvoices(PaymentOrder $order, ?string $channel = null): string
     {
         $order->loadMissing(['items', 'student']);
 
@@ -202,6 +203,7 @@ final class MidtransNotificationProcessor
             $payment = Payment::query()->create([
                 'student_id' => $order->student_id,
                 'method' => PaymentMethod::Midtrans,
+                'channel' => $channel,
                 'amount' => $allocatedTotal,
                 'paid_at' => $now,
                 'received_by' => null,

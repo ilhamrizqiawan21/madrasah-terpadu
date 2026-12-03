@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Accounting;
 
+use App\Domain\Payments\MidtransChannel;
 use App\Models\CashBox;
+use App\Models\CashBoxChannel;
 use App\Models\CashEntry;
 use App\Models\LedgerAccount;
+use App\Models\Payment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -338,6 +341,143 @@ final class CashBoxService
                 }
             }
         });
+    }
+
+    /**
+     * Pilih rekening tujuan untuk transaksi berdasarkan aturan kanal Midtrans per unit;
+     * bila belum dipetakan atau rekening nonaktif, jatuh ke rekening bawaan unit.
+     */
+    public function resolveForChannel(int $unitId, ?string $channel, string $fallbackKind = CashBox::KIND_BANK): CashBox
+    {
+        $normalized = $channel !== null ? strtolower(trim($channel)) : '';
+        if ($normalized !== '') {
+            $rule = CashBoxChannel::query()
+                ->with('cashBox')
+                ->where('unit_id', $unitId)
+                ->where('channel', $normalized)
+                ->first();
+
+            $mapped = $rule?->cashBox;
+            if ($mapped instanceof CashBox && $mapped->unit_id === $unitId && $mapped->is_active) {
+                if ($mapped->ledger_account_id === null) {
+                    $this->ledgerAccounts->ensureCashBoxAccount($mapped);
+                }
+
+                return $mapped;
+            }
+        }
+
+        return $this->defaultFor($unitId, $fallbackKind);
+    }
+
+    /**
+     * Simpan atau perbarui aturan pemetaan kanal Midtrans -> rekening untuk satu unit.
+     * Hanya memengaruhi pembayaran berikutnya (entri Buku Kas lama tidak diubah).
+     */
+    public function setChannelRule(int $unitId, string $channel, int $cashBoxId, User $actor): CashBoxChannel
+    {
+        $normalized = strtolower(trim($channel));
+        if ($normalized === '') {
+            throw ValidationException::withMessages(['channel' => 'Kode kanal wajib diisi.']);
+        }
+
+        return DB::transaction(function () use ($unitId, $normalized, $cashBoxId, $actor): CashBoxChannel {
+            $box = CashBox::query()->whereKey($cashBoxId)->first();
+            if (! $box instanceof CashBox || $box->unit_id !== $unitId || ! $box->is_active) {
+                throw ValidationException::withMessages(['cash_box_id' => 'Rekening tujuan harus aktif dan milik unit yang sama.']);
+            }
+
+            $existing = CashBoxChannel::query()
+                ->where('unit_id', $unitId)
+                ->where('channel', $normalized)
+                ->first();
+
+            $before = $existing instanceof CashBoxChannel
+                ? ['unit_id' => $existing->unit_id, 'channel' => $existing->channel, 'cash_box_id' => $existing->cash_box_id]
+                : null;
+
+            $rule = CashBoxChannel::query()->updateOrCreate(
+                ['unit_id' => $unitId, 'channel' => $normalized],
+                ['cash_box_id' => $box->id],
+            );
+
+            $this->audit->record(
+                'cash_box_channel.saved',
+                $rule,
+                $before,
+                ['unit_id' => $rule->unit_id, 'channel' => $rule->channel, 'cash_box_id' => $rule->cash_box_id],
+                $actor->id,
+            );
+
+            return $rule;
+        });
+    }
+
+    public function deleteChannelRule(CashBoxChannel $rule, User $actor): void
+    {
+        DB::transaction(function () use ($rule, $actor): void {
+            $locked = CashBoxChannel::query()->whereKey($rule->id)->lockForUpdate()->firstOrFail();
+            $this->audit->record(
+                'cash_box_channel.deleted',
+                $locked,
+                ['unit_id' => $locked->unit_id, 'channel' => $locked->channel, 'cash_box_id' => $locked->cash_box_id],
+                null,
+                $actor->id,
+            );
+            $locked->delete();
+        });
+    }
+
+    /**
+     * Daftar kanal Midtrans yang sudah tercatat di pembayaran tetapi belum memiliki aturan di unit terkait.
+     *
+     * @return list<array{unit_id: int, unit_code: string, unit_name: string, channel: string, channel_label: string, tx_count: int}>
+     */
+    public function detectedUnmappedChannels(?int $unitId = null): array
+    {
+        $mappedKeys = CashBoxChannel::query()
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->get(['unit_id', 'channel'])
+            ->mapWithKeys(fn (CashBoxChannel $r): array => ["{$r->unit_id}:{$r->channel}" => true])
+            ->all();
+
+        $units = Unit::query()
+            ->when($unitId !== null, fn (Builder $q) => $q->where('id', $unitId))
+            ->get(['id', 'code', 'name'])
+            ->keyBy('id');
+
+        $rows = Payment::query()
+            ->join('students', 'students.id', '=', 'payments.student_id')
+            ->whereNotNull('payments.channel')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('students.unit_id', $unitId))
+            ->selectRaw('students.unit_id AS unit_id, payments.channel AS channel, COUNT(*) AS tx_count')
+            ->groupBy('students.unit_id', 'payments.channel')
+            ->orderBy('students.unit_id')
+            ->orderBy('payments.channel')
+            ->get();
+
+        $unmapped = [];
+        foreach ($rows as $row) {
+            $uId = (int) $row->getAttribute('unit_id');
+            $ch = (string) $row->getAttribute('channel');
+            if (isset($mappedKeys["{$uId}:{$ch}"])) {
+                continue;
+            }
+            $unit = $units->get($uId);
+            if (! $unit instanceof Unit) {
+                continue;
+            }
+            $unmapped[] = [
+                'unit_id' => $uId,
+                'unit_code' => $unit->code,
+                'unit_name' => $unit->name,
+                'channel' => $ch,
+                'channel_label' => MidtransChannel::label($ch),
+                'tx_count' => (int) $row->getAttribute('tx_count'),
+            ];
+        }
+
+        return $unmapped;
     }
 
     private static function clean(?string $value): ?string

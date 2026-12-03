@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Ppdb;
 
+use App\Domain\Payments\MidtransChannel;
 use App\Enums\GuardianRelation;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\Role;
@@ -319,7 +320,11 @@ final class PpdbService
                     'entry_date' => $now->toDateString(),
                     'cash_account_id' => $this->ledger->systemAccount($locked->unit_id, self::SOURCE, 'Pendaftaran PPDB', 'in')->id,
                     'amount' => $amount,
-                    'cash_box_id' => $this->cashBoxes->defaultFor($locked->unit_id, 'bank')->id,
+                    'cash_box_id' => $this->cashBoxes->resolveForChannel(
+                        $locked->unit_id,
+                        MidtransChannel::fromStatus($order->last_status_payload ?? []),
+                        'bank',
+                    )->id,
                     'reference_no' => $order->order_id,
                     'counterparty' => $locked->name,
                     'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number} (Midtrans)",
