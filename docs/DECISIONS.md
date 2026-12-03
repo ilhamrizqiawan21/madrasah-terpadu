@@ -702,3 +702,32 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Admin tetap dapat mematikan/menyalakan masing-masing kunci fitur per modul lewat Pengaturan › Kunci fitur.
 
 **Akibat:** `Feature.php`, `FeatureFlagController.php`, `resources/js/pages/admin/settings/features.tsx`, `FeatureFlagsTest.php`, `GuardianLayoutTest.php`, `SCHEMA.md`, dan `HANDOFF.md` diperbarui. Menu **Keuangan Siswa**, **Kantin**, laporan keuangan/kantin, serta tagihan & dompet di portal wali aktif otomatis pada instalasi baru maupun yang tabel `feature_flags`-nya kosong.
+
+## ADR-050 — Pembukuan terintegrasi per jenjang dan rekening bank (Diterima pemilik 2026-12-03; permintaan klien 8 butir, jawaban pemilik 2026-12-03, eksekutor Gemini)
+
+**Konteks:** klien meminta (2026-12-03): (1) keterangan SPP dan lainnya dijelaskan; (2) selain SPP, semua uang masuk-keluar terekam di jurnal pembukuan; (3) SPP otomatis terjurnal ke pendapatan SPP; (4) SPP MI, TPQ, RA dipisahkan; (5) setiap laporan keuangan dibedakan per jenjang; (6) Jurnal Pembukuan belum terintegrasi; (7) hapus Pemetaan Akun Biaya; (8) total kas masuk, kas keluar, surplus kas periode, piutang siswa, dan total saldo yang terintegrasi dengan berbagai bank TPQ, RA, dan MI.
+
+**Jawaban pemilik (2026-12-03):** (a) butir 1 = **data SPP punya daftar sendiri**, terpisah dari transaksi lain, dapat difilter per rombel, per bulan, dan per tahun ajaran; transaksi selain SPP punya **menu data sendiri**. (b) Frasa "selain dihapus" hanya catatan mentah percakapan, **bukan** kebutuhan. (c) Rekening bank menyesuaikan bank yang terdeteksi lewat Midtrans. (d) Dana Rp200 jt dari pembina yayasan dan data impor lain **tidak diubah** oleh aplikasi; klien yang mengurus. (e) Pemilik terakhir melihat SPP masih tergabung; Claude memastikan: kartu **Komposisi pemasukan** di Dasbor Yayasan mengelompokkan per `fee_types.category`, sehingga pada "Semua unit" SPP MI+RA+TPQ menjadi satu irisan "spp". (f) **Semua jenis transaksi** masuk ringkasan.
+
+**Keadaan kode dan data (diperiksa 2026-12-03, DB lokal berisi data impor klien):**
+
+- SPP **sudah** diposting otomatis ke Buku Kas Umum (`CashPostingService`, ADR-030 §9) dengan pos per jenis tagihan per unit (`Tagihan · SPP MI` dst.). Jenis tagihan SPP sudah terpisah per unit (`SPP MI` 350 rb, `SPP RA` 450 rb, `SPP TPQ` 100 rb).
+- `ledger_mappings` **kosong**: semua pos tagihan jatuh ke `4-100 Pendapatan Tagihan Sekolah`, semua pos pengeluaran impor ke `5-900 Beban Lain-lain`. Laba Rugi tidak menampilkan "Pendapatan SPP" (sebab butir 3 dan 7).
+- Halaman **Jurnal Pembukuan** hanya menampilkan jurnal manual (**0 baris**); jurnal turunan Buku Kas hanya ada di Laporan Akuntansi (sebab butir 2 dan 6).
+- Belum ada **daftar pembayaran**. Daftar Tagihan mencampur semua jenis, filter rombel hanya untuk tahun ajaran aktif, tanpa filter tahun ajaran.
+- `cash_entries.cash_box` hanya `cash|bank`: satu rekening bank per unit, padahal data impor menyebut beberapa rekening.
+- Pos impor `KAS BANK *` mencampur saldo awal, pinjaman pembina yayasan, pemindahan kas, dan penjualan barang; ada pos yang dipakai lintas unit (`Gaji Guru & Staf MI` di RA/TPQ). Sesuai jawaban (d), aplikasi **tidak** mengubah data ini; klien membetulkannya sendiri lewat koreksi Buku Kas bila mau.
+
+**Usulan:**
+
+1. **Data SPP** (butir 1 dan 4): menu Keuangan Siswa › **Data SPP**, yaitu daftar pembayaran (alokasi pembayaran ke tagihan kategori SPP) dan status per siswa per bulan. Filter: unit (wajib, bawaan unit pengguna), tahun ajaran, rombel (rombel milik tahun ajaran terpilih, lewat `enrollments`), bulan, status, cari nama/NIS. Ringkasan di atas: tertagih, terbayar, sisa. Ekspor PDF/Excel. Pembayaran yang dibatalkan tampil dengan tanda.
+2. **Data transaksi selain SPP** (butir 1 dan 2): menu Akuntansi › **Data Transaksi**: seluruh entri Buku Kas yang bukan SPP (uang pangkal & tagihan lain, PPDB, isi saldo, BOS, ZIS, gaji, pemasukan lain, pengeluaran, mutasi), dengan filter unit, periode, jenis/sumber, pos, rekening, dan arah masuk/keluar.
+3. **Rekening kas** (butir 8): tabel `cash_boxes` (unit, jenis `cash|bank|gateway`, nama, nama bank, nomor rekening, aktif). Tiap unit otomatis punya "Kas Tunai Bendahara". Pembayaran Midtrans mencatat **kanal bank** dari notifikasi (`va_numbers[].bank`, `permata_va_number`, `payment_type`, mis. BCA VA, BNI VA, QRIS) di `payments`. Rekening tujuan dipilih lewat aturan per unit "kanal → rekening" yang diatur bendahara; kanal yang belum dikenal masuk rekening bawaan unit dan muncul sebagai kanal baru untuk dipetakan. Catatan teknis: Midtrans memberi tahu bank **pembayar** (kanal), bukan rekening penampung; dana disetor ke rekening yang terdaftar di dasbor Midtrans. Setiap rekening menjadi akun aset sendiri (`1-1xx`).
+4. **Mutasi antar rekening**: dua entri `source_type=transfer` dalam satu transaksi.
+5. **Hapus Pemetaan Akun Biaya** (butir 7). Pos Akun mendapat jenis akun (`pendapatan | beban | kewajiban | ekuitas`); setiap pos otomatis menjadi akun pembukuan sendiri (1:1). Pos tagihan bernama `Pendapatan <jenis tagihan>`, jadi SPP MI terjurnal ke **Pendapatan SPP MI** (butir 3). Menu, rute, halaman, dan tabel `ledger_mappings` dihapus.
+6. **Jurnal Pembukuan terintegrasi** (butir 2 dan 6): menampilkan semua jurnal (turunan Buku Kas + manual) dengan kolom sumber dan filter unit, periode, sumber, akun. Entri pembalik tampil apa adanya (ledger append-only).
+7. **Keterangan baku** untuk entri otomatis **baru**: `<Jenis tagihan> <periode> · <nama siswa> (NIS, rombel) · <metode/kanal>`. Entri lama tidak ditulis ulang.
+8. **Per jenjang** (butir 4 dan 5): kategori SPP wajib ber-unit; Komposisi pemasukan di dasbor dikelompokkan per **jenis tagihan** (bukan kategori), sehingga SPP MI/RA/TPQ terpisah; semua laporan keuangan wajib punya filter unit, judul/ekspor menyebut unit, dan "Semua unit" menampilkan kolom MI | RA | TPQ | Total.
+9. **Ringkasan keuangan** (butir 8) di Dasbor Yayasan dan atas Buku Kas, per unit dan konsolidasi: kas masuk dan kas keluar (**semua jenis transaksi**, jawaban f), surplus periode, piutang siswa, total saldo + rincian per rekening. Mutasi antar rekening ditampilkan sebagai baris terpisah di rincian, agar terlihat dan tidak membuat bingung.
+
+**Rencana kerja:** Fase 20 di `docs/TODO.md` (paket P-25, jalur B/Gemini, risiko **T**: Claude meninjau **tiap** tugas). Usulan reklasifikasi data impor dibatalkan (jawaban d).

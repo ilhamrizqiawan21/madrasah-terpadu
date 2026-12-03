@@ -12,7 +12,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-03 · Claude. Deploy key VPS (`~/.ssh/github_deploy`, "VPS dikolaka") kini **read/write**, jadi server bisa `git push` langsung. Commit `1a7d284` (Gemini) dan `11c0522` sudah di-push.
+2026-12-03 · Claude. Analisis 8 permintaan klien soal pembukuan → **ADR-050 (Usulan)** + Fase 20 / paket P-25 di TODO (eksekutor Gemini, belum boleh mulai). Sebelumnya: deploy key VPS read/write; commit `1a7d284` dan `11c0522` sudah di-push.
 
 ## Keadaan sekarang
 
@@ -25,6 +25,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Langkah berikutnya
 
+0. **Pembukuan terintegrasi (ADR-050, diterima 2026-12-03):** Gemini mengerjakan P-25 (T-2001…T-2009) berurutan; Claude meninjau tiap tugas. Data impor klien (pos `KAS BANK *`, dana pembina yayasan Rp200 jt, pos lintas unit) **tidak diubah aplikasi**; klien yang mengurus.
 1. **Instalasi server** mengikuti `docs/DEPLOYMENT.md` (ada daftar periksa pasca-instal di §9). Mulai dengan `ProductionSeeder` + `app:create-admin`, **bukan** seeder demo.
 2. **Kesiapan produksi** (belum dikerjakan): T-1404 (kesiapan produksi), T-1416 (2FA, `APP_DEBUG=false`, cookie aman), T-1402/T-1403 (backup dan uji pulih; paket `spatie/laravel-backup` **belum terpasang**), T-1405 (`app:health`, perintah belum ada), T-1406 (uji beban), T-1417 (uji HP/RFID/Midtrans nyata).
 3. **Serah terima:** T-1411 (migrasi data awal), T-1412 (UAT per peran), T-1413 (panduan admin/bendahara/wali; baru ada `docs/handover/ujian-cbt.md`), T-1419 (kebijakan privasi), T-1420 (pilot).
