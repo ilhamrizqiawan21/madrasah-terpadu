@@ -67,6 +67,11 @@ class LegacyImportPrivate extends Command
             $out = (string) $this->option('credentials');
             if ($credentials !== [] && $out !== '') {
                 $fh = fopen($out, 'w');
+                if ($fh === false) {
+                    $this->error("Berkas {$out} tidak bisa ditulis; kata sandi awal tidak disimpan.");
+
+                    return self::FAILURE;
+                }
                 fputcsv($fh, ['nama', 'username', 'kata_sandi_awal']);
                 foreach ($credentials as $row) {
                     fputcsv($fh, $row);

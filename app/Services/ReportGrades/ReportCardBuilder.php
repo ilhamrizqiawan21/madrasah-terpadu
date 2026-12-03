@@ -381,12 +381,16 @@ final class ReportCardBuilder
 
             foreach ($records as $record) {
                 if ($record->category === PointCategory::Violation) {
-                    $level = ($record->pointRule->severity ?? PointSeverity::Ringan)->value;
-                    $severity[$level] = ($severity[$level] ?? 0) + 1;
+                    $ruleSeverity = $record->pointRule->severity ?? null;
+                    match ($ruleSeverity instanceof PointSeverity ? $ruleSeverity : PointSeverity::Ringan) {
+                        PointSeverity::Ringan => $severity['ringan']++,
+                        PointSeverity::Sedang => $severity['sedang']++,
+                        PointSeverity::Berat => $severity['berat']++,
+                    };
                 }
 
                 if (count($highlights) < 3) {
-                    $ruleName = $record->pointRule->name ?? ($record->category === PointCategory::Merit ? 'Kebaikan' : 'Pelanggaran');
+                    $ruleName = $record->pointRule->name ?? ($record->category === PointCategory::Violation ? 'Pelanggaran' : 'Kebaikan');
                     $note = trim((string) ($record->note ?? ''));
                     $highlights[] = [
                         'date' => $record->occurred_on->translatedFormat('j M Y'),

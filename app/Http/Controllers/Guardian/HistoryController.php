@@ -71,7 +71,7 @@ class HistoryController extends Controller
     {
         $tz = AppTimezone::name();
 
-        return AttendanceDay::query()
+        return array_values(AttendanceDay::query()
             ->where('student_id', $student->id)
             ->orderByDesc('school_date')
             ->limit(self::LIMIT_PER_SECTION)
@@ -90,7 +90,7 @@ class HistoryController extends Controller
                 'checked_out_at' => $day->checked_out_at?->setTimezone($tz)->format('H.i'),
             ])
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -98,10 +98,10 @@ class HistoryController extends Controller
      */
     private function behavior(Student $student): array
     {
-        return BehaviorRecord::query()
-            ->with('pointRule:id,title')
+        return array_values(BehaviorRecord::query()
+            ->with('pointRule:id,name')
             ->where('student_id', $student->id)
-            ->where('status', BehaviorRecordStatus::Approved)
+            ->where('status', BehaviorRecordStatus::Active)
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
             ->limit(self::LIMIT_PER_SECTION)
@@ -109,14 +109,14 @@ class HistoryController extends Controller
             ->map(fn (BehaviorRecord $record): array => [
                 'id' => $record->id,
                 'date' => $record->occurred_on->toDateString(),
-                'title' => $record->pointRule->title,
+                'title' => $record->pointRule->name,
                 'category' => $record->category->value,
                 'category_label' => $record->category->label(),
                 'points' => $record->category === PointCategory::Violation ? -$record->points : $record->points,
                 'note' => $record->note,
             ])
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -124,7 +124,7 @@ class HistoryController extends Controller
      */
     private function habits(Student $student): array
     {
-        return HabitLog::query()
+        return array_values(HabitLog::query()
             ->with('item:id,name,aspect')
             ->where('student_id', $student->id)
             ->orderByDesc('log_date')
@@ -141,11 +141,11 @@ class HistoryController extends Controller
                 'note' => $log->note,
             ])
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
-     * @return list<array{id: int, date: string, kind: string, type: string, summary: string, final_score: ?int, predicate: ?string, passed: ?bool}>
+     * @return list<array{id: int, date: string, kind: string, type: ?string, summary: string, final_score: ?float, predicate: ?string, passed: ?bool}>
      */
     private function quran(Student $student): array
     {
@@ -163,7 +163,7 @@ class HistoryController extends Controller
 
         $surahNames = Surah::query()->pluck('name_latin', 'number')->all();
 
-        return $records
+        return array_values($records
             ->map(function (MemorizationRecord $record) use ($surahNames): array {
                 $summary = '—';
                 if ($record->kind === 'quran' && $record->surah_from !== null && $record->surah_to !== null) {
@@ -188,6 +188,6 @@ class HistoryController extends Controller
                 ];
             })
             ->values()
-            ->all();
+            ->all());
     }
 }
