@@ -12,7 +12,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-04 · Claude. Temuan audit P-25 sudah diperbaiki Claude sendiri atas permintaan pemilik (lihat "Status perbaikan" di bawah). P-25 **belum dicentang ulang**: Pest belum pernah dijalankan dan A6 masih terbuka.
+2026-12-04 · Claude. Usulan menu Remedial ditulis (ADR-051). Temuan audit P-25 sudah diperbaiki Claude sendiri atas permintaan pemilik (lihat "Status perbaikan" di bawah). P-25 **belum dicentang ulang**: Pest belum pernah dijalankan dan A6 masih terbuka.
 
 ## Audit P-25 (Claude, 2026-12-03)
 
@@ -21,7 +21,7 @@ Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi de
 **Status perbaikan (Claude, 2026-12-04):** A0–A5, B1–B6, dan galat di luar P-25 sudah diperbaiki. Pint lulus dan PHPStan 0 galat. Di server ini juga sudah diuji GET sebagai admin dan pembina: 18 halaman keuangan, Data SPP, dan Dasbor Yayasan semuanya 200. Cakupan unit diuji dengan pengguna sementara di dalam transaksi yang di-*rollback*: unit sendiri 200; `?unit=`/`unit_id=` unit lain, bukti kas unit lain, dan PUT rekening unit lain 403; staf tanpa unit tidak mendapat pilihan unit maupun baris data. Neraca MI/RA/TPQ selisih 0, total aset tidak berubah.
 - **A2/A4:** pembatasan unit kini di satu tempat, `App\Support\UnitScope` + middleware `unit.scope` (`EnforceUnitScope`), dipasang di seluruh `routes/accounting.php` (lewat `routes/wallet.php`) dan di Data SPP. Aturannya: admin, pembina yayasan, dan bendahara **tanpa** unit melihat semua unit; staf lain terikat unit profilnya; tanpa unit = tidak ada data.
 - **B2:** pos "Mutasi Antar Rekening" kini memakai akun kliring aset `1-190 Kliring Mutasi Antar Rekening` (akun bawaan baru per unit), bukan akun beban.
-- **Masih terbuka:** **A6** (tes balapan dua koneksi untuk mutasi; nama tes kini jujur "berurutan"), **B7** (catatan saja), **B8** (keputusan pemilik: bolehkah saldo rekening minus lewat pengeluaran biasa?), serta **Pest penuh + `--group=mysql` di mesin dev**. Di server ini Pest tidak bisa jalan (tidak ada `pdo_sqlite` dan DB uji), dan mengunduh ekstensi SQLite ditolak oleh izin sesi. Frontend tidak diubah, jadi `tsc`/`vp check` tidak dijalankan ulang.
+- **Ditunda atas arahan pemilik (2026-12-04), menunggu pengalaman nyata admin keuangan:** **A6** (tes balapan dua koneksi untuk mutasi; nama tes kini jujur "berurutan"), **B7** (catatan saja), **B8** (keputusan pemilik: bolehkah saldo rekening minus lewat pengeluaran biasa?), serta **Pest penuh + `--group=mysql` di mesin dev**. Di server ini Pest tidak bisa jalan (tidak ada `pdo_sqlite` dan DB uji), dan mengunduh ekstensi SQLite ditolak oleh izin sesi. Frontend tidak diubah, jadi `tsc`/`vp check` tidak dijalankan ulang.
 
 **Wajib diperbaiki (memblokir):**
 
@@ -71,7 +71,7 @@ Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi de
 2. **Kesiapan produksi** (belum dikerjakan): T-1404 (kesiapan produksi), T-1416 (2FA, `APP_DEBUG=false`, cookie aman), T-1402/T-1403 (backup dan uji pulih; paket `spatie/laravel-backup` **belum terpasang**), T-1405 (`app:health`, perintah belum ada), T-1406 (uji beban), T-1417 (uji HP/RFID/Midtrans nyata).
 3. **Serah terima:** T-1411 (migrasi data awal), T-1412 (UAT per peran), T-1413 (panduan admin/bendahara/wali; baru ada `docs/handover/ujian-cbt.md`), T-1419 (kebijakan privasi), T-1420 (pilot).
 4. **Usulan kecil dari klien (belum jadi tugas):** halaman `/ppdb/cek` setelah bayar perlu banner "pembayaran sedang dikonfirmasi" dan langkah berikutnya setelah lunas (selama worker belum memproses, halaman masih menawarkan "Bayar sekarang").
-5. **Daftar tunggu: menu Remedial** (permintaan pemilik 2026-12-03; belum ada di aplikasi lama maupun di sini). Bentuk belum diputuskan: remedial nilai rapor di bawah KKTP, ujian remedial lewat CBT, atau keduanya + jadwal untuk wali. Dasar yang sudah ada: KKTP per mapel, nilai sumatif per TP/STS/SAS (E-Rapor RDM), CBT. Jalur akademik = Gemini; Claude menulis usulan ADR saat diangkat.
+5. **Menu Remedial: usulan ADR-051 (Claude, 2026-12-04), menunggu jawaban pemilik** atas 5 pertanyaan di ADR itu (aturan nilai, jumlah remedial, tes STS/SAS, CBT tahap 1 atau 2, notifikasi wali). Setelah diterima: buat Fase 21 / P-26 (T-2101–T-2106) di TODO dan mockup layar di `docs/mockup/menu.html` sebelum implementasi.
 6. **Lanjutan adab siswa** (belum diputuskan): tren dan riwayat lintas tahun di portal wali, form cepat guru di HP, audit peran pencatat, jalur keberatan wali.
 
 ## Temuan terbuka

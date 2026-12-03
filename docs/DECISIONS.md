@@ -731,3 +731,44 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 9. **Ringkasan keuangan** (butir 8) di Dasbor Yayasan dan atas Buku Kas, per unit dan konsolidasi: kas masuk dan kas keluar (**semua jenis transaksi**, jawaban f), surplus periode, piutang siswa, total saldo + rincian per rekening. Mutasi antar rekening ditampilkan sebagai baris terpisah di rincian, agar terlihat dan tidak membuat bingung.
 
 **Rencana kerja:** Fase 20 di `docs/TODO.md` (paket P-25, jalur B/Gemini, risiko **T**: Claude meninjau **tiap** tugas). Usulan reklasifikasi data impor dibatalkan (jawaban d).
+
+## ADR-051 — Menu Remedial: perbaikan nilai di bawah KKTP (Usulan, 2026-12-04; permintaan pemilik 2026-12-03, perancang Claude)
+
+**Konteks:** pemilik meminta menu Remedial (2026-12-03). Fitur ini tidak ada di aplikasi lama maupun di aplikasi ini. Kurikulum Merdeka mewajibkan tindak lanjut bagi siswa yang belum mencapai KKTP pada suatu tujuan/lingkup materi. Saat ini guru hanya bisa **menimpa** nilai di Penilaian Rapor, sehingga nilai awal hilang dan tidak ada jejak bahwa siswa pernah remedial.
+
+**Keadaan kode (diperiksa 2026-12-04):**
+
+- Nilai rapor (ADR-043) disusun per penugasan mengajar (`teaching_assignments`) dan per jenis rapor (`ReportTerm`: `mid` = STS, `final` = SAS/SAT). Komponennya: nilai sumatif per lingkup materi (`summative_scores` → `assessment_scopes`, tiap LM punya `kktp` sendiri), tes STS dan SAS/SAT (`test_scores`), serta bobot di `grading_configs`. Nilai rapor dihitung saat dibaca oleh `GradeSheetBuilder` (tidak disimpan), dan predikat Belum Tercapai = nilai < KKTP penugasan (`AchievementResolver`).
+- KKTP bawaan per mapel per tingkat ada di `report_kktp_defaults` (menu Nilai KKTP); KKTP per LM disalin ke `assessment_scopes.kktp`.
+- Alur kunci: guru **mengirim** nilai (`grade_submissions`) → wali kelas **mengunci** rombel (`report_locks`). Selama terkirim/terkunci, nilai tidak bisa diubah.
+- **CBT tidak terhubung ke nilai rapor.** `exam_results` tidak menulis ke `test_scores`/`summative_scores`. Satu ujian hanya menyasar rombel (`exams.classroom_ids`), bukan daftar siswa, dan satu siswa hanya punya satu sesi per ujian.
+- Ekspor RDM v3.1 hanya mengenal satu nilai per siswa per sheet (`SUM n`, `STS 1`, `SAS 1`/`SAT 1`). Tidak ada kolom remedial.
+- Portal wali sudah punya beranda, riwayat, dan notifikasi push (WhatsApp masih no-op).
+
+**Usulan:**
+
+1. **Satuan remedial = satu komponen nilai** pada satu penugasan dan satu jenis rapor: satu LM (sumatif), tes STS, atau tes SAS/SAT. Peserta otomatis = siswa yang nilainya di bawah KKTP komponen itu (KKTP LM untuk sumatif, KKTP penugasan untuk tes). Guru boleh menambah atau mengeluarkan peserta dengan alasan.
+2. **Data baru, nilai asli tidak ditimpa:**
+   - `remedial_programs`: `teaching_assignment_id`, `term`, `component` (`scope|mid_test|final_test`), `assessment_scope_id` (bila sumatif), `method` (`tugas|tes_tulis|lisan|cbt|praktik`), `scheduled_on`, `exam_id` (bila CBT), `instructions`, `status` (`draft|berjalan|selesai`), `created_by`.
+   - `remedial_participants`: `remedial_program_id`, `student_id`, `original_score` (salinan saat program dibuat), `remedial_score`, `applied_score` (hasil aturan nilai, butir 3), `attempt` (ke-1, ke-2), `status` (`menunggu|dinilai|tidak_hadir|dikecualikan`), `note`, `scored_by`, `scored_at`. Unik `(program, student, attempt)`.
+   - `GradeSheetBuilder` memakai **nilai efektif** = `applied_score` remedial terakhir yang dinilai, bila ada; selain itu nilai asli. Lembar nilai menampilkan tanda **R** dan nilai asli di tooltip.
+3. **Aturan nilai remedial (perlu keputusan, lihat pertanyaan 1).** Rekomendasi: `applied_score = max(asli, min(remedial, KKTP))`. Siswa yang lulus remedial mencapai KKTP tetapi tidak melampaui teman yang tuntas sejak awal; nilai tidak pernah turun karena remedial. Batas atas disimpan sebagai pengaturan per unit (`kktp` | `tanpa_batas`).
+4. **Alur dan kunci:** remedial hanya bisa dibuat dan dinilai selama komponen itu **belum terkirim** untuk jenis rapor tersebut. Bila sudah terkirim, guru membuka kiriman dulu (sudah ada untuk pemegang `grades.manage`) dan tindakan itu tercatat di audit. Rapor tetap memakai alur ADR-043 tanpa langkah baru.
+5. **CBT remedial (tahap 2):** tombol "Buat ujian CBT remedial" pada program bermetode `cbt` menyalin ujian sumber (atau membuat ujian kosong) dengan `exams.student_ids` (kolom baru, menggantikan `classroom_ids` bila diisi). Setelah ujian ditutup, skor `exam_results` masuk sebagai `remedial_score` dengan satu klik "Tarik nilai CBT"; guru tetap memeriksa sebelum menyimpan.
+6. **Menu dan layar** (grup **Rapor**, kunci fitur `report_cards`, mengikuti gaya `docs/mockup/menu.html`; mockup layar dibuat sebelum implementasi):
+   - **Guru: Rapor › Remedial** (izin `grades.input`, hanya penugasannya sendiri). Daftar program per penugasan dengan filter jenis rapor dan status. Tombol "Buat remedial" memunculkan saran komponen yang punya siswa di bawah KKTP beserta jumlah siswanya. Layar program: tabel peserta (Nama, Nilai asli, KKTP, Nilai remedial, Nilai dipakai, Status) dengan isian cepat seperti Penilaian Rapor.
+   - **Wali kelas: Rapor Kelas › Remedial Kelas** (baca saja): siswa × mapel yang masih di bawah KKTP, status remedialnya, dan penanda sebelum mengunci kelas ("3 siswa belum dinilai remedial").
+   - **Kepala unit / pemantau: Pemantauan Rapor › Rekap Remedial** (izin `grades.monitor`): per mapel dan rombel, jumlah siswa < KKTP, sudah diremedial, lulus, belum lulus; ekspor PDF/Excel.
+   - **Portal wali dan siswa:** kartu "Remedial" (mapel, materi, metode, jadwal, hasil setelah dinilai). Notifikasi push saat program dijadwalkan dan saat hasil dinilai.
+7. **Ekspor RDM:** mengekspor **nilai efektif** karena RDM hanya menerima satu nilai. Rekap Remedial menjadi bukti tindak lanjut bila diaudit.
+8. **Pengayaan** (siswa ≥ KKTP) **tidak** masuk tahap ini. Bila diinginkan, cukup memakai metode yang sama tanpa memengaruhi nilai.
+
+**Pertanyaan untuk pemilik (dengan rekomendasi):**
+
+1. **Aturan nilai remedial:** (a) dibatasi KKTP dan tidak boleh turun (**rekomendasi**, praktik umum madrasah); (b) nilai tertinggi tanpa batas; (c) rata-rata asli + remedial; (d) nilai remedial menggantikan.
+2. **Berapa kali remedial per komponen?** Rekomendasi: maksimal 2 kali. Setelah itu guru mencatat tindak lanjut (bimbingan) tanpa mengubah nilai.
+3. **Tes STS/SAS boleh diremedial, atau hanya lingkup materi?** Rekomendasi: boleh keduanya, karena nilai rapor STS 50% dari tes.
+4. **CBT remedial masuk tahap pertama atau kedua?** Rekomendasi: tahap kedua. Tahap pertama cukup input manual (tugas, tes tulis, lisan) agar cepat dipakai guru.
+5. **Wali diberi tahu?** Rekomendasi: ya, jadwal dan hasil lewat push dan portal. Nilai asli yang di bawah KKTP tidak dikirim sebagai notifikasi.
+
+**Rencana kerja (setelah diterima):** Fase 21, paket P-26, risiko S. Draf tugas: T-2101 migrasi + model + `RemedialService` (aturan nilai, kunci kiriman, audit); T-2102 nilai efektif di `GradeSheetBuilder`, tanda R, dan ekspor RDM; T-2103 layar guru Rapor › Remedial (mockup dulu); T-2104 Remedial Kelas (wali kelas) + Rekap Remedial (pemantau) + ekspor; T-2105 kartu portal wali/siswa + notifikasi; T-2106 (tahap 2) CBT remedial `exams.student_ids` + tarik nilai. Jalur dan eksekutor ditentukan pemilik; menurut `AGENTS.md` §7 grup akademik = Gemini, Claude meninjau.
