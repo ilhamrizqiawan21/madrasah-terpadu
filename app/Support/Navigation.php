@@ -353,6 +353,7 @@ final class Navigation
                     ['label' => 'Akun Rekening', 'route' => 'admin.ledger-accounts.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Alokasi Dana', 'route' => 'admin.cash-allocations.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['section' => 'Kas Harian', 'label' => 'Buku Kas Umum', 'route' => 'admin.cash-book.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Data Transaksi', 'route' => 'admin.transactions.index', 'permission' => Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Pemasukan Lain', 'route' => 'admin.external-income.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Penggajian', 'route' => 'admin.payroll.index', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Zakat & Infak (ZIS)', 'route' => 'admin.zis.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],

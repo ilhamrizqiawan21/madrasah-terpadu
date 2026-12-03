@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\Accounting\JournalController;
 use App\Http\Controllers\Admin\Accounting\LedgerAccountController;
 use App\Http\Controllers\Admin\Accounting\LedgerReportController;
 use App\Http\Controllers\Admin\Accounting\PayrollController;
+use App\Http\Controllers\Admin\Accounting\TransactionDataController;
 use App\Http\Controllers\Admin\Accounting\ZisController;
 use Illuminate\Support\Facades\Route;
 
@@ -112,6 +113,15 @@ Route::prefix('akuntansi')
         Route::get('laporan-akuntansi', 'trialBalance')->name('ledger-report.index');
         Route::get('laba-rugi', 'profitLoss')->name('profit-loss.index');
         Route::get('neraca', 'balanceSheet')->name('balance-sheet.index');
+    });
+
+Route::prefix('akuntansi')
+    ->middleware(['permission:'.Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])
+    ->controller(TransactionDataController::class)
+    ->group(function (): void {
+        Route::get('data-transaksi', 'index')->name('transactions.index');
+        Route::get('data-transaksi/pdf', 'exportPdf')->name('transactions.pdf');
+        Route::get('data-transaksi/excel', 'exportExcel')->name('transactions.excel');
     });
 
 // Penggajian memakai izin sendiri (payroll.manage) di bawah kunci fitur yang sama.

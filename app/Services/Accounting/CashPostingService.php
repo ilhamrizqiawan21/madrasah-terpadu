@@ -32,6 +32,7 @@ final class CashPostingService
     public function __construct(
         private readonly CashLedgerService $ledger,
         private readonly CashBoxService $cashBoxes,
+        private readonly CashEntryDescriber $describer,
     ) {}
 
     public function postPayment(Payment $payment): void
@@ -47,7 +48,7 @@ final class CashPostingService
             $feeType = $alloc->invoice->feeType;
             $groups[$feeType->id]['fee'] = $feeType;
             $groups[$feeType->id]['amount'] = ($groups[$feeType->id]['amount'] ?? 0) + $alloc->amount;
-            $groups[$feeType->id]['items'][] = $alloc->invoice->description;
+            $groups[$feeType->id]['invoices'][] = $alloc->invoice;
         }
 
         $cashBoxId = match ($payment->method) {
@@ -55,10 +56,13 @@ final class CashPostingService
             PaymentMethod::Midtrans => $this->cashBoxes->resolveForChannel($student->unit_id, $payment->channel, 'bank')->id,
             default => $this->cashBoxes->defaultFor($student->unit_id, 'bank')->id,
         };
+        $classroomName = $this->describer->activeClassroomName($student->id);
 
         foreach ($groups as $group) {
             /** @var FeeType $fee */
             $fee = $group['fee'];
+            /** @var list<\App\Models\Invoice> $invoices */
+            $invoices = $group['invoices'];
             $this->ledger->record([
                 'unit_id' => $student->unit_id,
                 'entry_date' => $payment->paid_at->timezone(AppTimezone::name())->toDateString(),
@@ -67,7 +71,7 @@ final class CashPostingService
                 'cash_box_id' => $cashBoxId,
                 'reference_no' => $payment->receipt_number,
                 'counterparty' => $student->name,
-                'description' => mb_substr('Pembayaran '.implode(', ', array_unique($group['items'])).' ('.$payment->method->label().')', 0, 255),
+                'description' => $this->describer->forStudentPayment($fee, $invoices, $student, $payment, $classroomName),
                 'source_type' => self::SOURCE_PAYMENT,
                 'source_id' => $payment->id,
             ], $payment->receiver);
@@ -87,6 +91,7 @@ final class CashPostingService
         $student = Student::query()->whereKey((int) Wallet::query()->whereKey($entry->wallet_id)->value('student_id'))->firstOrFail();
         $online = ! str_starts_with($entry->idempotency_key, 'topup-cash:');
         $cashBoxId = $this->cashBoxes->defaultFor($student->unit_id, $online ? 'bank' : 'cash')->id;
+        $channel = null;
         if ($online && $entry->reference_type === PaymentOrder::class && $entry->reference_id !== null) {
             $order = PaymentOrder::query()->find($entry->reference_id);
             if ($order instanceof PaymentOrder) {
@@ -103,7 +108,7 @@ final class CashPostingService
             'cash_box_id' => $cashBoxId,
             'reference_no' => 'TOPUP-'.$entry->id,
             'counterparty' => $student->name,
-            'description' => mb_substr(($entry->description ?? 'Isi saldo kantin').($online ? ' (online)' : ' (tunai)'), 0, 255),
+            'description' => $this->describer->forWalletTopup($student, $online, $channel),
             'source_type' => self::SOURCE_TOPUP,
             'source_id' => $entry->id,
         ], $entry->created_by !== null ? User::query()->find($entry->created_by) : null);

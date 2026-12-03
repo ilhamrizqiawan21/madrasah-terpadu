@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Ppdb;
 
 use App\Domain\Payments\MidtransChannel;
+use App\Services\Accounting\CashEntryDescriber;
 use App\Enums\GuardianRelation;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\Role;
@@ -269,7 +270,7 @@ final class PpdbService
                     'cash_box_id' => $cashBoxId,
                     'reference_no' => 'PPDB-'.$locked->registration_number,
                     'counterparty' => $locked->name,
-                    'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number}",
+                    'description' => app(CashEntryDescriber::class)->forPpdbFee($locked->wave->name, $locked->registration_number, $locked->name, 'Tunai'),
                     'source_type' => self::SOURCE,
                     'source_id' => $locked->id,
                 ], $actor);
@@ -322,12 +323,17 @@ final class PpdbService
                     'amount' => $amount,
                     'cash_box_id' => $this->cashBoxes->resolveForChannel(
                         $locked->unit_id,
-                        MidtransChannel::fromStatus($order->last_status_payload ?? []),
+                        $channel = MidtransChannel::fromStatus($order->last_status_payload ?? []),
                         'bank',
                     )->id,
                     'reference_no' => $order->order_id,
                     'counterparty' => $locked->name,
-                    'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number} (Midtrans)",
+                    'description' => app(CashEntryDescriber::class)->forPpdbFee(
+                        $locked->wave->name,
+                        $locked->registration_number,
+                        $locked->name,
+                        $channel !== null ? 'Midtrans · '.MidtransChannel::label($channel) : 'Midtrans',
+                    ),
                     'source_type' => self::SOURCE,
                     'source_id' => $locked->id,
                 ], null);
