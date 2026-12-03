@@ -775,7 +775,7 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 **Rencana kerja:** Fase 21, paket P-26, risiko S. Draf tugas: T-2101 migrasi + model + `RemedialService` (aturan nilai, kunci kiriman, audit); T-2102 nilai efektif di `GradeSheetBuilder`, tanda R, dan ekspor RDM; T-2103 layar guru Rapor › Remedial (mockup dulu); T-2104 Remedial Kelas (wali kelas) + Rekap Remedial (pemantau) + ekspor; T-2105 kartu portal wali/siswa + notifikasi; T-2106 (tahap 2) CBT remedial `exams.student_ids` + tarik nilai. Jalur dan eksekutor ditentukan pemilik; menurut `AGENTS.md` §7 grup akademik = Gemini, Claude meninjau.
 
-## ADR-052 — Portal pendaftar PPDB (Usulan, 2026-12-03; permintaan pemilik, perancang Claude)
+## ADR-052 — Portal pendaftar PPDB (Diterima sementara, 2026-12-03; pemilik menyerahkan pilihan kepada Claude, perancang Claude)
 
 **Konteks:** sejak ADR-047, pendaftar online mendapat akun `siswa.<nomor pendaftaran>`, tetapi beranda `/siswa` hanya bisa dibaca: status, biaya, dan hasil seleksi. Berkas hanya bisa diunggah di formulir. Panitia tidak bisa menandai berkas diterima atau ditolak. Pembayaran masih lewat `/ppdb/cek` (nomor + tanggal lahir). Hasil seleksi langsung terlihat begitu panitia menilai. Portal wali belum punya kartu PPDB (ADR-045 "Belum"). Pemilik meminta portal lengkap yang bisa dimasuki dengan login.
 
@@ -801,4 +801,6 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 4. **Wajib ganti sandi saat login pertama?** Rekomendasi: ya, untuk siswa dan wali.
 5. **Surat penerimaan PDF dan konfirmasi daftar ulang masuk tahap ini?** Rekomendasi: ya, keduanya ringan.
 
-**Rencana kerja (draf, menunggu keputusan):** paket P-27, risiko S (menyentuh pembayaran, jadi tinjau PAYMENTS). Draf tugas: T-2201 migrasi + status berkas + `PpdbPortalService` (unggah ulang, tinjau, kunci batas); T-2202 wajib ganti sandi; T-2203 portal pendaftar P2–P4; T-2204 panitia P7 + filter; T-2205 umumkan hasil, daftar ulang, surat PDF (P5, P8); T-2206 kartu portal wali + notifikasi (P6). Menurut `AGENTS.md` §7, PPDB masuk grup Gemini; pembayaran dari akun (T-2203 bagian bayar) dikerjakan atau ditinjau Claude.
+**Keputusan sementara (2026-12-03, pemilik: "anda yang rekomendasikan dulu"):** kelima pertanyaan memakai rekomendasi Claude. (1) Hasil ditahan sampai "Umumkan". (2) Tampilkan nilai = pilihan per gelombang, bawaan **tidak**; mockup P8 menyesuaikan saat implementasi. (3) Pendaftar kantor diberi akun lewat tombol panitia. (4) Wajib ganti sandi saat login pertama untuk akun siswa dan wali bersandi bawaan. (5) Surat penerimaan PDF dan konfirmasi daftar ulang masuk tahap ini. Pemilik boleh mengubah salah satu keputusan sebelum T-2201 dikerjakan.
+
+**Rencana kerja:** paket P-27, risiko S (menyentuh pembayaran, jadi tinjau PAYMENTS). Draf tugas: T-2201 migrasi + status berkas + `PpdbPortalService` (unggah ulang, tinjau, kunci batas); T-2202 wajib ganti sandi; T-2203 portal pendaftar P2–P4; T-2204 panitia P7 + filter; T-2205 umumkan hasil, daftar ulang, surat PDF (P5, P8); T-2206 kartu portal wali + notifikasi (P6). Menurut `AGENTS.md` §7, PPDB masuk grup Gemini; pembayaran dari akun (T-2203 bagian bayar) dikerjakan atau ditinjau Claude.
