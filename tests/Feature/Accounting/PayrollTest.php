@@ -12,6 +12,7 @@ use App\Models\StaffAttendancePenalty;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Features\FeatureFlags;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
@@ -33,8 +34,8 @@ beforeEach(function (): void {
     $this->ani = $staff('Ani', 1_500_000);
     $this->budi = $staff('Budi', 1_000_000);
     $this->fund = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'SPP', 'direction' => 'in', 'is_active' => true]);
-    $this->bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
-    $this->cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+    $this->bankBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $this->cashBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
     $this->actingAs($this->treasurer)->post(route('admin.external-income.store'), [
         'cash_account_id' => $this->fund->id, 'counterparty' => 'Kas', 'cash_box_id' => $this->bankBoxId,
         'amount' => 5_000_000, 'entry_date' => $this->today, 'description' => 'Saldo',

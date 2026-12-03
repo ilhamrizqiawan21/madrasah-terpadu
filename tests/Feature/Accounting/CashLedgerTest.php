@@ -9,6 +9,7 @@ use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Features\FeatureFlags;
 use App\Support\Terbilang;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -29,7 +30,7 @@ beforeEach(function (): void {
 
 function income(object $t, CashAccount $account, int $amount)
 {
-    $boxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($account->unit_id, 'bank')->id;
+    $boxId = app(CashBoxService::class)->defaultFor($account->unit_id, 'bank')->id;
 
     return $t->actingAs($t->treasurer)->post(route('admin.external-income.store'), [
         'cash_account_id' => $account->id, 'counterparty' => 'Mitra', 'cash_box_id' => $boxId,
@@ -39,7 +40,7 @@ function income(object $t, CashAccount $account, int $amount)
 
 function expense(object $t, CashAccount $funding, int $amount, array $extra = [])
 {
-    $boxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($t->unit->id, 'cash')->id;
+    $boxId = app(CashBoxService::class)->defaultFor($t->unit->id, 'cash')->id;
 
     return $t->actingAs($t->treasurer)->post(route('admin.cash-book.expense'), [
         'unit_id' => $t->unit->id, 'cash_account_id' => $t->power->id, 'funding_account_id' => $funding->id,

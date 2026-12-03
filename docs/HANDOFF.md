@@ -12,7 +12,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-03 · Gemini. T-2002 (Rekening kas & bank per unit, P-25) selesai diimplementasikan dan diverifikasi (`php -l`, `vp check`, `tsc --noEmit`, `npm run build`); menunggu tinjauan Claude sebelum T-2003.
+2026-12-03 · Gemini. Perbaikan temuan tinjauan T-2002 selesai (`ModulesDemoSeeder`, validasi ganti `kind` rekening bawaan, `activeOptionsByUnit`, pembersihan Pint & PHPStan); menunggu eksekusi Pest/Pint/PHPStan di mesin dev sebelum T-2003.
 
 ## Keadaan sekarang
 
@@ -23,6 +23,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 - **Selesai sebelumnya (2026-12-02):** Midtrans sandbox terbukti ujung-ke-ujung untuk SPP wali dan biaya formulir PPDB (ADR-046); akun siswa PPDB (ADR-047); `#` di syarat PPDB = catatan info; beranda siswa (jadwal, tugas, nilai CBT, rapor); tes fitur portal wali dan reward (T-1415); **P-24 / ADR-048**: tingkat keparahan pelanggaran (`ringan/sedang/berat`), notifikasi wali hanya sedang dan berat, rekap bulanan adab untuk admin, kepala unit, BK, dan wali kelas. Tata tertib bersifat **kustom** (diatur madrasah lewat Aturan Poin atau impor Excel; `P-01..P-05` hanya contoh awal). **ADR-049:** `Feature::defaultEnabled()` mengaktifkan `billing`, `midtrans`, `wallet`, dan `exam_eligibility` secara bawaan (`heldUntilCutover()` = `false`).
 - **Migrasi baru sejak 2026-12-02:** `2026_12_02_100000–100002` (slot berkas PPDB, order PPDB, akun siswa), `2026_12_02_200001` (kolom `point_rules.severity`), `2026_12_02_200002` (isi tingkat `sedang` untuk P-01/P-02/P-04). **Wajib `php artisan migrate --force` di server.**
 - **Akun demo klien** (lokal saja): akun `*.uji` + wali `081200000001`, sandi `password-uji-lokal`. Jangan ikut ke produksi (T-1416).
+
+- **Perbaikan T-2002 (2026-12-03):** seluruh temuan kode dari tinjauan Claude sudah diperbaiki (`ModulesDemoSeeder` memakai `cash_box_id`, `CashBoxService::update` menolak ganti `kind` rekening bawaan, `activeOptionsByUnit` memanggil `ensureDefaults`, impor tak terpakai & FQCN `CashBoxService` dibersihkan, `BosController::boxOptions()` dihapus, `CashBoxController::scopedUnitOptions` memakai `array_values`, `??` mubazir di `CashLedgerService:46` dihapus, ditambah tes di `CashBoxTest`). **Belum dijalankan di server ini:** Pest, Pint, dan PHPStan (vendor `--no-dev`, tanpa driver SQLite/user MySQL uji) — wajib dijalankan di mesin dev sebelum T-2003. Sisa kecil yang belum disentuh: `FinanceFacilitiesAndPpdbDemoSeeder` (entri demo tanpa `cash_box_id`) dan galat PHPStan lama di `SppDataController` (T-2001).
 
 ## Langkah berikutnya
 

@@ -118,6 +118,14 @@ final class CashBoxService
      */
     public function activeOptionsByUnit(?int $unitId = null): array
     {
+        if ($unitId !== null) {
+            $this->ensureDefaults($unitId);
+        } else {
+            foreach (Unit::query()->where('is_active', true)->pluck('id') as $activeUnitId) {
+                $this->ensureDefaults((int) $activeUnitId);
+            }
+        }
+
         $query = CashBox::query()
             ->where('is_active', true)
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
@@ -220,6 +228,9 @@ final class CashBoxService
             }
             if ($locked->is_default && ! $data['is_default']) {
                 throw ValidationException::withMessages(['is_default' => 'Rekening bawaan tidak bisa dicabut langsung; jadikan rekening lain yang sejenis sebagai bawaan.']);
+            }
+            if ($locked->is_default && $data['kind'] !== $locked->kind) {
+                throw ValidationException::withMessages(['kind' => 'Jenis rekening bawaan tidak bisa diubah.']);
             }
             if ($data['kind'] !== $locked->kind && CashEntry::query()->where('cash_box_id', $locked->id)->exists()) {
                 throw ValidationException::withMessages(['kind' => 'Jenis rekening tidak bisa diubah karena sudah dipakai di Buku Kas.']);

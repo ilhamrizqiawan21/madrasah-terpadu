@@ -43,7 +43,7 @@ final class CashLedgerService
                 throw ValidationException::withMessages(['cash_account_id' => 'Pos akun tidak ditemukan, nonaktif, atau milik unit lain.']);
             }
 
-            $cashBoxId = (int) ($data['cash_box_id'] ?? 0);
+            $cashBoxId = $data['cash_box_id'];
             $cashBox = $cashBoxId > 0 ? CashBox::query()->whereKey($cashBoxId)->first() : null;
             if (! $cashBox instanceof CashBox || $cashBox->unit_id !== $data['unit_id'] || ! $cashBox->is_active) {
                 throw ValidationException::withMessages(['cash_box_id' => 'Rekening tidak aktif atau bukan milik unit ini.']);

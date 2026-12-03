@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Http\Controllers\Controller;
-use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\ZisTransaction;
 use App\Services\Accounting\CashBoxService;

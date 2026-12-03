@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
-use App\Models\CashEntry;
 use App\Models\PayrollSlip;
 use App\Models\StaffProfile;
 use App\Models\Unit;

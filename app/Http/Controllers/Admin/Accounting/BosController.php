@@ -454,12 +454,4 @@ class BosController extends Controller
     {
         return (string) Unit::query()->whereKey($unitId)->value('name');
     }
-
-    /**
-     * @return list<array{value: string, label: string}>
-     */
-    private static function boxOptions(): array
-    {
-        return array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashEntry::BOXES), CashEntry::BOXES);
-    }
 }

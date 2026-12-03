@@ -9,6 +9,7 @@ use App\Models\Journal;
 use App\Models\LedgerAccount;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\LedgerAccountService;
 use App\Services\Accounting\LedgerReportService;
 use App\Services\Features\FeatureFlags;
@@ -26,8 +27,8 @@ beforeEach(function (): void {
     $this->today = now('Asia/Makassar')->toDateString();
     $this->ids = app(LedgerAccountService::class)->ensureDefaults($this->unit->id);
 
-    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
-    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+    $bankBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $cashBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
 
     $this->actingAs($this->treasurer)->post(route('admin.external-income.store'), [
         'cash_account_id' => $this->grant->id, 'counterparty' => 'Mitra', 'cash_box_id' => $bankBoxId,

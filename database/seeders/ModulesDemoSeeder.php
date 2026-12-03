@@ -1060,8 +1060,11 @@ class ModulesDemoSeeder extends Seeder
             return;
         }
         $service = app(PpdbService::class);
+        $cashBoxes = app(CashBoxService::class);
         $next = AcademicYear::query()->firstOrCreate(['name' => '2027/2028', 'semester' => 'ganjil'], ['starts_on' => '2027-07-12', 'ends_on' => '2027-12-18', 'is_active' => false]);
         $unit = $this->unit('MI');
+        $cashBoxId = $cashBoxes->defaultFor($unit->id, 'cash')->id;
+        $bankBoxId = $cashBoxes->defaultFor($unit->id, 'bank')->id;
         // Masa pendaftaran relatif ke hari seeder dijalankan, agar PPDB tampil terbuka di situs demo (ADR-039).
         $period = ['opens_on' => now()->startOfMonth()->toDateString(), 'closes_on' => now()->addMonths(4)->endOfMonth()->toDateString()];
         $wave1 = PpdbWave::query()->create(['unit_id' => $unit->id, 'academic_year_id' => $next->id, 'name' => 'Gelombang 1', 'quota' => 56, 'form_fee' => 150_000,
@@ -1083,7 +1086,7 @@ class ModulesDemoSeeder extends Seeder
                 'guardian_name' => null, 'guardian_relation' => null, 'guardian_phone' => null, 'sibling_student_ids' => null,
             ], null, $this->admin);
             if ($i < 7) {
-                $service->pay($applicant, $i % 2 === 0 ? 'cash' : 'bank', $this->treasurer);
+                $service->pay($applicant, $i % 2 === 0 ? $cashBoxId : $bankBoxId, $this->treasurer);
             }
             if ($i < 5) {
                 $service->score($applicant, 70 + $i * 5, 75 + $i * 3, $i === 3 ? 'failed' : 'passed', $i === 3 ? 'Usia belum mencukupi' : null, $this->admin);

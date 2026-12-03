@@ -15,6 +15,7 @@ use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Billing\ManualPaymentService;
 use App\Services\Features\FeatureFlags;
 use Carbon\CarbonImmutable;
@@ -33,7 +34,7 @@ beforeEach(function (): void {
 });
 
 test('laporan kas BOS merangkum termin, pagu, realisasi, dan saldo per unit', function (): void {
-    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $bankBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
     $this->actingAs($this->treasurer)->post(route('admin.bos-tranches.store'), [
         'unit_id' => $this->unit->id, 'fiscal_year' => $this->year, 'fund_type' => 'reguler', 'name' => 'Tahap 1', 'received_date' => $this->today, 'amount' => 1_000_000, 'cash_box_id' => $bankBoxId,
     ]);
@@ -53,7 +54,7 @@ test('laporan kas BOS merangkum termin, pagu, realisasi, dan saldo per unit', fu
 });
 
 test('laporan kas ZIS menghitung saldo per kategori dan penyaluran per golongan', function (): void {
-    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+    $cashBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
     $post = fn (string $kind, string $cat, int $amount, string $type) => $this->actingAs($this->treasurer)->post(route('admin.zis.store'), [
         'unit_id' => $this->unit->id, 'kind' => $kind, 'category' => $cat, 'transaction_date' => $this->today,
         'amount' => $amount, 'cash_box_id' => $cashBoxId, 'party_type' => $type, 'party_name' => 'Fulan',

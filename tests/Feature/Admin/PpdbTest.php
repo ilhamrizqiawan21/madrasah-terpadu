@@ -13,6 +13,7 @@ use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -51,8 +52,8 @@ test('alur PPDB: gelombang, daftar, bayar formulir ke buku kas, seleksi dengan k
     $this->actingAs($this->admin)->post(route('admin.ppdb.selection.convert'), ['applicant_ids' => [$one->id]])->assertSessionHasErrors('applicant_ids');
 
     // Bayar → masuk buku kas; batal → entri pembalik; bayar lagi.
-    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
-    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $cashBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+    $bankBoxId = app(CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
     $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box_id' => $cashBoxId])->assertSessionHasNoErrors();
     expect($one->fresh()->status)->toBe('paid')
         ->and(CashEntry::query()->where('source_type', 'ppdb_fee')->where('source_id', $one->id)->value('amount'))->toBe(250000);

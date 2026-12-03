@@ -18,7 +18,6 @@ use App\Models\User;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\CashPostingService;
-use App\Services\Accounting\LedgerAccountService;
 use App\Services\Accounting\LedgerReportService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -269,4 +268,20 @@ it('memetakan CashPostingService ke rekening bawaan tunai atau bank sesuai metod
 
     expect($cashEntry->cash_box_id)->toBe($defaultCash->id)
         ->and($onlineEntry->cash_box_id)->toBe($defaultBank->id);
+});
+
+it('menolak ubah jenis pada rekening bawaan meskipun belum dipakai di Buku Kas', function (): void {
+    $service = app(CashBoxService::class);
+    $defaultCash = $service->defaultFor($this->mi->id, CashBox::KIND_CASH);
+
+    expect(fn () => $service->update($defaultCash, [
+        'kind' => CashBox::KIND_BANK,
+        'name' => $defaultCash->name,
+        'bank_name' => null,
+        'account_number' => null,
+        'is_active' => true,
+        'is_default' => true,
+    ], $this->admin))->toThrow(ValidationException::class);
+
+    expect($defaultCash->fresh()->kind)->toBe(CashBox::KIND_CASH);
 });

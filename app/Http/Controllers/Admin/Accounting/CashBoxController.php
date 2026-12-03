@@ -224,14 +224,14 @@ class CashBoxController extends Controller
      */
     private static function scopedUnitOptions(?int $boundUnitId): array
     {
-        return Unit::query()
+        return array_values(Unit::query()
             ->where('is_active', true)
             ->when($boundUnitId !== null, fn (Builder $q) => $q->where('id', $boundUnitId))
             ->orderBy('id')
             ->get(['id', 'code', 'name'])
             ->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => "{$u->code} — {$u->name}"])
             ->values()
-            ->all();
+            ->all());
     }
 
     private function authorizeUnit(User $actor, CashBox $cashBox): void
