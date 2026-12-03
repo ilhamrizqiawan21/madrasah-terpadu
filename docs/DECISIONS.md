@@ -805,6 +805,22 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 **Rencana kerja:** paket P-27, risiko S (menyentuh pembayaran, jadi tinjau PAYMENTS). Draf tugas: T-2201 migrasi + status berkas + `PpdbPortalService` (unggah ulang, tinjau, kunci batas); ~~T-2202 wajib ganti sandi~~ (ditunda); T-2203 portal pendaftar P2–P4; T-2204 panitia P7 + filter; T-2205 umumkan hasil, daftar ulang, surat PDF (P5, P8); T-2206 kartu portal wali + notifikasi (P6). Menurut `AGENTS.md` §7, PPDB masuk grup Gemini; pembayaran dari akun (T-2203 bagian bayar) dikerjakan atau ditinjau Claude.
 
+### ADR-052 revisi 1 — Struktur portal calon siswa (Disetujui pemilik 2026-12-03; konsep Claude)
+
+**Konteks:** setelah T-2201, pemilik melihat `/siswa` masih halaman baca-saja dan meminta portal calon siswa yang lengkap: beranda, berkas, tagihan, pengumuman, hasil seleksi, sampai penempatan rombel.
+
+**Keputusan (mengubah ADR-052 butir 1, 3, 5, 6):**
+
+1. **Navigasi bawah 5 menu:** Beranda · Berkas · Tagihan · Pengumuman · Akun (menggantikan Beranda/Berkas/Pembayaran/Akun).
+2. **Beranda:** kartu identitas, satu kartu "Perlu tindakan", linimasa **6 tahap**: formulir terkirim → biaya formulir → verifikasi berkas → tes & wawancara → hasil seleksi (tersembunyi sampai `announced_at`) → **penempatan rombel**. Narahubung panitia di bawah.
+3. **Berkas:** menu sendiri (P3), memakai `PpdbPortalService` dari T-2201. Berkas "Perlu perbaikan" tampil paling atas dan menjadi isi "Perlu tindakan". Wali memakai layar yang sama atas nama anak.
+4. **Tagihan:** biaya formulir (PaymentOrder/Midtrans dari akun, PAYMENTS.md berlaku) + riwayat. Setelah konversi, tagihan Keuangan Siswa milik siswa itu (daftar ulang, seragam) ikut tampil, hanya baca + bayar lewat alur yang sudah ada. Tidak ada pembuatan tagihan otomatis.
+5. **Pengumuman:** (a) hasil seleksi pribadi setelah "Umumkan" (lulus: nilai bila `show_scores`, batas & konfirmasi daftar ulang, surat PDF; tidak lulus: ajakan gelombang berikutnya); (b) **pengumuman umum per gelombang** dari panitia — tabel baru `ppdb_announcements` (`ppdb_wave_id`, `title`, `body`, `published_at`, `created_by`), terbaru di atas; (c) **penempatan rombel**: kelas, wali kelas, NIS, tanggal mulai belajar, setelah konversi. Bila konversi tanpa rombel: "Menunggu penempatan rombel".
+6. **Masa transisi:** portal pendaftar tetap tampil untuk pendaftar `converted` sampai `academic_years.starts_on` tahun ajaran gelombang; setelah itu `/siswa` beralih ke portal siswa biasa. Kartu PPDB portal wali mengikuti aturan yang sama (bukan hilang saat konversi).
+7. **Mockup:** `docs/mockup/ppdb-portal.html` sudah diperbarui (P2 linimasa 6 tahap, P4 Tagihan, P5 pengumuman + rombel, navigasi 5 menu).
+
+**Dampak tugas:** T-2203 = Beranda + Berkas + Tagihan + kerangka Pengumuman; T-2205 menambah pengumuman umum (migrasi + CRUD panitia) dan kartu rombel/masa transisi; T-2206 mengikuti masa transisi.
+
 ### Usulan terbuka: Tautan wali ke pendaftar PPDB sebelum konversi (ADR-052 butir 7, T-2201)
 
 - **Konteks:** sebelum pendaftar dikonversi menjadi siswa, kolom `ppdb_applicants.student_id` masih `null` sehingga relasi `guardian_student` belum ada, padahal ADR-052 butir 7 dan T-2206 mewajibkan wali dapat melihat kartu PPDB, mengunggah berkas, dan membayar atas nama anak pendaftar.

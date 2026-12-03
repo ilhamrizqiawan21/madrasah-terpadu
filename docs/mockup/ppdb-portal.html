@@ -626,7 +626,7 @@
             <nav aria-label="Daftar mockup portal pendaftar">
                 <b>Mockup Portal Pendaftar</b>
                 <p>
-                    ADR-052 (usulan 2026-12-03). Pelengkap
+                    ADR-052, revisi 1 (usulan 2026-12-03): 5 menu Beranda · Berkas · Tagihan · Pengumuman · Akun. Pelengkap
                     <code>menu.html</code>; layar pendaftar memakai pola portal
                     wali (W01–W05), layar panitia memakai pola mockup Penerimaan
                     Siswa. Nama dan angka hanya ilustrasi.
@@ -635,8 +635,8 @@
                 <a href="#p1"><span>P1</span>Masuk &amp; ganti sandi</a>
                 <a href="#p2"><span>P2</span>Beranda pendaftaran</a>
                 <a href="#p3"><span>P3</span>Berkas persyaratan</a>
-                <a href="#p4"><span>P4</span>Bayar formulir</a>
-                <a href="#p5"><span>P5</span>Pengumuman &amp; daftar ulang</a>
+                <a href="#p4"><span>P4</span>Tagihan</a>
+                <a href="#p5"><span>P5</span>Pengumuman, hasil &amp; rombel</a>
                 <h2>Wali murid</h2>
                 <a href="#p6"><span>P6</span>Kartu PPDB di portal wali</a>
                 <h2>Panitia</h2>
@@ -701,8 +701,10 @@
                 <p class="lead">
                     Pengganti beranda <code>/siswa</code> selama status belum
                     <em>Sudah jadi siswa</em>. Satu kartu "Perlu tindakan" di
-                    atas (hanya langkah berikutnya), lalu linimasa lima tahap.
-                    Navigasi bawah: Beranda, Berkas, Pembayaran, Akun.
+                    atas (hanya langkah berikutnya), lalu linimasa enam tahap sampai
+                    penempatan rombel. Portal tetap tampil setelah konversi sampai
+                    tanggal mulai belajar. Navigasi bawah: Beranda, Berkas, Tagihan,
+                    Pengumuman, Akun.
                 </p>
                 <div class="phones">
                     <div class="phone">
@@ -766,9 +768,18 @@
                                     <div class="step">
                                         <span class="dot">5</span>
                                         <div>
-                                            <b>Pengumuman hasil</b>
+                                            <b>Hasil seleksi</b>
                                             <div class="meta">
-                                                Senin, 22 Des 2026
+                                                Diumumkan Senin, 22 Des 2026
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="step">
+                                        <span class="dot">6</span>
+                                        <div>
+                                            <b>Penempatan rombel</b>
+                                            <div class="meta">
+                                                Setelah daftar ulang
                                             </div>
                                         </div>
                                     </div>
@@ -782,8 +793,7 @@
                             </div>
                         </div>
                         <div class="bottomnav">
-                            <span class="on">Beranda</span><span>Berkas</span
-                            ><span>Pembayaran</span><span>Akun</span>
+                            <span class="on">Beranda</span><span>Berkas</span><span>Tagihan</span><span>Pengumuman</span><span>Akun</span>
                         </div>
                     </div>
                 </div>
@@ -858,8 +868,7 @@
                             </div>
                         </div>
                         <div class="bottomnav">
-                            <span>Beranda</span><span class="on">Berkas</span
-                            ><span>Pembayaran</span><span>Akun</span>
+                            <span>Beranda</span><span class="on">Berkas</span><span>Tagihan</span><span>Pengumuman</span><span>Akun</span>
                         </div>
                     </div>
                 </div>
@@ -867,17 +876,18 @@
 
             <!-- P4 -->
             <section id="p4">
-                <h1>P4 · Pembayaran</h1>
+                <h1>P4 · Tagihan</h1>
                 <p class="lead">
                     Biaya formulir dibayar dari akun (Midtrans, alur
                     <code>PaymentOrder</code> yang sudah dipakai
                     <code>/ppdb/cek</code>); tanpa perlu memasukkan nomor dan
-                    tanggal lahir lagi. Setelah diterima, tagihan daftar ulang
-                    muncul di sini bila panitia mengaturnya.
+                    tanggal lahir lagi. Setelah dikonversi menjadi siswa, tagihan
+                    daftar ulang/seragam dari Keuangan Siswa ikut tampil di sini
+                    (tidak dibuat otomatis).
                 </p>
                 <div class="phones">
                     <div class="phone">
-                        <div class="ph-top">Pembayaran</div>
+                        <div class="ph-top">Tagihan</div>
                         <div class="ph-body">
                             <div class="gcard">
                                 <h4>Biaya formulir</h4>
@@ -897,14 +907,19 @@
                                 </div>
                             </div>
                             <div class="gcard">
+                                <h4>Tagihan lain</h4>
+                                <div class="meta">
+                                    Tagihan daftar ulang muncul di sini setelah
+                                    Rizki resmi menjadi siswa.
+                                </div>
+                            </div>
+                            <div class="gcard">
                                 <h4>Riwayat</h4>
                                 <div class="meta">Belum ada pembayaran.</div>
                             </div>
                         </div>
                         <div class="bottomnav">
-                            <span>Beranda</span><span>Berkas</span
-                            ><span class="on">Pembayaran</span
-                            ><span>Akun</span>
+                            <span>Beranda</span><span>Berkas</span><span class="on">Tagihan</span><span>Pengumuman</span><span>Akun</span>
                         </div>
                     </div>
                 </div>
@@ -912,14 +927,16 @@
 
             <!-- P5 -->
             <section id="p5">
-                <h1>P5 · Pengumuman hasil dan daftar ulang</h1>
+                <h1>P5 · Pengumuman, hasil seleksi, dan penempatan rombel</h1>
                 <p class="lead">
                     Hasil seleksi baru tampil setelah panitia menekan
                     "Umumkan" (P8) untuk gelombang itu; sebelumnya beranda
                     hanya menampilkan tanggal pengumuman. Nilai tes dan
                     wawancara ditampilkan bila panitia mengizinkan. Push
                     "Hasil seleksi PPDB sudah diumumkan" dikirim ke akun
-                    pendaftar dan wali.
+                    pendaftar dan wali. Di bawahnya daftar pengumuman umum
+                    gelombang dari panitia (terbaru di atas). Kartu rombel
+                    muncul setelah panitia mengonversi pendaftar ke kelas.
                 </p>
                 <div class="phones">
                     <div class="phone">
@@ -951,10 +968,29 @@
                                     Unduh surat penerimaan (PDF)
                                 </button>
                             </div>
+                            <div class="gcard">
+                                <h4>Pengumuman panitia</h4>
+                                <div class="slot">
+                                    <div>
+                                        <b>Jadwal daftar ulang</b>
+                                        <div class="meta">
+                                            22 Des · Daftar ulang 5–7 Jan di
+                                            kantor MI, 08.00–12.00.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>Tes diundur</b>
+                                        <div class="meta">
+                                            9 Des · Tes pindah ke Sabtu, 13 Des.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="bottomnav">
-                            <span class="on">Beranda</span><span>Berkas</span
-                            ><span>Pembayaran</span><span>Akun</span>
+                            <span>Beranda</span><span>Berkas</span><span>Tagihan</span><span class="on">Pengumuman</span><span>Akun</span>
                         </div>
                     </div>
                     <div class="phone">
@@ -979,8 +1015,34 @@
                             </div>
                         </div>
                         <div class="bottomnav">
-                            <span class="on">Beranda</span><span>Berkas</span
-                            ><span>Pembayaran</span><span>Akun</span>
+                            <span>Beranda</span><span>Berkas</span><span>Tagihan</span><span class="on">Pengumuman</span><span>Akun</span>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">PPDB MI 2026/2027</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <span class="badge b-ok">Sudah jadi siswa</span>
+                                <h4 style="margin-top: 8px">
+                                    Penempatan rombel
+                                </h4>
+                                <div style="font-size: 24px; font-weight: 600">
+                                    Kelas 1A
+                                </div>
+                                <div class="meta">
+                                    Wali kelas Bu Siti Aminah · NIS 2026014
+                                </div>
+                                <div class="meta">
+                                    Mulai belajar Senin, 13 Jul 2027
+                                </div>
+                            </div>
+                            <div class="note">
+                                Setelah tanggal mulai belajar, halaman ini
+                                berganti menjadi portal siswa.
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span>Beranda</span><span>Berkas</span><span>Tagihan</span><span class="on">Pengumuman</span><span>Akun</span>
                         </div>
                     </div>
                 </div>
