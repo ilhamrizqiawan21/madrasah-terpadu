@@ -42,7 +42,7 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 **P-24 Tingkat keparahan & rekap adab** (jalur B/Gemini, tinjau Claude, risiko S, T-1901–T-1904, Fase 19; ADR-048 diterima pemilik 2026-12-02 — selesai).
 
-**P-25 Pembukuan terintegrasi per jenjang** (jalur B/Gemini, tinjau Claude **tiap tugas**, risiko T, T-2001–T-2009, Fase 20; ADR-050 diterima pemilik 2026-12-03). **Status 2026-12-03: dibuka kembali setelah audit Claude; perbaiki butir A1–A6 di `docs/HANDOFF.md` (Audit P-25) lalu centang ulang dengan bukti Pest/PHPStan.**
+**P-25 Pembukuan terintegrasi per jenjang** (jalur B/Gemini, tinjau Claude **tiap tugas**, risiko T, T-2001–T-2009, Fase 20; ADR-050 diterima pemilik 2026-12-03). **Status 2026-12-04: temuan audit sudah diperbaiki Claude (Pint lulus, PHPStan 0 galat, uji halaman di server). Centang ulang T-2001–T-2009 setelah Pest penuh + `--group=mysql` hijau di mesin dev dan A6 selesai; lihat `docs/HANDOFF.md` › Audit P-25.**
 
 P-13 Pelengkap (T-208, T-209, T-405) · P-18 Penilaian karakter (T-1201–T-1204, ADR-029) · P-19 Laporan non-keuangan (Fase 13 bagian presensi, BK, hafalan, pembiasaan).
 

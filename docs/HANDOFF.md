@@ -12,11 +12,16 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-03 · Claude (audit P-25). Paket P-25 (T-2001–T-2009) **belum lulus tinjauan**: lihat "Audit P-25" di bawah. Gemini memperbaiki butir A1–A6 dulu, satu commit per butir, sebelum P-25 dianggap selesai.
+2026-12-04 · Claude. Temuan audit P-25 sudah diperbaiki Claude sendiri atas permintaan pemilik (lihat "Status perbaikan" di bawah). P-25 **belum dicentang ulang**: Pest belum pernah dijalankan dan A6 masih terbuka.
 
 ## Audit P-25 (Claude, 2026-12-03)
 
 Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi dev. Pest **tidak bisa** dijalankan di server ini (tidak ada `pdo_sqlite`, dan user DB hanya punya akses ke DB produksi). Hasil: Pint gagal di 4 berkas, PHPStan menemukan 49 galat.
+
+**Status perbaikan (Claude, 2026-12-04):** A0–A5, B1–B6, dan galat di luar P-25 sudah diperbaiki. Pint lulus dan PHPStan 0 galat. Di server ini juga sudah diuji GET sebagai admin dan pembina: 18 halaman keuangan, Data SPP, dan Dasbor Yayasan semuanya 200. Cakupan unit diuji dengan pengguna sementara di dalam transaksi yang di-*rollback*: unit sendiri 200; `?unit=`/`unit_id=` unit lain, bukti kas unit lain, dan PUT rekening unit lain 403; staf tanpa unit tidak mendapat pilihan unit maupun baris data. Neraca MI/RA/TPQ selisih 0, total aset tidak berubah.
+- **A2/A4:** pembatasan unit kini di satu tempat, `App\Support\UnitScope` + middleware `unit.scope` (`EnforceUnitScope`), dipasang di seluruh `routes/accounting.php` (lewat `routes/wallet.php`) dan di Data SPP. Aturannya: admin, pembina yayasan, dan bendahara **tanpa** unit melihat semua unit; staf lain terikat unit profilnya; tanpa unit = tidak ada data.
+- **B2:** pos "Mutasi Antar Rekening" kini memakai akun kliring aset `1-190 Kliring Mutasi Antar Rekening` (akun bawaan baru per unit), bukan akun beban.
+- **Masih terbuka:** **A6** (tes balapan dua koneksi untuk mutasi; nama tes kini jujur "berurutan"), **B7** (catatan saja), **B8** (keputusan pemilik: bolehkah saldo rekening minus lewat pengeluaran biasa?), serta **Pest penuh + `--group=mysql` di mesin dev**. Di server ini Pest tidak bisa jalan (tidak ada `pdo_sqlite` dan DB uji), dan mengunduh ekstensi SQLite ditolak oleh izin sesi. Frontend tidak diubah, jadi `tsc`/`vp check` tidak dijalankan ulang.
 
 **Wajib diperbaiki (memblokir):**
 
