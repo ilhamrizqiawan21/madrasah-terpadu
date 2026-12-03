@@ -47,7 +47,7 @@ class CashBookController extends Controller
      */
     public function voucher(CashEntry $entry): HttpResponse
     {
-        $entry->load(['account', 'fundingAccount', 'recorder:id,name', 'unit:id,name']);
+        $entry->load(['account', 'fundingAccount', 'cashBox:id,name', 'recorder:id,name', 'unit:id,name']);
         $identity = $this->settings->identity();
         $isIn = $entry->direction === CashAccount::IN;
         $reversedBy = CashEntry::query()->where('reverses_entry_id', $entry->id)->first();
@@ -63,7 +63,7 @@ class CashBookController extends Controller
             'account' => $entry->account->label(),
             'funding' => ! $isIn ? $entry->fundingAccount->label() : null,
             'description' => $entry->description,
-            'box' => $entry->cashBox?->name ?? (CashEntry::BOXES[$entry->cash_box] ?? $entry->cash_box),
+            'box' => $entry->cashBox->name ?? (CashEntry::BOXES[$entry->cash_box] ?? $entry->cash_box),
             'reference' => $entry->reference_no,
             'amount' => Money::format($entry->amount),
             'words' => Terbilang::rupiah($entry->amount),
