@@ -774,3 +774,31 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 **Keputusan sementara (2026-12-04, pemilik: "sementara pilihkan yang terbaik dulu"):** kelima pertanyaan memakai rekomendasi Claude. (1) Nilai dipakai = `max(asli, min(remedial, KKTP))`, batas atas bisa diubah per unit. (2) Maksimal **2** kali remedial per komponen; setelah itu "Catat bimbingan" tanpa mengubah nilai. (3) Lingkup materi **dan** tes STS/SAS/SAT boleh diremedial. (4) CBT remedial di **tahap 2** (T-2106); tahap 1 input manual. (5) Wali dan siswa diberi tahu jadwal dan hasil (push + portal); nilai asli di bawah KKTP tidak dikirim lewat notifikasi. Pemilik boleh mengubah salah satu keputusan sebelum T-2101 dikerjakan; setelah itu perubahan aturan nilai perlu migrasi data. **Mockup:** `docs/mockup/remedial.html` (layar R1–R7). Sumber `menu.html` ada di berkas `.figcraft` yang tidak bisa disunting tanpa alatnya, jadi mockup ini berkas pelengkap dengan token DESIGN §2.
 
 **Rencana kerja:** Fase 21, paket P-26, risiko S. Draf tugas: T-2101 migrasi + model + `RemedialService` (aturan nilai, kunci kiriman, audit); T-2102 nilai efektif di `GradeSheetBuilder`, tanda R, dan ekspor RDM; T-2103 layar guru Rapor › Remedial (mockup dulu); T-2104 Remedial Kelas (wali kelas) + Rekap Remedial (pemantau) + ekspor; T-2105 kartu portal wali/siswa + notifikasi; T-2106 (tahap 2) CBT remedial `exams.student_ids` + tarik nilai. Jalur dan eksekutor ditentukan pemilik; menurut `AGENTS.md` §7 grup akademik = Gemini, Claude meninjau.
+
+## ADR-052 — Portal pendaftar PPDB (Usulan, 2026-12-03; permintaan pemilik, perancang Claude)
+
+**Konteks:** sejak ADR-047, pendaftar online mendapat akun `siswa.<nomor pendaftaran>`, tetapi beranda `/siswa` hanya bisa dibaca: status, biaya, dan hasil seleksi. Berkas hanya bisa diunggah di formulir. Panitia tidak bisa menandai berkas diterima atau ditolak. Pembayaran masih lewat `/ppdb/cek` (nomor + tanggal lahir). Hasil seleksi langsung terlihat begitu panitia menilai. Portal wali belum punya kartu PPDB (ADR-045 "Belum"). Pemilik meminta portal lengkap yang bisa dimasuki dengan login.
+
+**Usulan:**
+
+1. **Akun:** tetap akun peran `siswa` dari ADR-047, tanpa peran baru. Selama status belum `converted`, `/siswa` menampilkan **Portal Pendaftar**. Navigasi bawah: Beranda, Berkas, Pembayaran, Akun. Pendaftar yang dibuat panitia di kantor bisa diberi akun lewat tombol "Buat akun pendaftar" di detail pendaftar. Ini mengubah ADR-047 butir 5.
+2. **Wajib ganti sandi saat login pertama** untuk akun siswa dan wali yang memakai sandi bawaan `InitialPassword`. Kolom `users.must_change_password`; middleware mengarahkan ke layar ganti sandi.
+3. **Beranda (P2):** satu kartu "Perlu tindakan" untuk langkah berikutnya saja, lalu linimasa: formulir terkirim → biaya formulir lunas → verifikasi berkas → tes & wawancara (jadwal) → pengumuman. Kolom baru di `ppdb_waves`: `verification_deadline`, `test_schedule` (teks bebas), `announcement_on`, `contact` (narahubung panitia).
+4. **Berkas (P3, P7):** kolom baru di `ppdb_applicant_documents`: `status` (`pending|accepted|revision`), `review_note`, `reviewed_by`, `reviewed_at`. Pendaftar dan wali bisa mengunggah atau mengganti berkas di slot yang belum `accepted` sampai `verification_deadline`. Berkas pengganti menggantikan berkas lama (berkas lama dihapus dari penyimpanan) dan statusnya kembali `pending`. Panitia memilih "Terima" atau "Minta perbaikan" (alasan wajib); keduanya memicu push ke pendaftar dan wali. Daftar pendaftar mendapat filter "Berkas perlu diperiksa". Batas berkas tetap PDF/JPG/PNG ≤ 5 MB, privat, maksimal 10 slot.
+5. **Pembayaran (P4):** biaya formulir dibayar dari akun, memakai `PaymentOrder`/Midtrans yang sama dengan `/ppdb/cek` (PAYMENTS.md berlaku). Akses diperiksa dari `ppdb_applicants.user_id`, bukan sesi verifikasi. `/ppdb/cek` tetap ada untuk yang tidak login.
+6. **Pengumuman (P5, P8):** hasil seleksi baru terlihat setelah panitia menekan "Umumkan" per gelombang. Kolom baru di `ppdb_waves`: `announced_at`, `show_scores`, `reregistration_deadline`. Pengumuman ditolak bila masih ada pendaftar yang belum dinilai. Perubahan keputusan setelah pengumuman wajib disertai alasan, tercatat di audit, dan pendaftar diberi tahu ulang. Pendaftar yang lulus melihat batas daftar ulang, tombol "Konfirmasi daftar ulang" (`ppdb_applicants.reregistered_at`), dan surat penerimaan PDF. Pendaftar yang tidak lulus melihat ajakan ke gelombang berikutnya bila ada yang dibuka.
+7. **Portal wali (P6):** kartu "Pendaftaran PPDB" di beranda wali untuk anak yang masih pendaftar. Wali bisa mengunggah berkas dan membayar atas nama anak. Kartu hilang setelah anak dikonversi menjadi siswa.
+8. **Notifikasi:** push (kanal yang ada) untuk berkas diterima atau perlu diperbaiki, pembayaran lunas, dan hasil diumumkan. WhatsApp menyusul setelah kanalnya aktif.
+9. **Mockup:** `docs/mockup/ppdb-portal.html` (P1–P9).
+
+**Di luar cakupan:** tagihan daftar ulang otomatis (memakai Keuangan Siswa setelah konversi), tes CBT seleksi, dan pemilihan jadwal tes oleh pendaftar.
+
+**Pertanyaan untuk pemilik (dengan rekomendasi):**
+
+1. **Hasil ditahan sampai diumumkan?** Rekomendasi: ya. Kini hasil langsung terlihat begitu dinilai.
+2. **Nilai tes dan wawancara diperlihatkan ke pendaftar?** Rekomendasi: pilihan per gelombang, bawaan "tidak".
+3. **Pendaftar kantor diberi akun?** Rekomendasi: ya, lewat tombol (tidak otomatis), karena tidak semua punya HP.
+4. **Wajib ganti sandi saat login pertama?** Rekomendasi: ya, untuk siswa dan wali.
+5. **Surat penerimaan PDF dan konfirmasi daftar ulang masuk tahap ini?** Rekomendasi: ya, keduanya ringan.
+
+**Rencana kerja (draf, menunggu keputusan):** paket P-27, risiko S (menyentuh pembayaran, jadi tinjau PAYMENTS). Draf tugas: T-2201 migrasi + status berkas + `PpdbPortalService` (unggah ulang, tinjau, kunci batas); T-2202 wajib ganti sandi; T-2203 portal pendaftar P2–P4; T-2204 panitia P7 + filter; T-2205 umumkan hasil, daftar ulang, surat PDF (P5, P8); T-2206 kartu portal wali + notifikasi (P6). Menurut `AGENTS.md` §7, PPDB masuk grup Gemini; pembayaran dari akun (T-2203 bagian bayar) dikerjakan atau ditinjau Claude.

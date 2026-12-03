@@ -14,6 +14,10 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 2026-12-04 · Claude. Menu Remedial: ADR-051 diterima sementara, mockup dan paket P-26 dibuat. Temuan audit P-25 sudah diperbaiki Claude sendiri atas permintaan pemilik (lihat "Status perbaikan" di bawah). P-25 **belum dicentang ulang**: Pest belum pernah dijalankan dan A6 masih terbuka.
 
+## Portal pendaftar PPDB (Claude, 2026-12-03)
+
+ADR-052 **Usulan** + mockup `docs/mockup/ppdb-portal.html` (P1–P9). Menunggu jawaban pemilik atas 5 pertanyaan di ADR-052; setelah itu paket P-27 dimasukkan ke TODO. Belum ada kode.
+
 ## Audit P-25 (Claude, 2026-12-03)
 
 Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi dev. Pest **tidak bisa** dijalankan di server ini (tidak ada `pdo_sqlite`, dan user DB hanya punya akses ke DB produksi). Hasil: Pint gagal di 4 berkas, PHPStan menemukan 49 galat.

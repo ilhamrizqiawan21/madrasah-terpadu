@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Mockup — Portal Pendaftar PPDB (ADR-052)</title>
+        <style>
+            /* Token mengikuti docs/DESIGN.md §2 (mode terang). Mockup statis, bukan kode produksi. */
+            :root {
+                --primary: oklch(0.42 0.08 165);
+                --primary-foreground: oklch(0.98 0.005 85);
+                --background: color-mix(
+                    in oklch,
+                    var(--primary) 4%,
+                    oklch(0.985 0 none)
+                );
+                --foreground: oklch(0.22 0.02 160);
+                --card: oklch(1 0 0);
+                --muted: oklch(0.955 0.006 85);
+                --muted-foreground: oklch(0.48 0.015 160);
+                --border: oklch(0.9 0.008 85);
+                --table-header: color-mix(
+                    in oklab,
+                    var(--primary) 8%,
+                    var(--card)
+                );
+                --accent-attention: oklch(0.75 0.14 75);
+                --success: oklch(0.55 0.12 150);
+                --warning: oklch(0.68 0.14 70);
+                --destructive: oklch(0.55 0.19 27);
+                --tint-yellow: oklch(0.95 0.05 85);
+                --tint-yellow-fg: oklch(0.45 0.1 75);
+                --tint-teal: oklch(0.95 0.03 180);
+                --tint-teal-fg: oklch(0.42 0.08 180);
+                --tint-purple: oklch(0.95 0.03 300);
+                --tint-purple-fg: oklch(0.45 0.12 300);
+                --radius: 8px;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+                font-size: 14px;
+                color: var(--foreground);
+                background: #ece9e2;
+                display: grid;
+                grid-template-columns: 260px 1fr;
+            }
+            aside {
+                position: sticky;
+                top: 0;
+                height: 100vh;
+                overflow: auto;
+                padding: 24px 16px;
+                background: var(--card);
+                border-right: 1px solid var(--border);
+            }
+            aside b {
+                display: block;
+                margin-bottom: 4px;
+            }
+            aside p {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin: 0 0 16px;
+            }
+            aside h2 {
+                font-size: 12px;
+                color: var(--muted-foreground);
+                font-weight: 600;
+                margin: 16px 0 4px;
+            }
+            aside a {
+                display: flex;
+                gap: 8px;
+                padding: 6px 8px;
+                border-radius: 6px;
+                color: var(--foreground);
+                text-decoration: none;
+                font-size: 13px;
+            }
+            aside a:hover {
+                background: var(--muted);
+            }
+            aside a span {
+                color: var(--muted-foreground);
+                font-variant-numeric: tabular-nums;
+            }
+            main {
+                padding: 32px;
+                display: grid;
+                gap: 48px;
+            }
+            section > h1 {
+                font-size: 24px;
+                font-weight: 600;
+                margin: 0 0 4px;
+            }
+            section > .lead {
+                color: var(--muted-foreground);
+                margin: 0 0 16px;
+                max-width: 900px;
+            }
+
+            /* Bingkai layar staf */
+            .frame {
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+                display: grid;
+                grid-template-columns: 220px 1fr;
+                min-height: 560px;
+            }
+            .side {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                padding: 16px 12px;
+                font-size: 13px;
+            }
+            .side .brand {
+                font-weight: 600;
+                margin-bottom: 16px;
+            }
+            .side .grp {
+                opacity: 0.75;
+                font-size: 12px;
+                margin: 12px 0 4px;
+            }
+            .side .it {
+                padding: 6px 8px;
+                border-radius: 6px;
+                opacity: 0.9;
+            }
+            .side .it.on {
+                background: color-mix(in oklab, white 18%, transparent);
+                font-weight: 600;
+                opacity: 1;
+            }
+            .content {
+                display: grid;
+                grid-template-rows: auto 1fr;
+            }
+            .topbar {
+                background: var(--card);
+                border-bottom: 1px solid var(--border);
+                padding: 10px 20px;
+                display: flex;
+                justify-content: space-between;
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
+            .page {
+                padding: 20px 24px;
+                display: grid;
+                gap: 16px;
+                align-content: start;
+            }
+            .crumb {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .ph {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 16px;
+            }
+            .ph h2 {
+                margin: 0;
+                font-size: 20px;
+                font-weight: 600;
+            }
+            .ph p {
+                margin: 2px 0 0;
+                color: var(--muted-foreground);
+            }
+            .actions {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+            .btn {
+                border: 1px solid var(--border);
+                background: var(--card);
+                color: var(--foreground);
+                border-radius: 6px;
+                padding: 8px 14px;
+                font: inherit;
+                font-weight: 500;
+            }
+            .btn.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                border-color: var(--primary);
+            }
+            .btn.icon {
+                padding: 8px 10px;
+            }
+            .btn.sm {
+                padding: 4px 10px;
+                font-size: 13px;
+            }
+            .filters {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .sel,
+            .inp {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 7px 10px;
+                min-width: 150px;
+                color: var(--foreground);
+            }
+            .sel::after {
+                content: ' ▾';
+                color: var(--muted-foreground);
+            }
+            .inp.score {
+                min-width: 0;
+                width: 72px;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .inp.focus {
+                outline: 2px solid var(--primary);
+                outline-offset: 1px;
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+            }
+            .card .hd {
+                padding: 10px 16px;
+                background: var(--muted);
+                border-bottom: 1px solid var(--border);
+                display: flex;
+                justify-content: space-between;
+                font-weight: 600;
+                border-radius: var(--radius) var(--radius) 0 0;
+            }
+            .card .hd small {
+                font-weight: 400;
+                color: var(--muted-foreground);
+            }
+            .card .bd {
+                padding: 12px 16px;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                background: var(--card);
+            }
+            th {
+                background: var(--table-header);
+                font-weight: 600;
+                font-size: 13px;
+                padding: 9px 12px;
+                text-align: center;
+                border-bottom: 1px solid var(--border);
+            }
+            td {
+                padding: 8px 12px;
+                border-bottom: 1px solid var(--border);
+                text-align: center;
+                vertical-align: middle;
+            }
+            td.l,
+            th.l {
+                text-align: left;
+            }
+            td.r {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            td .sub {
+                display: block;
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .tbl {
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            .badge {
+                display: inline-block;
+                border-radius: 999px;
+                padding: 2px 10px;
+                font-size: 12px;
+                font-weight: 500;
+                border: 1px solid transparent;
+            }
+            .b-ok {
+                color: var(--success);
+                border-color: color-mix(in oklab, var(--success) 40%, white);
+                background: color-mix(in oklab, var(--success) 8%, white);
+            }
+            .b-warn {
+                color: oklch(0.5 0.12 70);
+                border-color: color-mix(in oklab, var(--warning) 45%, white);
+                background: color-mix(in oklab, var(--warning) 10%, white);
+            }
+            .b-bad {
+                color: var(--destructive);
+                border-color: color-mix(
+                    in oklab,
+                    var(--destructive) 35%,
+                    white
+                );
+                background: color-mix(in oklab, var(--destructive) 6%, white);
+            }
+            .b-mute {
+                color: var(--muted-foreground);
+                border-color: var(--border);
+                background: var(--muted);
+            }
+            .r-mark {
+                display: inline-block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--primary);
+                border: 1px solid var(--primary);
+                border-radius: 4px;
+                padding: 0 4px;
+                margin-left: 4px;
+            }
+            .note {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .attn {
+                border-left: 4px solid var(--accent-attention);
+                background: color-mix(
+                    in oklab,
+                    var(--accent-attention) 10%,
+                    white
+                );
+                padding: 10px 14px;
+                border-radius: 6px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+            }
+            .info {
+                border-left: 4px solid var(--primary);
+                background: color-mix(in oklab, var(--primary) 6%, white);
+                padding: 10px 14px;
+                border-radius: 6px;
+            }
+            .grid2 {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+            .stats {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .stat {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 12px 14px;
+                border-top: 3px solid var(--c);
+            }
+            .stat .n {
+                font-size: 24px;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat .t {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .sugg {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 0;
+                border-bottom: 1px solid var(--border);
+            }
+            .sugg:last-child {
+                border-bottom: 0;
+            }
+
+            /* Dialog */
+            .overlay {
+                background: color-mix(
+                    in oklab,
+                    var(--foreground) 35%,
+                    transparent
+                );
+                padding: 32px;
+                display: grid;
+                place-items: center;
+                border-radius: var(--radius);
+            }
+            .dialog {
+                background: var(--card);
+                border-radius: var(--radius);
+                width: 560px;
+                box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+            }
+            .dialog .dh {
+                padding: 16px 20px;
+                border-bottom: 1px solid var(--border);
+            }
+            .dialog .dh h3 {
+                margin: 0;
+                font-size: 18px;
+            }
+            .dialog .db {
+                padding: 16px 20px;
+                display: grid;
+                gap: 14px;
+            }
+            .dialog .df {
+                padding: 12px 20px;
+                border-top: 1px solid var(--border);
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+            }
+            .field label {
+                display: block;
+                font-weight: 500;
+                margin-bottom: 4px;
+            }
+            .field .sel,
+            .field .inp {
+                width: 100%;
+            }
+            .field .hint {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .field .err {
+                color: var(--destructive);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .seg {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .seg span {
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 6px 10px;
+            }
+            .seg span.on {
+                border-color: var(--primary);
+                background: color-mix(in oklab, var(--primary) 8%, white);
+                font-weight: 600;
+            }
+
+            /* Portal wali */
+            .phones {
+                display: flex;
+                gap: 24px;
+                flex-wrap: wrap;
+            }
+            .phone {
+                width: 360px;
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: 20px;
+                overflow: hidden;
+                font-size: 16px;
+            }
+            .phone .ph-top {
+                background: var(--card);
+                padding: 12px 16px;
+                border-bottom: 1px solid var(--border);
+                font-size: 13px;
+                color: var(--muted-foreground);
+            }
+            .phone .ph-body {
+                padding: 16px;
+                display: grid;
+                gap: 12px;
+            }
+            .gcard {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 14px 16px;
+            }
+            .gcard h4 {
+                margin: 0 0 8px;
+                font-size: 16px;
+            }
+            .gitem {
+                padding: 10px 0;
+                border-top: 1px solid var(--border);
+            }
+            .gitem:first-of-type {
+                border-top: 0;
+            }
+            .gitem .meta {
+                color: var(--muted-foreground);
+                font-size: 14px;
+            }
+            .bottomnav {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                background: var(--card);
+                border-top: 1px solid var(--border);
+                text-align: center;
+                font-size: 12px;
+                padding: 8px 0;
+                color: var(--muted-foreground);
+            }
+            .bottomnav .on {
+                color: var(--foreground);
+                font-weight: 600;
+            }
+            .states {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .state {
+                background: var(--card);
+                border: 1px dashed var(--border);
+                border-radius: var(--radius);
+                padding: 14px;
+                font-size: 13px;
+            }
+            .state b {
+                display: block;
+                margin-bottom: 6px;
+            }
+            .sk {
+                height: 10px;
+                background: var(--muted);
+                border-radius: 4px;
+                margin: 6px 0;
+            }
+            .steps {
+                display: grid;
+                gap: 0;
+            }
+            .step {
+                display: grid;
+                grid-template-columns: 28px 1fr;
+                gap: 10px;
+                padding: 8px 0;
+            }
+            .step .dot {
+                width: 24px;
+                height: 24px;
+                border-radius: 999px;
+                border: 2px solid var(--border);
+                display: grid;
+                place-items: center;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted-foreground);
+                background: var(--card);
+            }
+            .step.done .dot {
+                background: var(--success);
+                border-color: var(--success);
+                color: white;
+            }
+            .step.now .dot {
+                border-color: var(--primary);
+                color: var(--primary);
+            }
+            .step .meta {
+                color: var(--muted-foreground);
+                font-size: 14px;
+            }
+            .slot {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 0;
+                border-top: 1px solid var(--border);
+            }
+            .slot:first-of-type {
+                border-top: 0;
+            }
+            .slot .meta {
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
+            .slot .why {
+                color: var(--destructive);
+                font-size: 13px;
+            }
+            .phone .btn {
+                font-size: 15px;
+            }
+            .wide {
+                width: 100%;
+            }
+            .loginbox {
+                width: 360px;
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 24px;
+                display: grid;
+                gap: 14px;
+                font-size: 15px;
+            }
+        </style>
+    </head>
+    <body>
+        <aside>
+            <nav aria-label="Daftar mockup portal pendaftar">
+                <b>Mockup Portal Pendaftar</b>
+                <p>
+                    ADR-052 (usulan 2026-12-03). Pelengkap
+                    <code>menu.html</code>; layar pendaftar memakai pola portal
+                    wali (W01–W05), layar panitia memakai pola mockup Penerimaan
+                    Siswa. Nama dan angka hanya ilustrasi.
+                </p>
+                <h2>Pendaftar</h2>
+                <a href="#p1"><span>P1</span>Masuk &amp; ganti sandi</a>
+                <a href="#p2"><span>P2</span>Beranda pendaftaran</a>
+                <a href="#p3"><span>P3</span>Berkas persyaratan</a>
+                <a href="#p4"><span>P4</span>Bayar formulir</a>
+                <a href="#p5"><span>P5</span>Pengumuman &amp; daftar ulang</a>
+                <h2>Wali murid</h2>
+                <a href="#p6"><span>P6</span>Kartu PPDB di portal wali</a>
+                <h2>Panitia</h2>
+                <a href="#p7"><span>P7</span>Verifikasi berkas</a>
+                <a href="#p8"><span>P8</span>Umumkan hasil</a>
+                <h2>Wajib</h2>
+                <a href="#p9"><span>P9</span>Empat keadaan</a>
+            </nav>
+        </aside>
+        <main>
+            <!-- P1 -->
+            <section id="p1">
+                <h1>P1 · Masuk dan ganti sandi pertama</h1>
+                <p class="lead">
+                    Halaman login yang sama dengan staf dan wali. Username
+                    <code>siswa.&lt;nomor pendaftaran&gt;</code> tampil di
+                    halaman "Pendaftaran terkirim", dan bisa dikirim ulang lewat
+                    "Lupa akun" di <code>/ppdb/cek</code> (nomor + tanggal
+                    lahir). Login pertama wajib mengganti sandi bawaan.
+                </p>
+                <div class="phones">
+                    <div class="loginbox">
+                        <b style="font-size: 18px">Masuk</b>
+                        <div class="field">
+                            <label>Username / NIS / nomor HP</label>
+                            <div class="inp">siswa.ppdb-mi-2026-014</div>
+                        </div>
+                        <div class="field">
+                            <label>Sandi</label>
+                            <div class="inp">••••••••</div>
+                        </div>
+                        <button class="btn primary wide">Masuk</button>
+                        <div class="note">
+                            Pendaftar baru? Username dan sandi ada di halaman
+                            setelah mendaftar. Lupa?
+                            <a href="#">Cek pendaftaran</a>.
+                        </div>
+                    </div>
+                    <div class="loginbox">
+                        <b style="font-size: 18px">Buat sandi baru</b>
+                        <div class="info">
+                            Anda masih memakai sandi bawaan. Ganti dulu agar
+                            akun pendaftaran aman.
+                        </div>
+                        <div class="field">
+                            <label>Sandi baru</label>
+                            <div class="inp focus">••••••</div>
+                            <div class="err">Minimal 8 karakter.</div>
+                        </div>
+                        <div class="field">
+                            <label>Ulangi sandi baru</label>
+                            <div class="inp"></div>
+                        </div>
+                        <button class="btn primary wide">Simpan sandi</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P2 -->
+            <section id="p2">
+                <h1>P2 · Beranda pendaftaran</h1>
+                <p class="lead">
+                    Pengganti beranda <code>/siswa</code> selama status belum
+                    <em>Sudah jadi siswa</em>. Satu kartu "Perlu tindakan" di
+                    atas (hanya langkah berikutnya), lalu linimasa lima tahap.
+                    Navigasi bawah: Beranda, Berkas, Pembayaran, Akun.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">
+                            PPDB MI 2026/2027 · Gelombang 1
+                        </div>
+                        <div class="ph-body">
+                            <div>
+                                <b style="font-size: 18px">Rizki Ramadhan</b>
+                                <div class="note">
+                                    PPDB-MI-2026-014 · MI Darul Istiqamah
+                                </div>
+                            </div>
+                            <div class="attn">
+                                <div>
+                                    <b>1 berkas perlu diunggah ulang</b>
+                                    <div class="note">
+                                        Kartu Keluarga: foto buram.
+                                    </div>
+                                </div>
+                                <button class="btn sm primary">Unggah</button>
+                            </div>
+                            <div class="gcard">
+                                <h4>Tahapan</h4>
+                                <div class="steps">
+                                    <div class="step done">
+                                        <span class="dot">✓</span>
+                                        <div>
+                                            <b>Formulir terkirim</b>
+                                            <div class="meta">1 Des 2026</div>
+                                        </div>
+                                    </div>
+                                    <div class="step done">
+                                        <span class="dot">✓</span>
+                                        <div>
+                                            <b>Biaya formulir lunas</b>
+                                            <div class="meta">
+                                                Rp150.000 · 1 Des, QRIS
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="step now">
+                                        <span class="dot">3</span>
+                                        <div>
+                                            <b>Verifikasi berkas</b>
+                                            <div class="meta">
+                                                3 dari 4 diterima
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="step">
+                                        <span class="dot">4</span>
+                                        <div>
+                                            <b>Tes &amp; wawancara</b>
+                                            <div class="meta">
+                                                Sabtu, 13 Des · 08.00 · Ruang
+                                                MI 1
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="step">
+                                        <span class="dot">5</span>
+                                        <div>
+                                            <b>Pengumuman hasil</b>
+                                            <div class="meta">
+                                                Senin, 22 Des 2026
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Narahubung panitia</h4>
+                                <div class="meta">
+                                    Bu Nur · 0812-3456-7890 (WhatsApp)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Berkas</span
+                            ><span>Pembayaran</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P3 -->
+            <section id="p3">
+                <h1>P3 · Berkas persyaratan</h1>
+                <p class="lead">
+                    Satu baris per slot persyaratan gelombang (ADR-045). Status
+                    per berkas: <em>Belum diunggah</em>, <em>Menunggu
+                    diperiksa</em>, <em>Diterima</em>, <em>Perlu diperbaiki</em>
+                    (dengan alasan panitia). Unggah atau ganti hanya untuk slot
+                    yang belum diterima, dan hanya sampai batas
+                    verifikasi gelombang. PDF/JPG/PNG ≤ 5 MB, privat.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">Berkas persyaratan</div>
+                        <div class="ph-body">
+                            <div class="note">
+                                Batas unggah: Rabu, 10 Des 2026 · 3 dari 4
+                                diterima
+                            </div>
+                            <div class="gcard">
+                                <div class="slot">
+                                    <div>
+                                        <b>Akta kelahiran *</b>
+                                        <div class="meta">akta.pdf · 410 KB</div>
+                                    </div>
+                                    <span class="badge b-ok">Diterima</span>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>Kartu Keluarga *</b>
+                                        <div class="why">
+                                            Perlu diperbaiki: foto buram,
+                                            nomor KK tidak terbaca.
+                                        </div>
+                                    </div>
+                                    <button class="btn sm primary">
+                                        Ganti
+                                    </button>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>Pas foto 3×4 *</b>
+                                        <div class="meta">foto.jpg · 220 KB</div>
+                                    </div>
+                                    <span class="badge b-ok">Diterima</span>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>Ijazah / surat keterangan TK</b>
+                                        <div class="meta">
+                                            Boleh menyusul
+                                        </div>
+                                    </div>
+                                    <button class="btn sm">Unggah</button>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>KIP / KKS</b>
+                                        <div class="meta">
+                                            surat-kip.pdf · dikirim 2 Des
+                                        </div>
+                                    </div>
+                                    <span class="badge b-warn"
+                                        >Menunggu diperiksa</span
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span>Beranda</span><span class="on">Berkas</span
+                            ><span>Pembayaran</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P4 -->
+            <section id="p4">
+                <h1>P4 · Pembayaran</h1>
+                <p class="lead">
+                    Biaya formulir dibayar dari akun (Midtrans, alur
+                    <code>PaymentOrder</code> yang sudah dipakai
+                    <code>/ppdb/cek</code>); tanpa perlu memasukkan nomor dan
+                    tanggal lahir lagi. Setelah diterima, tagihan daftar ulang
+                    muncul di sini bila panitia mengaturnya.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">Pembayaran</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Biaya formulir</h4>
+                                <div style="font-size: 24px; font-weight: 600">
+                                    Rp150.000
+                                </div>
+                                <div class="meta">Gelombang 1 · MI</div>
+                                <button
+                                    class="btn primary wide"
+                                    style="margin-top: 12px"
+                                >
+                                    Bayar sekarang
+                                </button>
+                                <div class="note" style="margin-top: 8px">
+                                    QRIS, transfer bank (VA), atau bayar tunai
+                                    di kasir panitia.
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Riwayat</h4>
+                                <div class="meta">Belum ada pembayaran.</div>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span>Beranda</span><span>Berkas</span
+                            ><span class="on">Pembayaran</span
+                            ><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P5 -->
+            <section id="p5">
+                <h1>P5 · Pengumuman hasil dan daftar ulang</h1>
+                <p class="lead">
+                    Hasil seleksi baru tampil setelah panitia menekan
+                    "Umumkan" (P8) untuk gelombang itu; sebelumnya beranda
+                    hanya menampilkan tanggal pengumuman. Nilai tes dan
+                    wawancara ditampilkan bila panitia mengizinkan. Push
+                    "Hasil seleksi PPDB sudah diumumkan" dikirim ke akun
+                    pendaftar dan wali.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">PPDB MI 2026/2027</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <span class="badge b-ok">Lulus seleksi</span>
+                                <h4 style="margin-top: 8px">
+                                    Selamat, Rizki diterima di MI Darul
+                                    Istiqamah
+                                </h4>
+                                <div class="meta">
+                                    Nilai tes 82 · wawancara 88
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Daftar ulang</h4>
+                                <div class="meta">
+                                    Paling lambat Rabu, 7 Jan 2027. Bawa
+                                    berkas asli untuk dicocokkan.
+                                </div>
+                                <button
+                                    class="btn primary wide"
+                                    style="margin-top: 12px"
+                                >
+                                    Konfirmasi daftar ulang
+                                </button>
+                                <button class="btn wide" style="margin-top: 8px">
+                                    Unduh surat penerimaan (PDF)
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Berkas</span
+                            ><span>Pembayaran</span><span>Akun</span>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">PPDB MI 2026/2027</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <span class="badge b-mute">Tidak lulus</span>
+                                <h4 style="margin-top: 8px">
+                                    Mohon maaf, Rizki belum diterima di
+                                    gelombang ini
+                                </h4>
+                                <div class="meta">
+                                    Gelombang 2 dibuka 5 Jan 2027. Data dan
+                                    berkas Anda bisa dipakai lagi.
+                                </div>
+                                <button
+                                    class="btn wide"
+                                    style="margin-top: 12px"
+                                >
+                                    Daftar di gelombang 2
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Berkas</span
+                            ><span>Pembayaran</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P6 -->
+            <section id="p6">
+                <h1>P6 · Kartu PPDB di portal wali</h1>
+                <p class="lead">
+                    Wali yang dibuat saat pendaftaran (ADR-045) melihat kartu
+                    yang sama dengan beranda pendaftar, versi ringkas, dan bisa
+                    mengunggah berkas serta membayar atas nama anak. Kartu
+                    hilang setelah anak menjadi siswa.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">Beranda wali · Rizki Ramadhan ▾</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Pendaftaran PPDB</h4>
+                                <div class="gitem">
+                                    <b>PPDB-MI-2026-014 · Gelombang 1</b>
+                                    <div class="meta">
+                                        Tahap 3 dari 5: verifikasi berkas
+                                    </div>
+                                    <div class="why" style="color: var(--destructive); font-size: 14px">
+                                        Kartu Keluarga perlu diunggah ulang
+                                    </div>
+                                </div>
+                                <button class="btn sm primary">
+                                    Lihat pendaftaran
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Tagihan</span
+                            ><span>Riwayat</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P7 -->
+            <section id="p7">
+                <h1>P7 · Panitia — Penerimaan Siswa › Pendaftar › Berkas</h1>
+                <p class="lead">
+                    Panel di detail pendaftar. Setiap berkas: pratinjau,
+                    "Terima" atau "Minta perbaikan" (alasan wajib, dikirim ke
+                    pendaftar dan wali lewat push). Filter baru di daftar
+                    pendaftar: <em>Berkas perlu diperiksa</em>. Izin
+                    <code>ppdb.manage</code>, dibatasi unit.
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="grp">Penerimaan Siswa</div>
+                        <div class="it">Gelombang</div>
+                        <div class="it on">Pendaftar</div>
+                        <div class="it">Seleksi</div>
+                        <div class="it">Kasir Formulir</div>
+                        <div class="it">Laporan</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span>☰ Penerimaan Siswa / Pendaftar</span
+                            ><span>MI · 2026/2027</span>
+                        </div>
+                        <div class="page">
+                            <div class="crumb">
+                                Pendaftar › PPDB-MI-2026-014
+                            </div>
+                            <div class="ph">
+                                <div>
+                                    <h2>Rizki Ramadhan</h2>
+                                    <p>
+                                        Gelombang 1 · Online · Lunas
+                                        administrasi
+                                    </p>
+                                </div>
+                                <div class="actions">
+                                    <button class="btn">Ubah data</button>
+                                </div>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th class="l">Persyaratan</th>
+                                            <th class="l">Berkas</th>
+                                            <th>Status</th>
+                                            <th>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="l">Akta kelahiran *</td>
+                                            <td class="l">
+                                                akta.pdf<span class="sub"
+                                                    >1 Des · 410 KB</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-ok"
+                                                    >Diterima</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Lihat
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">Kartu Keluarga *</td>
+                                            <td class="l">
+                                                kk.jpg<span class="sub"
+                                                    >1 Des · 1,2 MB</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Perlu diperbaiki</span
+                                                ><span class="sub"
+                                                    >Foto buram</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Lihat
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">KIP / KKS</td>
+                                            <td class="l">
+                                                surat-kip.pdf<span class="sub"
+                                                    >2 Des · 380 KB</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-warn"
+                                                    >Menunggu</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm primary">
+                                                    Terima</button
+                                                >
+                                                <button class="btn sm">
+                                                    Minta perbaikan
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="l">
+                                                Ijazah / surat keterangan TK
+                                            </td>
+                                            <td class="l note">—</td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Belum diunggah</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Unggah
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P8 -->
+            <section id="p8">
+                <h1>P8 · Panitia — Seleksi › Umumkan hasil</h1>
+                <p class="lead">
+                    Tombol di halaman Seleksi per gelombang. Dialog meringkas
+                    jumlah lulus/tidak lulus/belum dinilai; tidak bisa
+                    mengumumkan bila masih ada yang belum dinilai. Setelah
+                    diumumkan, keputusan hanya bisa diubah dengan alasan
+                    (tercatat di audit) dan pendaftar diberi tahu ulang.
+                </p>
+                <div class="overlay">
+                    <div class="dialog">
+                        <div class="dh">
+                            <h3>Umumkan hasil Gelombang 1 MI?</h3>
+                        </div>
+                        <div class="db">
+                            <div class="stats" style="grid-template-columns: repeat(3, 1fr)">
+                                <div class="stat" style="--c: var(--success)">
+                                    <div class="n">38</div>
+                                    <div class="t">Lulus</div>
+                                </div>
+                                <div class="stat" style="--c: var(--destructive)">
+                                    <div class="n">6</div>
+                                    <div class="t">Tidak lulus</div>
+                                </div>
+                                <div class="stat" style="--c: var(--border)">
+                                    <div class="n">0</div>
+                                    <div class="t">Belum dinilai</div>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Batas daftar ulang</label>
+                                <div class="inp">7 Jan 2027</div>
+                            </div>
+                            <div class="field">
+                                <label>Tampilkan nilai ke pendaftar</label>
+                                <div class="seg">
+                                    <span class="on">Ya</span><span>Tidak</span>
+                                </div>
+                            </div>
+                            <div class="note">
+                                44 pendaftar dan walinya menerima notifikasi.
+                            </div>
+                        </div>
+                        <div class="df">
+                            <button class="btn">Batal</button
+                            ><button class="btn primary">Umumkan</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- P9 -->
+            <section id="p9">
+                <h1>P9 · Empat keadaan</h1>
+                <p class="lead">Berlaku untuk beranda dan berkas pendaftar.</p>
+                <div class="states">
+                    <div class="state">
+                        <b>Memuat</b>
+                        <div class="sk"></div>
+                        <div class="sk" style="width: 70%"></div>
+                        <div class="sk" style="width: 50%"></div>
+                    </div>
+                    <div class="state">
+                        <b>Kosong</b>Akun ini tidak terhubung ke pendaftaran.
+                        Hubungi panitia PPDB.
+                    </div>
+                    <div class="state">
+                        <b>Galat</b>Berkas gagal diunggah: ukuran lebih dari 5
+                        MB. Perkecil foto lalu coba lagi.<br /><button
+                            class="btn sm"
+                            style="margin-top: 8px"
+                        >
+                            Coba lagi
+                        </button>
+                    </div>
+                    <div class="state">
+                        <b>Berhasil</b>Toast: "Kartu Keluarga terkirim. Panitia
+                        akan memeriksanya."
+                    </div>
+                </div>
+            </section>
+        </main>
+    </body>
+</html>
