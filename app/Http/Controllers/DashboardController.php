@@ -24,6 +24,7 @@ class DashboardController extends Controller
             Role::Teacher->value,
             Role::Counselor->value,
             Role::UnitHead->value,
+            Role::FoundationAdvisor->value,
         ])) {
             return redirect()->route('admin.dashboard');
         }

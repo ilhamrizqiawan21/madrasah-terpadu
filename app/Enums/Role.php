@@ -16,6 +16,7 @@ enum Role: string
     case Teacher = 'guru';
     case Counselor = 'bk';
     case UnitHead = 'kepala_unit';
+    case FoundationAdvisor = 'pembina_yayasan';
     case GateOfficer = 'petugas_gerbang';
     case CanteenCashier = 'kasir_kantin';
     case Guardian = 'wali';
@@ -29,6 +30,7 @@ enum Role: string
             self::Teacher => 'Guru',
             self::Counselor => 'Guru BK',
             self::UnitHead => 'Kepala Unit',
+            self::FoundationAdvisor => 'Pembina Yayasan',
             self::GateOfficer => 'Petugas Gerbang',
             self::CanteenCashier => 'Kasir Kantin',
             self::Guardian => 'Wali Murid',
@@ -49,6 +51,7 @@ enum Role: string
             self::Teacher,
             self::Counselor,
             self::UnitHead,
+            self::FoundationAdvisor,
             self::GateOfficer,
             self::CanteenCashier,
         ];
@@ -67,6 +70,7 @@ enum Role: string
             self::Teacher,
             self::Counselor,
             self::UnitHead,
+            self::FoundationAdvisor,
             // Petugas gerbang membuka Buku Tamu dan log mesin sidik jari dari sidebar staf.
             self::GateOfficer,
         ];

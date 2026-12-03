@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace App\Services\ReportGrades;
 
+use App\Enums\AttendanceStatus;
+use App\Enums\BehaviorRecordStatus;
 use App\Enums\CharacterReviewStatus;
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
+use App\Enums\PointCategory;
+use App\Enums\PointSeverity;
 use App\Enums\ReportTerm;
 use App\Enums\Semester;
 use App\Enums\SubjectCategory;
 use App\Models\AcademicYear;
+use App\Models\BehaviorRecord;
 use App\Models\CharacterReview;
 use App\Models\Classroom;
 use App\Models\ExtracurricularMember;
 use App\Models\Guardian;
+use App\Models\HabitItem;
 use App\Models\PromotionDecision;
 use App\Models\ReportPrintSetting;
 use App\Models\StaffProfile;
@@ -24,6 +30,7 @@ use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Academic\LessonScheduleExport;
+use App\Services\Character\CharacterInputService;
 use App\Services\Character\CharacterReportService;
 use App\Services\Documents\Letterhead;
 use App\Services\Settings\SettingsRepository;
@@ -45,6 +52,7 @@ final class ReportCardBuilder
         private readonly Letterhead $letterhead,
         private readonly SettingsRepository $settings,
         private readonly CharacterReportService $character,
+        private readonly CharacterInputService $characterInputs,
         private readonly LessonScheduleExport $schedules,
     ) {}
 
@@ -154,6 +162,7 @@ final class ReportCardBuilder
             ->get()
             ->groupBy('student_id');
         $character = $this->characterRows($classroom, $term);
+        $disciplines = $this->disciplineSummaries($classroom, $year, $ids);
         $promotions = $term === ReportTerm::Final && $year->semester === Semester::Genap
             ? PromotionDecision::query()->where('classroom_id', $classroom->id)->whereIn('student_id', $ids)->pluck('decision', 'student_id')
             : collect();
@@ -190,6 +199,16 @@ final class ReportCardBuilder
                     'organizer' => $a->organizer,
                 ])->values()->all(),
                 'character' => $character[$s->id] ?? [],
+                'discipline' => $disciplines[$s->id] ?? [
+                    'late' => 0,
+                    'merit_points' => 0,
+                    'violation_points' => 0,
+                    'severity' => ['ringan' => 0, 'sedang' => 0, 'berat' => 0],
+                    'highlights' => [],
+                    'habit_pct' => null,
+                    'habit_log_days' => 0,
+                    'habit_days' => 0,
+                ],
                 'promotion' => $this->promotionText($promotions->get($s->id), $classroom->grade),
             ])->all()),
         ];
@@ -311,6 +330,92 @@ final class ReportCardBuilder
     private function groupOf(Collection $assignments, string $subjectName): ?string
     {
         return $assignments->first(fn (TeachingAssignment $a): bool => $a->subject->name === $subjectName)?->subject->report_group;
+    }
+
+    /**
+     * Ringkasan kedisiplinan (terlambat), buku saku (poin kebaikan/pelanggaran & tingkat),
+     * dan mutabaah pembiasaan agar menjadi perhatian orang tua di rapor.
+     *
+     * @param  list<int>  $studentIds
+     * @return array<int, array{
+     *     late: int,
+     *     merit_points: int,
+     *     violation_points: int,
+     *     severity: array{ringan: int, sedang: int, berat: int},
+     *     highlights: list<array{date: string, category: string, points: int, title: string}>,
+     *     habit_pct: int|null,
+     *     habit_log_days: int,
+     *     habit_days: int,
+     * }>
+     */
+    private function disciplineSummaries(Classroom $classroom, AcademicYear $year, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $inputs = collect($this->characterInputs->forClassroom($classroom, $year))->keyBy('student_id');
+        $activeHabitItems = HabitItem::query()
+            ->where('unit_id', $classroom->unit_id)
+            ->where('is_active', true)
+            ->count();
+
+        $behaviorRows = BehaviorRecord::query()
+            ->with('pointRule:id,name,severity')
+            ->whereIn('student_id', $studentIds)
+            ->where('academic_year_id', $year->id)
+            ->where('status', BehaviorRecordStatus::Active->value)
+            ->orderByDesc('occurred_on')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('student_id');
+
+        $summaries = [];
+
+        foreach ($studentIds as $studentId) {
+            $input = $inputs->get($studentId);
+            $records = $behaviorRows->get($studentId) ?? collect();
+
+            $severity = ['ringan' => 0, 'sedang' => 0, 'berat' => 0];
+            $highlights = [];
+
+            foreach ($records as $record) {
+                if ($record->category === PointCategory::Violation) {
+                    $level = ($record->pointRule->severity ?? PointSeverity::Ringan)->value;
+                    $severity[$level] = ($severity[$level] ?? 0) + 1;
+                }
+
+                if (count($highlights) < 3) {
+                    $ruleName = $record->pointRule->name ?? ($record->category === PointCategory::Merit ? 'Kebaikan' : 'Pelanggaran');
+                    $note = trim((string) ($record->note ?? ''));
+                    $highlights[] = [
+                        'date' => $record->occurred_on->translatedFormat('j M Y'),
+                        'category' => $record->category->value,
+                        'points' => (int) $record->points,
+                        'title' => $note !== '' ? "{$ruleName} ({$note})" : $ruleName,
+                    ];
+                }
+            }
+
+            $habitDays = (int) ($input['habit_days'] ?? 0);
+            $verifiedTotal = array_sum($input['verified'] ?? []);
+            $habitPct = ($activeHabitItems > 0 && $habitDays > 0)
+                ? min(100, (int) round(($verifiedTotal / ($habitDays * $activeHabitItems)) * 100))
+                : null;
+
+            $summaries[$studentId] = [
+                'late' => (int) ($input['attendance'][AttendanceStatus::Late->value] ?? 0),
+                'merit_points' => (int) ($input['merit_points'] ?? 0),
+                'violation_points' => (int) ($input['violation_points'] ?? 0),
+                'severity' => $severity,
+                'highlights' => $highlights,
+                'habit_pct' => $habitPct,
+                'habit_log_days' => (int) ($input['habit_log_days'] ?? 0),
+                'habit_days' => $habitDays,
+            ];
+        }
+
+        return $summaries;
     }
 
     /**

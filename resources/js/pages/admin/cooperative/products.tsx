@@ -45,7 +45,7 @@ export default function CooperativeProducts({
 
     return (
         <MasterCrudPage<Row>
-            title="Produk Koperasi"
+            title="Atribut Koperasi"
             description="Seragam per ukuran, atribut, buku, dan ATK beserta harga jual dan stok gudang."
             group="Fasilitas"
             itemNoun="barang"

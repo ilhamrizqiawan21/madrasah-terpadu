@@ -20,7 +20,7 @@ final class ClassroomScope
     /** @return list<int>|null */
     public static function classroomIds(User $user, ?int $academicYearId = null): ?array
     {
-        if ($user->hasAnyRole([Role::Admin->value, Role::UnitHead->value, Role::Counselor->value])) {
+        if ($user->hasAnyRole([Role::Admin->value, Role::UnitHead->value, Role::FoundationAdvisor->value, Role::Counselor->value])) {
             return null;
         }
 

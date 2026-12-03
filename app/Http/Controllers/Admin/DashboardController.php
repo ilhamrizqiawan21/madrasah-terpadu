@@ -60,7 +60,7 @@ class DashboardController extends Controller
         $cbtOn = $this->features->enabled(Feature::Cbt) && $user->can(Permission::CbtView->value);
         $billingOn = $this->features->enabled(Feature::Billing);
         $walletOn = $this->features->enabled(Feature::Wallet);
-        $canViewAllFinanceUnits = $isAdmin || $user->hasRole(Role::Treasurer->value);
+        $canViewAllFinanceUnits = $isAdmin || $user->hasAnyRole([Role::Treasurer->value, Role::FoundationAdvisor->value]);
         $canViewFinance = $canViewAllFinanceUnits || $user->hasRole(Role::UnitHead->value);
         $financeOn = $billingOn || $walletOn;
         $financeScopeAll = $canViewAllFinanceUnits && $request->query('finance_scope') === 'all';
@@ -114,7 +114,7 @@ class DashboardController extends Controller
                 'pending_modules' => $this->pendingModules($user),
             ] : null,
             'security' => $isAdmin ? $this->dashboard->security() : null,
-            'units' => $isAdmin && $attendanceOn ? $this->dashboard->unitComparison($yearId) : null,
+            'units' => ($isAdmin || $user->hasRole(Role::FoundationAdvisor->value)) && $attendanceOn ? $this->dashboard->unitComparison($yearId) : null,
             'recentMutations' => $canManageStudents ? $this->recentMutations($unit) : [],
             'permissions' => [
                 'view_students' => $canViewStudents,
@@ -138,7 +138,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Komponen dasbor lama yang modulnya belum dibangun; tautan hanya bila pengguna boleh membuka halaman "Segera"-nya.
+     * Komponen dasbor yayasan beserta tautannya (hanya bila pengguna boleh membuka dan fiturnya aktif).
      *
      * @return list<array{key: string, label: string, detail: string, href: ?string}>
      */
@@ -154,9 +154,7 @@ class DashboardController extends Controller
         ];
 
         return array_map(function (array $m) use ($user): array {
-            // Modul yang sudah dibangun ditautkan ke halamannya sendiri; yang belum ke halaman "Segera".
-            $built = str_starts_with($m[3], 'admin.');
-            $item = $built ? Navigation::routeItem($m[3]) : Navigation::soonItem($m[3]);
+            $item = Navigation::routeItem($m[3]);
             $allowed = $item !== null
                 && $user->canAny(explode('|', $item['permission']))
                 && ($item['feature'] === null || $this->features->enabled($item['feature']));
@@ -165,7 +163,7 @@ class DashboardController extends Controller
                 'key' => $m[0],
                 'label' => $m[1],
                 'detail' => $m[2],
-                'href' => ! $allowed ? null : ($built ? AppUrl::routePath($m[3]) : AppUrl::routePath('admin.soon', ['module' => $m[3]])),
+                'href' => $allowed ? AppUrl::routePath($m[3]) : null,
             ];
         }, $modules);
     }

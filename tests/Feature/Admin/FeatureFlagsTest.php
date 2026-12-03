@@ -58,18 +58,12 @@ function navigationRoutes(User $user): array
     return $routes;
 }
 
-test('tanpa baris tersimpan, modul asrama nonaktif sedangkan modul lain termasuk keuangan aktif', function (): void {
+test('tanpa baris tersimpan, semua modul termasuk keuangan dan asrama aktif secara bawaan', function (): void {
     $flags = app(FeatureFlags::class);
 
-    expect($flags->enabled(Feature::Billing))->toBeTrue()
-        ->and($flags->enabled(Feature::Midtrans))->toBeTrue()
-        ->and($flags->enabled(Feature::Wallet))->toBeTrue()
-        ->and($flags->enabled(Feature::ExamEligibility))->toBeTrue()
-        ->and($flags->enabled(Feature::Dormitory))->toBeFalse()
-        ->and($flags->enabled(Feature::Attendance))->toBeTrue()
-        ->and($flags->enabled(Feature::Behavior))->toBeTrue()
-        ->and($flags->enabled(Feature::Quran))->toBeTrue()
-        ->and($flags->enabled(Feature::Cbt))->toBeTrue();
+    foreach (Feature::cases() as $feature) {
+        expect($flags->enabled($feature))->toBeTrue();
+    }
 });
 
 test('tamu diarahkan ke halaman login saat membuka kunci fitur', function (): void {
@@ -114,18 +108,18 @@ test('admin menyalakan dan mematikan modul, perubahan tersimpan dan diaudit', fu
 
     $this->actingAs($admin)
         ->put(route('admin.settings.features.update'), featurePayload([
-            Feature::Dormitory->value => true,
+            Feature::Dormitory->value => false,
             Feature::Behavior->value => false,
         ]))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
     $flags = app(FeatureFlags::class);
-    expect($flags->enabled(Feature::Dormitory))->toBeTrue()
+    expect($flags->enabled(Feature::Dormitory))->toBeFalse()
         ->and($flags->enabled(Feature::Behavior))->toBeFalse();
 
     $row = FeatureFlag::query()->where('key', Feature::Dormitory->value)->sole();
-    expect($row->enabled)->toBeTrue()
+    expect($row->enabled)->toBeFalse()
         ->and($row->updated_by)->toBe($admin->id);
 
     // Hanya kunci yang berubah yang ditulis dan dicatat.
@@ -133,8 +127,8 @@ test('admin menyalakan dan mematikan modul, perubahan tersimpan dan diaudit', fu
 
     $audit = AuditLog::query()->where('action', 'feature_flags_updated')->sole();
     expect($audit->user_id)->toBe($admin->id)
-        ->and($audit->before)->toBe([Feature::Behavior->value => true, Feature::Dormitory->value => false])
-        ->and($audit->after)->toBe([Feature::Behavior->value => false, Feature::Dormitory->value => true]);
+        ->and($audit->before)->toBe([Feature::Behavior->value => true, Feature::Dormitory->value => true])
+        ->and($audit->after)->toBe([Feature::Behavior->value => false, Feature::Dormitory->value => false]);
 });
 
 test('menyimpan tanpa perubahan tidak menulis audit', function (): void {
@@ -165,13 +159,15 @@ test('validasi menolak kunci yang hilang, nilai bukan boolean, dan kunci tidak d
 test('rute modul nonaktif menghasilkan 404 walau pengguna punya izin', function (): void {
     $admin = featureAdmin();
 
-    $this->actingAs($admin)->get(route('admin.dormitory.index'))->assertNotFound();
+    $this->actingAs($admin)->get(route('admin.dormitory.index'))->assertOk();
 
     app(FeatureFlags::class)->update([
+        Feature::Dormitory->value => false,
         Feature::Billing->value => false,
         Feature::Behavior->value => false,
     ], $admin);
 
+    $this->actingAs($admin)->get(route('admin.dormitory.index'))->assertNotFound();
     $this->actingAs($admin)->get(route('admin.invoices.index'))->assertNotFound();
     $this->actingAs($admin)->get(route('admin.behavior.index'))->assertNotFound();
     $this->actingAs($admin)->get(route('admin.quran.index'))->assertOk();
@@ -191,18 +187,16 @@ test('menu dari server tidak memuat modul nonaktif', function (): void {
     $admin = featureAdmin();
 
     expect(navigationRoutes($admin))
-        ->not->toContain('admin.dormitory.index')
-        ->toContain('admin.invoices.index', 'admin.wallets.index', 'admin.attendance.index', 'admin.behavior.index', 'admin.settings.features.edit');
+        ->toContain('admin.dormitory.index', 'admin.invoices.index', 'admin.wallets.index', 'admin.attendance.index', 'admin.behavior.index', 'admin.settings.features.edit');
 
     app(FeatureFlags::class)->update([
-        Feature::Dormitory->value => true,
+        Feature::Dormitory->value => false,
         Feature::Billing->value => false,
         Feature::Attendance->value => false,
     ], $admin);
 
     expect(navigationRoutes($admin))
-        ->toContain('admin.dormitory.index')
-        ->not->toContain('admin.invoices.index', 'admin.attendance.index');
+        ->not->toContain('admin.dormitory.index', 'admin.invoices.index', 'admin.attendance.index');
 });
 
 test('grup menu tanpa item aktif tidak dikirim', function (): void {

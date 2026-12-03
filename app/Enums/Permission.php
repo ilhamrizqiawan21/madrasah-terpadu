@@ -18,6 +18,7 @@ enum Permission: string
     case TeachingModulesUpload = 'teaching_modules.upload';
     case TeachingModulesReview = 'teaching_modules.review';
     case RoomsBook = 'rooms.book';
+    case CashBookView = 'cash_book.view';
     case CashBookManage = 'cash_book.manage';
     case PayrollManage = 'payroll.manage';
     case CooperativeManage = 'cooperative.manage';
@@ -90,6 +91,7 @@ enum Permission: string
             self::TeachingModulesUpload => 'Unggah modul ajar',
             self::TeachingModulesReview => 'Supervisi modul ajar',
             self::RoomsBook => 'Booking ruangan & lab',
+            self::CashBookView => 'Lihat buku kas, laporan akuntansi, BOS & ZIS',
             self::CashBookManage => 'Kelola buku kas, BOS & ZIS',
             self::PayrollManage => 'Kelola penggajian',
             self::CooperativeManage => 'Kelola koperasi & penjualan seragam',

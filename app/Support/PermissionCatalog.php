@@ -66,7 +66,7 @@ final class PermissionCatalog
                 self::row('Menu, halaman, agenda, berita, galeri, unduhan & SEO situs', null, P::WebsiteManage),
             ]],
             ['label' => 'Akuntansi & Kas', 'rows' => [
-                self::row('Pos akun, buku kas, pemasukan lain, BOS & ZIS', null, P::CashBookManage),
+                self::row('Pos akun, buku kas, pemasukan lain, BOS & ZIS', P::CashBookView, P::CashBookManage),
                 self::row('Penggajian pegawai', null, P::PayrollManage),
             ]],
             ['label' => 'Keuangan Siswa', 'rows' => [

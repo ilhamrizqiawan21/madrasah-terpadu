@@ -48,12 +48,6 @@ Route::prefix('akuntansi')
             Route::post('jurnal/{journal}/koreksi', 'reverse')->whereNumber('journal')->name('journals.reverse');
         });
 
-        Route::controller(LedgerReportController::class)->group(function (): void {
-            Route::get('laporan-akuntansi', 'trialBalance')->name('ledger-report.index');
-            Route::get('laba-rugi', 'profitLoss')->name('profit-loss.index');
-            Route::get('neraca', 'balanceSheet')->name('balance-sheet.index');
-        });
-
         Route::controller(CashBookController::class)->group(function (): void {
             Route::get('buku-kas', 'index')->name('cash-book.index');
             Route::post('buku-kas/pengeluaran', 'storeExpense')->name('cash-book.expense');
@@ -99,6 +93,16 @@ Route::prefix('akuntansi')
         });
     });
 
+// Laporan akuntansi hanya-baca (juga untuk Pembina Yayasan).
+Route::prefix('akuntansi')
+    ->middleware(['permission:'.Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])
+    ->controller(LedgerReportController::class)
+    ->group(function (): void {
+        Route::get('laporan-akuntansi', 'trialBalance')->name('ledger-report.index');
+        Route::get('laba-rugi', 'profitLoss')->name('profit-loss.index');
+        Route::get('neraca', 'balanceSheet')->name('balance-sheet.index');
+    });
+
 // Penggajian memakai izin sendiri (payroll.manage) di bawah kunci fitur yang sama.
 Route::prefix('akuntansi/penggajian')
     ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
@@ -119,7 +123,7 @@ Route::prefix('akuntansi/penggajian')
 
 // Laporan keuangan (grup Laporan di sidebar).
 Route::prefix('laporan')->controller(FinanceReportController::class)->group(function (): void {
-    Route::middleware(['permission:'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])->group(function (): void {
+    Route::middleware(['permission:'.Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])->group(function (): void {
         Route::get('kas-bos', 'bos')->name('reports.finance.bos');
         Route::get('kas-zis', 'zis')->name('reports.finance.zis');
     });
@@ -134,6 +138,6 @@ Route::prefix('laporan')->controller(BillingReportController::class)->group(func
         Route::get('potensi-pemasukan', 'projection')->name('reports.finance.projection');
     });
     Route::get('arus-kas', 'cashflow')
-        ->middleware(['permission:'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])
+        ->middleware(['permission:'.Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature:'.Feature::CashBook->value])
         ->name('reports.finance.cashflow');
 });

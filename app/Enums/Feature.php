@@ -78,8 +78,7 @@ enum Feature: string
 
     public function defaultEnabled(): bool
     {
-        // Asrama menunggu konfirmasi cakupan dari klien (T-1606).
-        return $this !== self::Dormitory;
+        return true;
     }
 
     /**

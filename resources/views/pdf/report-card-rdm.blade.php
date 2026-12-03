@@ -189,6 +189,48 @@
 
     @endif
 
+    @if (! empty($student['discipline']))
+    @php($disc = $student['discipline'])
+    <div class="sec">Kedisiplinan, Akhlak &amp; Mutabaah</div>
+    <table class="grid">
+        <tbody>
+            <tr>
+                <td style="width: 26%">Kedisiplinan (Terlambat)</td>
+                <td style="width: 24%" class="center">{{ $disc['late'] }} kali</td>
+                <td style="width: 26%">Mutabaah Pembiasaan</td>
+                <td style="width: 24%" class="center">
+                    @if ($disc['habit_pct'] !== null)
+                        {{ $disc['habit_pct'] }}% ({{ $disc['habit_log_days'] }}/{{ $disc['habit_days'] }} hari)
+                    @else
+                        -
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <td>Poin Kebaikan / Prestasi</td>
+                <td class="center">+{{ $disc['merit_points'] }} poin</td>
+                <td>Poin Pelanggaran</td>
+                <td class="center">
+                    -{{ $disc['violation_points'] }} poin
+                    @if ($disc['severity']['ringan'] + $disc['severity']['sedang'] + $disc['severity']['berat'] > 0)
+                        (R:{{ $disc['severity']['ringan'] }}, S:{{ $disc['severity']['sedang'] }}, B:{{ $disc['severity']['berat'] }})
+                    @endif
+                </td>
+            </tr>
+            @if ($disc['highlights'] !== [])
+                <tr>
+                    <td>Catatan Perilaku Terbaru</td>
+                    <td colspan="3">
+                        @foreach ($disc['highlights'] as $item)
+                            <div>• {{ $item['date'] }} — {{ $item['category'] === 'merit' ? '+' : '-' }}{{ $item['points'] }} poin: {{ $item['title'] }}</div>
+                        @endforeach
+                    </td>
+                </tr>
+            @endif
+        </tbody>
+    </table>
+    @endif
+
     @if ($settings['show_homeroom_note'])
     <div class="sec">Catatan Wali Kelas</div>
     <div class="box">{{ $student['attendance']['note'] !== '' ? $student['attendance']['note'] : '-' }}</div>
