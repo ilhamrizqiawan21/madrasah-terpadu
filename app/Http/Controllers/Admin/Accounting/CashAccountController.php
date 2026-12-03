@@ -185,6 +185,15 @@ class CashAccountController extends Controller
             ->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => $u->name])->all());
     }
 
+    public static function unitLabel(?int $unitId): string
+    {
+        if ($unitId === null || $unitId === 0) {
+            return 'Semua unit';
+        }
+
+        return (string) (Unit::query()->whereKey($unitId)->value('name') ?? 'Unit #'.$unitId);
+    }
+
     public static function done(string $message): RedirectResponse
     {
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);

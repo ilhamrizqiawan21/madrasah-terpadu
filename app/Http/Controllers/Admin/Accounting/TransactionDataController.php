@@ -166,7 +166,8 @@ class TransactionDataController extends Controller
             ];
         }
 
-        $subtitle = $f['range']->label.' · Masuk '.Money::format($summary['total_in']).' · Keluar '.Money::format($summary['total_out']);
+        $unitName = CashAccountController::unitLabel($f['unit']);
+        $subtitle = "{$unitName} · ".$f['range']->label.' · Masuk '.Money::format($summary['total_in']).' · Keluar '.Money::format($summary['total_out']);
 
         return [
             ['Unit', 'Tanggal', 'No. bukti', 'Sumber', 'Pos akun', 'Rekening', 'Keterangan', 'Masuk (Rp)', 'Keluar (Rp)'],

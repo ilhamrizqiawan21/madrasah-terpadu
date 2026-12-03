@@ -2,6 +2,8 @@ import { History, Hourglass, Target, TrendingUp } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
+import type { UnitConsolidation } from '@/components/accounting/unit-consolidation-table';
+import { UnitConsolidationTable } from '@/components/accounting/unit-consolidation-table';
 import { SummaryTile } from '@/components/accounting/bos-scope';
 import type {
     BillingFilterProps,
@@ -34,6 +36,7 @@ type Row = {
 };
 type Props = BillingFilterProps & {
     rows: Row[];
+    unitConsolidation?: UnitConsolidation | null;
     filters: BillingFilterProps['filters'] & {
         period: string;
         from: string | null;
@@ -105,6 +108,7 @@ export default function ProjectionReport(props: Props) {
                     </Button>
                 </div>
 
+                <UnitConsolidationTable data={props.unitConsolidation} />
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
                         icon={Target}

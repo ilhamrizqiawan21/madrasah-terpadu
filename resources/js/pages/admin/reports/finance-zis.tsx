@@ -3,6 +3,8 @@ import { FileText, HandHeart } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
+import type { UnitConsolidation } from '@/components/accounting/unit-consolidation-table';
+import { UnitConsolidationTable } from '@/components/accounting/unit-consolidation-table';
 import { DateText } from '@/components/app/date-text';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { MoneyText } from '@/components/app/money-text';
@@ -51,6 +53,7 @@ type Mutation = {
 };
 type Props = {
     categories: Category[];
+    unitConsolidation?: UnitConsolidation | null;
     recipients: Group[];
     donors: Group[];
     mutations: Mutation[];
@@ -188,6 +191,7 @@ export default function FinanceZisReport(props: Props) {
                     </Select>
                 </div>
 
+                <UnitConsolidationTable data={props.unitConsolidation} />
                 <ChartCard
                     title={`Diterima dan disalurkan per kategori · ${periodLabel}`}
                     series={[

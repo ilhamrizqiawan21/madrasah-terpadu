@@ -52,6 +52,8 @@ type Spj = {
 type Props = {
     rows: Row[];
     year: number;
+    unit: number | null;
+    unitOptions: { value: string; label: string }[];
     yearOptions: number[];
     spj: Spj[];
     spjFilters: { period: string; search: string };
@@ -61,6 +63,8 @@ type Props = {
 export default function FinanceBosReport({
     rows,
     year,
+    unit,
+    unitOptions,
     yearOptions,
     spj,
     spjFilters,
@@ -73,6 +77,7 @@ export default function FinanceBosReport({
             url,
             {
                 year: String(year),
+                ...(unit !== null ? { unit: String(unit) } : {}),
                 spj_period: spjFilters.period,
                 search,
                 ...changes,
@@ -81,10 +86,12 @@ export default function FinanceBosReport({
         );
     const spjQuery = new URLSearchParams({
         year: String(year),
+        ...(unit !== null ? { unit: String(unit) } : {}),
         spj_period: spjFilters.period,
         search: spjFilters.search,
         export: 'spj',
     }).toString();
+    const unitQs = unit !== null ? `&unit=${unit}` : '';
     const sum = (k: 'opening' | 'in' | 'out' | 'closing' | 'budget') =>
         rows.reduce((s, r) => s + r[k], 0);
 
@@ -104,31 +111,70 @@ export default function FinanceBosReport({
                     description="Penerimaan, pagu RKAS, belanja, dan saldo Dana BOS semua unit untuk satu tahun anggaran."
                     actions={
                         <ExportButtons
-                            pdfHref={`${url}?year=${year}&export=pdf`}
-                            excelHref={`${url}?year=${year}&export=excel`}
+                            pdfHref={`${url}?year=${year}${unitQs}&export=pdf`}
+                            excelHref={`${url}?year=${year}${unitQs}&export=excel`}
                         />
                     }
                 />
-                <Select
-                    value={String(year)}
-                    onValueChange={(v) =>
-                        router.get(url, { year: v }, { replace: true })
-                    }
-                >
-                    <SelectTrigger
-                        className="w-full @lg:w-52"
-                        aria-label="Tahun anggaran"
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                        value={String(year)}
+                        onValueChange={(v) =>
+                            router.get(
+                                url,
+                                {
+                                    year: v,
+                                    ...(unit !== null
+                                        ? { unit: String(unit) }
+                                        : {}),
+                                },
+                                { replace: true },
+                            )
+                        }
                     >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {yearOptions.map((y) => (
-                            <SelectItem key={y} value={String(y)}>
-                                Tahun anggaran {y}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                        <SelectTrigger
+                            className="w-full @lg:w-52"
+                            aria-label="Tahun anggaran"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {yearOptions.map((y) => (
+                                <SelectItem key={y} value={String(y)}>
+                                    Tahun anggaran {y}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select
+                        value={unit !== null ? String(unit) : 'semua'}
+                        onValueChange={(v) =>
+                            router.get(
+                                url,
+                                {
+                                    year: String(year),
+                                    ...(v !== 'semua' ? { unit: v } : {}),
+                                },
+                                { replace: true },
+                            )
+                        }
+                    >
+                        <SelectTrigger
+                            className="w-full @lg:w-48"
+                            aria-label="Unit"
+                        >
+                            <SelectValue placeholder="Semua unit" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="semua">Semua unit</SelectItem>
+                            {unitOptions.map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                    {o.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
 
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile

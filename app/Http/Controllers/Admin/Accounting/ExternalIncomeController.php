@@ -131,10 +131,12 @@ class ExternalIncomeController extends Controller
             ];
         }
 
+        $unitName = CashAccountController::unitLabel($f['unit']);
+
         return [
             ['Tanggal', 'No. bukti', 'Pos pendapatan', 'Pengirim', 'Uraian', 'Rekening', 'Nominal (Rp)', 'Status'],
             $rows,
-            $f['range']->label.' · Total masuk '.Money::format($total),
+            "{$unitName} · ".$f['range']->label.' · Total masuk '.Money::format($total),
         ];
     }
 

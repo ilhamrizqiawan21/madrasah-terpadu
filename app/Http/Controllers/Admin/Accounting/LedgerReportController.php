@@ -63,7 +63,8 @@ class LedgerReportController extends Controller
             ];
         }
 
-        $subtitle = sprintf('Periode %s s.d. %s', CarbonImmutable::parse($from)->format('d/m/Y'), CarbonImmutable::parse($to)->format('d/m/Y'));
+        $unitName = CashAccountController::unitLabel($unitId);
+        $subtitle = sprintf('%s · Periode %s s.d. %s', $unitName, CarbonImmutable::parse($from)->format('d/m/Y'), CarbonImmutable::parse($to)->format('d/m/Y'));
         if ($export = TableExport::respond(
             $request, 'Neraca Saldo', $subtitle,
             ['Kode', 'Akun', 'Saldo awal (D)', 'Saldo awal (K)', 'Mutasi (D)', 'Mutasi (K)', 'Saldo akhir (D)', 'Saldo akhir (K)'],
@@ -88,7 +89,8 @@ class LedgerReportController extends Controller
         [$unitId, $from, $to] = $this->scope($request);
         $report = $this->reports->profitLoss($unitId, $from, $to);
 
-        $subtitle = sprintf('Periode %s s.d. %s', CarbonImmutable::parse($from)->format('d/m/Y'), CarbonImmutable::parse($to)->format('d/m/Y'));
+        $unitName = CashAccountController::unitLabel($unitId);
+        $subtitle = sprintf('%s · Periode %s s.d. %s', $unitName, CarbonImmutable::parse($from)->format('d/m/Y'), CarbonImmutable::parse($to)->format('d/m/Y'));
         if ($export = TableExport::respond(
             $request, 'Laporan Laba Rugi', $subtitle, ['Kelompok', 'Kode', 'Akun', 'Jumlah'],
             fn (): array => [
@@ -115,8 +117,9 @@ class LedgerReportController extends Controller
         $asOf = $request->date('as_of')?->toDateString() ?? CarbonImmutable::now(AppTimezone::name())->toDateString();
         $report = $this->reports->balanceSheet($unitId, $asOf);
 
+        $unitName = CashAccountController::unitLabel($unitId);
         if ($export = TableExport::respond(
-            $request, 'Neraca', 'Posisi per '.CarbonImmutable::parse($asOf)->format('d/m/Y'), ['Kelompok', 'Kode', 'Akun', 'Saldo'],
+            $request, 'Neraca', "{$unitName} · Posisi per ".CarbonImmutable::parse($asOf)->format('d/m/Y'), ['Kelompok', 'Kode', 'Akun', 'Saldo'],
             fn (): array => [
                 ...array_map(static fn (array $l): array => ['Aset', $l['code'], $l['name'], $l['amount']], $report['assets']),
                 ['Aset', '', 'Total aset', $report['total_assets']],

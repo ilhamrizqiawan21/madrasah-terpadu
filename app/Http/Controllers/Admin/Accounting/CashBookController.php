@@ -291,7 +291,8 @@ class CashBookController extends Controller
             ];
         }
 
-        $subtitle = $f['range']->label.' · Masuk '.Money::format($summary['in']).' · Keluar '.Money::format($summary['out']).' · Saldo akhir '.Money::format($summary['closing']);
+        $unitName = CashAccountController::unitLabel($f['unit']);
+        $subtitle = "{$unitName} · ".$f['range']->label.' · Masuk '.Money::format($summary['in']).' · Keluar '.Money::format($summary['out']).' · Saldo akhir '.Money::format($summary['closing']);
 
         return [['Tanggal', 'No. bukti', 'Pos akun', 'Uraian', 'Masuk (Rp)', 'Keluar (Rp)', 'Saldo (Rp)'], $rows, $subtitle];
     }

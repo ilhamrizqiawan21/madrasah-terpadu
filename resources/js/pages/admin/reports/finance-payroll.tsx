@@ -2,6 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { Coins, MinusCircle, Printer, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import FinanceReportController from '@/actions/App/Http/Controllers/Admin/Accounting/FinanceReportController';
+import type { UnitConsolidation } from '@/components/accounting/unit-consolidation-table';
+import { UnitConsolidationTable } from '@/components/accounting/unit-consolidation-table';
 import PayrollController from '@/actions/App/Http/Controllers/Admin/Accounting/PayrollController';
 import { SummaryTile } from '@/components/accounting/bos-scope';
 import { ExportButtons } from '@/components/app/export-buttons';
@@ -56,6 +58,7 @@ type Props = {
     months: Month[];
     monthSlips: MonthSlip[];
     staff: Staff[];
+    unitConsolidation?: UnitConsolidation | null;
     filters: { year: number; unit: number | null; month: number | null };
     yearOptions: number[];
     unitOptions: { value: string; label: string }[];
@@ -171,6 +174,7 @@ export default function FinancePayrollReport(props: Props) {
                     </Select>
                 </div>
 
+                <UnitConsolidationTable data={props.unitConsolidation} />
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
                         icon={Coins}

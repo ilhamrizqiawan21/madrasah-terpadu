@@ -52,6 +52,8 @@ class BillingReportController extends Controller
             'fee_type' => $i->feeType->name, 'due_date' => $i->due_date->toDateString(), 'remaining' => $i->remaining(),
         ])->all());
         $total = array_sum(array_column($rows, 'remaining'));
+        $unitName = CashAccountController::unitLabel($f['unit']);
+        $unitConsolidation = $f['unit'] === null ? $this->arrearsConsolidation($rows) : null;
 
         if ($format = $this->exportFormat($request)) {
             $table = [];
@@ -60,12 +62,13 @@ class BillingReportController extends Controller
             }
             $table[] = ['', '', 'JUMLAH', '', '', '', '', $total];
 
-            return $this->export($format, 'rekap-piutang', 'Rekap Piutang & Tunggakan', 'Jatuh tempo s.d. '.CarbonImmutable::parse($dueUntil)->format('d/m/Y').' · '.count($rows).' tagihan · '.Money::format($total),
+            return $this->export($format, 'rekap-piutang', 'Rekap Piutang & Tunggakan', "{$unitName} · Jatuh tempo s.d. ".CarbonImmutable::parse($dueUntil)->format('d/m/Y').' · '.count($rows).' tagihan · '.Money::format($total),
                 ['No', 'NIS', 'Nama siswa', 'Rombel', 'Unit', 'Uraian tagihan', 'Jatuh tempo', 'Sisa piutang (Rp)'], $table);
         }
 
         return Inertia::render('admin/reports/arrears', [
             'rows' => $rows,
+            'unitConsolidation' => $unitConsolidation,
             'summary' => ['count' => count($rows), 'students' => count(array_unique(array_column($rows, 'student_id'))), 'total' => $total],
             'filters' => [...$this->filterProps($f), 'due_until' => $dueUntil],
             ...$this->billingOptions($f['unit']),
@@ -93,9 +96,9 @@ class BillingReportController extends Controller
         $current = $this->invoiceQuery($f)->where('status', '!=', InvoiceStatus::Cancelled->value)
             ->when($start !== null, fn (Builder $q) => $q->where('due_date', '>=', $start))
             ->when($end !== null, fn (Builder $q) => $q->where('due_date', '<', $end))
-            ->with('feeType:id,name,category')->get();
+            ->with(['feeType:id,name,category', 'student:id,unit_id'])->get();
         $arrears = ! $withArrears || $start === null ? collect() : $this->invoiceQuery($f)->whereIn('status', self::OPEN)
-            ->where('due_date', '<', $start)->with('feeType:id,name,category')->get();
+            ->where('due_date', '<', $start)->with(['feeType:id,name,category', 'student:id,unit_id'])->get();
 
         $byFee = [];
         foreach ([['current', $current], ['arrears', $arrears]] as [$kind, $list]) {
@@ -123,18 +126,21 @@ class BillingReportController extends Controller
             ];
         }, $byFee));
         usort($rows, fn (array $a, array $b): int => $b['target'] <=> $a['target']);
+        $unitName = CashAccountController::unitLabel($f['unit']);
+        $unitConsolidation = $f['unit'] === null ? $this->projectionConsolidation($current, $arrears) : null;
 
         if ($format = $this->exportFormat($request)) {
             $table = array_map(fn (array $r): array => [$r['fee_type'], $r['students'], $r['arrears'], $r['current'], $r['target'], $r['paid'], $r['remaining'], $r['achievement'] === null ? '-' : $r['achievement'].'%'], $rows);
             $sum = fn (string $k): int => array_sum(array_column($rows, $k));
             $table[] = ['JUMLAH', null, $sum('arrears'), $sum('current'), $sum('target'), $sum('paid'), $sum('remaining'), $sum('target') > 0 ? round($sum('paid') / $sum('target') * 100).'%' : '-'];
 
-            return $this->export($format, 'potensi-pemasukan', 'Potensi & Realisasi Pemasukan', $range->label.($withArrears ? ' · termasuk tunggakan lalu' : ' · murni tagihan periode ini'),
+            return $this->export($format, 'potensi-pemasukan', 'Potensi & Realisasi Pemasukan', "{$unitName} · ".$range->label.($withArrears ? ' · termasuk tunggakan lalu' : ' · murni tagihan periode ini'),
                 ['Pos biaya', 'Siswa', 'Tunggakan lalu (Rp)', 'Tagihan berjalan (Rp)', 'Total target (Rp)', 'Realisasi (Rp)', 'Sisa piutang (Rp)', 'Capaian'], $table);
         }
 
         return Inertia::render('admin/reports/projection', [
             'rows' => $rows,
+            'unitConsolidation' => $unitConsolidation,
             'filters' => [...$range->toFilters(), ...$this->filterProps($f), 'with_arrears' => $withArrears],
             'periodLabel' => $range->label,
             'periodOptions' => PeriodRange::options(),
@@ -181,6 +187,7 @@ class BillingReportController extends Controller
         $in = array_sum(array_column($inflows, 'amount'));
         $out = array_sum(array_column($outflows, 'amount'));
         $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
+        $unitConsolidation = $unitId === null ? $this->cashflowConsolidation($start, $end) : null;
 
         if ($format = $this->exportFormat($request)) {
             $table = [['I. ARUS KAS MASUK', null]];
@@ -215,6 +222,7 @@ class BillingReportController extends Controller
             ], array_keys($monthly), $monthly),
             'monthlyYear' => $year,
             'inflows' => $inflows, 'outflows' => $outflows,
+            'unitConsolidation' => $unitConsolidation,
             'summary' => ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out],
             'filters' => [...$range->toFilters(), 'unit' => $unitId],
             'periodLabel' => $range->label,
@@ -312,5 +320,129 @@ class BillingReportController extends Controller
         return $format === 'pdf'
             ? $this->exports->toPdfResponse("{$file}.pdf", $title, $subtitle, $headers, $rows)
             : $this->exports->toXlsxResponse("{$file}.xlsx", $headers, $rows);
+    }
+
+    /**
+     * @param  list<array{unit: string, remaining: int}>  $rows
+     * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
+     */
+    private function arrearsConsolidation(array $rows): array
+    {
+        $codes = Unit::query()->where('is_active', true)->orderBy('code')->pluck('code')->all();
+        $counts = array_fill_keys($codes, 0);
+        $amounts = array_fill_keys($codes, 0);
+        foreach ($rows as $r) {
+            $code = $r['unit'];
+            if (array_key_exists($code, $counts)) {
+                $counts[$code]++;
+                $amounts[$code] += $r['remaining'];
+            }
+        }
+        $counts['Total'] = array_sum($counts);
+        $amounts['Total'] = array_sum($amounts);
+
+        return [
+            'columns' => [...$codes, 'Total'],
+            'rows' => [
+                ['label' => 'Jumlah tagihan menunggak', 'values' => $counts, 'is_money' => false],
+                ['label' => 'Total sisa piutang', 'values' => $amounts, 'is_money' => true],
+            ],
+        ];
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Invoice>  $current
+     * @param  \Illuminate\Support\Collection<int, Invoice>  $arrears
+     * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
+     */
+    private function projectionConsolidation($current, $arrears): array
+    {
+        $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
+        $codeById = $units->pluck('code', 'id')->all();
+        $codes = $units->pluck('code')->all();
+        $target = array_fill_keys($codes, 0);
+        $paid = array_fill_keys($codes, 0);
+        $remaining = array_fill_keys($codes, 0);
+
+        foreach ($current as $i) {
+            $code = $codeById[$i->student->unit_id] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            $billed = max(0, $i->amount - $i->adjustment_total);
+            $target[$code] += $billed;
+            $paid[$code] += $i->paid_total;
+        }
+        foreach ($arrears as $i) {
+            $code = $codeById[$i->student->unit_id] ?? null;
+            if ($code !== null) {
+                $target[$code] += $i->remaining();
+            }
+        }
+        foreach ($codes as $code) {
+            $remaining[$code] = max(0, $target[$code] - $paid[$code]);
+        }
+
+        $target['Total'] = array_sum($target);
+        $paid['Total'] = array_sum($paid);
+        $remaining['Total'] = array_sum($remaining);
+
+        return [
+            'columns' => [...$codes, 'Total'],
+            'rows' => [
+                ['label' => 'Total target', 'values' => $target, 'is_money' => true],
+                ['label' => 'Realisasi', 'values' => $paid, 'is_money' => true],
+                ['label' => 'Sisa piutang', 'values' => $remaining, 'is_money' => true],
+            ],
+        ];
+    }
+
+    /**
+     * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
+     */
+    private function cashflowConsolidation(?string $start, ?string $end): array
+    {
+        $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
+        $codeById = $units->pluck('code', 'id')->all();
+        $codes = $units->pluck('code')->all();
+        $in = array_fill_keys($codes, 0);
+        $out = array_fill_keys($codes, 0);
+        $net = array_fill_keys($codes, 0);
+
+        $rows = CashEntry::query()
+            ->when($start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $start))
+            ->when($end !== null, fn (Builder $q) => $q->where('entry_date', '<', $end))
+            ->groupBy('unit_id', 'direction')
+            ->selectRaw('unit_id, direction, SUM(amount) AS total')
+            ->get();
+
+        foreach ($rows as $row) {
+            $code = $codeById[(int) $row->getAttribute('unit_id')] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            $amt = (int) $row->getAttribute('total');
+            if ($row->getAttribute('direction') === CashAccount::IN) {
+                $in[$code] += $amt;
+            } else {
+                $out[$code] += $amt;
+            }
+        }
+        foreach ($codes as $code) {
+            $net[$code] = $in[$code] - $out[$code];
+        }
+
+        $in['Total'] = array_sum($in);
+        $out['Total'] = array_sum($out);
+        $net['Total'] = array_sum($net);
+
+        return [
+            'columns' => [...$codes, 'Total'],
+            'rows' => [
+                ['label' => 'Arus kas masuk', 'values' => $in, 'is_money' => true],
+                ['label' => 'Arus kas keluar', 'values' => $out, 'is_money' => true],
+                ['label' => 'Kenaikan / (penurunan) bersih', 'values' => $net, 'is_money' => true],
+            ],
+        ];
     }
 }

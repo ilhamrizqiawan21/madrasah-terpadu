@@ -38,14 +38,16 @@ class FinanceReportController extends Controller
     public function bos(Request $request, BosSpjQuery $spjQuery): mixed
     {
         $year = $this->year($request);
+        $unitId = $request->integer('unit') ?: null;
+        $unitName = CashAccountController::unitLabel($unitId);
         [$spjPeriod, $spjFrom, $spjTo, $spjLabel] = $this->spjPeriod($request, $year);
         $spjSearch = trim($request->string('search')->toString());
-        $spj = $spjQuery->rows(['year' => $year, 'from' => $spjFrom, 'to' => $spjTo, 'search' => $spjSearch]);
+        $spj = $spjQuery->rows(['year' => $year, 'unit' => $unitId, 'from' => $spjFrom, 'to' => $spjTo, 'search' => $spjSearch]);
         if ($request->string('export')->toString() === 'spj') {
-            return $this->exports->toPdfResponse("spj-k7-bos-{$year}.pdf", 'SPJ Belanja Dana BOS (Format K7)', "Semua unit · {$spjLabel}",
+            return $this->exports->toPdfResponse("spj-k7-bos-{$year}.pdf", 'SPJ Belanja Dana BOS (Format K7)', "{$unitName} · {$spjLabel}",
                 BosSpjQuery::EXPORT_HEADERS, $spjQuery->exportRows($spj));
         }
-        $units = $this->units();
+        $units = $this->units()->when($unitId !== null, fn (Collection $c) => $c->where('id', $unitId));
         $start = CarbonImmutable::create($year, 1, 1)->toDateString();
         $end = CarbonImmutable::create($year + 1, 1, 1)->toDateString();
         $funds = CashAccount::query()->where('system_key', CashAccount::SYSTEM_BOS_INCOME)->pluck('id', 'unit_id');
@@ -87,13 +89,15 @@ class FinanceReportController extends Controller
                 }
             }
 
-            return $this->export($format, "laporan-kas-bos-{$year}", 'Laporan Kas Dana BOS', "Tahun anggaran {$year}",
+            return $this->export($format, "laporan-kas-bos-{$year}", 'Laporan Kas Dana BOS', "{$unitName} · Tahun anggaran {$year}",
                 ['Unit', 'Uraian', 'Saldo awal (Rp)', 'Diterima (Rp)', 'Pagu RKAS (Rp)', 'Dibelanjakan (Rp)', 'Saldo (Rp)'], $table);
         }
 
         return Inertia::render('admin/reports/finance-bos', [
             'rows' => $rows,
             'year' => $year,
+            'unit' => $unitId,
+            'unitOptions' => CashAccountController::unitOptions(),
             'spj' => $spj,
             'spjFilters' => ['period' => $spjPeriod, 'search' => $spjSearch],
             'spjPeriodOptions' => $this->spjPeriodOptions(),
@@ -178,8 +182,11 @@ class FinanceReportController extends Controller
                 ['Kategori', 'Saldo awal (Rp)', 'Diterima (Rp)', 'Disalurkan (Rp)', 'Saldo akhir (Rp)'], $table);
         }
 
+        $unitConsolidation = $unitId === null ? $this->zisConsolidation($start, $end) : null;
+
         return Inertia::render('admin/reports/finance-zis', [
             'categories' => $categories,
+            'unitConsolidation' => $unitConsolidation,
             'recipients' => $recipients,
             'donors' => $donors,
             'mutations' => $mutations,
@@ -259,9 +266,12 @@ class FinanceReportController extends Controller
                 ['Pegawai', 'Jabatan', 'Bulan', 'Total JP', 'Pendapatan (Rp)', 'Potongan (Rp)', 'Gaji bersih (Rp)'], $table);
         }
 
+        $unitConsolidation = $unitId === null ? $this->payrollConsolidation($slips) : null;
+
         return Inertia::render('admin/reports/finance-payroll', [
             'months' => $months,
             'staff' => $staff,
+            'unitConsolidation' => $unitConsolidation,
             'monthSlips' => $monthSlips,
             'filters' => ['year' => $year, 'unit' => $unitId, 'month' => $month],
             'yearOptions' => $this->yearOptions(PayrollSlip::query()->selectRaw('period')->pluck('period')->map(fn ($p) => CarbonImmutable::parse($p)->year)->unique()),
@@ -337,7 +347,7 @@ class FinanceReportController extends Controller
      */
     private function units(): Collection
     {
-        return Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'name'])->toBase();
+        return Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name'])->toBase();
     }
 
     private function exportFormat(Request $request): ?string
@@ -356,5 +366,86 @@ class FinanceReportController extends Controller
         return $format === 'pdf'
             ? $this->exports->toPdfResponse("{$file}.pdf", $title, $subtitle, $headers, $rows)
             : $this->exports->toXlsxResponse("{$file}.xlsx", $headers, $rows);
+    }
+
+    /**
+     * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
+     */
+    private function zisConsolidation(?string $start, ?string $end): array
+    {
+        $units = $this->units();
+        $codeById = $units->pluck('code', 'id')->all();
+        $codes = $units->pluck('code')->all();
+        $in = array_fill_keys($codes, 0);
+        $out = array_fill_keys($codes, 0);
+        $net = array_fill_keys($codes, 0);
+
+        $trx = ZisTransaction::query()->whereNull('cancelled_at')
+            ->when($start !== null, fn ($q) => $q->where('transaction_date', '>=', $start))
+            ->when($end !== null, fn ($q) => $q->where('transaction_date', '<', $end))
+            ->get(['unit_id', 'kind', 'amount']);
+
+        foreach ($trx as $t) {
+            $code = $codeById[$t->unit_id] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            if ($t->kind === ZisTransaction::RECEIPT) {
+                $in[$code] += $t->amount;
+            } else {
+                $out[$code] += $t->amount;
+            }
+        }
+        foreach ($codes as $code) {
+            $net[$code] = $in[$code] - $out[$code];
+        }
+        $in['Total'] = array_sum($in);
+        $out['Total'] = array_sum($out);
+        $net['Total'] = array_sum($net);
+
+        return [
+            'columns' => [...$codes, 'Total'],
+            'rows' => [
+                ['label' => 'ZIS diterima', 'values' => $in, 'is_money' => true],
+                ['label' => 'ZIS disalurkan', 'values' => $out, 'is_money' => true],
+                ['label' => 'Surplus / (defisit) periode', 'values' => $net, 'is_money' => true],
+            ],
+        ];
+    }
+
+    /**
+     * @param  Collection<int, PayrollSlip>  $slips
+     * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
+     */
+    private function payrollConsolidation(Collection $slips): array
+    {
+        $units = $this->units();
+        $codeById = $units->pluck('code', 'id')->all();
+        $codes = $units->pluck('code')->all();
+        $gross = array_fill_keys($codes, 0);
+        $deductions = array_fill_keys($codes, 0);
+        $net = array_fill_keys($codes, 0);
+
+        foreach ($slips as $s) {
+            $code = $codeById[$s->unit_id] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            $gross[$code] += $s->gross();
+            $deductions[$code] += $s->deductions();
+            $net[$code] += $s->net();
+        }
+        $gross['Total'] = array_sum($gross);
+        $deductions['Total'] = array_sum($deductions);
+        $net['Total'] = array_sum($net);
+
+        return [
+            'columns' => [...$codes, 'Total'],
+            'rows' => [
+                ['label' => 'Pendapatan kotor', 'values' => $gross, 'is_money' => true],
+                ['label' => 'Potongan', 'values' => $deductions, 'is_money' => true],
+                ['label' => 'Gaji bersih', 'values' => $net, 'is_money' => true],
+            ],
+        ];
     }
 }

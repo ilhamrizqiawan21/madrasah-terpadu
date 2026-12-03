@@ -447,6 +447,9 @@ final class BillingRunService
                 if ($unitId === null) {
                     throw ValidationException::withMessages(['unit_id' => 'Pilih unit tujuan.']);
                 }
+                if ($feeType->unit_id !== null && $unitId !== $feeType->unit_id) {
+                    throw ValidationException::withMessages(['unit_id' => 'Unit tujuan harus sama dengan unit jenis tagihan.']);
+                }
 
                 return [
                     $baseQuery->where('unit_id', $unitId)->get(),
@@ -455,6 +458,9 @@ final class BillingRunService
             })(),
             BillingTargetType::Grade => (function () use ($baseQuery, $data, $activeYear, $feeType): array {
                 $unitId = ! empty($data['unit_id']) ? (int) $data['unit_id'] : $feeType->unit_id;
+                if ($feeType->unit_id !== null && $unitId !== $feeType->unit_id) {
+                    throw ValidationException::withMessages(['unit_id' => 'Unit tujuan harus sama dengan unit jenis tagihan.']);
+                }
                 $grade = trim((string) ($data['grade'] ?? ''));
 
                 if ($activeYear === null || $grade === '') {
@@ -476,13 +482,16 @@ final class BillingRunService
 
                 return [$students, ['unit_id' => $unitId, 'grade' => $grade]];
             })(),
-            BillingTargetType::Classroom => (function () use ($baseQuery, $data, $activeYear): array {
+            BillingTargetType::Classroom => (function () use ($baseQuery, $data, $activeYear, $feeType): array {
                 $classroomId = ! empty($data['classroom_id']) ? (int) $data['classroom_id'] : null;
                 if ($classroomId === null) {
                     throw ValidationException::withMessages(['classroom_id' => 'Pilih rombel tujuan.']);
                 }
 
                 $classroom = Classroom::query()->findOrFail($classroomId);
+                if ($feeType->unit_id !== null && $classroom->unit_id !== $feeType->unit_id) {
+                    throw ValidationException::withMessages(['classroom_id' => 'Rombel tujuan harus berada pada unit yang sama dengan jenis tagihan.']);
+                }
                 $yearId = $activeYear !== null ? $activeYear->id : $classroom->academic_year_id;
 
                 $students = $baseQuery->whereHas('enrollments', fn ($q) => $q
@@ -491,14 +500,19 @@ final class BillingRunService
 
                 return [$students, ['classroom_id' => $classroom->id]];
             })(),
-            BillingTargetType::Students => (function () use ($baseQuery, $data): array {
+            BillingTargetType::Students => (function () use ($baseQuery, $data, $feeType): array {
                 $ids = array_values(array_unique(array_map('intval', (array) ($data['student_ids'] ?? []))));
                 if ($ids === []) {
                     throw ValidationException::withMessages(['student_ids' => 'Pilih minimal satu siswa.']);
                 }
 
+                $students = $baseQuery->whereIn('id', $ids)->get();
+                if ($feeType->unit_id !== null && $students->contains(fn (Student $s): bool => $s->unit_id !== $feeType->unit_id)) {
+                    throw ValidationException::withMessages(['student_ids' => 'Semua siswa harus berada pada unit yang sama dengan jenis tagihan.']);
+                }
+
                 return [
-                    $baseQuery->whereIn('id', $ids)->get(),
+                    $students,
                     ['student_ids' => $ids],
                 ];
             })(),

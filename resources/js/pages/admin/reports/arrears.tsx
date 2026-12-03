@@ -2,6 +2,8 @@ import { AlertTriangle, ReceiptText, Users } from 'lucide-react';
 import { Head, Link, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
+import type { UnitConsolidation } from '@/components/accounting/unit-consolidation-table';
+import { UnitConsolidationTable } from '@/components/accounting/unit-consolidation-table';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import { SummaryTile } from '@/components/accounting/bos-scope';
 import type { BillingFilterProps } from '@/components/accounting/report-filters';
@@ -36,6 +38,7 @@ type Row = {
 };
 type Props = BillingFilterProps & {
     rows: Row[];
+    unitConsolidation?: UnitConsolidation | null;
     summary: { count: number; students: number; total: number };
     filters: BillingFilterProps['filters'] & { due_until: string };
 };
@@ -163,6 +166,7 @@ export default function ArrearsReport(props: Props) {
                         />
                     </div>
                 </div>
+                <UnitConsolidationTable data={props.unitConsolidation} />
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-3">
                     <SummaryTile
                         icon={AlertTriangle}

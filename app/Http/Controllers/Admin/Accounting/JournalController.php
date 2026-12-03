@@ -58,10 +58,11 @@ class JournalController extends Controller
             'search' => $search,
         ];
 
+        $unitName = CashAccountController::unitLabel($unitId);
         if ($export = TableExport::respond(
             $request,
             'Jurnal Pembukuan',
-            'Jurnal terintegrasi (Buku Kas & manual)',
+            "{$unitName} · Jurnal terintegrasi (Buku Kas & manual)",
             ['No. bukti', 'Tanggal', 'Sumber', 'Keterangan', 'Akun', 'Debit', 'Kredit'],
             fn (): array => $this->reports->exportJournals($unitId, $filters),
         )) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Billing;
 
 use App\Enums\FeeRecurrence;
+use App\Enums\FeeTypeCategory;
 use App\Models\FeeType;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -118,6 +119,12 @@ final class FeeTypeService
             ? $data['recurrence']->value
             : (string) ($data['recurrence'] ?? '');
         $defaultAmount = (int) ($data['default_amount'] ?? 0);
+
+        if ($category === FeeTypeCategory::Spp->value && $unitId === null) {
+            throw ValidationException::withMessages([
+                'unit_id' => 'Jenis tagihan kategori SPP wajib memilih unit.',
+            ]);
+        }
 
         $duplicate = FeeType::query()
             ->when($unitId === null, fn ($q) => $q->whereNull('unit_id'), fn ($q) => $q->where('unit_id', $unitId))

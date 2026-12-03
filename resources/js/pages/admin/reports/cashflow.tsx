@@ -7,6 +7,8 @@ import {
 import { Head, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import BillingReportController from '@/actions/App/Http/Controllers/Admin/Accounting/BillingReportController';
+import type { UnitConsolidation } from '@/components/accounting/unit-consolidation-table';
+import { UnitConsolidationTable } from '@/components/accounting/unit-consolidation-table';
 import { SummaryTile } from '@/components/accounting/bos-scope';
 import type { Option } from '@/components/accounting/report-filters';
 import { cleanQuery } from '@/components/accounting/report-filters';
@@ -32,6 +34,7 @@ type Props = {
     monthlyYear: number;
     inflows: Line[];
     outflows: Line[];
+    unitConsolidation?: UnitConsolidation | null;
     summary: { opening: number; in: number; out: number; closing: number };
     filters: {
         period: string;
@@ -160,6 +163,7 @@ export default function CashflowReport(props: Props) {
                     </Select>
                 </div>
 
+                <UnitConsolidationTable data={props.unitConsolidation} />
                 <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                     <SummaryTile
                         icon={History}

@@ -329,7 +329,7 @@ final class FoundationDashboardService
     }
 
     /**
-     * Komposisi kas masuk periode per kategori jenis tagihan, ditambah isi saldo kantin.
+     * Komposisi kas masuk periode per jenis tagihan (menyebut unit), ditambah isi saldo kantin.
      *
      * @return list<array{label: string, amount: int}>
      */
@@ -340,20 +340,32 @@ final class FoundationDashboardService
             ->join('invoices', 'invoices.id', '=', 'payment_allocations.invoice_id')
             ->join('fee_types', 'fee_types.id', '=', 'invoices.fee_type_id')
             ->join('students', 'students.id', '=', 'payments.student_id')
+            ->leftJoin('units', 'units.id', '=', 'students.unit_id')
             ->whereNull('payments.reversed_at')
             ->when($start !== null, fn (QueryBuilder $q) => $q->where('payments.paid_at', '>=', $this->db($start)))
             ->where('payments.paid_at', '<=', $this->db($end))
             ->when($unit !== null, fn (QueryBuilder $q) => $q->where('students.unit_id', $unit?->id))
-            ->selectRaw('fee_types.category as category, coalesce(sum(payment_allocations.amount), 0) as amount')
-            ->groupBy('fee_types.category')
+            ->selectRaw('fee_types.id as fee_type_id, fee_types.name as fee_name, units.code as unit_code, coalesce(sum(payment_allocations.amount), 0) as amount')
+            ->groupBy('fee_types.id', 'fee_types.name', 'units.code')
             ->orderByDesc('amount')
-            ->orderBy('fee_types.category')
+            ->orderBy('fee_types.name')
             ->get();
 
-        $items = $rows->map(fn (object $r): array => [
-            'label' => trim((string) $r->category) !== '' ? (string) $r->category : 'Tagihan lain',
-            'amount' => (int) $r->amount,
-        ])->filter(fn (array $r): bool => $r['amount'] > 0)->values()->all();
+        $items = $rows->map(function (object $r): array {
+            $name = trim((string) $r->fee_name);
+            $unitCode = trim((string) ($r->unit_code ?? ''));
+            $label = match (true) {
+                $name === '' => 'Tagihan lain',
+                $unitCode === '' => $name,
+                str_contains(mb_strtolower($name), mb_strtolower($unitCode)) => $name,
+                default => "{$name} ({$unitCode})",
+            };
+
+            return [
+                'label' => $label,
+                'amount' => (int) $r->amount,
+            ];
+        })->filter(fn (array $r): bool => $r['amount'] > 0)->values()->all();
 
         if ($topups > 0) {
             $items[] = ['label' => 'Isi saldo kantin', 'amount' => $topups];
