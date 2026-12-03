@@ -337,6 +337,7 @@ final class Navigation
                     ['label' => 'Syarat Ujian', 'route' => 'admin.exam-periods.index', 'permission' => $finance, 'feature' => Feature::ExamEligibility],
                     ['section' => 'Pembayaran', 'label' => 'Kasir Sekolah', 'route' => 'admin.cashier.index', 'permission' => Permission::PaymentsReceive->value, 'feature' => Feature::Billing],
                     ['label' => 'Tagihan', 'route' => 'admin.invoices.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Data SPP', 'route' => 'admin.spp-data.index', 'permission' => $finance, 'feature' => Feature::Billing],
                     ['label' => 'Kartu SPP', 'route' => 'admin.spp-cards.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Bukti Transfer', 'route' => 'admin.transfer-proofs.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Billing],
                     ['label' => 'Pembayaran Online', 'route' => 'admin.online-payments.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Midtrans],

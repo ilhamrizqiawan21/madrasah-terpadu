@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\OnlinePaymentController;
 use App\Http\Controllers\Admin\OpeningBalanceController;
 use App\Http\Controllers\Admin\SppCardController;
+use App\Http\Controllers\Admin\SppDataController;
 use App\Http\Controllers\Admin\StudentDiscountController;
 use App\Http\Controllers\Admin\TransferProofController;
 use App\Http\Controllers\Billing\ReceiptController;
@@ -72,6 +73,10 @@ Route::prefix('keuangan')->group(function (): void {
             Route::get('kartu-spp/{student}/pdf', 'pdf')->whereNumber('student')->name('spp-cards.pdf');
             Route::get('kartu-spp/rekap/pdf', 'recapPdf')->name('spp-cards.recap');
         });
+
+    Route::get('data-spp', [SppDataController::class, 'index'])
+        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
+        ->name('spp-data.index');
 
     Route::post('kartu-spp/bayar-massal', [SppCardController::class, 'bulkPay'])
         ->middleware(['permission:'.Permission::PaymentsReceive->value, 'feature:'.Feature::Billing->value])
