@@ -12,7 +12,34 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-2026-12-03 · Gemini. Paket P-25 (T-2001–T-2009, ADR-050) selesai diimplementasikan seluruhnya; menunggu eksekusi Pest/Pint/PHPStan di mesin dev (server ini memakai `vendor --no-dev`) serta tinjauan akhir Claude.
+2026-12-03 · Claude (audit P-25). Paket P-25 (T-2001–T-2009) **belum lulus tinjauan**: lihat "Audit P-25" di bawah. Gemini memperbaiki butir A1–A6 dulu, satu commit per butir, sebelum P-25 dianggap selesai.
+
+## Audit P-25 (Claude, 2026-12-03)
+
+Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi dev. Pest **tidak bisa** dijalankan di server ini (tidak ada `pdo_sqlite`, dan user DB hanya punya akses ke DB produksi). Hasil: Pint gagal di 4 berkas, PHPStan menemukan 49 galat.
+
+**Wajib diperbaiki (memblokir):**
+
+- **A0 (server):** migrasi `2026_12_03_200003`, `200004`, dan `200005` masih *Pending*, padahal kodenya sudah aktif. `systemAccount()` menulis `cash_accounts.ledger_type` dan `settleInvoices()` menulis `payments.channel`, jadi kasir, Midtrans, PPDB, dan isi saldo akan galat SQL. Jalankan `php artisan migrate --force` (setelah backup DB) atau kembalikan kodenya. Ini keputusan pemilik.
+- **A1:** `App\Enums\FeeTypeCategory` tidak ada. `FeeTypeService::normalizeAndValidate()` (T-2008) membuat simpan/ubah Jenis Tagihan galat, dan `UnitReportIsolationTest`, `TransactionDataTest`, serta `FoundationCashSummaryTest` tidak bisa dimuat. Pakai string `'spp'` seperti di tempat lain, atau buat enum-nya dan pakai secara konsisten.
+- **A2:** `JournalController:42` dan `TransactionDataController:115` memanggil `CashBoxController::scopedUnitOptions()` yang `private`, sehingga halaman Jurnal Pembukuan dan Data Transaksi galat 500. Pindahkan cakupan unit (`boundUnitId` dan `scopedUnitOptions`) ke satu helper bersama, misalnya `App\Support\UnitScope`. `SppDataController` punya salinan sendiri dengan perilaku berbeda.
+- **A3:** `ModulesDemoSeeder:734` memanggil `LedgerAccountService::map()`, padahal method itu dihapus di T-2005, sehingga seeder demo galat.
+- **A4:** cakupan unit *fail-open*. Di `CashBoxController::boundUnitId()`, staf non-admin tanpa `staffProfile.unit_id` dianggap boleh melihat semua unit, sedangkan `SppDataController` memberi `-1` untuk kepala unit. Samakan aturannya: tutup akses bila unit tidak diketahui, kecuali admin, pembina yayasan, dan bendahara yayasan. Indeks dan ekspor Buku Kas, Laporan Akuntansi, Laba Rugi, Neraca, Arus Kas, Tunggakan, ZIS, dan Gaji belum dicakup unit sama sekali (KP T-2006/T-2008 menyebut IDOR).
+- **A5:** `composer check` harus hijau. Jalankan `pint` (CashPostingService, PpdbService, BillingReportController, IntegratedJournalsTest), lalu perbaiki galat PHPStan P-25 (tipe `list` di `*Consolidation()`, SppDataController, TransactionDataController, `LedgerAccountController::firstUnitId` tak terpakai). Setelah itu jalankan Pest penuh + `--group=mysql` di mesin dev.
+- **A6:** tes konkurensi T-2004 (`TransferTest` "bersamaan") ternyata berurutan, bukan bersamaan. KP meminta dua mutasi bersamaan, jadi pakai dua koneksi/proses seperti tes konkurensi dompet.
+
+**Perbaiki dalam paket ini (tidak memblokir):**
+
+- **B1:** `transferVolume()` dan `unitBreakdown().trf` tetap menghitung mutasi yang sudah dibatalkan. Pembalik entri *masuk* berarah `out` dan ikut terjumlah, jadi hasilnya X, seharusnya 0.
+- **B2:** pos "Mutasi Antar Rekening" diberi `ledger_type = expense` sehingga mendapat akun `5-1xx`. Nilai bersihnya nol, tetapi Jurnal dan Buku Besar menampilkannya sebagai beban. Buat akun kliring (`asset`) atau jurnalkan langsung Dr bank / Cr kas tanpa akun perantara.
+- **B3:** entri impor (`source_type = legacy`, sebagian besar data klien) tidak punya label maupun filter sumber di Jurnal dan Data Transaksi. Akibatnya entri itu hanya terlihat sebagai "Buku Kas" dan tidak bisa disaring.
+- **B4:** kasir PPDB (`PpdbService::pay`) selalu menulis "Tunai" di keterangan, walau rekening yang dipilih rekening bank.
+- **B5:** "kanal terdeteksi" hanya membaca `payments.channel`. Kanal dari isi saldo dan PPDB online tidak pernah muncul untuk dipetakan.
+- **B6:** `LegacyImportFinance` masih membuat pos baru bernama `Tagihan · …` lewat insert mentah tanpa `ledger_type`, jadi tidak konsisten dengan T-2005.
+- **B7:** migrasi `200005` memanggil model dan `LedgerAccountService` saat berjalan, sehingga akan rusak bila service berubah nanti. Kecil, tapi catat di ADR.
+- **B8:** pengeluaran biasa dan koreksi pemasukan tidak mengecek saldo rekening, hanya saldo sumber dana. Akibatnya saldo per rekening bisa minus, padahal mutasi menolak saldo minus. Putuskan apakah ini disengaja.
+
+**Di luar P-25 tetapi galat nyata (ditemukan PHPStan):** `Guardian\HistoryController:104/112` (`BehaviorRecordStatus::Approved` dan `PointRule::$title` tidak ada, sehingga Riwayat wali galat) dan `ReportCardBuilder:389` (`PointCategory::Merit` tidak ada, galat bila catatan perilaku tanpa aturan poin). Keduanya dari commit `11c0522` dan `1a7d284`.
 
 ## Keadaan sekarang
 
