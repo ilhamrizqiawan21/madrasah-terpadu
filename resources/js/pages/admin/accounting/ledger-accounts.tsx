@@ -39,7 +39,7 @@ export default function LedgerAccounts({
     return (
         <MasterCrudPage<Row>
             title="Akun Rekening"
-            description="Bagan akun pembukuan berpasangan per unit. Akun bawaan (Kas, Bank, Titipan, Ekuitas, dsb.) dibuat otomatis; tambahkan akun pendapatan dan beban sesuai kebutuhan lalu petakan di Pemetaan Akun Biaya."
+            description="Bagan akun pembukuan berpasangan per unit. Akun bawaan (Kas, Bank, Ekuitas, dsb.) serta akun untuk setiap Pos Akun dan Rekening Kas dibuat otomatis 1:1; tambahkan akun manual lain sesuai kebutuhan."
             group="Akuntansi & Kas"
             itemNoun="akun"
             rows={rows}

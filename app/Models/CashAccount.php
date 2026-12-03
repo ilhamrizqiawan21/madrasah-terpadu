@@ -17,16 +17,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $code
  * @property string $name
  * @property string $direction in|out
+ * @property string|null $ledger_type income|expense|liability|equity
+ * @property int|null $ledger_account_id
  * @property string|null $system_key
  * @property bool $is_active
  * @property-read Unit $unit
+ * @property-read LedgerAccount|null $ledgerAccount
  */
-#[Fillable(['unit_id', 'code', 'name', 'direction', 'system_key', 'is_active'])]
+#[Fillable(['unit_id', 'code', 'name', 'direction', 'ledger_type', 'ledger_account_id', 'system_key', 'is_active'])]
 class CashAccount extends Model
 {
     public const string IN = 'in';
 
     public const string OUT = 'out';
+
+    /** @var array<string, string> */
+    public const array LEDGER_TYPES = [
+        'income' => 'Pendapatan',
+        'expense' => 'Beban',
+        'liability' => 'Kewajiban / Titipan',
+        'equity' => 'Ekuitas / Modal',
+    ];
 
     public const string SYSTEM_BOS_INCOME = 'bos_income';
 
@@ -57,6 +68,23 @@ class CashAccount extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * @return BelongsTo<LedgerAccount, $this>
+     */
+    public function ledgerAccount(): BelongsTo
+    {
+        return $this->belongsTo(LedgerAccount::class);
+    }
+
+    public static function defaultLedgerType(string $direction, ?string $systemKey): string
+    {
+        if ($systemKey === self::SYSTEM_WALLET_DEPOSIT || ($systemKey !== null && str_starts_with($systemKey, 'zis_'))) {
+            return 'liability';
+        }
+
+        return $direction === self::IN ? 'income' : 'expense';
     }
 
     /**

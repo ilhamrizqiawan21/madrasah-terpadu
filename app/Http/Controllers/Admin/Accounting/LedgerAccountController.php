@@ -6,8 +6,9 @@ namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
+use App\Models\CashBox;
+use App\Models\JournalLine;
 use App\Models\LedgerAccount;
-use App\Models\LedgerMapping;
 use App\Services\Accounting\LedgerAccountService;
 use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,7 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * Akuntansi > Akun Rekening (bagan akun berpasangan) dan Pemetaan Akun Biaya (ADR-037).
+ * Akuntansi > Akun Rekening (bagan akun berpasangan, ADR-037 & ADR-050).
  */
 class LedgerAccountController extends Controller
 {
@@ -49,8 +50,12 @@ class LedgerAccountController extends Controller
         }
 
         $paginator = $this->query($unitId, $type, $search)->with('unit:id,code,name')->paginate(50)->withQueryString();
-        $used = LedgerMapping::query()->whereIn('ledger_account_id', array_map(static fn (LedgerAccount $a): int => $a->id, $paginator->items()))
-            ->pluck('ledger_account_id')->flip()->all();
+        $pageIds = array_map(static fn (LedgerAccount $a): int => $a->id, $paginator->items());
+        $used = array_flip(array_unique([
+            ...CashAccount::query()->whereIn('ledger_account_id', $pageIds)->pluck('ledger_account_id')->map(fn (mixed $id): int => (int) $id)->all(),
+            ...CashBox::query()->whereIn('ledger_account_id', $pageIds)->pluck('ledger_account_id')->map(fn (mixed $id): int => (int) $id)->all(),
+            ...JournalLine::query()->whereIn('ledger_account_id', $pageIds)->pluck('ledger_account_id')->map(fn (mixed $id): int => (int) $id)->all(),
+        ]));
 
         return Inertia::render('admin/accounting/ledger-accounts', [
             'rows' => [
@@ -88,48 +93,6 @@ class LedgerAccountController extends Controller
         $this->accounts->delete($account, CashAccountController::actor($request));
 
         return CashAccountController::done('Akun dihapus.');
-    }
-
-    public function mappings(Request $request): Response
-    {
-        $unitId = $request->integer('unit') ?: $this->firstUnitId();
-        $this->accounts->ensureDefaults($unitId);
-
-        $ledger = LedgerAccount::query()->where('unit_id', $unitId)->where('is_active', true)
-            ->where(fn (Builder $q) => $q->whereNull('system_key')->orWhereNotIn('system_key', ['kas', 'bank']))
-            ->orderBy('code')->orderBy('id')->get();
-        $defaults = LedgerAccount::query()->where('unit_id', $unitId)->whereNotNull('system_key')->get()->keyBy('system_key');
-        $mapped = LedgerMapping::query()->where('unit_id', $unitId)->pluck('ledger_account_id', 'cash_account_id')->all();
-
-        $rows = CashAccount::query()->where('unit_id', $unitId)->where('is_active', true)
-            ->orderBy('direction')->orderBy('code')->orderBy('name')->orderBy('id')->get()
-            ->map(function (CashAccount $c) use ($defaults, $mapped): array {
-                $default = $defaults[LedgerAccountService::defaultKeyFor($c->direction, $c->system_key)];
-
-                return [
-                    'id' => $c->id, 'name' => $c->label(), 'direction' => $c->direction,
-                    'ledger_account_id' => $mapped[$c->id] ?? null, 'default_label' => $default->label(),
-                ];
-            })->values()->all();
-
-        return Inertia::render('admin/accounting/ledger-mappings', [
-            'unitId' => $unitId,
-            'unitOptions' => CashAccountController::unitOptions(),
-            'rows' => $rows,
-            'ledgerOptions' => $ledger->map(fn (LedgerAccount $a): array => ['value' => (string) $a->id, 'label' => $a->label().' ('.LedgerAccount::TYPES[$a->type].')'])->values()->all(),
-        ]);
-    }
-
-    public function updateMapping(Request $request, CashAccount $account): RedirectResponse
-    {
-        $data = $request->validate([
-            'ledger_account_id' => ['nullable', 'integer', Rule::exists('ledger_accounts', 'id')->where('unit_id', $account->unit_id)],
-        ], [], ['ledger_account_id' => 'akun pembukuan']);
-
-        $target = isset($data['ledger_account_id']) ? LedgerAccount::query()->findOrFail((int) $data['ledger_account_id']) : null;
-        $this->accounts->map($account, $target, CashAccountController::actor($request));
-
-        return CashAccountController::done($target === null ? 'Pemetaan dikembalikan ke akun bawaan.' : 'Pemetaan disimpan.');
     }
 
     /**

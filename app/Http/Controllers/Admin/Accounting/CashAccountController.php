@@ -39,7 +39,7 @@ class CashAccountController extends Controller
         $direction = array_key_exists($request->string('direction')->toString(), self::DIRECTIONS) ? $request->string('direction')->toString() : null;
         $search = trim($request->string('search')->toString());
 
-        $paginator = $this->query($unitId, $direction, $search)->with('unit:id,code,name')
+        $paginator = $this->query($unitId, $direction, $search)->with(['unit:id,code,name', 'ledgerAccount:id,code,name'])
             ->paginate(50)->withQueryString();
 
         $balances = [];
@@ -53,7 +53,11 @@ class CashAccountController extends Controller
             'rows' => [
                 'data' => array_values(array_map(fn (CashAccount $a): array => [
                     'id' => $a->id, 'unit_id' => $a->unit_id, 'unit_name' => $a->unit->name, 'code' => $a->code, 'name' => $a->name,
-                    'direction' => $a->direction, 'is_active' => $a->is_active, 'is_system' => $a->system_key !== null,
+                    'direction' => $a->direction,
+                    'ledger_type' => $a->ledger_type ?? CashAccount::defaultLedgerType($a->direction, $a->system_key),
+                    'ledger_type_label' => CashAccount::LEDGER_TYPES[$a->ledger_type ?? CashAccount::defaultLedgerType($a->direction, $a->system_key)] ?? '-',
+                    'ledger_account' => $a->ledgerAccount?->label(),
+                    'is_active' => $a->is_active, 'is_system' => $a->system_key !== null,
                     'balance' => $a->direction === CashAccount::IN ? ($balances[$a->id] ?? 0) : null,
                     'used' => isset($used[$a->id]),
                 ], $paginator->items())),
@@ -65,6 +69,7 @@ class CashAccountController extends Controller
             'filters' => ['search' => $search, 'unit' => $unitId, 'direction' => $direction],
             'unitOptions' => self::unitOptions(),
             'directionOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(self::DIRECTIONS), self::DIRECTIONS),
+            'ledgerTypeOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashAccount::LEDGER_TYPES), CashAccount::LEDGER_TYPES),
         ]);
     }
 
@@ -146,7 +151,7 @@ class CashAccountController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, code: string|null, name: string, direction: string, is_active: bool}
+     * @return array{unit_id: int, code: string|null, name: string, direction: string, ledger_type: string, is_active: bool}
      */
     private function data(Request $request, ?CashAccount $account): array
     {
@@ -155,14 +160,19 @@ class CashAccountController extends Controller
             'code' => ['nullable', 'string', 'max:20'],
             'name' => ['required', 'string', 'max:100', Rule::unique('cash_accounts', 'name')->where('unit_id', $request->integer('unit_id'))->ignore($account?->id)],
             'direction' => ['required', Rule::in(array_keys(self::DIRECTIONS))],
+            'ledger_type' => ['nullable', Rule::in(array_keys(CashAccount::LEDGER_TYPES))],
             'is_active' => ['required', 'in:0,1'],
-        ], [], ['unit_id' => 'unit', 'code' => 'kode', 'name' => 'nama pos', 'direction' => 'jenis aliran', 'is_active' => 'status']);
+        ], [], ['unit_id' => 'unit', 'code' => 'kode', 'name' => 'nama pos', 'direction' => 'jenis aliran', 'ledger_type' => 'jenis akun pembukuan', 'is_active' => 'status']);
 
         $code = isset($data['code']) ? trim((string) $data['code']) : '';
+        $direction = (string) $data['direction'];
+        $ledgerType = isset($data['ledger_type']) && $data['ledger_type'] !== ''
+            ? (string) $data['ledger_type']
+            : CashAccount::defaultLedgerType($direction, $account?->system_key);
 
         return [
             'unit_id' => (int) $data['unit_id'], 'code' => $code === '' ? null : $code, 'name' => trim((string) $data['name']),
-            'direction' => (string) $data['direction'], 'is_active' => (string) $data['is_active'] === '1',
+            'direction' => $direction, 'ledger_type' => $ledgerType, 'is_active' => (string) $data['is_active'] === '1',
         ];
     }
 

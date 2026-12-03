@@ -116,7 +116,7 @@ final class CashPostingService
 
     public function feeAccount(int $unitId, FeeType $fee): CashAccount
     {
-        return $this->ledger->systemAccount($unitId, 'fee_'.$fee->id, mb_substr('Tagihan · '.$fee->name, 0, 100), CashAccount::IN);
+        return $this->ledger->systemAccount($unitId, 'fee_'.$fee->id, mb_substr('Pendapatan '.$fee->name, 0, 100), CashAccount::IN);
     }
 
     public function walletAccount(int $unitId): CashAccount

@@ -50,7 +50,7 @@ test('pembayaran tagihan diposting ke BKU per jenis tagihan dan dibalik saat pem
         ->and($entries->sum('amount'))->toBe(450_000)
         ->and($entries->every(fn (CashEntry $e) => $e->cash_box === 'cash' && $e->reference_no === $payment->receipt_number))->toBeTrue();
     $sppAccount = CashAccount::query()->where('system_key', 'fee_'.$spp->id)->sole();
-    expect($sppAccount->name)->toBe('Tagihan · SPP')
+    expect($sppAccount->name)->toBe('Pendapatan SPP')
         ->and(app(CashLedgerService::class)->fundingBalance($sppAccount->id))->toBe(400_000);
 
     // SPP dipakai bayar listrik, lalu pembayaran dibatalkan: pembalikan tetap jalan, saldo boleh minus.

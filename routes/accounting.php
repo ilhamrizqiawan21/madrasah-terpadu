@@ -50,8 +50,6 @@ Route::prefix('akuntansi')
             Route::post('akun-rekening', 'store')->name('ledger-accounts.store');
             Route::put('akun-rekening/{account}', 'update')->whereNumber('account')->name('ledger-accounts.update');
             Route::delete('akun-rekening/{account}', 'destroy')->whereNumber('account')->name('ledger-accounts.destroy');
-            Route::get('pemetaan-akun', 'mappings')->name('ledger-mappings.index');
-            Route::put('pemetaan-akun/{account}', 'updateMapping')->whereNumber('account')->name('ledger-mappings.update');
         });
 
         Route::controller(JournalController::class)->group(function (): void {

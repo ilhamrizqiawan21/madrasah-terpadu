@@ -8,7 +8,6 @@ use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\JournalLine;
 use App\Models\LedgerAccount;
-use App\Models\LedgerMapping;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -128,6 +127,82 @@ final class LedgerAccountService
     }
 
     /**
+     * Akun pembukuan otomatis 1:1 untuk Pos Akun (ADR-050 butir 5).
+     * Kode: 4-1xx (income), 5-1xx (expense), 2-1xx (liability), 3-1xx (equity).
+     */
+    public function ensureCashAccountLedger(CashAccount $cashAccount): LedgerAccount
+    {
+        $this->ensureDefaults($cashAccount->unit_id);
+
+        $type = $cashAccount->ledger_type ?? CashAccount::defaultLedgerType($cashAccount->direction, $cashAccount->system_key);
+        if (! array_key_exists($type, CashAccount::LEDGER_TYPES)) {
+            $type = CashAccount::defaultLedgerType($cashAccount->direction, $cashAccount->system_key);
+        }
+
+        if ($cashAccount->ledger_account_id !== null) {
+            $existing = LedgerAccount::query()->find($cashAccount->ledger_account_id);
+            if ($existing instanceof LedgerAccount && $existing->unit_id === $cashAccount->unit_id) {
+                $updates = [];
+                if ($existing->name !== $cashAccount->name) {
+                    $updates['name'] = $cashAccount->name;
+                }
+                if ($existing->type !== $type && ! JournalLine::query()->where('ledger_account_id', $existing->id)->exists()) {
+                    $updates['type'] = $type;
+                }
+                if ($existing->is_active !== $cashAccount->is_active) {
+                    $updates['is_active'] = $cashAccount->is_active;
+                }
+                if ($updates !== []) {
+                    $existing->forceFill($updates)->save();
+                }
+
+                return $existing;
+            }
+        }
+
+        $prefix = match ($type) {
+            'income' => '4',
+            'expense' => '5',
+            'liability' => '2',
+            'equity' => '3',
+        };
+
+        $usedCodes = LedgerAccount::query()
+            ->where('unit_id', $cashAccount->unit_id)
+            ->pluck('code')
+            ->all();
+
+        $code = null;
+        for ($n = 101; $n <= 999; $n++) {
+            $candidate = "{$prefix}-{$n}";
+            if (! in_array($candidate, $usedCodes, true)) {
+                $code = $candidate;
+                break;
+            }
+        }
+
+        if ($code === null) {
+            throw ValidationException::withMessages(['name' => "Kode akun pembukuan ({$prefix}-101..{$prefix}-999) untuk unit ini sudah penuh."]);
+        }
+
+        $account = LedgerAccount::query()->create([
+            'unit_id' => $cashAccount->unit_id,
+            'code' => $code,
+            'name' => $cashAccount->name,
+            'type' => $type,
+            'system_key' => null,
+            'is_active' => $cashAccount->is_active,
+        ]);
+
+        $cashAccount->forceFill([
+            'ledger_type' => $type,
+            'ledger_account_id' => $account->id,
+        ])->save();
+
+        return $account;
+    }
+
+    /**
      * Akun bawaan sebuah pos kas bila belum dipetakan.
      */
     public static function defaultKeyFor(string $direction, ?string $systemKey): string
@@ -191,33 +266,10 @@ final class LedgerAccountService
         });
     }
 
-    /** Pilih akun untuk pos kas; null mengembalikan ke akun bawaan. */
-    public function map(CashAccount $cashAccount, ?LedgerAccount $target, User $actor): void
-    {
-        if ($target instanceof LedgerAccount && ($target->unit_id !== $cashAccount->unit_id || ! $target->is_active)) {
-            throw ValidationException::withMessages(['ledger_account_id' => 'Akun harus aktif dan satu unit dengan pos kas.']);
-        }
-        if ($target instanceof LedgerAccount && (in_array($target->system_key, ['kas', 'bank'], true) || CashBox::query()->where('ledger_account_id', $target->id)->exists())) {
-            throw ValidationException::withMessages(['ledger_account_id' => 'Akun Kas dan Bank dipakai otomatis sebagai lawan transaksi, tidak bisa dipilih sebagai pemetaan.']);
-        }
-
-        DB::transaction(function () use ($cashAccount, $target, $actor): void {
-            if ($target === null) {
-                LedgerMapping::query()->where('cash_account_id', $cashAccount->id)->delete();
-            } else {
-                LedgerMapping::query()->updateOrCreate(
-                    ['cash_account_id' => $cashAccount->id],
-                    ['unit_id' => $cashAccount->unit_id, 'ledger_account_id' => $target->id],
-                );
-            }
-            $this->audit->record('ledger_mapping.updated', $cashAccount, null, ['ledger_account_id' => $target?->id], $actor->id);
-        });
-    }
-
     private function isUsed(LedgerAccount $account): bool
     {
         return JournalLine::query()->where('ledger_account_id', $account->id)->exists()
-            || LedgerMapping::query()->where('ledger_account_id', $account->id)->exists()
+            || CashAccount::query()->where('ledger_account_id', $account->id)->exists()
             || CashBox::query()->where('ledger_account_id', $account->id)->exists();
     }
 }

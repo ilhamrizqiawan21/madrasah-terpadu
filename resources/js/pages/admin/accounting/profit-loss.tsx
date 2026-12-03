@@ -86,7 +86,7 @@ export default function ProfitLoss({ filters, unitOptions, report }: Props) {
                     icon={TrendingUp}
                     accent="teal"
                     title="Laporan Laba Rugi"
-                    description="Pendapatan dikurangi beban pada periode terpilih, dihitung dari Buku Kas Umum dan jurnal manual menurut pemetaan akun."
+                    description="Pendapatan dikurangi beban pada periode terpilih, dihitung dari Buku Kas Umum dan jurnal manual berdasarkan akun pembukuan tiap pos."
                     actions={<ExportButtons current />}
                 />
                 <LedgerFilter

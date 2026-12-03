@@ -351,7 +351,6 @@ final class Navigation
                     ['section' => 'Pengaturan Akun', 'label' => 'Kategori Akun', 'route' => 'admin.cash-accounts.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Rekening Kas', 'route' => 'admin.cash-boxes.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Akun Rekening', 'route' => 'admin.ledger-accounts.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
-                    ['label' => 'Pemetaan Akun Biaya', 'route' => 'admin.ledger-mappings.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Alokasi Dana', 'route' => 'admin.cash-allocations.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['section' => 'Kas Harian', 'label' => 'Buku Kas Umum', 'route' => 'admin.cash-book.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Pemasukan Lain', 'route' => 'admin.external-income.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],

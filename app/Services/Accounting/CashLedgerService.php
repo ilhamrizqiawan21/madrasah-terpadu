@@ -22,7 +22,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class CashLedgerService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly LedgerAccountService $ledgerAccounts,
+    ) {}
 
     /**
      * @param  array{unit_id: int, entry_date: string, cash_account_id: int, amount: int, cash_box_id: int, funding_account_id?: int|null, reference_no?: string|null, counterparty?: string|null, description: string, source_type?: string|null, source_id?: int|null}  $data
@@ -349,10 +352,24 @@ final class CashLedgerService
     /** Pos akun sistem (mis. Pencairan BOS) dibuat sekali per unit dan dipakai ulang. */
     public function systemAccount(int $unitId, string $key, string $name, string $direction): CashAccount
     {
-        return CashAccount::query()->firstOrCreate(
+        $account = CashAccount::query()->firstOrCreate(
             ['unit_id' => $unitId, 'system_key' => $key],
-            ['name' => $name, 'direction' => $direction, 'is_active' => true],
+            [
+                'name' => $name,
+                'direction' => $direction,
+                'ledger_type' => CashAccount::defaultLedgerType($direction, $key),
+                'is_active' => true,
+            ],
         );
+
+        if ($account->ledger_type === null) {
+            $account->forceFill(['ledger_type' => CashAccount::defaultLedgerType($direction, $key)])->save();
+        }
+        if ($account->ledger_account_id === null) {
+            $this->ledgerAccounts->ensureCashAccountLedger($account);
+        }
+
+        return $account;
     }
 
     private function lockFunding(CashAccount $expense, int $fundingId): CashAccount

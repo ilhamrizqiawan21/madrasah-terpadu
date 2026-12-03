@@ -8,7 +8,6 @@ use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\LedgerAccount;
-use App\Models\LedgerMapping;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +38,15 @@ final class LedgerReportService
                 : $this->accounts->ensureCashBoxAccount($cashBox);
             $boxAccounts[$cashBox->id] = (int) ($cashBox->ledger_account_id ?? $ledgerAccount?->id);
         }
+
+        $counter = [];
+        foreach (CashAccount::query()->where('unit_id', $unitId)->get() as $cashAccount) {
+            $ledgerAccount = $cashAccount->ledger_account_id !== null
+                ? null
+                : $this->accounts->ensureCashAccountLedger($cashAccount);
+            $counter[$cashAccount->id] = (int) ($cashAccount->ledger_account_id ?? $ledgerAccount?->id);
+        }
+
         $accounts = array_values(LedgerAccount::query()->where('unit_id', $unitId)->orderBy('code')->orderBy('id')->get()->all());
         $rows = [];
         foreach ($accounts as $a) {
@@ -61,14 +69,6 @@ final class LedgerReportService
                 $detail[] = ['date' => $date, 'ref' => $ref, 'description' => $description, 'source' => $source, 'debit' => $debit, 'credit' => $credit];
             }
         };
-
-        $meta = CashAccount::query()->where('unit_id', $unitId)->get(['id', 'direction', 'system_key'])
-            ->keyBy('id');
-        $mapped = LedgerMapping::query()->where('unit_id', $unitId)->pluck('ledger_account_id', 'cash_account_id')->all();
-        $counter = [];
-        foreach ($meta as $id => $c) {
-            $counter[$id] = (int) ($mapped[$id] ?? $ids[LedgerAccountService::defaultKeyFor($c->direction, $c->system_key)]);
-        }
 
         $entries = CashEntry::query()->where('unit_id', $unitId)->whereDate('entry_date', '<=', $to)
             ->orderBy('id')->select(['id', 'entry_date', 'cash_account_id', 'direction', 'amount', 'cash_box', 'cash_box_id', 'reference_no', 'description'])->cursor();

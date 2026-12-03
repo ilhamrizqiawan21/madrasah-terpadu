@@ -16,6 +16,9 @@ type Row = {
     code: string | null;
     name: string;
     direction: 'in' | 'out';
+    ledger_type: 'income' | 'expense' | 'liability' | 'equity';
+    ledger_type_label: string;
+    ledger_account: string | null;
     is_active: boolean;
     is_system: boolean;
     balance: number | null;
@@ -27,6 +30,7 @@ type Props = {
     filters: { search: string; unit: number | null; direction: string | null };
     unitOptions: MasterOption[];
     directionOptions: MasterOption[];
+    ledgerTypeOptions: MasterOption[];
 };
 
 export default function CashAccounts({
@@ -34,6 +38,7 @@ export default function CashAccounts({
     filters,
     unitOptions,
     directionOptions,
+    ledgerTypeOptions,
 }: Props) {
     const pdfQuery = filters.unit === null ? '' : `?unit=${filters.unit}`;
 
@@ -95,15 +100,30 @@ export default function CashAccounts({
                 {
                     key: 'direction',
                     label: 'Jenis aliran',
+                    render: (r) => (
+                        <div className="space-y-0.5">
+                            {r.direction === 'in' ? (
+                                <StatusBadge variant="success">
+                                    Pendapatan
+                                </StatusBadge>
+                            ) : (
+                                <StatusBadge variant="attention">
+                                    Pengeluaran
+                                </StatusBadge>
+                            )}
+                            <div className="text-xs text-muted-foreground">
+                                {r.ledger_type_label}
+                            </div>
+                        </div>
+                    ),
+                },
+                {
+                    key: 'ledger_account',
+                    label: 'Akun pembukuan',
+                    className: 'hidden @3xl:table-cell',
                     render: (r) =>
-                        r.direction === 'in' ? (
-                            <StatusBadge variant="success">
-                                Pendapatan
-                            </StatusBadge>
-                        ) : (
-                            <StatusBadge variant="attention">
-                                Pengeluaran
-                            </StatusBadge>
+                        r.ledger_account ?? (
+                            <span className="text-muted-foreground">—</span>
                         ),
                 },
                 {
@@ -149,6 +169,12 @@ export default function CashAccounts({
                     options: directionOptions,
                 },
                 {
+                    key: 'ledger_type',
+                    label: 'Jenis akun pembukuan',
+                    type: 'select',
+                    options: ledgerTypeOptions,
+                },
+                {
                     key: 'code',
                     label: 'Kode (opsional)',
                     placeholder: 'Mis. 4.1.01',
@@ -176,6 +202,7 @@ export default function CashAccounts({
             defaults={{
                 unit_id: unitOptions[0]?.value ?? '',
                 direction: 'out',
+                ledger_type: 'expense',
                 code: '',
                 name: '',
                 is_active: '1',
@@ -183,6 +210,7 @@ export default function CashAccounts({
             toForm={(r) => ({
                 unit_id: String(r.unit_id),
                 direction: r.direction,
+                ledger_type: r.ledger_type,
                 code: r.code ?? '',
                 name: r.name,
                 is_active: r.is_active ? '1' : '0',
