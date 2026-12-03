@@ -8,8 +8,10 @@ use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\CashEntry;
+use App\Models\Unit;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
+use App\Services\Dashboard\FoundationModulesService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
@@ -40,6 +42,7 @@ class CashBookController extends Controller
         private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
+        private readonly FoundationModulesService $modules,
     ) {}
 
     /**
@@ -145,6 +148,10 @@ class CashBookController extends Controller
             ->values()
             ->all();
 
+        $unitModel = $unitId === null ? null : Unit::query()->find($unitId);
+        $endDate = $range->end ?? CarbonImmutable::now(AppTimezone::name());
+        $cashSummary = $this->modules->cash($unitModel, $range->start, $endDate);
+
         return Inertia::render('admin/accounting/cash-book', [
             'rows' => [
                 'data' => $rows,
@@ -154,6 +161,7 @@ class CashBookController extends Controller
                 ],
             ],
             'summary' => $summary,
+            'cashSummary' => $cashSummary,
             'cashBoxBalances' => $cashBoxBalances,
             'trend' => $this->dailyBalance($f, $summary['opening']),
             'showRunning' => $running !== null,

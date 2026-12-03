@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Dashboard;
 
+use App\Enums\InvoiceStatus;
 use App\Models\AcademicYear;
 use App\Models\CashAccount;
+use App\Models\CashBox;
 use App\Models\PpdbApplicant;
 use App\Models\Unit;
 use App\Support\AppTimezone;
@@ -23,44 +25,72 @@ use Illuminate\Support\Facades\DB;
 final class FoundationModulesService
 {
     /**
-     * @return array{in: array{total: int, invoices: int, wallet: int, bos: int, zis: int, other: int}, out: array{total: int, operational: int, payroll: int, bos: int, zis: int}, surplus: int, balance: int, avg_monthly_out: int, runway_months: float|null, has_entries: bool}
+     * @return array{
+     *     in: array{total: int, invoices: int, ppdb: int, wallet: int, bos: int, zis: int, other: int},
+     *     out: array{total: int, operational: int, payroll: int, bos: int, zis: int},
+     *     transfer_total: int,
+     *     surplus: int,
+     *     receivables: int,
+     *     balance: int,
+     *     avg_monthly_out: int,
+     *     runway_months: float|null,
+     *     has_entries: bool,
+     *     cash_boxes: list<array{id: int, unit_id: int, unit_code: string, unit_name: string, kind: string, name: string, is_active: bool, opening: int, in: int, out: int, transfer_in: int, transfer_out: int, balance: int}>,
+     *     by_unit: list<array{unit_id: int, code: string, name: string, in: int, out: int, transfer: int, surplus: int, receivables: int, balance: int}>
+     * }
      */
     public function cash(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): array
     {
         $rows = $this->netByKey($unit, $start, $end);
-        $sum = fn (callable $match, string $dir): int => (int) collect($rows)->filter(fn (array $r): bool => $r['direction'] === $dir && $match($r['key']))->sum('net');
+        $sum = fn (callable $match, string $dir): int => (int) collect($rows)
+            ->filter(fn (array $r): bool => $r['direction'] === $dir && $match($r['key']))
+            ->sum('net');
 
         $in = [
             'invoices' => $sum(fn (string $k): bool => str_starts_with($k, 'fee_'), 'in'),
+            'ppdb' => $sum(fn (string $k): bool => in_array($k, ['ppdb', 'ppdb_fee'], true), 'in'),
             'wallet' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_WALLET_DEPOSIT, 'in'),
             'bos' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_BOS_INCOME, 'in'),
             'zis' => $sum(fn (string $k): bool => str_starts_with($k, 'zis_'), 'in'),
         ];
-        $in['other'] = $sum(fn (): bool => true, 'in') - array_sum($in);
+        $in['other'] = $sum(fn (string $k): bool => $k !== CashAccount::SYSTEM_TRANSFER, 'in') - array_sum($in);
         $out = [
             'payroll' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_PAYROLL, 'out'),
             'bos' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_BOS_EXPENSE, 'out'),
             'zis' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_ZIS_DISTRIBUTION, 'out'),
         ];
-        $out['operational'] = $sum(fn (): bool => true, 'out') - array_sum($out);
+        $out['operational'] = $sum(fn (string $k): bool => $k !== CashAccount::SYSTEM_TRANSFER, 'out') - array_sum($out);
         $totalIn = array_sum($in);
         $totalOut = array_sum($out);
 
+        $transferTotal = $this->transferVolume($unit, $start, $end);
+        $receivables = $this->receivablesTotal($unit, $end);
+        $cashBoxes = $this->cashBoxBreakdown($unit, $start, $end);
+        $byUnit = $this->unitBreakdown($unit, $start, $end, $cashBoxes);
+
         $all = $this->netByKey($unit, null, $end);
-        $balance = (int) collect($all)->sum(fn (array $r): int => $r['direction'] === 'in' ? $r['net'] : -$r['net']);
+        $balance = (int) DB::table('cash_entries')
+            ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id))
+            ->whereDate('entry_date', '<=', $end->toDateString())
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS bal")
+            ->value('bal');
 
         $monthStart = $end->startOfMonth();
         $last3 = $this->netByKey($unit, $monthStart->subMonthsNoOverflow(3), $monthStart->subDay()->endOfDay());
-        $avgOut = (int) round(collect($last3)->where('direction', 'out')->sum('net') / 3);
+        $avgOut = (int) round(collect($last3)->filter(fn (array $r): bool => $r['direction'] === 'out' && $r['key'] !== CashAccount::SYSTEM_TRANSFER)->sum('net') / 3);
 
         return [
             'in' => ['total' => $totalIn, ...$in],
             'out' => ['total' => $totalOut, ...$out],
+            'transfer_total' => $transferTotal,
             'surplus' => $totalIn - $totalOut,
+            'receivables' => $receivables,
             'balance' => $balance,
             'avg_monthly_out' => $avgOut,
             'runway_months' => $avgOut > 0 ? round($balance / $avgOut, 1) : null,
             'has_entries' => $all !== [],
+            'cash_boxes' => $cashBoxes,
+            'by_unit' => $byUnit,
         ];
     }
 
@@ -159,10 +189,178 @@ final class FoundationModulesService
             ->when($unit !== null, fn (Builder $q) => $q->where('cash_entries.unit_id', $unit?->id))
             ->when($start !== null, fn (Builder $q) => $q->whereDate('cash_entries.entry_date', '>=', $start?->toDateString()))
             ->whereDate('cash_entries.entry_date', '<=', $end->toDateString())
+            ->where(fn (Builder $q) => $q->whereNull('cash_entries.source_type')->orWhere('cash_entries.source_type', '!=', 'transfer'))
             ->groupBy('cash_accounts.system_key', 'cash_accounts.direction')
             ->selectRaw('cash_accounts.system_key as k, cash_accounts.direction as d, SUM(CASE WHEN cash_entries.direction = cash_accounts.direction THEN cash_entries.amount ELSE -cash_entries.amount END) as net')
             ->get()
             ->map(fn (object $r): array => ['key' => (string) ($r->k ?? ''), 'direction' => (string) $r->d, 'net' => (int) $r->net])
             ->all());
+    }
+
+    private function transferVolume(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        return (int) DB::table('cash_entries')
+            ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id))
+            ->when($start !== null, fn (Builder $q) => $q->whereDate('entry_date', '>=', $start?->toDateString()))
+            ->whereDate('entry_date', '<=', $end->toDateString())
+            ->where('source_type', 'transfer')
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'out' THEN amount ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN direction = 'in' AND reverses_entry_id IS NOT NULL THEN amount ELSE 0 END), 0) AS vol")
+            ->value('vol');
+    }
+
+    private function receivablesTotal(?Unit $unit, CarbonImmutable $end): int
+    {
+        return (int) DB::table('invoices')
+            ->join('students', 'students.id', '=', 'invoices.student_id')
+            ->whereNull('students.deleted_at')
+            ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit?->id))
+            ->whereIn('invoices.status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+            ->whereDate('invoices.due_date', '<=', $end->toDateString())
+            ->selectRaw('COALESCE(SUM(CASE WHEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) > 0 THEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) ELSE 0 END), 0) AS total')
+            ->value('total');
+    }
+
+    /**
+     * @return list<array{id: int, unit_id: int, unit_code: string, unit_name: string, kind: string, name: string, is_active: bool, opening: int, in: int, out: int, transfer_in: int, transfer_out: int, balance: int}>
+     */
+    private function cashBoxBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $boxes = CashBox::query()
+            ->with('unit:id,code,name')
+            ->when($unit !== null, fn ($q) => $q->where('unit_id', $unit?->id))
+            ->orderBy('unit_id')
+            ->orderByDesc('is_default')
+            ->orderBy('kind')
+            ->orderBy('name')
+            ->get(['id', 'unit_id', 'kind', 'name', 'is_active']);
+
+        if ($boxes->isEmpty()) {
+            return [];
+        }
+
+        $startStr = $start?->toDateString();
+        $endStr = $end->toDateString();
+
+        $openings = $startStr === null ? [] : DB::table('cash_entries')
+            ->whereNotNull('cash_box_id')
+            ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id))
+            ->whereDate('entry_date', '<', $startStr)
+            ->groupBy('cash_box_id')
+            ->selectRaw("cash_box_id, COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS bal")
+            ->pluck('bal', 'cash_box_id')
+            ->all();
+
+        $period = DB::table('cash_entries')
+            ->whereNotNull('cash_box_id')
+            ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id))
+            ->when($startStr !== null, fn (Builder $q) => $q->whereDate('entry_date', '>=', $startStr))
+            ->whereDate('entry_date', '<=', $endStr)
+            ->groupBy('cash_box_id')
+            ->selectRaw("cash_box_id,
+                COALESCE(SUM(CASE WHEN (source_type IS NULL OR source_type != 'transfer') AND direction = 'in' THEN amount ELSE 0 END), 0) AS norm_in,
+                COALESCE(SUM(CASE WHEN (source_type IS NULL OR source_type != 'transfer') AND direction = 'out' THEN amount ELSE 0 END), 0) AS norm_out,
+                COALESCE(SUM(CASE WHEN source_type = 'transfer' AND direction = 'in' THEN amount ELSE 0 END), 0) AS trf_in,
+                COALESCE(SUM(CASE WHEN source_type = 'transfer' AND direction = 'out' THEN amount ELSE 0 END), 0) AS trf_out")
+            ->get()
+            ->keyBy('cash_box_id');
+
+        $out = [];
+        foreach ($boxes as $b) {
+            $open = (int) ($openings[$b->id] ?? 0);
+            $p = $period->get($b->id);
+            $normIn = (int) ($p->norm_in ?? 0);
+            $normOut = (int) ($p->norm_out ?? 0);
+            $trfIn = (int) ($p->trf_in ?? 0);
+            $trfOut = (int) ($p->trf_out ?? 0);
+            $balance = $open + $normIn - $normOut + $trfIn - $trfOut;
+
+            if (! $b->is_active && $open === 0 && $normIn === 0 && $normOut === 0 && $trfIn === 0 && $trfOut === 0) {
+                continue;
+            }
+
+            $out[] = [
+                'id' => $b->id,
+                'unit_id' => $b->unit_id,
+                'unit_code' => $b->unit->code,
+                'unit_name' => $b->unit->name,
+                'kind' => $b->kind,
+                'name' => $b->name,
+                'is_active' => $b->is_active,
+                'opening' => $open,
+                'in' => $normIn,
+                'out' => $normOut,
+                'transfer_in' => $trfIn,
+                'transfer_out' => $trfOut,
+                'balance' => $balance,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array{unit_id: int, balance: int}>  $cashBoxes
+     * @return list<array{unit_id: int, code: string, name: string, in: int, out: int, transfer: int, surplus: int, receivables: int, balance: int}>
+     */
+    private function unitBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end, array $cashBoxes): array
+    {
+        $units = Unit::query()
+            ->where('is_active', true)
+            ->when($unit !== null, fn ($q) => $q->where('id', $unit?->id))
+            ->orderBy('code')
+            ->get(['id', 'code', 'name']);
+
+        $startStr = $start?->toDateString();
+        $endStr = $end->toDateString();
+
+        $flows = DB::table('cash_entries')
+            ->join('cash_accounts', 'cash_accounts.id', '=', 'cash_entries.cash_account_id')
+            ->when($unit !== null, fn (Builder $q) => $q->where('cash_entries.unit_id', $unit?->id))
+            ->when($startStr !== null, fn (Builder $q) => $q->whereDate('cash_entries.entry_date', '>=', $startStr))
+            ->whereDate('cash_entries.entry_date', '<=', $endStr)
+            ->groupBy('cash_entries.unit_id')
+            ->selectRaw("cash_entries.unit_id,
+                COALESCE(SUM(CASE WHEN (cash_entries.source_type IS NULL OR cash_entries.source_type != 'transfer') AND cash_accounts.direction = 'in' THEN (CASE WHEN cash_entries.direction = 'in' THEN cash_entries.amount ELSE -cash_entries.amount END) ELSE 0 END), 0) AS net_in,
+                COALESCE(SUM(CASE WHEN (cash_entries.source_type IS NULL OR cash_entries.source_type != 'transfer') AND cash_accounts.direction = 'out' THEN (CASE WHEN cash_entries.direction = 'out' THEN cash_entries.amount ELSE -cash_entries.amount END) ELSE 0 END), 0) AS net_out,
+                COALESCE(SUM(CASE WHEN cash_entries.source_type = 'transfer' AND cash_entries.direction = 'out' THEN cash_entries.amount ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN cash_entries.source_type = 'transfer' AND cash_entries.direction = 'in' AND cash_entries.reverses_entry_id IS NOT NULL THEN cash_entries.amount ELSE 0 END), 0) AS trf")
+            ->get()
+            ->keyBy('unit_id');
+
+        $receivables = DB::table('invoices')
+            ->join('students', 'students.id', '=', 'invoices.student_id')
+            ->whereNull('students.deleted_at')
+            ->when($unit !== null, fn (Builder $q) => $q->where('students.unit_id', $unit?->id))
+            ->whereIn('invoices.status', [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value])
+            ->whereDate('invoices.due_date', '<=', $endStr)
+            ->groupBy('students.unit_id')
+            ->selectRaw('students.unit_id, COALESCE(SUM(CASE WHEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) > 0 THEN (invoices.amount - invoices.adjustment_total - invoices.paid_total) ELSE 0 END), 0) AS total')
+            ->pluck('total', 'unit_id')
+            ->all();
+
+        $boxBalancesByUnit = [];
+        foreach ($cashBoxes as $box) {
+            $boxBalancesByUnit[$box['unit_id']] = ($boxBalancesByUnit[$box['unit_id']] ?? 0) + $box['balance'];
+        }
+
+        $out = [];
+        foreach ($units as $u) {
+            $f = $flows->get($u->id);
+            $in = (int) ($f->net_in ?? 0);
+            $outAmt = (int) ($f->net_out ?? 0);
+            $trf = (int) ($f->trf ?? 0);
+            $out[] = [
+                'unit_id' => $u->id,
+                'code' => $u->code,
+                'name' => $u->name,
+                'in' => $in,
+                'out' => $outAmt,
+                'transfer' => $trf,
+                'surplus' => $in - $outAmt,
+                'receivables' => (int) ($receivables[$u->id] ?? 0),
+                'balance' => (int) ($boxBalancesByUnit[$u->id] ?? 0),
+            ];
+        }
+
+        return $out;
     }
 }

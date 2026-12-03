@@ -98,6 +98,7 @@ export type YayasanDashboardData = {
         in: {
             total: number;
             invoices: number;
+            ppdb: number;
             wallet: number;
             bos: number;
             zis: number;
@@ -110,11 +111,39 @@ export type YayasanDashboardData = {
             bos: number;
             zis: number;
         };
+        transfer_total: number;
         surplus: number;
+        receivables: number;
         balance: number;
         avg_monthly_out: number;
         runway_months: number | null;
         has_entries: boolean;
+        cash_boxes: {
+            id: number;
+            unit_id: number;
+            unit_code: string;
+            unit_name: string;
+            kind: string;
+            name: string;
+            is_active: boolean;
+            opening: number;
+            in: number;
+            out: number;
+            transfer_in: number;
+            transfer_out: number;
+            balance: number;
+        }[];
+        by_unit: {
+            unit_id: number;
+            code: string;
+            name: string;
+            in: number;
+            out: number;
+            transfer: number;
+            surplus: number;
+            receivables: number;
+            balance: number;
+        }[];
     };
     cash_trend: { month: number; in: number; out: number }[];
     composition_extra: { label: string; amount: number }[];
@@ -185,7 +214,7 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
         <section aria-labelledby="yayasan-title" className="space-y-4">
             <FilterBar data={data} />
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 <KpiCard
                     icon={ArrowDownToLine}
                     accent="teal"
@@ -193,11 +222,22 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     value={<MoneyText amount={ledger.in.total} />}
                     rows={nonZero([
                         ['Tagihan siswa', ledger.in.invoices],
+                        ['Formulir PPDB', ledger.in.ppdb],
                         ['Isi saldo kantin', ledger.in.wallet],
                         ['Dana BOS', ledger.in.bos],
                         ['Zakat & infak', ledger.in.zis],
                         ['Pemasukan lain', ledger.in.other],
                     ])}
+                    footer={
+                        ledger.transfer_total > 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                                Mutasi antar rekening:{' '}
+                                <span className="font-medium text-foreground tabular-nums">
+                                    {formatRupiah(ledger.transfer_total)}
+                                </span>
+                            </p>
+                        ) : undefined
+                    }
                 />
                 <KpiCard
                     icon={ArrowUpFromLine}
@@ -284,15 +324,222 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                         }
                     />
                 ) : (
-                    <ModuleCard
-                        title="Total piutang siswa"
-                        href={null}
+                    <KpiCard
                         icon={ReceiptText}
-                        value="—"
-                        valueLabel="Modul tagihan belum dinyalakan di Kunci Fitur."
+                        accent="amber"
+                        label="Total piutang siswa"
+                        value={<MoneyText amount={ledger.receivables} />}
+                        rows={[]}
                     />
                 )}
+                <KpiCard
+                    icon={Landmark}
+                    accent="violet"
+                    tone={ledger.balance < 0 ? 'text-destructive' : undefined}
+                    label="Total saldo kas & bank"
+                    value={<MoneyText amount={ledger.balance} />}
+                    rows={nonZero([
+                        [
+                            'Kas tunai',
+                            ledger.cash_boxes
+                                .filter((b) => b.kind === 'cash')
+                                .reduce((s, b) => s + b.balance, 0),
+                        ],
+                        [
+                            'Bank & gateway',
+                            ledger.cash_boxes
+                                .filter((b) => b.kind !== 'cash')
+                                .reduce((s, b) => s + b.balance, 0),
+                        ],
+                    ])}
+                    footer={
+                        <p className="text-xs text-muted-foreground">
+                            {ledger.cash_boxes.length} rekening aktif/tercatat
+                        </p>
+                    }
+                />
             </div>
+
+            {ledger.cash_boxes.length > 0 && (
+                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                        <div>
+                            <h3 className="text-sm font-semibold">
+                                Rincian saldo per rekening
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                                Kas masuk/keluar operasional dan mutasi antar
+                                rekening ditampilkan terpisah.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[600px] text-sm">
+                            <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
+                                <tr>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Unit
+                                    </th>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Rekening
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Masuk
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Keluar
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Mutasi bersih
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Saldo akhir
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {ledger.cash_boxes.map((b) => {
+                                    const netTransfer =
+                                        b.transfer_in - b.transfer_out;
+
+                                    return (
+                                        <tr key={b.id}>
+                                            <td className="px-4 py-2 font-medium">
+                                                {b.unit_code}
+                                            </td>
+                                            <td className="px-4 py-2">
+                                                <span>{b.name}</span>
+                                                {!b.is_active && (
+                                                    <span className="ml-1.5 text-xs text-muted-foreground">
+                                                        (nonaktif)
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2 text-right tabular-nums">
+                                                <MoneyText amount={b.in} />
+                                            </td>
+                                            <td className="px-4 py-2 text-right tabular-nums">
+                                                <MoneyText amount={b.out} />
+                                            </td>
+                                            <td className="px-4 py-2 text-right text-muted-foreground tabular-nums">
+                                                {netTransfer === 0 ? (
+                                                    '—'
+                                                ) : (
+                                                    <MoneyText
+                                                        amount={netTransfer}
+                                                    />
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2 text-right font-semibold tabular-nums">
+                                                <MoneyText amount={b.balance} />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+
+            {ledger.by_unit.length > 1 && (
+                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+                    <div className="border-b border-border px-4 py-2.5">
+                        <h3 className="text-sm font-semibold">
+                            Ringkasan keuangan per jenjang (Konsolidasi)
+                        </h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-sm">
+                            <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
+                                <tr>
+                                    <th className="px-4 py-2 text-left font-medium">
+                                        Unit
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Kas masuk
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Kas keluar
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Mutasi
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Surplus
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Piutang siswa
+                                    </th>
+                                    <th className="px-4 py-2 text-right font-medium">
+                                        Total saldo
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {ledger.by_unit.map((u) => (
+                                    <tr key={u.unit_id}>
+                                        <td className="px-4 py-2 font-medium">
+                                            {u.code} — {u.name}
+                                        </td>
+                                        <td className="px-4 py-2 text-right tabular-nums">
+                                            <MoneyText amount={u.in} />
+                                        </td>
+                                        <td className="px-4 py-2 text-right tabular-nums">
+                                            <MoneyText amount={u.out} />
+                                        </td>
+                                        <td className="px-4 py-2 text-right text-muted-foreground tabular-nums">
+                                            {u.transfer === 0 ? (
+                                                '—'
+                                            ) : (
+                                                <MoneyText
+                                                    amount={u.transfer}
+                                                />
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-2 text-right tabular-nums">
+                                            <MoneyText amount={u.surplus} />
+                                        </td>
+                                        <td className="px-4 py-2 text-right tabular-nums">
+                                            <MoneyText amount={u.receivables} />
+                                        </td>
+                                        <td className="px-4 py-2 text-right font-semibold tabular-nums">
+                                            <MoneyText amount={u.balance} />
+                                        </td>
+                                    </tr>
+                                ))}
+                                <tr className="bg-muted/30 font-semibold">
+                                    <td className="px-4 py-2">
+                                        Total (Konsolidasi)
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText amount={ledger.in.total} />
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText amount={ledger.out.total} />
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText
+                                            amount={ledger.transfer_total}
+                                        />
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText amount={ledger.surplus} />
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText
+                                            amount={ledger.receivables}
+                                        />
+                                    </td>
+                                    <td className="px-4 py-2 text-right tabular-nums">
+                                        <MoneyText amount={ledger.balance} />
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <ModuleCard

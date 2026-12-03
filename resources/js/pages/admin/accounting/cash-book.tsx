@@ -7,7 +7,9 @@ import {
     History,
     Landmark,
     MinusCircle,
+    ReceiptText,
     RotateCcw,
+    Scale,
     Search,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
@@ -88,9 +90,19 @@ type CashBoxBalance = {
     balance: number;
 };
 
+type CashSummary = {
+    in: { total: number };
+    out: { total: number };
+    transfer_total: number;
+    surplus: number;
+    receivables: number;
+    balance: number;
+};
+
 type Props = {
     rows: PaginatedResource<CashRow>;
     summary: { opening: number; in: number; out: number; closing: number };
+    cashSummary?: CashSummary;
     cashBoxBalances: CashBoxBalance[];
     trend: { date: string; value: number }[];
     showRunning: boolean;
@@ -111,6 +123,7 @@ export default function CashBook(props: Props) {
     const {
         rows,
         summary,
+        cashSummary,
         cashBoxBalances,
         trend,
         showRunning,
@@ -403,37 +416,85 @@ export default function CashBook(props: Props) {
         },
     ];
 
-    const tiles = [
-        {
-            label: 'Saldo awal periode',
-            icon: History,
-            accent: 'magenta' as const,
-            value: summary.opening,
-            hint: 'Sisa kas sebelum periode',
-        },
-        {
-            label: 'Total kas masuk',
-            icon: ArrowDownLeft,
-            accent: 'teal' as const,
-            value: summary.in,
-            hint: 'Pendapatan & koreksi',
-        },
-        {
-            label: 'Total kas keluar',
-            icon: ArrowUpRight,
-            accent: 'orange' as const,
-            value: summary.out,
-            hint: 'Belanja & koreksi',
-        },
-        {
-            label: 'Saldo akhir',
-            icon: Landmark,
-            accent: 'blue' as const,
-            value: summary.closing,
-            hint: 'Kas tersedia',
-            tone: summary.closing < 0 ? 'text-destructive' : undefined,
-        },
-    ];
+    const tiles = cashSummary
+        ? [
+              {
+                  label: 'Kas masuk',
+                  icon: ArrowDownLeft,
+                  accent: 'teal' as const,
+                  value: cashSummary.in.total,
+                  hint:
+                      cashSummary.transfer_total > 0
+                          ? `Mutasi antar rekening: ${formatRupiah(cashSummary.transfer_total)}`
+                          : 'Semua sumber pemasukan',
+              },
+              {
+                  label: 'Kas keluar',
+                  icon: ArrowUpRight,
+                  accent: 'orange' as const,
+                  value: cashSummary.out.total,
+                  hint: 'Operasional, gaji, BOS, ZIS',
+              },
+              {
+                  label:
+                      cashSummary.surplus >= 0
+                          ? 'Surplus periode'
+                          : 'Defisit periode',
+                  icon: Scale,
+                  accent: 'blue' as const,
+                  value: cashSummary.surplus,
+                  hint: 'Masuk dikurangi keluar',
+                  tone:
+                      cashSummary.surplus < 0 ? 'text-destructive' : undefined,
+              },
+              {
+                  label: 'Piutang siswa',
+                  icon: ReceiptText,
+                  accent: 'amber' as const,
+                  value: cashSummary.receivables,
+                  hint: 'Tagihan belum lunas per akhir periode',
+              },
+              {
+                  label: 'Total saldo kas & bank',
+                  icon: Landmark,
+                  accent: 'violet' as const,
+                  value: cashSummary.balance,
+                  hint: `Saldo periode Buku Kas: ${formatRupiah(summary.closing)}`,
+                  tone:
+                      cashSummary.balance < 0 ? 'text-destructive' : undefined,
+              },
+          ]
+        : [
+              {
+                  label: 'Saldo awal periode',
+                  icon: History,
+                  accent: 'magenta' as const,
+                  value: summary.opening,
+                  hint: 'Sisa kas sebelum periode',
+              },
+              {
+                  label: 'Total kas masuk',
+                  icon: ArrowDownLeft,
+                  accent: 'teal' as const,
+                  value: summary.in,
+                  hint: 'Pendapatan & koreksi',
+              },
+              {
+                  label: 'Total kas keluar',
+                  icon: ArrowUpRight,
+                  accent: 'orange' as const,
+                  value: summary.out,
+                  hint: 'Belanja & koreksi',
+              },
+              {
+                  label: 'Saldo akhir',
+                  icon: Landmark,
+                  accent: 'blue' as const,
+                  value: summary.closing,
+                  hint: 'Kas tersedia',
+                  tone: summary.closing < 0 ? 'text-destructive' : undefined,
+              },
+          ];
 
     return (
         <StaffLayout
@@ -503,7 +564,12 @@ export default function CashBook(props: Props) {
 
                 <section
                     aria-label={`Ringkasan ${periodLabel}`}
-                    className="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
+                    className={cn(
+                        'grid grid-cols-2 gap-3',
+                        tiles.length === 5
+                            ? '@3xl:grid-cols-5'
+                            : '@3xl:grid-cols-4',
+                    )}
                 >
                     {tiles.map((t) => (
                         <StatTile
