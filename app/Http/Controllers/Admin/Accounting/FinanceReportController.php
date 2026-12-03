@@ -375,7 +375,7 @@ class FinanceReportController extends Controller
     {
         $units = $this->units();
         $codeById = $units->pluck('code', 'id')->all();
-        $codes = $units->pluck('code')->all();
+        $codes = $units->pluck('code')->map(static fn (mixed $c): string => (string) $c)->values()->all();
         $in = array_fill_keys($codes, 0);
         $out = array_fill_keys($codes, 0);
         $net = array_fill_keys($codes, 0);
@@ -421,7 +421,7 @@ class FinanceReportController extends Controller
     {
         $units = $this->units();
         $codeById = $units->pluck('code', 'id')->all();
-        $codes = $units->pluck('code')->all();
+        $codes = $units->pluck('code')->map(static fn (mixed $c): string => (string) $c)->values()->all();
         $gross = array_fill_keys($codes, 0);
         $deductions = array_fill_keys($codes, 0);
         $net = array_fill_keys($codes, 0);

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Services\Accounting;
 
 use App\Domain\Payments\MidtransChannel;
+use App\Enums\PaymentOrderPurpose;
+use App\Enums\PaymentOrderStatus;
 use App\Models\CashBox;
 use App\Models\CashBoxChannel;
 use App\Models\CashEntry;
 use App\Models\LedgerAccount;
 use App\Models\Payment;
+use App\Models\PaymentOrder;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -456,10 +459,38 @@ final class CashBoxService
             ->orderBy('payments.channel')
             ->get();
 
-        $unmapped = [];
+        /** @var array<string, int> $counts "unit_id:channel" => jumlah transaksi */
+        $counts = [];
         foreach ($rows as $row) {
-            $uId = (int) $row->getAttribute('unit_id');
-            $ch = (string) $row->getAttribute('channel');
+            $key = (int) $row->getAttribute('unit_id').':'.(string) $row->getAttribute('channel');
+            $counts[$key] = ($counts[$key] ?? 0) + (int) $row->getAttribute('tx_count');
+        }
+
+        // Isi saldo dan biaya PPDB online tidak membuat baris payments: baca kanal dari Get Status order lunas.
+        $orders = PaymentOrder::query()
+            ->leftJoin('students', 'students.id', '=', 'payment_orders.student_id')
+            ->leftJoin('ppdb_applicants', 'ppdb_applicants.id', '=', 'payment_orders.ppdb_applicant_id')
+            ->where('payment_orders.status', PaymentOrderStatus::Paid->value)
+            ->whereIn('payment_orders.purpose', [PaymentOrderPurpose::WalletTopup->value, PaymentOrderPurpose::PpdbFee->value])
+            ->when($unitId !== null, fn (Builder $q) => $q->whereRaw('COALESCE(students.unit_id, ppdb_applicants.unit_id) = ?', [$unitId]))
+            ->select(['payment_orders.id', 'payment_orders.last_status_payload'])
+            ->selectRaw('COALESCE(students.unit_id, ppdb_applicants.unit_id) AS order_unit_id')
+            ->lazyById(500, 'payment_orders.id', 'id');
+        foreach ($orders as $order) {
+            $channel = MidtransChannel::fromStatus($order->last_status_payload ?? []);
+            $orderUnitId = $order->getAttribute('order_unit_id');
+            if ($channel === null || $orderUnitId === null) {
+                continue;
+            }
+            $key = (int) $orderUnitId.':'.$channel;
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+        }
+
+        ksort($counts);
+        $unmapped = [];
+        foreach ($counts as $key => $count) {
+            [$uId, $ch] = explode(':', $key, 2);
+            $uId = (int) $uId;
             if (isset($mappedKeys["{$uId}:{$ch}"])) {
                 continue;
             }
@@ -473,7 +504,7 @@ final class CashBoxService
                 'unit_name' => $unit->name,
                 'channel' => $ch,
                 'channel_label' => MidtransChannel::label($ch),
-                'tx_count' => (int) $row->getAttribute('tx_count'),
+                'tx_count' => $count,
             ];
         }
 

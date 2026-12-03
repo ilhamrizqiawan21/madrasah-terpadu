@@ -32,6 +32,9 @@ class FeeType extends Model
     /** @use HasFactory<FeeTypeFactory> */
     use HasFactory;
 
+    /** Kategori SPP (teks bebas, dibandingkan tanpa beda huruf besar/kecil). */
+    public const string CATEGORY_SPP = 'spp';
+
     /**
      * @return array<string, string>
      */

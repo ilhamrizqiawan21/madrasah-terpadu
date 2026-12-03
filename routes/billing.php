@@ -75,7 +75,7 @@ Route::prefix('keuangan')->group(function (): void {
         });
 
     Route::get('data-spp', [SppDataController::class, 'index'])
-        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
+        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value, 'unit.scope'])
         ->name('spp-data.index');
 
     Route::post('kartu-spp/bayar-massal', [SppCardController::class, 'bulkPay'])

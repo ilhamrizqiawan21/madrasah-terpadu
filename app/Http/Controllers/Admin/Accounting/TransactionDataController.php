@@ -13,6 +13,7 @@ use App\Services\Accounting\LedgerReportService;
 use App\Services\Reports\ReportExportService;
 use App\Support\Money;
 use App\Support\PeriodRange;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -50,7 +51,7 @@ class TransactionDataController extends Controller
             'reference_no' => $e->reference_no ?? CashBookController::voucherNumber($e),
             'source_label' => LedgerReportService::SOURCE_LABELS[$e->source_type ?? 'cash_book'] ?? 'Buku Kas',
             'account' => $e->account->label(),
-            'cash_box_name' => $e->cashBox?->name ?? (CashEntry::BOXES[$e->cash_box] ?? $e->cash_box),
+            'cash_box_name' => $e->cashBox->name ?? (CashEntry::BOXES[$e->cash_box] ?? $e->cash_box),
             'direction' => $e->direction,
             'amount' => $e->amount,
             'counterparty' => $e->counterparty,
@@ -112,7 +113,7 @@ class TransactionDataController extends Controller
             'periodLabel' => $range->label,
             'periodOptions' => PeriodRange::options(),
             'unitScoped' => $f['bound_unit'] !== null,
-            'unitOptions' => CashBoxController::scopedUnitOptions($f['bound_unit']),
+            'unitOptions' => UnitScope::unitOptions(CashAccountController::actor($request), true),
             'sourceOptions' => $sourceOptions,
             'accountOptions' => $accountOptions,
             'cashBoxOptions' => $cashBoxOptions,
@@ -152,7 +153,7 @@ class TransactionDataController extends Controller
         $rows = [];
         foreach ($entries as $e) {
             $sourceLabel = LedgerReportService::SOURCE_LABELS[$e->source_type ?? 'cash_book'] ?? 'Buku Kas';
-            $boxName = $e->cashBox?->name ?? (CashEntry::BOXES[$e->cash_box] ?? $e->cash_box);
+            $boxName = $e->cashBox->name ?? (CashEntry::BOXES[$e->cash_box] ?? $e->cash_box);
             $rows[] = [
                 $e->unit->code,
                 $e->entry_date->format('d/m/Y'),
@@ -191,7 +192,7 @@ class TransactionDataController extends Controller
             return [];
         }
 
-        return CashAccount::query()
+        return array_values(CashAccount::query()
             ->where('system_key', 'like', 'fee_%')
             ->get(['id', 'system_key'])
             ->filter(static function (CashAccount $a) use ($sppFeeIds): bool {
@@ -202,7 +203,7 @@ class TransactionDataController extends Controller
             ->pluck('id')
             ->map(static fn (mixed $id): int => (int) $id)
             ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -211,7 +212,7 @@ class TransactionDataController extends Controller
     private function filters(Request $request): array
     {
         $actor = CashAccountController::actor($request);
-        $boundUnit = CashBoxController::boundUnitId($actor);
+        $boundUnit = UnitScope::boundUnitId($actor);
         $requestedUnit = $request->integer('unit') ?: null;
         if ($boundUnit !== null && $requestedUnit !== null && $requestedUnit !== $boundUnit) {
             abort(403);

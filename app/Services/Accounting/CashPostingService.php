@@ -9,6 +9,7 @@ use App\Enums\PaymentMethod;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
 use App\Models\FeeType;
+use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\PaymentOrder;
 use App\Models\Student;
@@ -61,7 +62,7 @@ final class CashPostingService
         foreach ($groups as $group) {
             /** @var FeeType $fee */
             $fee = $group['fee'];
-            /** @var list<\App\Models\Invoice> $invoices */
+            /** @var list<Invoice> $invoices */
             $invoices = $group['invoices'];
             $this->ledger->record([
                 'unit_id' => $student->unit_id,

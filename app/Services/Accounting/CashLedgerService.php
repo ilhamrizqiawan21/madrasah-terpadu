@@ -365,7 +365,7 @@ final class CashLedgerService
         if ($account->ledger_type === null) {
             $account->forceFill(['ledger_type' => CashAccount::defaultLedgerType($direction, $key)])->save();
         }
-        if ($account->ledger_account_id === null) {
+        if ($account->ledger_account_id === null || $key === CashAccount::SYSTEM_TRANSFER) {
             $this->ledgerAccounts->ensureCashAccountLedger($account);
         }
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\InvoiceStatus;
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -18,6 +17,7 @@ use App\Models\User;
 use App\Support\AppTimezone;
 use App\Support\SchoolContext;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,14 +55,14 @@ class SppDataController extends Controller
             ->get(['id', 'code', 'name']);
 
         $selectedUnit = $this->resolveSelectedUnit($request, $units, $boundUnitId, $requestedUnitId);
-        $unitId = $selectedUnit?->id ?? ($boundUnitId ?? -1);
+        $unitId = $selectedUnit !== null ? $selectedUnit->id : ($boundUnitId ?? -1);
 
         $allYears = AcademicYear::query()
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
             ->get();
 
-        $yearNames = $allYears->pluck('name')->unique()->values()->all();
+        $yearNames = array_values(array_unique($allYears->pluck('name')->map(static fn (mixed $n): string => (string) $n)->all()));
         $selectedYearName = $this->resolveSelectedYearName($request, $allYears, $yearNames);
 
         /** @var Collection<int, AcademicYear> $selectedYearRows */
@@ -275,20 +275,7 @@ class SppDataController extends Controller
 
     private function boundUnitId(User $user): ?int
     {
-        if ($user->hasAnyRole([Role::Admin->value, Role::FoundationAdvisor->value])) {
-            return null;
-        }
-
-        $profileUnitId = $user->staffProfile()->value('unit_id');
-        if ($profileUnitId !== null) {
-            return (int) $profileUnitId;
-        }
-
-        if ($user->hasRole(Role::UnitHead->value)) {
-            return -1;
-        }
-
-        return null;
+        return UnitScope::boundUnitId($user);
     }
 
     /**
@@ -334,7 +321,7 @@ class SppDataController extends Controller
 
         $activeYear = $allYears->firstWhere('is_active', true);
 
-        return $activeYear?->name ?? ($yearNames[0] ?? null);
+        return $activeYear->name ?? ($yearNames[0] ?? null);
     }
 
     /**
@@ -349,8 +336,8 @@ class SppDataController extends Controller
         while ($cursor->lte($end) && count($months) < 24) {
             $months[] = [
                 'value' => $cursor->format('Y-m'),
-                'label' => $cursor->locale('id')->translatedFormat('M Y'),
-                'short' => $cursor->locale('id')->translatedFormat('M'),
+                'label' => $cursor->settings(['locale' => 'id'])->translatedFormat('M Y'),
+                'short' => $cursor->settings(['locale' => 'id'])->translatedFormat('M'),
             ];
             $cursor = $cursor->addMonth();
         }
@@ -362,7 +349,7 @@ class SppDataController extends Controller
     {
         $parsed = CarbonImmutable::createFromFormat('!Y-m', $yearMonth, AppTimezone::name());
 
-        return $parsed !== false ? $parsed->locale('id')->translatedFormat('M Y') : $yearMonth;
+        return $parsed instanceof CarbonImmutable ? $parsed->settings(['locale' => 'id'])->translatedFormat('M Y') : $yearMonth;
     }
 
     /**
@@ -482,10 +469,11 @@ class SppDataController extends Controller
             ->unique()
             ->values()
             ->all();
+        $studentIds = array_values($studentIds);
 
         $classroomsByStudent = $this->classroomsForStudents($studentIds, $yearIds);
 
-        return $allocations->map(function (PaymentAllocation $a) use ($classroomsByStudent): array {
+        return array_values($allocations->map(function (PaymentAllocation $a) use ($classroomsByStudent): array {
             $payment = $a->payment;
             $invoice = $a->invoice;
             $student = $invoice->student;
@@ -505,16 +493,16 @@ class SppDataController extends Controller
                 'paid_at' => $payment->paid_at->toIso8601String(),
                 'period' => $invoice->period?->format('Y-m'),
                 'period_label' => $invoice->period !== null
-                    ? $invoice->period->locale('id')->translatedFormat('M Y')
+                    ? $invoice->period->settings(['locale' => 'id'])->translatedFormat('M Y')
                     : $invoice->description,
                 'amount' => $a->amount,
                 'method_label' => $methodLabel,
-                'receiver_name' => $payment->receiver?->name ?? 'Sistem',
+                'receiver_name' => $payment->receiver->name ?? 'Sistem',
                 'is_reversed' => $payment->reversed_at !== null,
                 'reversed_at' => $payment->reversed_at?->toIso8601String(),
                 'reversal_reason' => $payment->reversal_reason,
             ];
-        })->values()->all();
+        })->values()->all());
     }
 
     /**
@@ -583,7 +571,7 @@ class SppDataController extends Controller
         string $month,
         array $yearMonths,
     ): array {
-        $studentIds = $students->pluck('id')->all();
+        $studentIds = array_values($students->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all());
         if ($studentIds === [] || $yearStart === null || $yearEnd === null) {
             return [];
         }
@@ -610,7 +598,7 @@ class SppDataController extends Controller
             $byStudentMonth[$inv->student_id][$ym]['paid'] += $inv->paid_total;
         }
 
-        return $students->map(function (Student $s) use ($classroomsByStudent, $byStudentMonth, $yearMonths): array {
+        return array_values($students->map(function (Student $s) use ($classroomsByStudent, $byStudentMonth, $yearMonths): array {
             $months = [];
             $totalBilled = 0;
             $totalPaid = 0;
@@ -654,7 +642,7 @@ class SppDataController extends Controller
                 'total_paid' => $totalPaid,
                 'total_remaining' => max(0, $totalBilled - $totalPaid),
             ];
-        })->values()->all();
+        })->values()->all());
     }
 
     /**

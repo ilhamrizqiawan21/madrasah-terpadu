@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Domain\Payments\MidtransChannel;
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\CashBox;
 use App\Models\CashBoxChannel;
@@ -14,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\LedgerAccountService;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +34,7 @@ class CashBoxController extends Controller
     public function index(Request $request): Response
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = self::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         $unitId = $boundUnitId ?? ($request->integer('unit') ?: null);
         $kind = array_key_exists($request->string('kind')->toString(), CashBox::KINDS) ? $request->string('kind')->toString() : null;
         $search = trim($request->string('search')->toString());
@@ -125,7 +125,7 @@ class CashBoxController extends Controller
             'activeCashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($unitId),
             'filters' => ['search' => $search, 'unit' => $unitId, 'kind' => $kind],
             'unitScoped' => $boundUnitId !== null,
-            'unitOptions' => self::scopedUnitOptions($boundUnitId),
+            'unitOptions' => UnitScope::unitOptions($actor, true),
             'kindOptions' => array_map(
                 fn (string $k, string $v): array => ['value' => $k, 'label' => $v],
                 array_keys(CashBox::KINDS),
@@ -137,7 +137,7 @@ class CashBoxController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = self::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
 
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
@@ -240,7 +240,7 @@ class CashBoxController extends Controller
     public function saveChannel(Request $request): RedirectResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = self::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
 
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
@@ -269,7 +269,7 @@ class CashBoxController extends Controller
     public function destroyChannel(Request $request, CashBoxChannel $channelRule): RedirectResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = self::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         if ($boundUnitId !== null && $channelRule->unit_id !== $boundUnitId) {
             abort(403);
         }
@@ -279,35 +279,9 @@ class CashBoxController extends Controller
         return CashAccountController::done('Aturan kanal Midtrans dihapus.');
     }
 
-    public static function boundUnitId(User $user): ?int
-    {
-        if ($user->hasAnyRole([Role::Admin->value, Role::FoundationAdvisor->value])) {
-            return null;
-        }
-
-        $profileUnitId = $user->staffProfile()->value('unit_id');
-
-        return $profileUnitId !== null ? (int) $profileUnitId : null;
-    }
-
-    /**
-     * @return list<array{value: string, label: string}>
-     */
-    private static function scopedUnitOptions(?int $boundUnitId): array
-    {
-        return array_values(Unit::query()
-            ->where('is_active', true)
-            ->when($boundUnitId !== null, fn (Builder $q) => $q->where('id', $boundUnitId))
-            ->orderBy('id')
-            ->get(['id', 'code', 'name'])
-            ->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => "{$u->code} — {$u->name}"])
-            ->values()
-            ->all());
-    }
-
     private function authorizeUnit(User $actor, CashBox $cashBox): void
     {
-        $boundUnitId = self::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         if ($boundUnitId !== null && $cashBox->unit_id !== $boundUnitId) {
             abort(403);
         }

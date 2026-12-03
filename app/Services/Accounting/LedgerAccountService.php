@@ -23,6 +23,7 @@ final class LedgerAccountService
     public const array DEFAULTS = [
         'kas' => ['code' => '1-100', 'name' => 'Kas Bendahara', 'type' => 'asset'],
         'bank' => ['code' => '1-110', 'name' => 'Bank Rekening Unit', 'type' => 'asset'],
+        'transfer' => ['code' => '1-190', 'name' => 'Kliring Mutasi Antar Rekening', 'type' => 'asset'],
         'wallet' => ['code' => '2-100', 'name' => 'Titipan Saldo Kantin', 'type' => 'liability'],
         'zis' => ['code' => '2-200', 'name' => 'Dana ZIS (Titipan)', 'type' => 'liability'],
         'equity' => ['code' => '3-100', 'name' => 'Ekuitas & Saldo Awal', 'type' => 'equity'],
@@ -132,7 +133,16 @@ final class LedgerAccountService
      */
     public function ensureCashAccountLedger(CashAccount $cashAccount): LedgerAccount
     {
-        $this->ensureDefaults($cashAccount->unit_id);
+        $defaults = $this->ensureDefaults($cashAccount->unit_id);
+
+        // Mutasi antar rekening memakai akun kliring aset (saldo bersih nol), bukan akun beban.
+        if ($cashAccount->system_key === CashAccount::SYSTEM_TRANSFER && isset($defaults['transfer'])) {
+            if ($cashAccount->ledger_account_id !== $defaults['transfer']) {
+                $cashAccount->forceFill(['ledger_account_id' => $defaults['transfer']])->save();
+            }
+
+            return LedgerAccount::query()->findOrFail($defaults['transfer']);
+        }
 
         $type = $cashAccount->ledger_type ?? CashAccount::defaultLedgerType($cashAccount->direction, $cashAccount->system_key);
         if (! array_key_exists($type, CashAccount::LEDGER_TYPES)) {
@@ -165,6 +175,7 @@ final class LedgerAccountService
             'expense' => '5',
             'liability' => '2',
             'equity' => '3',
+            default => throw new \LogicException("Jenis akun {$type} tidak dikenal."),
         };
 
         $usedCodes = LedgerAccount::query()

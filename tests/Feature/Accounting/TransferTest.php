@@ -146,7 +146,7 @@ it('membatalkan mutasi dengan dua entri pembalik sekaligus dan menolak batal bil
         ->toThrow(ValidationException::class, 'tidak cukup untuk membatalkan mutasi');
 })->group('mysql');
 
-it('menjaga saldo tidak minus saat dua mutasi dijalankan berurutan/bersamaan', function (): void {
+it('menolak mutasi kedua yang membuat saldo asal minus (berurutan; uji balapan dua koneksi masih terbuka)', function (): void {
     $ledger = app(CashLedgerService::class);
 
     $ledger->transfer($this->miCash, $this->miBank, 350_000, $this->today, 'Mutasi pertama', $this->admin);

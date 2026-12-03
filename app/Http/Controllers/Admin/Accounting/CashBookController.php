@@ -18,6 +18,7 @@ use App\Support\AppTimezone;
 use App\Support\Money;
 use App\Support\PeriodRange;
 use App\Support\Terbilang;
+use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -229,7 +230,7 @@ class CashBookController extends Controller
             'note' => 'uraian mutasi',
         ]);
 
-        $boundUnitId = CashBoxController::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         if ($boundUnitId !== null && (int) $data['unit_id'] !== $boundUnitId) {
             abort(403);
         }

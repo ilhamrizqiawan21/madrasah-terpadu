@@ -21,6 +21,7 @@ use App\Support\PeriodRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -328,7 +329,7 @@ class BillingReportController extends Controller
      */
     private function arrearsConsolidation(array $rows): array
     {
-        $codes = Unit::query()->where('is_active', true)->orderBy('code')->pluck('code')->all();
+        $codes = Unit::query()->where('is_active', true)->orderBy('code')->pluck('code')->map(static fn (mixed $c): string => (string) $c)->values()->all();
         $counts = array_fill_keys($codes, 0);
         $amounts = array_fill_keys($codes, 0);
         foreach ($rows as $r) {
@@ -351,15 +352,15 @@ class BillingReportController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Invoice>  $current
-     * @param  \Illuminate\Support\Collection<int, Invoice>  $arrears
+     * @param  Collection<int, Invoice>  $current
+     * @param  Collection<int, Invoice>  $arrears
      * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
      */
     private function projectionConsolidation($current, $arrears): array
     {
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
         $codeById = $units->pluck('code', 'id')->all();
-        $codes = $units->pluck('code')->all();
+        $codes = $units->pluck('code')->map(static fn (mixed $c): string => (string) $c)->values()->all();
         $target = array_fill_keys($codes, 0);
         $paid = array_fill_keys($codes, 0);
         $remaining = array_fill_keys($codes, 0);
@@ -404,7 +405,7 @@ class BillingReportController extends Controller
     {
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
         $codeById = $units->pluck('code', 'id')->all();
-        $codes = $units->pluck('code')->all();
+        $codes = $units->pluck('code')->map(static fn (mixed $c): string => (string) $c)->values()->all();
         $in = array_fill_keys($codes, 0);
         $out = array_fill_keys($codes, 0);
         $net = array_fill_keys($codes, 0);

@@ -36,6 +36,8 @@ final class LedgerReportService
         'payroll' => 'Penggajian',
         'transfer' => 'Mutasi Rekening',
         'expense' => 'Pengeluaran Buku Kas',
+        'external_income' => 'Pemasukan Lain',
+        'legacy' => 'Impor Aplikasi Lama',
         'cash_book' => 'Buku Kas',
     ];
 
@@ -50,6 +52,7 @@ final class LedgerReportService
         'payroll' => 'Penggajian',
         'transfer' => 'Mutasi Rekening',
         'expense' => 'Pengeluaran Buku Kas',
+        'legacy' => 'Impor Aplikasi Lama',
         'cash_book' => 'Pemasukan / Buku Kas Lain',
     ];
 
@@ -379,11 +382,12 @@ final class LedgerReportService
     {
         $manualIds = [];
         $cashIds = [];
+        $items = array_map(static fn (object $row): array => ['origin' => (string) data_get($row, 'origin'), 'row_id' => (int) data_get($row, 'row_id')], $items);
         foreach ($items as $item) {
-            if ($item->origin === 'manual') {
-                $manualIds[] = (int) $item->row_id;
+            if ($item['origin'] === 'manual') {
+                $manualIds[] = (int) $item['row_id'];
             } else {
-                $cashIds[] = (int) $item->row_id;
+                $cashIds[] = (int) $item['row_id'];
             }
         }
 
@@ -406,8 +410,8 @@ final class LedgerReportService
 
         $out = [];
         foreach ($items as $item) {
-            if ($item->origin === 'manual') {
-                $j = $manuals->get((int) $item->row_id);
+            if ($item['origin'] === 'manual') {
+                $j = $manuals->get((int) $item['row_id']);
                 if (! $j instanceof Journal) {
                     continue;
                 }
@@ -436,7 +440,7 @@ final class LedgerReportService
                 continue;
             }
 
-            $e = $cashEntries->get((int) $item->row_id);
+            $e = $cashEntries->get((int) $item['row_id']);
             if (! $e instanceof CashEntry) {
                 continue;
             }

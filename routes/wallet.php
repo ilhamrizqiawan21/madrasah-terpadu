@@ -65,4 +65,5 @@ Route::prefix('laporan/kantin')
         Route::get('excel', 'exportExcel')->name('excel');
     });
 
-require __DIR__.'/accounting.php';
+// Akuntansi & laporan keuangan: cakupan unit ditegakkan untuk pengguna yang terikat unit (ADR-050 butir 8).
+Route::middleware('unit.scope')->group(__DIR__.'/accounting.php');

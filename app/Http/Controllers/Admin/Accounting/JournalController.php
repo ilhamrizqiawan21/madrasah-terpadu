@@ -11,6 +11,7 @@ use App\Services\Accounting\JournalService;
 use App\Services\Accounting\LedgerAccountService;
 use App\Services\Accounting\LedgerReportService;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,14 +33,14 @@ class JournalController extends Controller
     public function index(Request $request): Response|HttpResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = CashBoxController::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         $requestedUnit = $request->integer('unit') ?: null;
 
         if ($boundUnitId !== null && $requestedUnit !== null && $requestedUnit !== $boundUnitId) {
             abort(403);
         }
 
-        $unitOptions = CashBoxController::scopedUnitOptions($boundUnitId);
+        $unitOptions = UnitScope::unitOptions($actor, true);
         $unitId = $boundUnitId ?? ($requestedUnit ?: (int) ($unitOptions[0]['value'] ?? 0));
         $this->accounts->ensureDefaults($unitId);
 
@@ -94,7 +95,7 @@ class JournalController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = CashBoxController::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
 
         $data = $request->validate([
             'unit_id' => ['required', Rule::exists('units', 'id')->where('is_active', true)],
@@ -127,7 +128,7 @@ class JournalController extends Controller
     public function reverse(Request $request, Journal $journal): RedirectResponse
     {
         $actor = CashAccountController::actor($request);
-        $boundUnitId = CashBoxController::boundUnitId($actor);
+        $boundUnitId = UnitScope::boundUnitId($actor);
         if ($boundUnitId !== null && $journal->unit_id !== $boundUnitId) {
             abort(403);
         }

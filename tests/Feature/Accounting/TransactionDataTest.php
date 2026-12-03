@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\Feature;
-use App\Enums\FeeTypeCategory;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission as PermEnum;
@@ -55,8 +54,8 @@ beforeEach(function (): void {
 
 it('mengecualikan entri SPP dari Data Transaksi dan mendukung filter, ringkasan, ekspor, serta IDOR unit', function (): void {
     $student = Student::factory()->create(['unit_id' => $this->mi->id, 'nis' => '2026001', 'name' => 'Aisyah']);
-    $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => FeeTypeCategory::Spp]);
-    $pangkal = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'Uang Pangkal MI', 'category' => FeeTypeCategory::Other]);
+    $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp']);
+    $pangkal = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'Uang Pangkal MI', 'category' => 'lainnya']);
 
     $invSpp = Invoice::factory()->create([
         'student_id' => $student->id,
@@ -152,8 +151,8 @@ it('memformat keterangan baku multi-bulan dan multi-jenis melalui CashEntryDescr
         'enrolled_at' => $this->today,
     ]);
 
-    $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => FeeTypeCategory::Spp]);
-    $book = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'Buku Paket', 'category' => FeeTypeCategory::Other]);
+    $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp']);
+    $book = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'Buku Paket', 'category' => 'lainnya']);
 
     $invJul = Invoice::factory()->create(['student_id' => $student->id, 'fee_type_id' => $spp->id, 'amount' => 350_000, 'period' => '2026-07-01', 'status' => InvoiceStatus::Unpaid]);
     $invAug = Invoice::factory()->create(['student_id' => $student->id, 'fee_type_id' => $spp->id, 'amount' => 350_000, 'period' => '2026-08-01', 'status' => InvoiceStatus::Unpaid]);

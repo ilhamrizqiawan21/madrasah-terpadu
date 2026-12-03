@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceUnitScope;
 use App\Http\Middleware\EnsureActiveStudent;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureFeatureEnabled;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'feature' => EnsureFeatureEnabled::class,
             'guardian.owns-student' => EnsureGuardianOwnsStudent::class,
             'exam.active' => EnsureActiveStudent::class,
+            'unit.scope' => EnforceUnitScope::class,
         ]);
 
         $middleware->redirectGuestsTo(function (Request $request): string {

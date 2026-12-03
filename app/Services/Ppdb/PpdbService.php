@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Services\Ppdb;
 
 use App\Domain\Payments\MidtransChannel;
-use App\Services\Accounting\CashEntryDescriber;
 use App\Enums\GuardianRelation;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
 use App\Exceptions\GuardianAccountException;
+use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\Classroom;
 use App\Models\PaymentOrder;
@@ -19,6 +19,7 @@ use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
+use App\Services\Accounting\CashEntryDescriber;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Guardians\GuardianService;
@@ -270,7 +271,7 @@ final class PpdbService
                     'cash_box_id' => $cashBoxId,
                     'reference_no' => 'PPDB-'.$locked->registration_number,
                     'counterparty' => $locked->name,
-                    'description' => app(CashEntryDescriber::class)->forPpdbFee($locked->wave->name, $locked->registration_number, $locked->name, 'Tunai'),
+                    'description' => app(CashEntryDescriber::class)->forPpdbFee($locked->wave->name, $locked->registration_number, $locked->name, self::cashierMethodLabel($cashBoxId)),
                     'source_type' => self::SOURCE,
                     'source_id' => $locked->id,
                 ], $actor);
@@ -558,5 +559,13 @@ final class PpdbService
             || User::withTrashed()->where('username', self::studentUsername($candidate))->exists());
 
         return $candidate;
+    }
+
+    /** Label metode kasir PPDB: "Tunai" untuk kas tunai, selain itu nama rekening yang dipilih. */
+    private static function cashierMethodLabel(int $cashBoxId): string
+    {
+        $box = CashBox::query()->find($cashBoxId);
+
+        return ! $box instanceof CashBox || $box->kind === CashBox::KIND_CASH ? 'Tunai' : 'Transfer · '.$box->name;
     }
 }

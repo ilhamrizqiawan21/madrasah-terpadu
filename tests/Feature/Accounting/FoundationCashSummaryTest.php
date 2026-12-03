@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\Feature;
-use App\Enums\FeeTypeCategory;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission as PermEnum;
@@ -53,7 +52,7 @@ it('menghitung 5 kartu ringkasan, saldo per rekening sama dengan Buku Kas, mutas
 
     // Siswa MI bayar sebagian SPP 350rb dari 500rb (sisa piutang 150rb).
     $miStudent = Student::factory()->create(['unit_id' => $this->mi->id]);
-    $sppMi = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => FeeTypeCategory::Spp]);
+    $sppMi = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp']);
     $invMi = Invoice::factory()->create([
         'student_id' => $miStudent->id,
         'fee_type_id' => $sppMi->id,
@@ -81,7 +80,7 @@ it('menghitung 5 kartu ringkasan, saldo per rekening sama dengan Buku Kas, mutas
 
     // Pemasukan RA 400rb & piutang RA 250rb.
     $raStudent = Student::factory()->create(['unit_id' => $this->ra->id]);
-    $sppRa = FeeType::factory()->create(['unit_id' => $this->ra->id, 'name' => 'SPP RA', 'category' => FeeTypeCategory::Spp]);
+    $sppRa = FeeType::factory()->create(['unit_id' => $this->ra->id, 'name' => 'SPP RA', 'category' => 'spp']);
     Invoice::factory()->create([
         'student_id' => $raStudent->id,
         'fee_type_id' => $sppRa->id,

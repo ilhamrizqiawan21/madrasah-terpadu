@@ -134,11 +134,6 @@ class LedgerAccountController extends Controller
         return (int) $unitId;
     }
 
-    private function firstUnitId(): int
-    {
-        return (int) (CashAccountController::unitOptions()[0]['value'] ?? 0);
-    }
-
     /**
      * @return list<array{value: string, label: string}>
      */

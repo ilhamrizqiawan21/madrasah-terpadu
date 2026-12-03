@@ -204,8 +204,10 @@ final class FoundationModulesService
             ->when($start !== null, fn (Builder $q) => $q->whereDate('entry_date', '>=', $start?->toDateString()))
             ->whereDate('entry_date', '<=', $end->toDateString())
             ->where('source_type', 'transfer')
-            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'out' THEN amount ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN direction = 'in' AND reverses_entry_id IS NOT NULL THEN amount ELSE 0 END), 0) AS vol")
-            ->value('vol');
+            ->where('direction', 'out')
+            ->whereNull('reverses_entry_id')
+            ->whereNotIn('id', DB::table('cash_entries')->whereNotNull('reverses_entry_id')->select('reverses_entry_id'))
+            ->sum('amount');
     }
 
     private function receivablesTotal(?Unit $unit, CarbonImmutable $end): int
@@ -315,6 +317,8 @@ final class FoundationModulesService
 
         $flows = DB::table('cash_entries')
             ->join('cash_accounts', 'cash_accounts.id', '=', 'cash_entries.cash_account_id')
+            // Pembalik (paling banyak satu per entri) menandai mutasi yang sudah dibatalkan.
+            ->leftJoin('cash_entries as transfer_rev', 'transfer_rev.reverses_entry_id', '=', 'cash_entries.id')
             ->when($unit !== null, fn (Builder $q) => $q->where('cash_entries.unit_id', $unit?->id))
             ->when($startStr !== null, fn (Builder $q) => $q->whereDate('cash_entries.entry_date', '>=', $startStr))
             ->whereDate('cash_entries.entry_date', '<=', $endStr)
@@ -322,7 +326,7 @@ final class FoundationModulesService
             ->selectRaw("cash_entries.unit_id,
                 COALESCE(SUM(CASE WHEN (cash_entries.source_type IS NULL OR cash_entries.source_type != 'transfer') AND cash_accounts.direction = 'in' THEN (CASE WHEN cash_entries.direction = 'in' THEN cash_entries.amount ELSE -cash_entries.amount END) ELSE 0 END), 0) AS net_in,
                 COALESCE(SUM(CASE WHEN (cash_entries.source_type IS NULL OR cash_entries.source_type != 'transfer') AND cash_accounts.direction = 'out' THEN (CASE WHEN cash_entries.direction = 'out' THEN cash_entries.amount ELSE -cash_entries.amount END) ELSE 0 END), 0) AS net_out,
-                COALESCE(SUM(CASE WHEN cash_entries.source_type = 'transfer' AND cash_entries.direction = 'out' THEN cash_entries.amount ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN cash_entries.source_type = 'transfer' AND cash_entries.direction = 'in' AND cash_entries.reverses_entry_id IS NOT NULL THEN cash_entries.amount ELSE 0 END), 0) AS trf")
+                COALESCE(SUM(CASE WHEN cash_entries.source_type = 'transfer' AND cash_entries.direction = 'out' AND cash_entries.reverses_entry_id IS NULL AND transfer_rev.id IS NULL THEN cash_entries.amount ELSE 0 END), 0) AS trf")
             ->get()
             ->keyBy('unit_id');
 

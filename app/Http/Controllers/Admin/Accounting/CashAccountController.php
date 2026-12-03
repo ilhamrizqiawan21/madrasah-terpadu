@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Accounting\CashAccountService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -181,8 +182,9 @@ class CashAccountController extends Controller
      */
     public static function unitOptions(): array
     {
-        return array_values(Unit::query()->where('is_active', true)->orderBy('id')->get(['id', 'name'])
-            ->map(fn (Unit $u): array => ['value' => (string) $u->id, 'label' => $u->name])->all());
+        $user = request()->user();
+
+        return UnitScope::unitOptions($user instanceof User ? $user : null);
     }
 
     public static function unitLabel(?int $unitId): string

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\BillingTargetType;
 use App\Enums\Feature;
 use App\Enums\FeeRecurrence;
-use App\Enums\FeeTypeCategory;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission as PermEnum;
@@ -55,8 +54,8 @@ it('memisahkan komposisi dasbor per jenis tagihan dan unit', function (): void {
     $miStudent = Student::factory()->create(['unit_id' => $this->mi->id]);
     $raStudent = Student::factory()->create(['unit_id' => $this->ra->id]);
 
-    $sppMi = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => FeeTypeCategory::Spp]);
-    $sppRa = FeeType::factory()->create(['unit_id' => $this->ra->id, 'name' => 'SPP RA', 'category' => FeeTypeCategory::Spp]);
+    $sppMi = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp']);
+    $sppRa = FeeType::factory()->create(['unit_id' => $this->ra->id, 'name' => 'SPP RA', 'category' => 'spp']);
 
     $invMi = Invoice::factory()->create(['student_id' => $miStudent->id, 'fee_type_id' => $sppMi->id, 'amount' => 350_000, 'status' => InvoiceStatus::Unpaid]);
     $invRa = Invoice::factory()->create(['student_id' => $raStudent->id, 'fee_type_id' => $sppRa->id, 'amount' => 450_000, 'status' => InvoiceStatus::Unpaid]);
@@ -78,7 +77,7 @@ it('mewajibkan unit_id pada kategori SPP dan menolak generator tagihan lintas un
     expect(fn () => $feeService->create($this->admin, [
         'unit_id' => null,
         'name' => 'SPP Global',
-        'category' => FeeTypeCategory::Spp->value,
+        'category' => 'spp',
         'recurrence' => FeeRecurrence::Monthly->value,
         'default_amount' => 300_000,
     ]))->toThrow(ValidationException::class, 'wajib memilih unit');
@@ -86,7 +85,7 @@ it('mewajibkan unit_id pada kategori SPP dan menolak generator tagihan lintas un
     $sppMi = $feeService->create($this->admin, [
         'unit_id' => $this->mi->id,
         'name' => 'SPP MI',
-        'category' => FeeTypeCategory::Spp->value,
+        'category' => 'spp',
         'recurrence' => FeeRecurrence::Monthly->value,
         'default_amount' => 350_000,
     ]);

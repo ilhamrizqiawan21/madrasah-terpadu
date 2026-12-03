@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Models\CashAccount;
 use App\Services\Accounting\CashBoxService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -148,6 +149,7 @@ class LegacyImportFinance extends Command
         if ($row === null) {
             $id = DB::table('cash_accounts')->insertGetId([
                 'unit_id' => $this->units[$unit], 'name' => $name, 'direction' => $direction,
+                'ledger_type' => CashAccount::defaultLedgerType($direction, $systemKey),
                 'system_key' => $systemKey, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->bump('pos akun baru');
@@ -355,7 +357,7 @@ class LegacyImportFinance extends Command
             if (DB::table('cash_entries')->where('reference_no', $receipt)->exists()) {
                 return; // sudah dibukukan sebagai pembayaran bertaut tagihan (mis. siswa uji yang kini dilewati)
             }
-            $acc = $this->account($unit, 'Tagihan · '.$fee->name, 'in', 'fee_'.$fee->id);
+            $acc = $this->account($unit, 'Pendapatan '.$fee->name, 'in', 'fee_'.$fee->id);
             DB::table('cash_entries')->insert([
                 'unit_id' => $fee->unit_id, 'entry_date' => $date, 'cash_account_id' => $acc, 'direction' => 'in',
                 'amount' => $amount, 'cash_box' => $cashBox, 'cash_box_id' => app(CashBoxService::class)->defaultFor((int) $fee->unit_id, $cashBox)->id, 'funding_account_id' => $acc, 'reference_no' => $ref,
@@ -386,7 +388,7 @@ class LegacyImportFinance extends Command
         $invoices[$nis.'|'.$invDesc]['allocated'] += $amount;
 
         $fee = DB::table('fee_types')->where('id', $inv['fee_type_id'])->first();
-        $acc = $this->account($inv['unit'], 'Tagihan · '.$fee->name, 'in', 'fee_'.$fee->id);
+        $acc = $this->account($inv['unit'], 'Pendapatan '.$fee->name, 'in', 'fee_'.$fee->id);
         DB::table('cash_entries')->insert([
             'unit_id' => $fee->unit_id, 'entry_date' => $date, 'cash_account_id' => $acc, 'direction' => 'in',
             'amount' => $amount, 'cash_box' => $cashBox, 'cash_box_id' => app(CashBoxService::class)->defaultFor((int) $fee->unit_id, $cashBox)->id, 'funding_account_id' => $acc, 'reference_no' => $receipt,

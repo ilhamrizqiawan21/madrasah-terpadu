@@ -720,18 +720,9 @@ class ModulesDemoSeeder extends Seeder
 
             $x = static fn (string $code): int => $extra[$code] ?? throw new RuntimeException("Akun {$code} tidak ada.");
 
-            $map = [
-                'Hibah & donasi' => '4-200', 'Sewa gedung' => '4-400', 'Subsidi yayasan' => '4-500',
-                'Penerimaan uang pangkal' => 'fees', 'Penerimaan SPP' => 'fees',
-                'Biaya operasional' => '5-100', 'Biaya listrik, air & internet' => '5-400', 'Biaya program' => '5-500',
-                'Biaya pembangunan' => '1-500', 'Gaji guru & staf' => 'payroll',
-            ];
+            // ADR-050 butir 5: setiap pos kas otomatis punya akun pembukuan sendiri (1:1), tanpa pemetaan.
             foreach (CashAccount::query()->where('unit_id', $unit->id)->get() as $cash) {
-                $target = $map[$cash->name] ?? null;
-                if ($target === null) {
-                    continue;
-                }
-                $accounts->map($cash, LedgerAccount::query()->findOrFail($extra[$target] ?? $sys[$target] ?? throw new RuntimeException("Akun {$target} tidak ada.")), $this->treasurer);
+                $accounts->ensureCashAccountLedger($cash);
             }
 
             $scale = $unit->code === 'MI' ? 1 : ($unit->code === 'RA' ? 0.3 : 0.15);

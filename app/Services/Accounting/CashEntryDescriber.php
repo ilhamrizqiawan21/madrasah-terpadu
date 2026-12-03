@@ -139,7 +139,7 @@ final class CashEntryDescriber
     {
         $classroom = $classroomName ?? $this->activeClassroomName($student->id);
         $meta = array_values(array_filter([
-            $student->nis !== null && $student->nis !== '' ? $student->nis : null,
+            $student->nis !== '' ? $student->nis : null,
             $classroom !== null && $classroom !== '' ? $classroom : null,
         ]));
 

@@ -11,7 +11,6 @@ use App\Models\CashAccount;
 use App\Models\FeeType;
 use App\Models\Invoice;
 use App\Models\Journal;
-use App\Models\LedgerAccount;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Unit;
