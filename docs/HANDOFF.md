@@ -16,7 +16,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Portal pendaftar PPDB (Claude, 2026-12-03)
 
-ADR-052 **diterima sementara** (pemilik menyerahkan pilihan ke Claude; semua rekomendasi dipakai) + mockup `docs/mockup/ppdb-portal.html` (P1–P9). Paket P-27 (T-2201–T-2206, Fase 22) sudah di TODO, belum dimulai; eksekutor ditentukan pemilik.
+ADR-052 **diterima pemilik** + mockup `docs/mockup/ppdb-portal.html` (P1–P9). **Disetujui pemilik 2026-12-03, eksekutor Gemini.** Paket P-27 (Fase 22): T-2201, T-2203–T-2206; T-2202 (wajib ganti sandi) ditunda. Gemini mulai dari T-2201; setiap tugas ditinjau Claude sebelum lanjut. T-2203 bagian pembayaran wajib ditinjau Claude terhadap PAYMENTS.md.
 
 ## Audit P-25 (Claude, 2026-12-03)
 

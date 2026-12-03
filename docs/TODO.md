@@ -46,7 +46,7 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 **P-26 Remedial** (jalur B/Gemini kecuali pemilik menunjuk lain, tinjau Claude tiap tugas, risiko S, T-2101–T-2106, Fase 21; ADR-051 diterima sementara 2026-12-04). Belum dimulai.
 
-**P-27 Portal pendaftar PPDB** (jalur B/Gemini kecuali pemilik menunjuk lain; bagian bayar T-2203 dikerjakan/ditinjau Claude; tinjau Claude tiap tugas, risiko S, T-2201, T-2203–T-2206 (T-2202 ditunda), Fase 22; ADR-052 diterima sementara 2026-12-03). Belum dimulai.
+**P-27 Portal pendaftar PPDB** (jalur B/**Gemini**, ditetapkan pemilik 2026-12-03; bagian bayar T-2203 dikerjakan/ditinjau Claude; tinjau Claude tiap tugas, risiko S, T-2201, T-2203–T-2206 (T-2202 ditunda), Fase 22; ADR-052 diterima pemilik 2026-12-03). **Siap dikerjakan, mulai T-2201.**
 
 P-13 Pelengkap (T-208, T-209, T-405) · P-18 Penilaian karakter (T-1201–T-1204, ADR-029) · P-19 Laporan non-keuangan (Fase 13 bagian presensi, BK, hafalan, pembiasaan).
 
@@ -406,7 +406,7 @@ ADR-051 diterima sementara 2026-12-04 (pilihan diserahkan kepada Claude). Semua 
 
 ## Fase 22 — Portal pendaftar PPDB (ADR-052, permintaan pemilik 2026-12-03)
 
-ADR-052 diterima sementara 2026-12-03 (pilihan diserahkan kepada Claude). Aturan tetap: akun pendaftar = akun peran `siswa` (ADR-047), akses data pendaftar hanya lewat `ppdb_applicants.user_id` (siswa) atau tautan wali (wali), tidak pernah lewat id di URL tanpa pemeriksaan kepemilikan (IDOR); berkas tetap privat, PDF/JPG/PNG ≤ 5 MB, maksimal 10 slot; semua tulis lewat service dalam transaksi + `AuditLogger`; pembayaran mengikuti `docs/PAYMENTS.md` seluruhnya; panitia dibatasi unit (`App\Support\UnitScope`); satu tugas satu commit; `composer check` hijau; halaman mengikuti `docs/mockup/ppdb-portal.html` (P1–P9) + DESIGN §5. Urutan: T-2201 → T-2206.
+ADR-052 diterima pemilik 2026-12-03; eksekutor Gemini, Claude meninjau tiap tugas sebelum tugas berikutnya. Aturan tetap: akun pendaftar = akun peran `siswa` (ADR-047), akses data pendaftar hanya lewat `ppdb_applicants.user_id` (siswa) atau tautan wali (wali), tidak pernah lewat id di URL tanpa pemeriksaan kepemilikan (IDOR); berkas tetap privat, PDF/JPG/PNG ≤ 5 MB, maksimal 10 slot; semua tulis lewat service dalam transaksi + `AuditLogger`; pembayaran mengikuti `docs/PAYMENTS.md` seluruhnya; panitia dibatasi unit (`App\Support\UnitScope`); satu tugas satu commit; `composer check` hijau; halaman mengikuti `docs/mockup/ppdb-portal.html` (P1–P9) + DESIGN §5. Urutan: T-2201 → T-2206.
 
 - [ ] **T-2201 Data, status berkas & `PpdbPortalService`** (P0) — Ref: ADR-052 butir 3, 4, 6. Migrasi: `ppdb_applicant_documents.status` (`pending|accepted|revision`, berkas lama = `pending`), `review_note`, `reviewed_by`, `reviewed_at`; `ppdb_waves.verification_deadline`, `test_schedule`, `announcement_on`, `contact`, `announced_at`, `show_scores` (bawaan false), `reregistration_deadline`; `ppdb_applicants.reregistered_at`. Service: unggah/ganti berkas (hanya slot belum `accepted`, sebelum batas, berkas lama dihapus dari disk setelah commit), terima/minta perbaikan (alasan wajib). Tes: ganti berkas diterima ditolak, lewat batas ditolak, pendaftar lain ditolak (IDOR), audit tercatat.
 - [ ] ~~**T-2202 Wajib ganti sandi login pertama**~~ — **Ditunda** atas arahan pemilik 2026-12-03 (ADR-052 butir 2). Jangan dikerjakan.
