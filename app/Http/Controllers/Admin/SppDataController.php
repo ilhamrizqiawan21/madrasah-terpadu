@@ -212,21 +212,14 @@ class SppDataController extends Controller
 
         $paymentsQuery = $this->paymentsQuery($unitId, $yearIds, $yearStart, $yearEnd, $month, $classroomId, $status, $search);
 
-        $exportValidSum = 0;
         $export = TableExport::respond(
             $request,
             'Data Pembayaran SPP',
             $subtitle,
             ['No', 'Tanggal', 'No. Kuitansi', 'NIS', 'Nama siswa', 'Rombel', 'Bulan tagihan', 'Nominal (Rp)', 'Metode', 'Penerima', 'Status'],
-            function () use ($paymentsQuery, $yearIds, &$exportValidSum): array {
+            function () use ($paymentsQuery, $yearIds): array {
                 $allocations = (clone $paymentsQuery)->limit(5000)->get();
                 $rows = $this->formatPaymentRows($allocations, $yearIds);
-
-                foreach ($rows as $r) {
-                    if (! $r['is_reversed']) {
-                        $exportValidSum += (int) $r['amount'];
-                    }
-                }
 
                 return TableExport::numbered(array_map(static fn (array $r): array => [
                     CarbonImmutable::parse($r['paid_at'])->timezone(AppTimezone::name())->format('d/m/Y H:i'),
@@ -241,7 +234,12 @@ class SppDataController extends Controller
                     $r['is_reversed'] ? 'Dibatalkan' : 'Sah',
                 ], $rows));
             },
-            footer: static fn (): array => ['', '', '', '', 'JUMLAH (SAH)', '', '', $exportValidSum, '', '', ''],
+            // Dihitung dari baris ekspor (kolom 7 = nominal, 10 = status), bukan dari variabel luar:
+            // arrow function menyalin nilai saat dibuat sehingga totalnya selalu 0.
+            footer: static fn (array $rows): array => ['', '', '', '', 'JUMLAH (SAH)', '', '', array_sum(array_map(
+                static fn (array $r): int => ($r[10] ?? '') === 'Dibatalkan' ? 0 : (int) ($r[7] ?? 0),
+                $rows,
+            )), '', '', ''],
         );
         if ($export !== null) {
             return $export;
