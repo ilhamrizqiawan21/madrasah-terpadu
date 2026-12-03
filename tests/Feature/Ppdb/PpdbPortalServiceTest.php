@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\GuardianRelation;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\Guardian;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
@@ -173,4 +175,59 @@ test('panitia wajib mengisi alasan saat meminta perbaikan dan dibatasi cakupan u
 
     expect(fn () => $portal->reviewDocument($doc, PpdbDocumentStatus::Accepted, null, $otherHead))
         ->toThrow(AuthorizationException::class);
+
+    $applicant->forceFill(['status' => PpdbApplicant::CONVERTED])->save();
+    expect(fn () => $portal->reviewDocument($doc->fresh(), PpdbDocumentStatus::Accepted, null, $admin))
+        ->toThrow(ValidationException::class);
+});
+
+test('wali dengan nomor HP yang cocok dapat mengunggah berkas meski format belum ternormalisasi, dan wali lain ditolak', function (): void {
+    $applicant = registerPortalApplicant();
+    $guardian = Guardian::query()->where('phone', '081234567890')->sole();
+    $guardian->forceFill(['phone' => '6281234567890'])->save();
+    $guardianUser = User::query()->findOrFail($guardian->user_id);
+
+    $mismatchUser = User::factory()->create();
+    $mismatchUser->assignRole(RoleEnum::Guardian->value);
+    Guardian::query()->create([
+        'user_id' => $mismatchUser->id,
+        'name' => 'Wali Lain',
+        'phone' => '081200009999',
+        'relation' => GuardianRelation::Father,
+    ]);
+
+    $portal = app(PpdbPortalService::class);
+    $doc = $portal->uploadDocument($applicant, 'Kartu Keluarga', UploadedFile::fake()->create('kk.pdf', 100, 'application/pdf'), $guardianUser);
+
+    expect($doc->status)->toBe(PpdbDocumentStatus::Pending);
+
+    expect(fn () => $portal->uploadDocument($applicant, 'Akta Kelahiran', UploadedFile::fake()->create('akta.pdf', 100, 'application/pdf'), $mismatchUser))
+        ->toThrow(ModelNotFoundException::class);
+});
+
+test('unggah berkas menolak format dan ukuran tidak valid serta batas maksimal 10 berkas', function (): void {
+    $slots = collect(range(1, 10))->map(fn (int $i): string => "Syarat {$i}")->implode("\n");
+    $this->wave->update(['requirements' => $slots]);
+
+    $applicant = registerPortalApplicant();
+    $studentUser = User::query()->findOrFail($applicant->user_id);
+    $portal = app(PpdbPortalService::class);
+
+    expect(fn () => $portal->uploadDocument($applicant, 'Syarat 1', UploadedFile::fake()->create('catatan.txt', 10, 'text/plain'), $studentUser))
+        ->toThrow(ValidationException::class);
+
+    expect(fn () => $portal->uploadDocument($applicant, 'Syarat 1', UploadedFile::fake()->create('terlalu-besar.pdf', 5121, 'application/pdf'), $studentUser))
+        ->toThrow(ValidationException::class);
+
+    foreach (range(1, 10) as $i) {
+        $portal->uploadDocument($applicant, "Syarat {$i}", UploadedFile::fake()->create("syarat-{$i}.pdf", 50, 'application/pdf'), $studentUser);
+    }
+
+    // Simulasikan ada syarat ke-11 pada gelombang dan pastikan batas 10 berkas tetap ditegakkan.
+    $this->wave->update(['requirements' => $slots."\nSyarat 11"]);
+    // RequirementSlots() membatasi 10 slot; uji langsung batas 10 dokumen bila slot berbeda sudah terisi 10 baris.
+    PpdbApplicantDocument::query()->where('ppdb_applicant_id', $applicant->id)->where('requirement', 'Syarat 10')->update(['requirement' => 'Slot Tambahan']);
+
+    expect(fn () => $portal->uploadDocument($applicant->fresh(), 'Syarat 10', UploadedFile::fake()->create('ke-11.pdf', 50, 'application/pdf'), $studentUser))
+        ->toThrow(ValidationException::class);
 });

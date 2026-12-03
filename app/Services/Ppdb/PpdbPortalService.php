@@ -11,6 +11,7 @@ use App\Models\PpdbApplicantDocument;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
+use App\Support\PhoneNumber;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -27,6 +28,9 @@ use Illuminate\Validation\ValidationException;
 final class PpdbPortalService
 {
     private const DOCUMENT_DIR = 'ppdb/documents';
+
+    /** @var list<string> */
+    private const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -77,6 +81,8 @@ final class PpdbPortalService
         if (! $actor->can('ppdb.manage') && $wave->verification_deadline !== null && $this->today()->gt($wave->verification_deadline)) {
             throw ValidationException::withMessages(['document' => 'Batas waktu unggah dan perbaikan berkas telah berakhir.']);
         }
+
+        $this->validateDocumentFile($file);
 
         $disk = Storage::disk('local');
         $newPath = $disk->putFile(self::DOCUMENT_DIR, $file);
@@ -173,6 +179,10 @@ final class PpdbPortalService
             throw new AuthorizationException('Anda tidak berhak memverifikasi berkas pendaftar di unit ini.');
         }
 
+        if ($document->applicant->status === PpdbApplicant::CONVERTED) {
+            throw ValidationException::withMessages(['document' => 'Pendaftar sudah menjadi siswa; status berkas tidak dapat diubah.']);
+        }
+
         if (! in_array($status, [PpdbDocumentStatus::Accepted, PpdbDocumentStatus::Revision], true)) {
             throw ValidationException::withMessages(['status' => 'Status verifikasi berkas tidak valid.']);
         }
@@ -224,8 +234,24 @@ final class PpdbPortalService
         }
 
         $applicantPhone = PpdbService::normalizedGuardianPhone($applicant);
+        $guardianPhone = PhoneNumber::normalize($guardian->phone);
 
-        return $applicantPhone !== null && $applicantPhone === $guardian->phone;
+        return $applicantPhone !== null && $guardianPhone !== null && $applicantPhone === $guardianPhone;
+    }
+
+    private function validateDocumentFile(UploadedFile $file): void
+    {
+        $size = $file->getSize();
+        if ($size === false || $size <= 0 || $size > PpdbApplicantDocument::MAX_KB * 1024) {
+            throw ValidationException::withMessages(['document' => 'Ukuran berkas maksimal 5 MB.']);
+        }
+
+        $extension = mb_strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
+        $mimeType = mb_strtolower((string) $file->getMimeType());
+
+        if (! in_array($extension, PpdbApplicantDocument::MIMES, true) || ! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
+            throw ValidationException::withMessages(['document' => 'Format berkas harus PDF, JPG, atau PNG.']);
+        }
     }
 
     /**
