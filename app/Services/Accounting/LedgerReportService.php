@@ -7,7 +7,10 @@ namespace App\Services\Accounting;
 use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\CashEntry;
+use App\Models\Journal;
+use App\Models\JournalLine;
 use App\Models\LedgerAccount;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +22,37 @@ use Illuminate\Support\Facades\DB;
  */
 final class LedgerReportService
 {
+    /** @var array<string, string> */
+    public const array SOURCE_LABELS = [
+        'manual' => 'Jurnal Manual',
+        'payment' => 'Tagihan Siswa',
+        'wallet_topup' => 'Isi Saldo Kantin',
+        'ppdb' => 'PPDB',
+        'ppdb_fee' => 'PPDB',
+        'bos_tranche' => 'Dana BOS Masuk',
+        'bos_expense' => 'BKU BOS',
+        'zis_receipt' => 'ZIS Masuk',
+        'zis_distribution' => 'Penyaluran ZIS',
+        'payroll' => 'Penggajian',
+        'transfer' => 'Mutasi Rekening',
+        'expense' => 'Pengeluaran Buku Kas',
+        'cash_book' => 'Buku Kas',
+    ];
+
+    /** @var array<string, string> */
+    public const array SOURCE_FILTERS = [
+        'manual' => 'Jurnal Manual',
+        'payment' => 'Tagihan Siswa',
+        'wallet_topup' => 'Isi Saldo Kantin',
+        'ppdb' => 'PPDB',
+        'bos' => 'Dana BOS (Masuk & BKU)',
+        'zis' => 'Zakat & Infak (ZIS)',
+        'payroll' => 'Penggajian',
+        'transfer' => 'Mutasi Rekening',
+        'expense' => 'Pengeluaran Buku Kas',
+        'cash_book' => 'Pemasukan / Buku Kas Lain',
+    ];
+
     public function __construct(private readonly LedgerAccountService $accounts) {}
 
     /**
@@ -177,5 +211,276 @@ final class LedgerReportService
             'total_assets' => $assets, 'total_liabilities' => $liabilities, 'total_equity' => $equity,
             'earnings' => $earnings, 'difference' => $assets - $liabilities - $equity,
         ];
+    }
+
+    /**
+     * Daftar jurnal terintegrasi (Buku Kas Umum + jurnal manual) berpaginasi di server.
+     *
+     * @param  array{from?: string|null, to?: string|null, source?: string|null, account_id?: int|null, search?: string}  $filters
+     * @return array{data: list<array<string, mixed>>, meta: array{current_page: int, last_page: int, per_page: int, total: int, from: int|null, to: int|null}}
+     */
+    public function journals(int $unitId, array $filters, int $perPage = 25): array
+    {
+        $ids = $this->accounts->ensureDefaults($unitId);
+        $paginator = $this->journalUnionQuery($unitId, $filters, $ids)
+            ->orderByDesc('entry_date')
+            ->orderByDesc('row_id')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $presented = $this->presentJournalBatch($unitId, $paginator->items(), $ids);
+
+        return [
+            'data' => $presented,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
+        ];
+    }
+
+    /**
+     * Baris ekspor jurnal terintegrasi sesuai filter (diproses per batch 200 agar hemat memori).
+     *
+     * @param  array{from?: string|null, to?: string|null, source?: string|null, account_id?: int|null, search?: string}  $filters
+     * @return list<list<string|int>>
+     */
+    public function exportJournals(int $unitId, array $filters): array
+    {
+        $ids = $this->accounts->ensureDefaults($unitId);
+        $rows = [];
+        $batch = [];
+
+        $cursor = $this->journalUnionQuery($unitId, $filters, $ids)
+            ->orderByDesc('entry_date')
+            ->orderByDesc('row_id')
+            ->limit(10000)
+            ->cursor();
+
+        foreach ($cursor as $item) {
+            $batch[] = $item;
+            if (count($batch) >= 200) {
+                $this->appendExportBatch($rows, $this->presentJournalBatch($unitId, $batch, $ids));
+                $batch = [];
+            }
+        }
+
+        if ($batch !== []) {
+            $this->appendExportBatch($rows, $this->presentJournalBatch($unitId, $batch, $ids));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<list<string|int>>  $rows
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function appendExportBatch(array &$rows, array $items): void
+    {
+        foreach ($items as $j) {
+            $dateFormatted = substr((string) $j['date'], 8, 2).'/'.substr((string) $j['date'], 5, 2).'/'.substr((string) $j['date'], 0, 4);
+            /** @var list<array{account: string, debit: int, credit: int, memo: string|null}> $lines */
+            $lines = $j['lines'];
+            foreach ($lines as $l) {
+                $rows[] = [
+                    (string) $j['number'],
+                    $dateFormatted,
+                    (string) $j['source_label'],
+                    (string) $j['description'],
+                    $l['account'],
+                    $l['debit'],
+                    $l['credit'],
+                ];
+            }
+        }
+    }
+
+    /**
+     * @param  array{from?: string|null, to?: string|null, source?: string|null, account_id?: int|null, search?: string}  $filters
+     * @param  array<string, int>  $ids
+     */
+    private function journalUnionQuery(int $unitId, array $filters, array $ids): QueryBuilder
+    {
+        $from = $filters['from'] ?? null;
+        $to = $filters['to'] ?? null;
+        $source = $filters['source'] ?? null;
+        $accountId = $filters['account_id'] ?? null;
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        $manualQuery = DB::table('journals')
+            ->where('journals.unit_id', $unitId)
+            ->when($from !== null, fn (QueryBuilder $q) => $q->whereDate('journals.entry_date', '>=', $from))
+            ->when($to !== null, fn (QueryBuilder $q) => $q->whereDate('journals.entry_date', '<=', $to))
+            ->when($search !== '', fn (QueryBuilder $q) => $q->where(function (QueryBuilder $i) use ($search): void {
+                $i->where('journals.description', 'like', "%{$search}%")
+                    ->orWhere('journals.number', 'like', "%{$search}%");
+            }))
+            ->when($accountId !== null, fn (QueryBuilder $q) => $q->whereExists(function (QueryBuilder $sub) use ($accountId): void {
+                $sub->selectRaw('1')
+                    ->from('journal_lines')
+                    ->whereColumn('journal_lines.journal_id', 'journals.id')
+                    ->where('journal_lines.ledger_account_id', $accountId);
+            }))
+            ->selectRaw("'manual' AS origin, journals.id AS row_id, journals.entry_date AS entry_date");
+
+        $cashQuery = DB::table('cash_entries')
+            ->leftJoin('cash_boxes', 'cash_boxes.id', '=', 'cash_entries.cash_box_id')
+            ->leftJoin('cash_accounts', 'cash_accounts.id', '=', 'cash_entries.cash_account_id')
+            ->where('cash_entries.unit_id', $unitId)
+            ->when($from !== null, fn (QueryBuilder $q) => $q->whereDate('cash_entries.entry_date', '>=', $from))
+            ->when($to !== null, fn (QueryBuilder $q) => $q->whereDate('cash_entries.entry_date', '<=', $to))
+            ->when($search !== '', fn (QueryBuilder $q) => $q->where(function (QueryBuilder $i) use ($search): void {
+                $i->where('cash_entries.description', 'like', "%{$search}%")
+                    ->orWhere('cash_entries.reference_no', 'like', "%{$search}%");
+            }))
+            ->when($source !== null && $source !== 'manual', function (QueryBuilder $q) use ($source): void {
+                match ($source) {
+                    'ppdb' => $q->whereIn('cash_entries.source_type', ['ppdb', 'ppdb_fee']),
+                    'bos' => $q->whereIn('cash_entries.source_type', ['bos_tranche', 'bos_expense']),
+                    'zis' => $q->whereIn('cash_entries.source_type', ['zis_receipt', 'zis_distribution']),
+                    'cash_book' => $q->where(fn (QueryBuilder $i) => $i->whereNull('cash_entries.source_type')->orWhere('cash_entries.source_type', 'external_income')),
+                    default => $q->where('cash_entries.source_type', $source),
+                };
+            })
+            ->when($accountId !== null, function (QueryBuilder $q) use ($accountId, $ids): void {
+                $q->where(function (QueryBuilder $i) use ($accountId, $ids): void {
+                    $i->where('cash_boxes.ledger_account_id', $accountId)
+                        ->orWhere('cash_accounts.ledger_account_id', $accountId);
+                    if (isset($ids['kas']) && $accountId === $ids['kas']) {
+                        $i->orWhere(fn (QueryBuilder $n) => $n->whereNull('cash_entries.cash_box_id')->where('cash_entries.cash_box', 'cash'));
+                    }
+                    if (isset($ids['bank']) && $accountId === $ids['bank']) {
+                        $i->orWhere(fn (QueryBuilder $n) => $n->whereNull('cash_entries.cash_box_id')->where('cash_entries.cash_box', '!=', 'cash'));
+                    }
+                });
+            })
+            ->selectRaw("'cash_entry' AS origin, cash_entries.id AS row_id, cash_entries.entry_date AS entry_date");
+
+        $base = match (true) {
+            $source === 'manual' => $manualQuery,
+            $source !== null && $source !== '' => $cashQuery,
+            default => $manualQuery->unionAll($cashQuery),
+        };
+
+        return DB::query()->fromSub($base, 'combined_journals');
+    }
+
+    /**
+     * @param  array<int, object>  $items
+     * @param  array<string, int>  $ids
+     * @return list<array<string, mixed>>
+     */
+    private function presentJournalBatch(int $unitId, array $items, array $ids): array
+    {
+        $manualIds = [];
+        $cashIds = [];
+        foreach ($items as $item) {
+            if ($item->origin === 'manual') {
+                $manualIds[] = (int) $item->row_id;
+            } else {
+                $cashIds[] = (int) $item->row_id;
+            }
+        }
+
+        $manuals = $manualIds === [] ? collect() : Journal::query()
+            ->whereIn('id', $manualIds)
+            ->with(['lines' => fn ($q) => $q->orderBy('id'), 'lines.account:id,code,name', 'reversedBy:id,reverses_journal_id,number'])
+            ->get()
+            ->keyBy('id');
+
+        $cashEntries = $cashIds === [] ? collect() : CashEntry::query()
+            ->whereIn('id', $cashIds)
+            ->with(['cashBox.ledgerAccount:id,code,name', 'account.ledgerAccount:id,code,name', 'reversedBy:id,reverses_entry_id,reversal_reason'])
+            ->get()
+            ->keyBy('id');
+
+        $defaultAccounts = LedgerAccount::query()
+            ->whereIn('id', array_values($ids))
+            ->get(['id', 'code', 'name'])
+            ->keyBy('id');
+
+        $out = [];
+        foreach ($items as $item) {
+            if ($item->origin === 'manual') {
+                $j = $manuals->get((int) $item->row_id);
+                if (! $j instanceof Journal) {
+                    continue;
+                }
+                $out[] = [
+                    'uid' => 'manual-'.$j->id,
+                    'id' => $j->id,
+                    'origin' => 'manual',
+                    'number' => $j->number,
+                    'date' => $j->entry_date->toDateString(),
+                    'description' => $j->description,
+                    'source' => 'manual',
+                    'source_label' => self::SOURCE_LABELS['manual'],
+                    'total' => (int) $j->lines->sum('debit'),
+                    'is_reversal' => $j->reverses_journal_id !== null,
+                    'reversed' => $j->reversedBy !== null,
+                    'reversal_reason' => $j->reversal_reason,
+                    'can_reverse' => $j->reverses_journal_id === null && $j->reversedBy === null,
+                    'lines' => $j->lines->map(fn (JournalLine $l): array => [
+                        'account' => $l->account->label(),
+                        'debit' => $l->debit,
+                        'credit' => $l->credit,
+                        'memo' => $l->memo,
+                    ])->values()->all(),
+                ];
+
+                continue;
+            }
+
+            $e = $cashEntries->get((int) $item->row_id);
+            if (! $e instanceof CashEntry) {
+                continue;
+            }
+
+            $boxLedger = $e->cashBox?->ledgerAccount;
+            if (! $boxLedger instanceof LedgerAccount) {
+                $boxLedger = $e->cashBox !== null
+                    ? $this->accounts->ensureCashBoxAccount($e->cashBox)
+                    : ($defaultAccounts->get($ids[$e->cash_box === 'cash' ? 'kas' : 'bank'] ?? 0) ?? LedgerAccount::query()->where('unit_id', $unitId)->firstOrFail());
+            }
+
+            $accountLedger = $e->account->ledgerAccount ?? $this->accounts->ensureCashAccountLedger($e->account);
+
+            $lines = $e->direction === CashAccount::IN
+                ? [
+                    ['account' => $boxLedger->label(), 'debit' => $e->amount, 'credit' => 0, 'memo' => null],
+                    ['account' => $accountLedger->label(), 'debit' => 0, 'credit' => $e->amount, 'memo' => null],
+                ]
+                : [
+                    ['account' => $accountLedger->label(), 'debit' => $e->amount, 'credit' => 0, 'memo' => null],
+                    ['account' => $boxLedger->label(), 'debit' => 0, 'credit' => $e->amount, 'memo' => null],
+                ];
+
+            $sourceKey = $e->source_type ?? 'cash_book';
+            $number = $e->reference_no ?? sprintf('%s/%s/%06d', $e->direction === CashAccount::IN ? 'BKM' : 'BKK', $e->entry_date->format('Y/m'), $e->id);
+
+            $out[] = [
+                'uid' => 'cash-'.$e->id,
+                'id' => $e->id,
+                'origin' => 'cash_entry',
+                'number' => $number,
+                'date' => $e->entry_date->toDateString(),
+                'description' => $e->description,
+                'source' => $sourceKey,
+                'source_label' => self::SOURCE_LABELS[$sourceKey] ?? 'Buku Kas',
+                'total' => $e->amount,
+                'is_reversal' => $e->reverses_entry_id !== null,
+                'reversed' => $e->reversedBy !== null,
+                'reversal_reason' => $e->reversal_reason ?? $e->reversedBy?->reversal_reason,
+                'can_reverse' => false,
+                'lines' => $lines,
+            ];
+        }
+
+        return $out;
     }
 }

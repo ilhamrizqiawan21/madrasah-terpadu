@@ -34,14 +34,19 @@ type JournalLine = {
     memo: string | null;
 };
 type Row = {
+    uid: string;
     id: number;
+    origin: 'manual' | 'cash_entry';
     number: string;
     date: string;
     description: string;
+    source: string;
+    source_label: string;
     total: number;
     is_reversal: boolean;
     reversed: boolean;
     reversal_reason: string | null;
+    can_reverse: boolean;
     lines: JournalLine[];
 };
 type Props = {
@@ -50,9 +55,13 @@ type Props = {
         unit: number;
         from: string | null;
         to: string | null;
+        source: string | null;
+        account: number | null;
         search: string;
     };
+    unitScoped: boolean;
     unitOptions: Option[];
+    sourceOptions: Option[];
     accountOptions: Option[];
 };
 type FormLine = {
@@ -74,13 +83,20 @@ const formatDate = (iso: string) => iso.split('-').reverse().join('/');
 export default function Journals({
     rows,
     filters,
+    unitScoped,
     unitOptions,
+    sourceOptions,
     accountOptions,
 }: Props) {
     const [range, setRange] = useState({
         from: filters.from ?? '',
         to: filters.to ?? '',
     });
+    const [source, setSource] = useState(filters.source ?? '');
+    const [account, setAccount] = useState(
+        filters.account !== null ? String(filters.account) : '',
+    );
+    const [search, setSearch] = useState(filters.search);
     const [open, setOpen] = useState(false);
     const [reversing, setReversing] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
@@ -150,7 +166,7 @@ export default function Journals({
                     icon={BookOpenCheck}
                     accent="blue"
                     title="Jurnal Pembukuan"
-                    description="Jurnal manual untuk saldo awal dan penyesuaian. Total debit harus sama dengan total kredit. Transaksi Buku Kas tidak perlu dijurnal di sini karena otomatis ikut ke laporan."
+                    description="Seluruh jurnal berpasangan (otomatis dari Buku Kas Umum dan jurnal manual). Total debit selalu sama dengan total kredit."
                     actions={
                         <>
                             <ExportButtons current />
@@ -170,52 +186,103 @@ export default function Journals({
                 <LedgerFilter
                     url={url}
                     unit={filters.unit}
-                    unitOptions={unitOptions}
-                    extra={{ search: filters.search }}
+                    unitOptions={
+                        unitScoped ? unitOptions.slice(0, 1) : unitOptions
+                    }
+                    extra={{
+                        source: source || null,
+                        account: account || null,
+                        search: search || null,
+                    }}
                     from={range.from}
                     to={range.to}
                     onChange={apply}
-                />
+                >
+                    <Select
+                        value={source || 'all'}
+                        onValueChange={(v) => setSource(v === 'all' ? '' : v)}
+                    >
+                        <SelectTrigger
+                            className="w-full @lg:w-48"
+                            aria-label="Sumber"
+                        >
+                            <SelectValue placeholder="Semua sumber" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Semua sumber</SelectItem>
+                            {sourceOptions.map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                    {o.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select
+                        value={account || 'all'}
+                        onValueChange={(v) => setAccount(v === 'all' ? '' : v)}
+                    >
+                        <SelectTrigger
+                            className="w-full @lg:w-56"
+                            aria-label="Akun"
+                        >
+                            <SelectValue placeholder="Semua akun" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Semua akun</SelectItem>
+                            {accountOptions.map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                    {o.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Cari no. bukti atau keterangan"
+                        aria-label="Cari jurnal"
+                        className="w-full @lg:w-56"
+                    />
+                </LedgerFilter>
 
                 {rows.data.length === 0 ? (
                     <EmptyState
-                        title="Belum ada jurnal manual"
-                        description="Catat jurnal untuk saldo awal atau penyesuaian. Klik Jurnal baru untuk memulai."
+                        title="Belum ada jurnal"
+                        description="Belum ada transaksi Buku Kas atau jurnal manual yang cocok dengan filter."
                     />
                 ) : (
                     <div className="space-y-3">
                         {rows.data.map((j) => (
                             <section
-                                key={j.id}
+                                key={j.uid}
                                 className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
                             >
                                 <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
                                     <div>
-                                        <p className="text-sm font-semibold">
-                                            {j.number}
-                                            <span className="ml-2 font-normal text-muted-foreground">
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                                            <span>{j.number}</span>
+                                            <span className="font-normal text-muted-foreground">
                                                 {formatDate(j.date)}
                                             </span>
+                                            <StatusBadge variant="muted">
+                                                {j.source_label}
+                                            </StatusBadge>
                                             {j.is_reversal && (
-                                                <span className="ml-2">
-                                                    <StatusBadge variant="muted">
-                                                        Pembalik
-                                                    </StatusBadge>
-                                                </span>
+                                                <StatusBadge variant="muted">
+                                                    Pembalik
+                                                </StatusBadge>
                                             )}
                                             {j.reversed && (
-                                                <span className="ml-2">
-                                                    <StatusBadge variant="attention">
-                                                        Sudah dikoreksi
-                                                    </StatusBadge>
-                                                </span>
+                                                <StatusBadge variant="attention">
+                                                    Sudah dikoreksi
+                                                </StatusBadge>
                                             )}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
                                             {j.description}
                                         </p>
                                     </div>
-                                    {!j.is_reversal && !j.reversed && (
+                                    {j.can_reverse && (
                                         <Button
                                             type="button"
                                             variant="outline"

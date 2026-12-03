@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Feature;
+use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\Permission as PermEnum;
+use App\Enums\Role;
+use App\Models\CashAccount;
+use App\Models\FeeType;
+use App\Models\Invoice;
+use App\Models\Journal;
+use App\Models\LedgerAccount;
+use App\Models\StaffProfile;
+use App\Models\Student;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\Accounting\CashBoxService;
+use App\Services\Accounting\CashLedgerService;
+use App\Services\Accounting\JournalService;
+use App\Services\Accounting\LedgerAccountService;
+use App\Services\Accounting\LedgerReportService;
+use App\Services\Billing\ManualPaymentService;
+use App\Services\Features\FeatureFlags;
+use App\Services\Wallet\WalletService;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    Notification::fake();
+
+    $this->admin = User::factory()->create();
+    $this->admin->assignRole(Role::Admin->value);
+    $this->admin->givePermissionTo(PermEnum::CashBookManage->value);
+
+    app(FeatureFlags::class)->update([
+        Feature::CashBook->value => true,
+        Feature::Billing->value => true,
+        Feature::Wallet->value => true,
+    ], $this->admin);
+
+    $this->mi = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqamah']);
+    $this->ra = Unit::factory()->create(['code' => 'RA', 'name' => 'RA Darul Istiqamah']);
+
+    $this->miTreasurer = User::factory()->create();
+    $this->miTreasurer->assignRole(Role::Treasurer->value);
+    $this->miTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
+    StaffProfile::factory()->create(['user_id' => $this->miTreasurer->id, 'unit_id' => $this->mi->id]);
+
+    $this->raTreasurer = User::factory()->create();
+    $this->raTreasurer->assignRole(Role::Treasurer->value);
+    $this->raTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
+    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+
+    $this->today = now('Asia/Makassar')->toDateString();
+});
+
+it('menampilkan semua sumber Buku Kas dan jurnal manual secara berpaginasi, seimbang, dan mendukung filter', function (): void {
+    $ids = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $cashBoxes = app(CashBoxService::class);
+    $miCash = $cashBoxes->defaultFor($this->mi->id, 'cash');
+    $miBank = $cashBoxes->defaultFor($this->mi->id, 'bank');
+    $ledger = app(CashLedgerService::class);
+
+    // 1. Pemasukan Buku Kas (external_income)
+    $grant = CashAccount::query()->create(['unit_id' => $this->mi->id, 'name' => 'Hibah MI', 'direction' => CashAccount::IN, 'is_active' => true]);
+    $ledger->record([
+        'unit_id' => $this->mi->id,
+        'entry_date' => $this->today,
+        'cash_account_id' => $grant->id,
+        'amount' => 1_000_000,
+        'cash_box_id' => $miCash->id,
+        'description' => 'Hibah operasional',
+        'source_type' => 'external_income',
+    ], $this->admin);
+
+    // 2. Pengeluaran Buku Kas (expense)
+    $power = CashAccount::query()->create(['unit_id' => $this->mi->id, 'name' => 'Listrik MI', 'direction' => CashAccount::OUT, 'is_active' => true]);
+    $ledger->record([
+        'unit_id' => $this->mi->id,
+        'entry_date' => $this->today,
+        'cash_account_id' => $power->id,
+        'funding_account_id' => $grant->id,
+        'amount' => 250_000,
+        'cash_box_id' => $miCash->id,
+        'description' => 'Bayar listrik',
+        'source_type' => 'expense',
+    ], $this->admin);
+
+    // 3. Tagihan siswa (payment)
+    $student = Student::factory()->create(['unit_id' => $this->mi->id]);
+    $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI']);
+    $inv = Invoice::factory()->create(['student_id' => $student->id, 'fee_type_id' => $spp->id, 'amount' => 350_000, 'status' => InvoiceStatus::Unpaid]);
+    app(ManualPaymentService::class)->receive($this->admin, $student, PaymentMethod::Cash, [['invoice_id' => $inv->id, 'amount' => 350_000]]);
+
+    // 4. Isi saldo kantin (wallet_topup)
+    app(WalletService::class)->topUp($student, 50_000, 'topup-cash:jurnal-1', $this->admin, 'Isi saldo tunai');
+
+    // 5. Mutasi rekening (transfer -> 2 entri)
+    $ledger->transfer($miCash, $miBank, 200_000, $this->today, 'Setor ke bank', $this->admin);
+
+    // 6. Jurnal manual
+    app(JournalService::class)->create($this->mi->id, $this->today, 'Saldo awal ekuitas', [
+        ['ledger_account_id' => $ids['kas'], 'debit' => 500_000, 'credit' => 0],
+        ['ledger_account_id' => $ids['equity'], 'debit' => 0, 'credit' => 500_000],
+    ], $this->admin);
+
+    $reports = app(LedgerReportService::class);
+    // Total: 1 external_income + 1 expense + 1 payment + 1 wallet_topup + 2 transfer + 1 manual = 7 jurnal.
+    $all = $reports->journals($this->mi->id, [], 25);
+    expect($all['meta']['total'])->toBe(7);
+
+    foreach ($all['data'] as $row) {
+        $sumDebit = array_sum(array_column($row['lines'], 'debit'));
+        $sumCredit = array_sum(array_column($row['lines'], 'credit'));
+        expect($sumDebit)->toBe($sumCredit)->and($sumDebit)->toBeGreaterThan(0);
+    }
+
+    $sources = collect($all['data'])->pluck('source')->unique()->all();
+    expect($sources)->toContain('manual', 'payment', 'wallet_topup', 'transfer', 'expense', 'external_income');
+
+    // Filter sumber = payment -> tepat 1 baris.
+    $onlyPayment = $reports->journals($this->mi->id, ['source' => 'payment'], 25);
+    expect($onlyPayment['meta']['total'])->toBe(1)
+        ->and($onlyPayment['data'][0]['source'])->toBe('payment');
+
+    // Filter akun = Kas Tunai ($ids['kas']) -> hanya transaksi yang menyentuh Kas Tunai.
+    $kasOnly = $reports->journals($this->mi->id, ['account_id' => $ids['kas']], 25);
+    expect($kasOnly['meta']['total'])->toBe(7);
+
+    // Ekspor mengikuti filter dan seimbang (total debit == total kredit).
+    $exportRows = $reports->exportJournals($this->mi->id, ['source' => 'manual']);
+    expect($exportRows)->toHaveCount(2);
+    $expDebit = array_sum(array_column($exportRows, 5));
+    $expCredit = array_sum(array_column($exportRows, 6));
+    expect($expDebit)->toBe(500_000)->and($expCredit)->toBe(500_000);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.journals.index', ['unit' => $this->mi->id, 'export' => 'excel', 'source' => 'payment']))
+        ->assertOk();
+});
+
+it('menegakkan filter unit (IDOR) pada daftar, pembuatan, dan koreksi jurnal', function (): void {
+    $miIds = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $miJournal = app(JournalService::class)->create($this->mi->id, $this->today, 'Jurnal MI', [
+        ['ledger_account_id' => $miIds['kas'], 'debit' => 100_000, 'credit' => 0],
+        ['ledger_account_id' => $miIds['equity'], 'debit' => 0, 'credit' => 100_000],
+    ], $this->admin);
+
+    // Bendahara RA tidak boleh melihat jurnal MI via parameter ?unit=.
+    $this->actingAs($this->raTreasurer)
+        ->get(route('admin.journals.index', ['unit' => $this->mi->id]))
+        ->assertForbidden();
+
+    // Bendahara RA boleh melihat unit RA sendiri.
+    $this->actingAs($this->raTreasurer)
+        ->get(route('admin.journals.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/accounting/journals')
+            ->where('filters.unit', $this->ra->id)
+            ->where('unitScoped', true)
+        );
+
+    // Bendahara RA tidak boleh membuat jurnal di MI atau mengoreksi jurnal MI.
+    $this->actingAs($this->raTreasurer)
+        ->post(route('admin.journals.store'), [
+            'unit_id' => $this->mi->id,
+            'entry_date' => $this->today,
+            'description' => 'Lintas unit',
+            'lines' => [
+                ['ledger_account_id' => $miIds['kas'], 'debit' => 50_000, 'credit' => 0],
+                ['ledger_account_id' => $miIds['equity'], 'debit' => 0, 'credit' => 50_000],
+            ],
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($this->raTreasurer)
+        ->post(route('admin.journals.reverse', $miJournal), ['reason' => 'Coba lintas unit'])
+        ->assertForbidden();
+
+    expect(Journal::query()->whereKey($miJournal->id)->exists())->toBeTrue();
+});
