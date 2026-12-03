@@ -88,6 +88,112 @@ final class CashLedgerService
     }
 
     /**
+     * Mutasi saldo antar rekening dalam unit yang sama: dua entri berpasangan (`source_type = transfer`)
+     * dalam satu transaksi dengan kunci baris pada kedua rekening. Saldo asal tidak boleh minus.
+     *
+     * @return array{out: CashEntry, in: CashEntry}
+     */
+    public function transfer(
+        CashBox $from,
+        CashBox $to,
+        int $amount,
+        string $date,
+        string $note,
+        ?User $actor,
+        ?string $referenceNo = null,
+    ): array {
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => 'Nominal harus lebih dari nol.']);
+        }
+        $parsedDate = CarbonImmutable::parse($date, AppTimezone::name())->startOfDay();
+        if ($parsedDate->greaterThan(CarbonImmutable::now(AppTimezone::name())->startOfDay())) {
+            throw ValidationException::withMessages(['entry_date' => 'Tanggal transaksi tidak boleh di masa depan.']);
+        }
+        $cleanNote = trim($note);
+        if ($cleanNote === '') {
+            throw ValidationException::withMessages(['note' => 'Uraian mutasi wajib diisi.']);
+        }
+        if ($from->id === $to->id) {
+            throw ValidationException::withMessages(['to_cash_box_id' => 'Rekening tujuan harus berbeda dari rekening asal.']);
+        }
+        if ($from->unit_id !== $to->unit_id) {
+            throw ValidationException::withMessages(['to_cash_box_id' => 'Mutasi hanya dapat dilakukan antar rekening dalam unit yang sama.']);
+        }
+
+        return DB::transaction(function () use ($from, $to, $amount, $parsedDate, $cleanNote, $actor, $referenceNo): array {
+            $ids = [$from->id, $to->id];
+            sort($ids);
+            $lockedBoxes = CashBox::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            $lockedFrom = $lockedBoxes->get($from->id);
+            $lockedTo = $lockedBoxes->get($to->id);
+            if (! $lockedFrom instanceof CashBox || ! $lockedFrom->is_active) {
+                throw ValidationException::withMessages(['from_cash_box_id' => 'Rekening asal tidak ditemukan atau nonaktif.']);
+            }
+            if (! $lockedTo instanceof CashBox || ! $lockedTo->is_active || $lockedTo->unit_id !== $lockedFrom->unit_id) {
+                throw ValidationException::withMessages(['to_cash_box_id' => 'Rekening tujuan tidak ditemukan, nonaktif, atau milik unit lain.']);
+            }
+
+            $available = $this->cashBoxBalance($lockedFrom->id);
+            if ($amount > $available) {
+                throw ValidationException::withMessages([
+                    'amount' => "Saldo rekening {$lockedFrom->name} tinggal ".Money::format($available).'.',
+                ]);
+            }
+
+            $transferAccount = $this->systemAccount($lockedFrom->unit_id, CashAccount::SYSTEM_TRANSFER, 'Mutasi Antar Rekening', CashAccount::OUT);
+            $ref = self::clean($referenceNo);
+            $now = now();
+
+            $outEntry = CashEntry::query()->create([
+                'unit_id' => $lockedFrom->unit_id,
+                'entry_date' => $parsedDate->toDateString(),
+                'cash_account_id' => $transferAccount->id,
+                'direction' => CashAccount::OUT,
+                'amount' => $amount,
+                'cash_box' => $lockedFrom->kind === CashBox::KIND_CASH ? 'cash' : 'bank',
+                'cash_box_id' => $lockedFrom->id,
+                'funding_account_id' => $transferAccount->id,
+                'reference_no' => $ref,
+                'counterparty' => $lockedTo->name,
+                'description' => mb_substr("Mutasi ke {$lockedTo->name}: {$cleanNote}", 0, 255),
+                'source_type' => 'transfer',
+                'source_id' => null,
+                'recorded_by' => $actor?->id,
+                'created_at' => $now,
+            ]);
+
+            $inEntry = CashEntry::query()->create([
+                'unit_id' => $lockedTo->unit_id,
+                'entry_date' => $parsedDate->toDateString(),
+                'cash_account_id' => $transferAccount->id,
+                'direction' => CashAccount::IN,
+                'amount' => $amount,
+                'cash_box' => $lockedTo->kind === CashBox::KIND_CASH ? 'cash' : 'bank',
+                'cash_box_id' => $lockedTo->id,
+                'funding_account_id' => $transferAccount->id,
+                'reference_no' => $ref,
+                'counterparty' => $lockedFrom->name,
+                'description' => mb_substr("Mutasi dari {$lockedFrom->name}: {$cleanNote}", 0, 255),
+                'source_type' => 'transfer',
+                'source_id' => $outEntry->id,
+                'recorded_by' => $actor?->id,
+                'created_at' => $now,
+            ]);
+
+            $this->audit->record('cash_entry.transferred', $outEntry, null, [
+                'unit_id' => $lockedFrom->unit_id,
+                'from_cash_box_id' => $lockedFrom->id,
+                'to_cash_box_id' => $lockedTo->id,
+                'amount' => $amount,
+                'in_entry_id' => $inEntry->id,
+            ], $actor?->id);
+
+            return ['out' => $outEntry, 'in' => $inEntry];
+        });
+    }
+
+    /**
      * Membatalkan entri dengan entri pembalik bertanggal hari ini. Pemasukan yang dananya sudah
      * dibelanjakan tidak bisa dibatalkan (saldo sumber dana tidak boleh minus).
      */
@@ -105,6 +211,10 @@ final class CashLedgerService
             }
             if (CashEntry::query()->where('reverses_entry_id', $locked->id)->exists()) {
                 throw ValidationException::withMessages(['reason' => 'Entri ini sudah dikoreksi sebelumnya.']);
+            }
+
+            if ($locked->source_type === 'transfer') {
+                return $this->reverseTransferPair($locked, $reason, $actor, $allowNegative);
             }
 
             CashAccount::query()->whereKey($locked->funding_account_id)->lockForUpdate()->first();
@@ -141,6 +251,71 @@ final class CashLedgerService
 
             return $reversal;
         });
+    }
+
+    /** Saldo satu rekening kas/bank dari seluruh entri yang tercatat. */
+    public function cashBoxBalance(int $cashBoxId): int
+    {
+        return (int) CashEntry::query()
+            ->where('cash_box_id', $cashBoxId)
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS balance")
+            ->value('balance');
+    }
+
+    private function reverseTransferPair(CashEntry $locked, string $reason, ?User $actor, bool $allowNegative): CashEntry
+    {
+        $partner = $locked->source_id !== null
+            ? CashEntry::query()->whereKey($locked->source_id)->lockForUpdate()->first()
+            : CashEntry::query()->where('source_type', 'transfer')->where('source_id', $locked->id)->lockForUpdate()->first();
+
+        $entries = $partner instanceof CashEntry ? [$locked, $partner] : [$locked];
+        usort($entries, static fn (CashEntry $a, CashEntry $b): int => $a->id <=> $b->id);
+
+        if ($partner instanceof CashEntry && ($partner->reverses_entry_id !== null || CashEntry::query()->where('reverses_entry_id', $partner->id)->exists())) {
+            throw ValidationException::withMessages(['reason' => 'Entri pasangan mutasi ini sudah dikoreksi sebelumnya.']);
+        }
+
+        $inEntry = collect($entries)->first(fn (CashEntry $e): bool => $e->direction === CashAccount::IN);
+        if (! $allowNegative && $inEntry instanceof CashEntry && $inEntry->cash_box_id !== null) {
+            $box = CashBox::query()->whereKey($inEntry->cash_box_id)->lockForUpdate()->first();
+            $available = $this->cashBoxBalance($inEntry->cash_box_id);
+            if ($inEntry->amount > $available) {
+                $boxName = $box instanceof CashBox ? $box->name : 'rekening tujuan';
+                throw ValidationException::withMessages([
+                    'reason' => "Saldo {$boxName} tinggal ".Money::format($available).', tidak cukup untuk membatalkan mutasi.',
+                ]);
+            }
+        }
+
+        $today = CarbonImmutable::now(AppTimezone::name())->toDateString();
+        $now = now();
+        $reversals = [];
+
+        foreach ($entries as $item) {
+            $rev = CashEntry::query()->create([
+                'unit_id' => $item->unit_id,
+                'entry_date' => $today,
+                'cash_account_id' => $item->cash_account_id,
+                'direction' => $item->direction === CashAccount::IN ? CashAccount::OUT : CashAccount::IN,
+                'amount' => $item->amount,
+                'cash_box' => $item->cash_box,
+                'cash_box_id' => $item->cash_box_id,
+                'funding_account_id' => $item->funding_account_id,
+                'reference_no' => $item->reference_no,
+                'counterparty' => $item->counterparty,
+                'description' => mb_substr('Koreksi: '.$item->description, 0, 255),
+                'source_type' => $item->source_type,
+                'source_id' => $item->source_id,
+                'reverses_entry_id' => $item->id,
+                'reversal_reason' => mb_substr($reason, 0, 255),
+                'recorded_by' => $actor?->id,
+                'created_at' => $now,
+            ]);
+            $this->audit->record('cash_entry.reversed', $item, null, ['reversal_id' => $rev->id, 'reason' => $reason], $actor?->id);
+            $reversals[$item->id] = $rev;
+        }
+
+        return $reversals[$locked->id];
     }
 
     /** Saldo satu sumber dana: masuk − keluar yang dibiayainya (termasuk koreksi). */

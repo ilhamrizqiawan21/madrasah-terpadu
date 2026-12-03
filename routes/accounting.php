@@ -63,6 +63,7 @@ Route::prefix('akuntansi')
         Route::controller(CashBookController::class)->group(function (): void {
             Route::get('buku-kas', 'index')->name('cash-book.index');
             Route::post('buku-kas/pengeluaran', 'storeExpense')->name('cash-book.expense');
+            Route::post('buku-kas/pindah-dana', 'transfer')->name('cash-book.transfer');
             Route::post('buku-kas/{entry}/koreksi', 'reverse')->whereNumber('entry')->name('cash-book.reverse');
             Route::get('buku-kas/pdf', 'exportPdf')->name('cash-book.pdf');
             Route::get('buku-kas/{entry}/bukti', 'voucher')->whereNumber('entry')->name('cash-book.voucher');

@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     ArrowDownLeft,
+    ArrowLeftRight,
     ArrowUpRight,
     BookOpen,
     History,
@@ -127,11 +128,18 @@ export default function CashBook(props: Props) {
     const [loading, setLoading] = useState(false);
     const timer = useRef<number | undefined>(undefined);
     const [expenseOpen, setExpenseOpen] = useState(false);
+    const [transferOpen, setTransferOpen] = useState(false);
     const [reversing, setReversing] = useState<CashRow | null>(null);
 
     const defaultCashBoxId = String(
         (
             cashBoxOptions.find((b) => b.is_default && b.kind === 'cash') ??
+            cashBoxOptions[0]
+        )?.id ?? '',
+    );
+    const defaultToBoxId = String(
+        (
+            cashBoxOptions.find((b) => String(b.id) !== defaultCashBoxId) ??
             cashBoxOptions[0]
         )?.id ?? '',
     );
@@ -145,6 +153,15 @@ export default function CashBook(props: Props) {
         amount: '',
         entry_date: today,
         description: '',
+    });
+    const transfer = useForm({
+        unit_id: String(filters.unit ?? ''),
+        from_cash_box_id: defaultCashBoxId,
+        to_cash_box_id: defaultToBoxId,
+        amount: '',
+        entry_date: today,
+        reference_no: '',
+        note: '',
     });
     const reverseForm = useForm({ reason: '' });
 
@@ -213,6 +230,37 @@ export default function CashBook(props: Props) {
         expense.post(CashBookController.storeExpense.url(), {
             preserveScroll: true,
             onSuccess: () => setExpenseOpen(false),
+        });
+    };
+
+    const selectedFromBoxBalance = cashBoxBalances.find(
+        (b) => String(b.id) === transfer.data.from_cash_box_id,
+    );
+    const transferAmount =
+        Number.parseInt(transfer.data.amount || '0', 10) || 0;
+    const overBoxBalance =
+        selectedFromBoxBalance !== undefined &&
+        transferAmount > selectedFromBoxBalance.balance;
+
+    const openTransfer = () => {
+        transfer.clearErrors();
+        transfer.setData({
+            unit_id: String(filters.unit ?? ''),
+            from_cash_box_id: defaultCashBoxId,
+            to_cash_box_id: defaultToBoxId,
+            amount: '',
+            entry_date: today,
+            reference_no: '',
+            note: '',
+        });
+        setTransferOpen(true);
+    };
+
+    const submitTransfer = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        transfer.post(CashBookController.transfer.url(), {
+            preserveScroll: true,
+            onSuccess: () => setTransferOpen(false),
         });
     };
 
@@ -411,6 +459,28 @@ export default function CashBook(props: Props) {
                                 pdfHref={`${CashBookController.exportPdf.url()}?${exportQuery}`}
                                 excelHref={`${CashBookController.exportExcel.url()}?${exportQuery}`}
                             />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={openTransfer}
+                                disabled={
+                                    filters.unit === null ||
+                                    cashBoxOptions.length < 2
+                                }
+                                title={
+                                    filters.unit === null
+                                        ? 'Pilih unit dulu'
+                                        : cashBoxOptions.length < 2
+                                          ? 'Perlu minimal 2 rekening aktif di unit ini'
+                                          : undefined
+                                }
+                            >
+                                <ArrowLeftRight
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Pindah dana
+                            </Button>
                             <Button
                                 type="button"
                                 onClick={openExpense}
@@ -797,6 +867,158 @@ export default function CashBook(props: Props) {
                             required
                         />
                         <InputError message={expense.errors.description} />
+                    </div>
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={transferOpen}
+                onOpenChange={setTransferOpen}
+                title="Pindah dana antar rekening"
+                description="Mencatat mutasi keluar dari rekening asal dan masuk ke rekening tujuan dalam satu transaksi. Laba rugi tidak berubah."
+                onSubmit={submitTransfer}
+                processing={transfer.processing}
+                submitLabel="Catat mutasi"
+            >
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="tr-from">Dari rekening</Label>
+                        <Select
+                            value={transfer.data.from_cash_box_id || undefined}
+                            onValueChange={(v) => {
+                                const nextTo =
+                                    v === transfer.data.to_cash_box_id
+                                        ? String(
+                                              cashBoxOptions.find(
+                                                  (o) => String(o.id) !== v,
+                                              )?.id ?? '',
+                                          )
+                                        : transfer.data.to_cash_box_id;
+                                transfer.setData((prev) => ({
+                                    ...prev,
+                                    from_cash_box_id: v,
+                                    to_cash_box_id: nextTo,
+                                }));
+                            }}
+                        >
+                            <SelectTrigger id="tr-from">
+                                <SelectValue placeholder="Pilih rekening asal" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {cashBoxOptions.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {selectedFromBoxBalance && (
+                            <p className="text-xs text-muted-foreground">
+                                Saldo saat ini:{' '}
+                                {formatRupiah(selectedFromBoxBalance.balance)}
+                            </p>
+                        )}
+                        <InputError
+                            message={transfer.errors.from_cash_box_id}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tr-to">Ke rekening</Label>
+                        <Select
+                            value={transfer.data.to_cash_box_id || undefined}
+                            onValueChange={(v) =>
+                                transfer.setData('to_cash_box_id', v)
+                            }
+                        >
+                            <SelectTrigger id="tr-to">
+                                <SelectValue placeholder="Pilih rekening tujuan" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {cashBoxOptions
+                                    .filter(
+                                        (o) =>
+                                            String(o.id) !==
+                                            transfer.data.from_cash_box_id,
+                                    )
+                                    .map((o) => (
+                                        <SelectItem
+                                            key={o.id}
+                                            value={String(o.id)}
+                                        >
+                                            {o.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={transfer.errors.to_cash_box_id} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tr-amount">Nominal (Rp)</Label>
+                        <Input
+                            id="tr-amount"
+                            inputMode="numeric"
+                            value={transfer.data.amount}
+                            onChange={(e) =>
+                                transfer.setData(
+                                    'amount',
+                                    e.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 11),
+                                )
+                            }
+                            className="tabular-nums"
+                            required
+                        />
+                        {overBoxBalance && (
+                            <p className="text-xs text-destructive">
+                                Melebihi saldo rekening asal (
+                                {formatRupiah(
+                                    selectedFromBoxBalance?.balance ?? 0,
+                                )}
+                                ).
+                            </p>
+                        )}
+                        <InputError message={transfer.errors.amount} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tr-date">Tanggal transaksi</Label>
+                        <DateInput
+                            id="tr-date"
+                            value={transfer.data.entry_date}
+                            onChange={(e) =>
+                                transfer.setData('entry_date', e.target.value)
+                            }
+                            required
+                        />
+                        <InputError message={transfer.errors.entry_date} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tr-ref">
+                            No. bukti / referensi (opsional)
+                        </Label>
+                        <Input
+                            id="tr-ref"
+                            value={transfer.data.reference_no}
+                            onChange={(e) =>
+                                transfer.setData('reference_no', e.target.value)
+                            }
+                            maxLength={50}
+                        />
+                        <InputError message={transfer.errors.reference_no} />
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tr-note">Uraian mutasi</Label>
+                        <Input
+                            id="tr-note"
+                            value={transfer.data.note}
+                            onChange={(e) =>
+                                transfer.setData('note', e.target.value)
+                            }
+                            placeholder="Mis. Setoran tunai ke bank"
+                            maxLength={200}
+                            required
+                        />
+                        <InputError message={transfer.errors.note} />
                     </div>
                 </div>
             </FormDialog>

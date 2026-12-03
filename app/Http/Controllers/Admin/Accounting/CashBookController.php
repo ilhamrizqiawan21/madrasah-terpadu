@@ -200,6 +200,51 @@ class CashBookController extends Controller
         return CashAccountController::done('Pengeluaran '.Money::format($entry->amount).' dicatat.');
     }
 
+    public function transfer(Request $request): RedirectResponse
+    {
+        $actor = CashAccountController::actor($request);
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'from_cash_box_id' => ['required', 'integer', Rule::exists('cash_boxes', 'id')],
+            'to_cash_box_id' => ['required', 'integer', Rule::exists('cash_boxes', 'id'), 'different:from_cash_box_id'],
+            'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
+            'entry_date' => ['required', 'date_format:Y-m-d'],
+            'reference_no' => ['nullable', 'string', 'max:50'],
+            'note' => ['required', 'string', 'max:200'],
+        ], [], [
+            'unit_id' => 'unit',
+            'from_cash_box_id' => 'rekening asal',
+            'to_cash_box_id' => 'rekening tujuan',
+            'amount' => 'nominal',
+            'entry_date' => 'tanggal',
+            'reference_no' => 'no. bukti',
+            'note' => 'uraian mutasi',
+        ]);
+
+        $boundUnitId = CashBoxController::boundUnitId($actor);
+        if ($boundUnitId !== null && (int) $data['unit_id'] !== $boundUnitId) {
+            abort(403);
+        }
+
+        $from = CashBox::query()->findOrFail((int) $data['from_cash_box_id']);
+        $to = CashBox::query()->findOrFail((int) $data['to_cash_box_id']);
+        if ($from->unit_id !== (int) $data['unit_id'] || $to->unit_id !== (int) $data['unit_id']) {
+            throw ValidationException::withMessages(['to_cash_box_id' => 'Rekening asal dan tujuan harus milik unit yang dipilih.']);
+        }
+
+        $this->ledger->transfer(
+            $from,
+            $to,
+            (int) $data['amount'],
+            (string) $data['entry_date'],
+            (string) $data['note'],
+            $actor,
+            $data['reference_no'] ?? null,
+        );
+
+        return CashAccountController::done('Mutasi '.Money::format((int) $data['amount'])." dari {$from->name} ke {$to->name} dicatat.");
+    }
+
     public function reverse(Request $request, CashEntry $entry): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']], [], ['reason' => 'alasan koreksi']);
