@@ -13,6 +13,7 @@ import StudentController from '@/actions/App/Http/Controllers/Admin/StudentContr
 import StudentImportController from '@/actions/App/Http/Controllers/Admin/StudentImportController';
 import StudentMutationController from '@/actions/App/Http/Controllers/Admin/StudentMutationController';
 import StudentPromotionController from '@/actions/App/Http/Controllers/Admin/StudentPromotionController';
+import SystemSettingController from '@/actions/App/Http/Controllers/Admin/SystemSettingController';
 import TransferProofController from '@/actions/App/Http/Controllers/Admin/TransferProofController';
 import { DashboardPanel } from '@/components/app/dashboard-panel';
 import { DateText } from '@/components/app/date-text';
@@ -213,7 +214,12 @@ type Props = {
         students_without_guardian: number;
         classrooms_without_homeroom: number;
     } | null;
-    queue: { pending_jobs: number; failed_jobs: number } | null;
+    queue: {
+        pending_jobs: number;
+        failed_jobs: number;
+        backup_count: number;
+        last_backup_at: string | null;
+    } | null;
     heldModules: string[];
     yayasan: YayasanDashboardData | null;
     foundation: {
@@ -2114,7 +2120,16 @@ function QueuePanel({
             <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm">
                 <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">Cadangan data</dt>
-                    <dd>Belum diatur</dd>
+                    <dd className="text-right">
+                        <Link
+                            href={SystemSettingController.backup.url()}
+                            className="hover:underline"
+                        >
+                            {queue.backup_count > 0 && queue.last_backup_at
+                                ? `${formatNumber(queue.backup_count)} arsip (${queue.last_backup_at})`
+                                : 'Belum ada arsip'}
+                        </Link>
+                    </dd>
                 </div>
                 {heldModules.length > 0 && (
                     <div className="flex justify-between gap-3">

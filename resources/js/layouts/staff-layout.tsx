@@ -307,12 +307,9 @@ function NavGroup({
                                             'flex justify-between gap-3',
                                             isActive(item.href) &&
                                                 'font-semibold',
-                                            item.soon &&
-                                                'text-muted-foreground',
                                         )}
                                     >
                                         {item.label}
-                                        {item.soon && <SoonTag />}
                                     </Link>
                                 </DropdownMenuItem>
                             </Fragment>
@@ -381,10 +378,7 @@ function NavLeaf({ item, active }: { item: StaffNavItem; active: boolean }) {
             <SidebarMenuSubButton
                 asChild
                 isActive={active}
-                className={cn(
-                    'h-8 text-sidebar-foreground/85 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground',
-                    item.soon && 'text-sidebar-foreground/60',
-                )}
+                className="h-8 text-sidebar-foreground/85 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground"
             >
                 <Link
                     href={item.href}
@@ -392,25 +386,9 @@ function NavLeaf({ item, active }: { item: StaffNavItem; active: boolean }) {
                     onClick={() => setOpenMobile(false)}
                 >
                     <span className="truncate">{item.label}</span>
-                    {item.soon && <SoonTag inverted />}
                 </Link>
             </SidebarMenuSubButton>
         </SidebarMenuSubItem>
-    );
-}
-
-function SoonTag({ inverted = false }: { inverted?: boolean }) {
-    return (
-        <span
-            className={cn(
-                'ml-auto shrink-0 rounded px-1.5 py-px text-xs font-medium',
-                inverted
-                    ? 'bg-sidebar-foreground/10 text-sidebar-foreground/70'
-                    : 'bg-muted text-muted-foreground',
-            )}
-        >
-            Segera
-        </span>
     );
 }
 

@@ -99,8 +99,8 @@ final class GuardianService
             $user = $existing;
 
             if ($user === null) {
-                // Username & kata sandi boleh ditetapkan admin (alur aplikasi lama); bawaannya nomor HP & sandi acak.
-                $password = ($data['password'] ?? null) ?? InitialPassword::generate();
+                // Username & kata sandi boleh ditetapkan admin (alur aplikasi lama); bawaannya nomor HP & sandi awal default wali.
+                $password = ($data['password'] ?? null) ?? InitialPassword::GUARDIAN_DEFAULT;
                 $user = User::query()->create([
                     'name' => $data['name'],
                     'username' => ($data['username'] ?? null) ?? $data['phone'],
@@ -231,7 +231,7 @@ final class GuardianService
             throw GuardianAccountException::sharedStaffAccount();
         }
 
-        $password = InitialPassword::generate();
+        $password = InitialPassword::GUARDIAN_DEFAULT;
 
         DB::transaction(function () use ($guardian, $user, $password, $actor): void {
             // Rotasi remember_token agar cookie "ingat saya" lama tidak bisa dipakai lagi.

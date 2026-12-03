@@ -54,8 +54,9 @@ final class StaffUserService
      */
     public function create(array $data, User $actor, array $profile = [], ?string $password = null, ?UploadedFile $photo = null): array
     {
-        // Admin boleh menetapkan kata sandi seperti di aplikasi lama; bila kosong, dibuat acak dan ditampilkan sekali.
-        $password ??= InitialPassword::generate();
+        // Admin boleh menetapkan kata sandi; bila kosong, akun admin tetap acak sedangkan akun non-admin memakai sandi awal default.
+        $isAdmin = in_array(Role::Admin->value, $data['roles'], true);
+        $password ??= $isAdmin ? InitialPassword::generate() : InitialPassword::STAFF_DEFAULT;
 
         $user = DB::transaction(function () use ($data, $password, $actor, $profile, $photo): User {
             $user = User::query()->create([
@@ -170,7 +171,9 @@ final class StaffUserService
      */
     public function resetPassword(User $user, User $actor): string
     {
-        $password = InitialPassword::generate();
+        $password = $user->hasRole(Role::Admin->value)
+            ? InitialPassword::generate()
+            : InitialPassword::STAFF_DEFAULT;
 
         DB::transaction(function () use ($user, $password, $actor): void {
             // Rotasi remember_token agar cookie "ingat saya" lama tidak bisa dipakai lagi.

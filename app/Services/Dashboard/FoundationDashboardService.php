@@ -8,6 +8,7 @@ use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\AttendanceStatus;
 use App\Enums\Feature;
 use App\Enums\InvoiceStatus;
+use App\Enums\SettingKey;
 use App\Enums\StudentStatus;
 use App\Models\AttendanceDay;
 use App\Models\Guardian;
@@ -17,11 +18,13 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\WalletEntry;
 use App\Services\Features\FeatureFlags;
+use App\Services\Settings\SettingsRepository;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Dasbor Yayasan: susunan komponen mengikuti dasbor aplikasi lama (docs/legacy, arahan pemilik
@@ -50,6 +53,7 @@ final class FoundationDashboardService
     public function __construct(
         private readonly FeatureFlags $features,
         private readonly FoundationModulesService $modules,
+        private readonly SettingsRepository $settings,
     ) {}
 
     /**
@@ -169,10 +173,24 @@ final class FoundationDashboardService
             default => ['Sandbox', 'warning'],
         };
 
+        $whatsappEnabled = (bool) $this->settings->get(SettingKey::WhatsappEnabled, false);
+        $whatsappEndpoint = trim((string) $this->settings->get(SettingKey::WhatsappEndpoint, ''));
+        $whatsapp = match (true) {
+            ! $whatsappEnabled => ['Nonaktif', 'muted'],
+            $whatsappEndpoint === '' => ['Endpoint belum diisi', 'warning'],
+            default => ['Aktif', 'success'],
+        };
+
+        $disk = Storage::disk('local');
+        $backupFiles = $disk->exists('backups') ? $disk->files('backups') : [];
+        $backup = $backupFiles === []
+            ? ['Belum ada arsip', 'muted']
+            : [count($backupFiles).' arsip', 'success'];
+
         return [
-            ['key' => 'whatsapp', 'label' => 'WhatsApp', 'status' => 'Belum tersambung', 'tone' => 'muted'],
+            ['key' => 'whatsapp', 'label' => 'WhatsApp', 'status' => $whatsapp[0], 'tone' => $whatsapp[1]],
             ['key' => 'midtrans', 'label' => 'Midtrans', 'status' => $midtrans[0], 'tone' => $midtrans[1]],
-            ['key' => 'backup', 'label' => 'Cadangan data', 'status' => 'Belum diatur', 'tone' => 'muted'],
+            ['key' => 'backup', 'label' => 'Cadangan data', 'status' => $backup[0], 'tone' => $backup[1]],
         ];
     }
 

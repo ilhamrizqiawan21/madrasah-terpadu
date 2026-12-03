@@ -489,7 +489,13 @@ final class PpdbService
             return null;
         }
         try {
-            $result = $this->guardians->create([...$guardian, 'address' => $applicant->address, 'family_card_number' => $applicant->family_card_number, 'children' => []], null);
+            $result = $this->guardians->create([
+                ...$guardian,
+                'password' => InitialPassword::GUARDIAN_DEFAULT,
+                'address' => $applicant->address,
+                'family_card_number' => $applicant->family_card_number,
+                'children' => [],
+            ], null);
         } catch (GuardianAccountException) {
             return null;
         }
@@ -506,7 +512,7 @@ final class PpdbService
      */
     private function createStudentAccount(PpdbApplicant $applicant): array
     {
-        $password = InitialPassword::generate();
+        $password = InitialPassword::STUDENT_DEFAULT;
         $username = self::studentUsername($applicant->registration_number);
         $user = User::query()->create([
             'name' => $applicant->name,

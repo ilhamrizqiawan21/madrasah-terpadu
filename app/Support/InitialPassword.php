@@ -10,6 +10,12 @@ namespace App\Support;
  */
 final class InitialPassword
 {
+    public const string STUDENT_DEFAULT = '12345678';
+
+    public const string GUARDIAN_DEFAULT = 'orangtua';
+
+    public const string STAFF_DEFAULT = '12345678';
+
     private const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     public static function generate(int $length = 12): string

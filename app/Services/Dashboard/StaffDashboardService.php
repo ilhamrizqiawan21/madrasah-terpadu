@@ -53,6 +53,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Menyusun bagian Beranda Staf dari keputusan per peran (DESIGN §3), hanya-baca.
@@ -420,16 +421,26 @@ final class StaffDashboardService
     }
 
     /**
-     * @return array{pending_jobs: int, failed_jobs: int}
+     * @return array{pending_jobs: int, failed_jobs: int, backup_count: int, last_backup_at: ?string}
      */
     public function queueHealth(): array
     {
         $connection = config('queue.default');
         $usesDatabase = config("queue.connections.{$connection}.driver") === 'database';
 
+        $disk = Storage::disk('local');
+        $backupFiles = $disk->exists('backups') ? $disk->files('backups') : [];
+        $lastBackupAt = null;
+        if ($backupFiles !== []) {
+            $latestTimestamp = max(array_map(fn (string $path): int => $disk->lastModified($path), $backupFiles));
+            $lastBackupAt = CarbonImmutable::createFromTimestamp($latestTimestamp, AppTimezone::name())->format('d/m/Y H.i');
+        }
+
         return [
             'pending_jobs' => $usesDatabase ? DB::table((string) config("queue.connections.{$connection}.table", 'jobs'))->count() : 0,
             'failed_jobs' => DB::table((string) config('queue.failed.table', 'failed_jobs'))->count(),
+            'backup_count' => count($backupFiles),
+            'last_backup_at' => $lastBackupAt,
         ];
     }
 
