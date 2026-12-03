@@ -167,9 +167,9 @@ final class PayrollService
      *
      * @param  list<int>  $slipIds
      */
-    public function pay(array $slipIds, int $fundingAccountId, string $cashBox, string $paidDate, User $actor): int
+    public function pay(array $slipIds, int $fundingAccountId, int $cashBoxId, string $paidDate, User $actor): int
     {
-        return DB::transaction(function () use ($slipIds, $fundingAccountId, $cashBox, $paidDate, $actor): int {
+        return DB::transaction(function () use ($slipIds, $fundingAccountId, $cashBoxId, $paidDate, $actor): int {
             $slips = PayrollSlip::query()->with('staff.user')->whereIn('id', $slipIds)->orderBy('id')->lockForUpdate()->get();
             if ($slips->isEmpty() || $slips->count() !== count(array_unique($slipIds))) {
                 throw ValidationException::withMessages(['slip_ids' => 'Pilih slip yang akan dibayar.']);
@@ -190,13 +190,13 @@ final class PayrollService
                 $entry = $this->ledger->record([
                     'unit_id' => $slip->unit_id, 'entry_date' => $paidDate,
                     'cash_account_id' => $this->expenseAccount($slip->unit_id)->id, 'funding_account_id' => $fundingAccountId,
-                    'amount' => $slip->net(), 'cash_box' => $cashBox, 'reference_no' => $slip->number(),
+                    'amount' => $slip->net(), 'cash_box_id' => $cashBoxId, 'reference_no' => $slip->number(),
                     'counterparty' => $slip->staff->user->name,
                     'description' => 'Gaji '.$slip->period->translatedFormat('F Y').' · '.$slip->staff->user->name,
                     'source_type' => self::SOURCE,
                 ], $actor);
 
-                $slip->update(['status' => PayrollSlip::PAID, 'paid_date' => $entry->entry_date->toDateString(), 'cash_box' => $cashBox, 'cash_entry_id' => $entry->id]);
+                $slip->update(['status' => PayrollSlip::PAID, 'paid_date' => $entry->entry_date->toDateString(), 'cash_box' => $entry->cash_box, 'cash_entry_id' => $entry->id]);
                 $total += $slip->net();
             }
             $this->audit->record('payroll.paid', 'payroll_slips', null, ['count' => $slips->count(), 'total' => $total], $actor->id);

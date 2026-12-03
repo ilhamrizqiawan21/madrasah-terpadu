@@ -11,6 +11,7 @@ use App\Models\PayrollSlip;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Services\Academic\TeachingLoadService;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\PayrollService;
 use App\Services\Reports\ReportExportService;
@@ -36,6 +37,7 @@ class PayrollController extends Controller
     public function __construct(
         private readonly PayrollService $payroll,
         private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
         private readonly TeachingLoadService $loads,
@@ -91,7 +93,7 @@ class PayrollController extends Controller
                 ->where('is_active', true)->where(fn ($q) => $q->whereNull('system_key')->orWhereNotIn('system_key', CashAccount::RESTRICTED_FUNDING))
                 ->orderBy('code')->orderBy('name')->get()
                 ->map(fn (CashAccount $a): array => ['id' => $a->id, 'name' => $a->label(), 'balance' => $balances[$a->id] ?? 0])->values()->all(),
-            'boxOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashEntry::BOXES), CashEntry::BOXES),
+            'cashBoxOptions' => $unitId === 0 ? [] : $this->cashBoxes->activeOptionsForUnit($unitId),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
     }
@@ -150,11 +152,11 @@ class PayrollController extends Controller
             'slip_ids.*' => ['integer'],
             'funding_account_id' => ['required', 'integer', Rule::exists('cash_accounts', 'id')->where('direction', CashAccount::IN),
                 Rule::notIn(CashAccount::query()->whereIn('system_key', CashAccount::RESTRICTED_FUNDING)->pluck('id')->all())],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'paid_date' => ['required', 'date_format:Y-m-d'],
-        ], [], ['slip_ids' => 'slip', 'funding_account_id' => 'sumber dana', 'cash_box' => 'kas', 'paid_date' => 'tanggal bayar']);
+        ], [], ['slip_ids' => 'slip', 'funding_account_id' => 'sumber dana', 'cash_box_id' => 'rekening', 'paid_date' => 'tanggal bayar']);
 
-        $total = $this->payroll->pay(array_values(array_map('intval', $data['slip_ids'])), (int) $data['funding_account_id'], (string) $data['cash_box'], (string) $data['paid_date'], CashAccountController::actor($request));
+        $total = $this->payroll->pay(array_values(array_map('intval', $data['slip_ids'])), (int) $data['funding_account_id'], (int) $data['cash_box_id'], (string) $data['paid_date'], CashAccountController::actor($request));
 
         return CashAccountController::done(count($data['slip_ids']).' slip dibayar, total '.Money::format($total).'. Tercatat di Buku Kas Umum.');
     }

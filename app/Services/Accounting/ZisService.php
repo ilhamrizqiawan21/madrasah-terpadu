@@ -39,7 +39,7 @@ final class ZisService
     }
 
     /**
-     * @param  array{unit_id: int, kind: string, category: string, transaction_date: string, amount: int, cash_box: string, party_type: string, party_name: string, reference_no?: string|null, notes?: string|null}  $data
+     * @param  array{unit_id: int, kind: string, category: string, transaction_date: string, amount: int, cash_box_id: int, party_type: string, party_name: string, reference_no?: string|null, notes?: string|null}  $data
      */
     public function record(array $data, User $actor): ZisTransaction
     {
@@ -59,7 +59,7 @@ final class ZisService
                 'unit_id' => $data['unit_id'], 'entry_date' => $data['transaction_date'],
                 'cash_account_id' => $isReceipt ? $fund->id : $this->distributionAccount($data['unit_id'])->id,
                 'funding_account_id' => $fund->id,
-                'amount' => $data['amount'], 'cash_box' => $data['cash_box'],
+                'amount' => $data['amount'], 'cash_box_id' => $data['cash_box_id'],
                 'reference_no' => $data['reference_no'] ?? null, 'counterparty' => $party,
                 'description' => mb_substr(($isReceipt ? "Penerimaan {$category}" : "Penyaluran {$category}")
                     .($notes !== null ? ': '.$notes : ''), 0, 255),

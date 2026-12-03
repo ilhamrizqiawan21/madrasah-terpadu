@@ -27,9 +27,11 @@ beforeEach(function (): void {
 
 function bosTranche(object $t, int $amount, string $name = 'Tahap 1')
 {
+    $boxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($t->unit->id, 'bank')->id;
+
     return $t->actingAs($t->treasurer)->post(route('admin.bos-tranches.store'), [
         'unit_id' => $t->unit->id, 'fiscal_year' => $t->year, 'fund_type' => 'reguler', 'name' => $name,
-        'received_date' => $t->today, 'amount' => $amount, 'cash_box' => 'bank',
+        'received_date' => $t->today, 'amount' => $amount, 'cash_box_id' => $boxId,
     ]);
 }
 
@@ -42,9 +44,11 @@ function bosActivity(object $t, BosTranche $tranche, int $budget, string $name =
 
 function bosSpend(object $t, BosActivity $activity, int $amount)
 {
+    $boxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($t->unit->id, 'bank')->id;
+
     return $t->actingAs($t->treasurer)->post(route('admin.bos-bku.store'), [
         'bos_activity_id' => $activity->id, 'spent_date' => $t->today, 'amount' => $amount,
-        'cash_box' => 'bank', 'vendor' => 'Toko Sinar', 'description' => 'Kertas dan tinta',
+        'cash_box_id' => $boxId, 'vendor' => 'Toko Sinar', 'description' => 'Kertas dan tinta',
     ]);
 }
 
@@ -104,7 +108,7 @@ test('membatalkan belanja membuat entri pembalik dan mengembalikan pagu; BKU umu
     $power = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Listrik', 'direction' => 'out', 'is_active' => true]);
     $this->actingAs($this->treasurer)->post(route('admin.cash-book.expense'), [
         'unit_id' => $this->unit->id, 'cash_account_id' => $power->id, 'funding_account_id' => $bos->id,
-        'cash_box' => 'bank', 'amount' => 1_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
+        'cash_box_id' => app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id, 'amount' => 1_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
     ])->assertSessionHasErrors('funding_account_id');
 });
 

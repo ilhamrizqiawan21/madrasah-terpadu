@@ -37,6 +37,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\PayrollService;
 use App\Services\Behavior\BehaviorRecordService;
@@ -390,7 +391,7 @@ class ActiveStudentsDemoSeeder extends Seeder
             $date = $month->addDays(min($k * 2, max(0, $this->today->day - 1)));
             $ledger->record([
                 'unit_id' => $mi->id, 'entry_date' => $date->toDateString(), 'cash_account_id' => $account->id,
-                'amount' => $amount, 'cash_box' => $box, 'reference_no' => null, 'counterparty' => $party,
+                'amount' => $amount, 'cash_box_id' => app(CashBoxService::class)->defaultFor($mi->id, $box)->id, 'reference_no' => null, 'counterparty' => $party,
                 'description' => $desc, 'source_type' => $source,
                 // Pengeluaran dibiayai dari pos subsidi yayasan (dicatat lebih dulu di atas).
                 'funding_account_id' => $account->direction === CashAccount::OUT ? $in->get('Subsidi yayasan')?->id : null,
@@ -465,7 +466,7 @@ class ActiveStudentsDemoSeeder extends Seeder
                 continue;
             }
             $ledger->record([
-                'unit_id' => $mi->id, 'entry_date' => $date, 'cash_account_id' => $account->id, 'amount' => $amount, 'cash_box' => 'bank',
+                'unit_id' => $mi->id, 'entry_date' => $date, 'cash_account_id' => $account->id, 'amount' => $amount, 'cash_box_id' => app(CashBoxService::class)->defaultFor($mi->id, 'bank')->id,
                 'reference_no' => null, 'counterparty' => $party, 'description' => $desc, 'source_type' => null, 'funding_account_id' => $funding->id,
             ], $this->treasurer);
         }

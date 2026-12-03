@@ -52,6 +52,7 @@ export type CashRow = {
     description: string;
     counterparty: string | null;
     cash_box: 'cash' | 'bank';
+    cash_box_name?: string;
     direction: 'in' | 'out';
     amount: number;
     running: number | null;
@@ -70,9 +71,26 @@ type Filters = {
     search: string;
 };
 
+type CashBoxOption = {
+    id: number;
+    unit_id: number;
+    kind: string;
+    name: string;
+    is_default: boolean;
+};
+
+type CashBoxBalance = {
+    id: number;
+    unit_code: string;
+    name: string;
+    kind: string;
+    balance: number;
+};
+
 type Props = {
     rows: PaginatedResource<CashRow>;
     summary: { opening: number; in: number; out: number; closing: number };
+    cashBoxBalances: CashBoxBalance[];
     trend: { date: string; value: number }[];
     showRunning: boolean;
     filters: Filters;
@@ -80,6 +98,7 @@ type Props = {
     periodOptions: Option[];
     unitOptions: Option[];
     boxOptions: Option[];
+    cashBoxOptions: CashBoxOption[];
     expenseAccounts: { id: number; name: string; allowed: number[] }[];
     fundingAccounts: { id: number; name: string; balance: number }[];
     today: string;
@@ -91,6 +110,7 @@ export default function CashBook(props: Props) {
     const {
         rows,
         summary,
+        cashBoxBalances,
         trend,
         showRunning,
         filters,
@@ -98,6 +118,7 @@ export default function CashBook(props: Props) {
         periodOptions,
         unitOptions,
         boxOptions,
+        cashBoxOptions,
         expenseAccounts,
         fundingAccounts,
         today,
@@ -108,11 +129,17 @@ export default function CashBook(props: Props) {
     const [expenseOpen, setExpenseOpen] = useState(false);
     const [reversing, setReversing] = useState<CashRow | null>(null);
 
+    const defaultCashBoxId = String(
+        (
+            cashBoxOptions.find((b) => b.is_default && b.kind === 'cash') ??
+            cashBoxOptions[0]
+        )?.id ?? '',
+    );
     const expense = useForm({
         unit_id: String(filters.unit ?? ''),
         cash_account_id: '',
         funding_account_id: '',
-        cash_box: 'cash',
+        cash_box_id: defaultCashBoxId,
         reference_no: '',
         counterparty: '',
         amount: '',
@@ -171,7 +198,7 @@ export default function CashBook(props: Props) {
             unit_id: String(filters.unit ?? ''),
             cash_account_id: '',
             funding_account_id: '',
-            cash_box: 'cash',
+            cash_box_id: defaultCashBoxId,
             reference_no: '',
             counterparty: '',
             amount: '',
@@ -420,6 +447,26 @@ export default function CashBook(props: Props) {
                         />
                     ))}
                 </section>
+                {cashBoxBalances.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                        {cashBoxBalances.map((b) => (
+                            <div
+                                key={b.id}
+                                className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs"
+                            >
+                                <span className="text-muted-foreground">
+                                    {filters.unit === null
+                                        ? `${b.unit_code} · ${b.name}`
+                                        : b.name}
+                                </span>
+                                <MoneyText
+                                    amount={b.balance}
+                                    className="font-medium text-foreground"
+                                />
+                            </div>
+                        ))}
+                    </div>
+                )}
                 <p className="text-xs text-muted-foreground">
                     {filters.unit === null
                         ? 'Jurnal gabungan semua unit · '
@@ -695,22 +742,23 @@ export default function CashBook(props: Props) {
                     <div className="grid gap-2">
                         <Label htmlFor="ex-box">Dibayar dari</Label>
                         <Select
-                            value={expense.data.cash_box}
+                            value={expense.data.cash_box_id || undefined}
                             onValueChange={(v) =>
-                                expense.setData('cash_box', v)
+                                expense.setData('cash_box_id', v)
                             }
                         >
                             <SelectTrigger id="ex-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {cashBoxOptions.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={expense.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="ex-ref">No. kuitansi / bukti</Label>

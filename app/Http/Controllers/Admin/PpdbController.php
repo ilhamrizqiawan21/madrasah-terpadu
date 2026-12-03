@@ -15,6 +15,7 @@ use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -42,7 +43,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PpdbController extends Controller
 {
-    public function __construct(private readonly PpdbService $service) {}
+    public function __construct(
+        private readonly PpdbService $service,
+        private readonly CashBoxService $cashBoxes,
+    ) {}
 
     // ---------------------------------------------------------------- Pengaturan gelombang
 
@@ -309,7 +313,7 @@ class PpdbController extends Controller
 
         return Inertia::render('admin/ppdb/cashier', [
             'unpaid' => $unpaid->map(fn (PpdbApplicant $a): array => [
-                'id' => $a->id, 'registration_number' => $a->registration_number, 'name' => $a->name,
+                'id' => $a->id, 'unit_id' => $a->unit_id, 'registration_number' => $a->registration_number, 'name' => $a->name,
                 'wave' => $a->wave->name, 'unit' => $a->unit->code, 'fee' => $a->wave->form_fee,
             ])->values()->all(),
             'payments' => $paid->map(fn (PpdbApplicant $a): array => [
@@ -319,13 +323,14 @@ class PpdbController extends Controller
             ])->values()->all(),
             'filters' => ['unit_id' => $unitId, 'search' => $search],
             'units' => $this->unitOptions(),
+            'cashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($unitId),
         ]);
     }
 
     public function pay(Request $request, PpdbApplicant $applicant): RedirectResponse
     {
-        $data = $request->validate(['cash_box' => ['required', Rule::in(['cash', 'bank'])]], [], ['cash_box' => 'kas penerima']);
-        $paid = $this->service->pay($applicant, (string) $data['cash_box'], $this->actor($request));
+        $data = $request->validate(['cash_box_id' => ['required', 'integer']], [], ['cash_box_id' => 'rekening penerima']);
+        $paid = $this->service->pay($applicant, (int) $data['cash_box_id'], $this->actor($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Biaya formulir {$paid->name} lunas."]);
 

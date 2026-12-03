@@ -51,15 +51,17 @@ test('alur PPDB: gelombang, daftar, bayar formulir ke buku kas, seleksi dengan k
     $this->actingAs($this->admin)->post(route('admin.ppdb.selection.convert'), ['applicant_ids' => [$one->id]])->assertSessionHasErrors('applicant_ids');
 
     // Bayar → masuk buku kas; batal → entri pembalik; bayar lagi.
-    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box' => 'cash'])->assertSessionHasNoErrors();
+    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box_id' => $cashBoxId])->assertSessionHasNoErrors();
     expect($one->fresh()->status)->toBe('paid')
         ->and(CashEntry::query()->where('source_type', 'ppdb_fee')->where('source_id', $one->id)->value('amount'))->toBe(250000);
     $this->actingAs($this->admin)->get(route('admin.ppdb.cashier.receipt', $one))->assertOk()->assertHeader('content-type', 'application/pdf');
-    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box' => 'cash'])->assertSessionHasErrors('applicant');
+    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box_id' => $cashBoxId])->assertSessionHasErrors('applicant');
     $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.cancel', $one), ['reason' => 'Salah input'])->assertSessionHasNoErrors();
     expect($one->fresh()->status)->toBe('registered')
         ->and(CashEntry::query()->whereNotNull('reverses_entry_id')->count())->toBe(1);
-    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box' => 'bank'])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box_id' => $bankBoxId])->assertSessionHasNoErrors();
 
     // Seleksi: kuota 1, lulus kedua ditolak.
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $one), ['academic_score' => 80, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasNoErrors();

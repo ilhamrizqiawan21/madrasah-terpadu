@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
 use App\Models\CashEntry;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
@@ -31,6 +32,7 @@ class ExternalIncomeController extends Controller
 
     public function __construct(
         private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
     ) {}
 
@@ -65,7 +67,7 @@ class ExternalIncomeController extends Controller
                 ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
                 ->orderBy('unit_id')->orderBy('code')->orderBy('name')->get()
                 ->map(fn (CashAccount $a): array => ['id' => $a->id, 'unit_id' => $a->unit_id, 'name' => $a->label().' ('.$a->unit->code.')'])->values()->all(),
-            'boxOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashEntry::BOXES), CashEntry::BOXES),
+            'cashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($unitId),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
     }
@@ -75,20 +77,20 @@ class ExternalIncomeController extends Controller
         $data = $request->validate([
             'cash_account_id' => ['required', 'integer', Rule::exists('cash_accounts', 'id')->where('direction', CashAccount::IN)->whereNull('system_key')],
             'counterparty' => ['required', 'string', 'max:120'],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
             'entry_date' => ['required', 'date_format:Y-m-d'],
             'description' => ['required', 'string', 'max:255'],
         ], [], [
-            'cash_account_id' => 'pos pendapatan', 'counterparty' => 'pengirim dana', 'cash_box' => 'rekening penampung',
+            'cash_account_id' => 'pos pendapatan', 'counterparty' => 'pengirim dana', 'cash_box_id' => 'rekening penampung',
             'reference_no' => 'no. bukti', 'amount' => 'nominal', 'entry_date' => 'tanggal terima', 'description' => 'uraian',
         ]);
 
         $account = CashAccount::query()->findOrFail((int) $data['cash_account_id']);
         $entry = $this->ledger->record([
             'unit_id' => $account->unit_id, 'entry_date' => (string) $data['entry_date'], 'cash_account_id' => $account->id,
-            'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'],
+            'amount' => (int) $data['amount'], 'cash_box_id' => (int) $data['cash_box_id'],
             'reference_no' => $data['reference_no'] ?? null, 'counterparty' => (string) $data['counterparty'],
             'description' => (string) $data['description'], 'source_type' => self::SOURCE,
         ], CashAccountController::actor($request));

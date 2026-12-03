@@ -53,10 +53,11 @@ test('pembayaran tagihan diposting ke BKU per jenis tagihan dan dibalik saat pem
         ->and(app(CashLedgerService::class)->fundingBalance($sppAccount->id))->toBe(400_000);
 
     // SPP dipakai bayar listrik, lalu pembayaran dibatalkan: pembalikan tetap jalan, saldo boleh minus.
+    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
     $power = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Listrik', 'direction' => 'out', 'is_active' => true]);
     app(CashLedgerService::class)->record([
         'unit_id' => $this->unit->id, 'entry_date' => now('Asia/Makassar')->toDateString(), 'cash_account_id' => $power->id,
-        'funding_account_id' => $sppAccount->id, 'amount' => 300_000, 'cash_box' => 'cash', 'description' => 'Listrik',
+        'funding_account_id' => $sppAccount->id, 'amount' => 300_000, 'cash_box_id' => $cashBoxId, 'description' => 'Listrik',
     ], $this->treasurer);
     app(PaymentReversalService::class)->reverse($this->treasurer, $payment, 'Salah siswa');
 
@@ -84,7 +85,7 @@ test('isi saldo tunai dan online masuk sebagai titipan siswa; batal isi saldo me
     $power = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Listrik', 'direction' => 'out', 'is_active' => true]);
     $this->actingAs($this->treasurer)->post(route('admin.cash-book.expense'), [
         'unit_id' => $this->unit->id, 'cash_account_id' => $power->id, 'funding_account_id' => $deposit->id,
-        'cash_box' => 'cash', 'amount' => 1_000, 'entry_date' => now('Asia/Makassar')->toDateString(), 'description' => 'Listrik',
+        'cash_box_id' => app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id, 'amount' => 1_000, 'entry_date' => now('Asia/Makassar')->toDateString(), 'description' => 'Listrik',
     ])->assertSessionHasErrors('funding_account_id');
 });
 

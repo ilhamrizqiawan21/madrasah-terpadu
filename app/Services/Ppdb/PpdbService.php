@@ -16,6 +16,7 @@ use App\Models\PpdbApplicant;
 use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Guardians\GuardianService;
@@ -46,6 +47,7 @@ final class PpdbService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
         private readonly StudentService $students,
         private readonly GuardianService $guardians,
     ) {}
@@ -246,9 +248,9 @@ final class PpdbService
     /**
      * Kasir PPDB: terima biaya formulir, catat ke Buku Kas Umum unit (pos sistem "Pendaftaran PPDB").
      */
-    public function pay(PpdbApplicant $applicant, string $cashBox, User $actor): PpdbApplicant
+    public function pay(PpdbApplicant $applicant, int $cashBoxId, User $actor): PpdbApplicant
     {
-        return DB::transaction(function () use ($applicant, $cashBox, $actor): PpdbApplicant {
+        return DB::transaction(function () use ($applicant, $cashBoxId, $actor): PpdbApplicant {
             $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== PpdbApplicant::REGISTERED) {
                 throw ValidationException::withMessages(['applicant' => 'Biaya formulir pendaftar ini sudah lunas.']);
@@ -263,7 +265,7 @@ final class PpdbService
                     'entry_date' => $now->toDateString(),
                     'cash_account_id' => $this->ledger->systemAccount($locked->unit_id, self::SOURCE, 'Pendaftaran PPDB', 'in')->id,
                     'amount' => $fee,
-                    'cash_box' => $cashBox,
+                    'cash_box_id' => $cashBoxId,
                     'reference_no' => 'PPDB-'.$locked->registration_number,
                     'counterparty' => $locked->name,
                     'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number}",
@@ -271,7 +273,7 @@ final class PpdbService
                     'source_id' => $locked->id,
                 ], $actor);
             }
-            $this->audit->record('ppdb.fee_paid', $locked, null, ['amount' => $fee, 'cash_box' => $cashBox], $actor->id);
+            $this->audit->record('ppdb.fee_paid', $locked, null, ['amount' => $fee, 'cash_box_id' => $cashBoxId], $actor->id);
 
             return $locked;
         });
@@ -317,7 +319,7 @@ final class PpdbService
                     'entry_date' => $now->toDateString(),
                     'cash_account_id' => $this->ledger->systemAccount($locked->unit_id, self::SOURCE, 'Pendaftaran PPDB', 'in')->id,
                     'amount' => $amount,
-                    'cash_box' => 'bank',
+                    'cash_box_id' => $this->cashBoxes->defaultFor($locked->unit_id, 'bank')->id,
                     'reference_no' => $order->order_id,
                     'counterparty' => $locked->name,
                     'description' => "Biaya formulir PPDB {$locked->wave->name} · {$locked->registration_number} (Midtrans)",

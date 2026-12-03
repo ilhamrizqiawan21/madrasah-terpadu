@@ -76,7 +76,16 @@ type Props = {
     categoryOptions: Option[];
     donorOptions: Option[];
     recipientOptions: Option[];
-    boxOptions: Option[];
+    cashBoxesByUnit: Record<
+        number,
+        {
+            id: number;
+            unit_id: number;
+            kind: string;
+            name: string;
+            is_default: boolean;
+        }[]
+    >;
     today: string;
 };
 
@@ -94,7 +103,7 @@ export default function Zis(props: Props) {
         categoryOptions,
         donorOptions,
         recipientOptions,
-        boxOptions,
+        cashBoxesByUnit,
         today,
     } = props;
     const [search, setSearch] = useState(filters.search);
@@ -102,13 +111,20 @@ export default function Zis(props: Props) {
     const timer = useRef<number | undefined>(undefined);
     const [open, setOpen] = useState<Kind | null>(null);
     const [cancelling, setCancelling] = useState<Row | null>(null);
+    const availableBoxes = cashBoxesByUnit[filters.unit] ?? [];
+    const defaultCashBoxId = String(
+        (
+            availableBoxes.find((b) => b.is_default && b.kind === 'cash') ??
+            availableBoxes[0]
+        )?.id ?? '',
+    );
     const form = useForm({
         unit_id: String(filters.unit),
         kind: 'receipt' as Kind,
         category: 'infaq',
         transaction_date: today,
         amount: '',
-        cash_box: 'cash',
+        cash_box_id: defaultCashBoxId,
         party_type: '',
         party_name: '',
         reference_no: '',
@@ -152,7 +168,7 @@ export default function Zis(props: Props) {
             category: filters.category ?? 'infaq',
             transaction_date: today,
             amount: '',
-            cash_box: 'cash',
+            cash_box_id: defaultCashBoxId,
             party_type: kind === 'receipt' ? 'student' : 'fakir',
             party_name: '',
             reference_no: '',
@@ -565,20 +581,23 @@ export default function Zis(props: Props) {
                             {isReceipt ? 'Disimpan di' : 'Dibayar dari'}
                         </Label>
                         <Select
-                            value={form.data.cash_box}
-                            onValueChange={(v) => form.setData('cash_box', v)}
+                            value={form.data.cash_box_id || undefined}
+                            onValueChange={(v) =>
+                                form.setData('cash_box_id', v)
+                            }
                         >
                             <SelectTrigger id="zis-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {availableBoxes.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={form.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="zis-ref">No. bukti / kuitansi</Label>

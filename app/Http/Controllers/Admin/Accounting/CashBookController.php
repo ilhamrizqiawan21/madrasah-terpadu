@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
+use App\Models\CashBox;
 use App\Models\CashEntry;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -35,6 +37,7 @@ class CashBookController extends Controller
 
     public function __construct(
         private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
     ) {}
@@ -60,7 +63,7 @@ class CashBookController extends Controller
             'account' => $entry->account->label(),
             'funding' => ! $isIn ? $entry->fundingAccount->label() : null,
             'description' => $entry->description,
-            'box' => CashEntry::BOXES[$entry->cash_box] ?? $entry->cash_box,
+            'box' => $entry->cashBox?->name ?? (CashEntry::BOXES[$entry->cash_box] ?? $entry->cash_box),
             'reference' => $entry->reference_no,
             'amount' => Money::format($entry->amount),
             'words' => Terbilang::rupiah($entry->amount),
@@ -89,7 +92,7 @@ class CashBookController extends Controller
         $f = $this->filters($request);
         $range = $f['range'];
 
-        $paginator = $this->query($f)->with(['account:id,code,name', 'fundingAccount:id,name', 'recorder:id,name'])
+        $paginator = $this->query($f)->with(['account:id,code,name', 'fundingAccount:id,name', 'recorder:id,name', 'cashBox:id,name'])
             ->orderBy('entry_date')->orderBy('id')
             ->paginate(50)->withQueryString();
         $entries = $paginator->items();
@@ -122,6 +125,25 @@ class CashBookController extends Controller
         $accounts = $unitId === null ? collect() : CashAccount::query()->where('unit_id', $unitId)->where('is_active', true)
             ->with('allowedFundingAccounts:id')->orderBy('code')->orderBy('name')->get();
         $balances = $unitId === null ? [] : $this->ledger->fundingBalances($unitId);
+        $boxBalancesMap = $this->cashBoxes->balancesByUnit($unitId);
+        $cashBoxBalances = CashBox::query()
+            ->with('unit:id,code')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->where('is_active', true)
+            ->orderBy('unit_id')
+            ->orderByDesc('is_default')
+            ->orderBy('kind')
+            ->orderBy('name')
+            ->get(['id', 'unit_id', 'kind', 'name', 'is_default'])
+            ->map(fn (CashBox $b): array => [
+                'id' => $b->id,
+                'unit_code' => $b->unit->code,
+                'name' => $b->name,
+                'kind' => $b->kind,
+                'balance' => $boxBalancesMap[$b->id] ?? 0,
+            ])
+            ->values()
+            ->all();
 
         return Inertia::render('admin/accounting/cash-book', [
             'rows' => [
@@ -132,6 +154,7 @@ class CashBookController extends Controller
                 ],
             ],
             'summary' => $summary,
+            'cashBoxBalances' => $cashBoxBalances,
             'trend' => $this->dailyBalance($f, $summary['opening']),
             'showRunning' => $running !== null,
             'filters' => [...$range->toFilters(), 'unit' => $unitId, 'direction' => $f['direction'], 'box' => $f['box'], 'search' => $f['search']],
@@ -139,6 +162,7 @@ class CashBookController extends Controller
             'periodOptions' => PeriodRange::options(),
             'unitOptions' => CashAccountController::unitOptions(),
             'boxOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(CashEntry::BOXES), CashEntry::BOXES),
+            'cashBoxOptions' => $unitId === null ? [] : $this->cashBoxes->activeOptionsForUnit($unitId),
             'expenseAccounts' => $accounts->where('direction', CashAccount::OUT)->whereNull('system_key')->values()->map(fn (CashAccount $a): array => [
                 'id' => $a->id, 'name' => $a->label(), 'allowed' => $a->allowedFundingAccounts->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
             ])->all(),
@@ -155,20 +179,20 @@ class CashBookController extends Controller
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
             'cash_account_id' => ['required', 'integer', Rule::exists('cash_accounts', 'id')->where('direction', CashAccount::OUT)->whereNull('system_key')],
             'funding_account_id' => ['required', 'integer', Rule::notIn(CashAccount::query()->whereIn('system_key', CashAccount::RESTRICTED_FUNDING)->pluck('id')->all())],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'counterparty' => ['nullable', 'string', 'max:120'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
             'entry_date' => ['required', 'date_format:Y-m-d'],
             'description' => ['required', 'string', 'max:255'],
         ], [], [
-            'unit_id' => 'unit', 'cash_account_id' => 'pos pengeluaran', 'funding_account_id' => 'sumber dana', 'cash_box' => 'kas',
+            'unit_id' => 'unit', 'cash_account_id' => 'pos pengeluaran', 'funding_account_id' => 'sumber dana', 'cash_box_id' => 'rekening',
             'reference_no' => 'no. bukti', 'counterparty' => 'toko/penerima', 'amount' => 'nominal', 'entry_date' => 'tanggal', 'description' => 'uraian',
         ]);
 
         $entry = $this->ledger->record([
             'unit_id' => (int) $data['unit_id'], 'entry_date' => (string) $data['entry_date'], 'cash_account_id' => (int) $data['cash_account_id'],
-            'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'], 'funding_account_id' => (int) $data['funding_account_id'],
+            'amount' => (int) $data['amount'], 'cash_box_id' => (int) $data['cash_box_id'], 'funding_account_id' => (int) $data['funding_account_id'],
             'reference_no' => $data['reference_no'] ?? null, 'counterparty' => $data['counterparty'] ?? null,
             'description' => (string) $data['description'], 'source_type' => 'expense',
         ], CashAccountController::actor($request));
@@ -345,6 +369,7 @@ class CashBookController extends Controller
             'description' => $e->description,
             'counterparty' => $e->counterparty,
             'cash_box' => $e->cash_box,
+            'cash_box_name' => $e->relationLoaded('cashBox') && $e->cashBox !== null ? $e->cashBox->name : (CashEntry::BOXES[$e->cash_box] ?? $e->cash_box),
             'direction' => $e->direction,
             'amount' => $e->amount,
             'running' => $running,

@@ -29,11 +29,20 @@ type Option = { value: string; label: string };
 
 type Unpaid = {
     id: number;
+    unit_id: number;
     registration_number: string;
     name: string;
     wave: string;
     unit: string;
     fee: number;
+};
+
+type CashBoxOption = {
+    id: number;
+    unit_id: number;
+    kind: string;
+    name: string;
+    is_default: boolean;
 };
 
 type Payment = {
@@ -52,6 +61,7 @@ type Props = {
     payments: Payment[];
     filters: { unit_id: number | null; search: string };
     units: Option[];
+    cashBoxesByUnit: Record<number, CashBoxOption[]>;
 };
 
 export default function PpdbCashier({
@@ -59,12 +69,19 @@ export default function PpdbCashier({
     payments,
     filters,
     units,
+    cashBoxesByUnit,
 }: Props) {
     const [payTarget, setPayTarget] = useState<Unpaid | null>(null);
     const [cancelTarget, setCancelTarget] = useState<Payment | null>(null);
     const [cash, setCash] = useState('');
-    const payForm = useForm({ cash_box: 'cash' });
+    const payForm = useForm({ cash_box_id: '' });
     const cancelForm = useForm({ reason: '' });
+    const availableBoxes = payTarget
+        ? (cashBoxesByUnit[payTarget.unit_id] ?? [])
+        : [];
+    const selectedBox = availableBoxes.find(
+        (b) => String(b.id) === payForm.data.cash_box_id,
+    );
 
     const change =
         payTarget && cash !== '' ? Number(cash) - payTarget.fee : null;
@@ -124,7 +141,15 @@ export default function PpdbCashier({
                     size="sm"
                     onClick={() => {
                         payForm.clearErrors();
-                        payForm.setData('cash_box', 'cash');
+                        const boxes = cashBoxesByUnit[r.unit_id] ?? [];
+                        const def =
+                            boxes.find(
+                                (b) => b.is_default && b.kind === 'cash',
+                            ) ?? boxes[0];
+                        payForm.setData(
+                            'cash_box_id',
+                            def ? String(def.id) : '',
+                        );
                         setCash(String(r.fee));
                         setPayTarget(r);
                     }}
@@ -290,26 +315,25 @@ export default function PpdbCashier({
                     <div className="grid gap-1.5">
                         <Label htmlFor="pc-box">Diterima ke</Label>
                         <Select
-                            value={payForm.data.cash_box}
+                            value={payForm.data.cash_box_id || undefined}
                             onValueChange={(v) =>
-                                payForm.setData('cash_box', v)
+                                payForm.setData('cash_box_id', v)
                             }
                         >
                             <SelectTrigger id="pc-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="cash">
-                                    Kas tunai bendahara
-                                </SelectItem>
-                                <SelectItem value="bank">
-                                    Rekening bank unit (transfer)
-                                </SelectItem>
+                                {availableBoxes.map((b) => (
+                                    <SelectItem key={b.id} value={String(b.id)}>
+                                        {b.name}
+                                    </SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
-                        <InputError message={payForm.errors.cash_box} />
+                        <InputError message={payForm.errors.cash_box_id} />
                     </div>
-                    {payForm.data.cash_box === 'cash' && (
+                    {selectedBox?.kind === 'cash' && (
                         <div className="grid gap-1.5">
                             <Label htmlFor="pc-cash">
                                 Uang tunai diterima (Rp)

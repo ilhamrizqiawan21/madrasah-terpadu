@@ -41,7 +41,7 @@ final class BosService
     }
 
     /**
-     * @param  array{unit_id: int, fiscal_year: int, fund_type?: string, name: string, received_date: string, amount: int, cash_box: string, reference_no?: string|null, notes?: string|null}  $data
+     * @param  array{unit_id: int, fiscal_year: int, fund_type?: string, name: string, received_date: string, amount: int, cash_box_id: int, reference_no?: string|null, notes?: string|null}  $data
      */
     public function receiveTranche(array $data, User $actor): BosTranche
     {
@@ -50,7 +50,7 @@ final class BosService
             $entry = $this->ledger->record([
                 'unit_id' => $data['unit_id'], 'entry_date' => $data['received_date'],
                 'cash_account_id' => $this->incomeAccount($data['unit_id'])->id,
-                'amount' => $data['amount'], 'cash_box' => $data['cash_box'],
+                'amount' => $data['amount'], 'cash_box_id' => $data['cash_box_id'],
                 'reference_no' => $data['reference_no'] ?? null, 'counterparty' => 'Dana BOS',
                 'description' => mb_substr('Pencairan '.(BosTranche::FUND_TYPES[$data['fund_type'] ?? 'reguler'] ?? 'Dana BOS')." {$name} {$data['fiscal_year']}", 0, 255),
                 'source_type' => self::SOURCE_TRANCHE,
@@ -143,7 +143,7 @@ final class BosService
     }
 
     /**
-     * @param  array{spent_date: string, amount: int, cash_box: string, reference_no?: string|null, vendor?: string|null, description: string}  $data
+     * @param  array{spent_date: string, amount: int, cash_box_id: int, reference_no?: string|null, vendor?: string|null, description: string}  $data
      */
     public function recordExpense(BosActivity $activity, array $data, User $actor): BosExpense
     {
@@ -166,7 +166,7 @@ final class BosService
                 'unit_id' => $tranche->unit_id, 'entry_date' => $data['spent_date'],
                 'cash_account_id' => $this->expenseAccount($tranche->unit_id)->id,
                 'funding_account_id' => $this->incomeAccount($tranche->unit_id)->id,
-                'amount' => $data['amount'], 'cash_box' => $data['cash_box'],
+                'amount' => $data['amount'], 'cash_box_id' => $data['cash_box_id'],
                 'reference_no' => $data['reference_no'] ?? null, 'counterparty' => $data['vendor'] ?? null,
                 'description' => mb_substr("{$locked->label()}: {$description}", 0, 255),
                 'source_type' => self::SOURCE_EXPENSE,

@@ -33,12 +33,13 @@ beforeEach(function (): void {
 });
 
 test('laporan kas BOS merangkum termin, pagu, realisasi, dan saldo per unit', function (): void {
+    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
     $this->actingAs($this->treasurer)->post(route('admin.bos-tranches.store'), [
-        'unit_id' => $this->unit->id, 'fiscal_year' => $this->year, 'fund_type' => 'reguler', 'name' => 'Tahap 1', 'received_date' => $this->today, 'amount' => 1_000_000, 'cash_box' => 'bank',
+        'unit_id' => $this->unit->id, 'fiscal_year' => $this->year, 'fund_type' => 'reguler', 'name' => 'Tahap 1', 'received_date' => $this->today, 'amount' => 1_000_000, 'cash_box_id' => $bankBoxId,
     ]);
     $this->actingAs($this->treasurer)->post(route('admin.bos-rkas.store'), ['bos_tranche_id' => BosTranche::query()->sole()->id, 'name' => 'ATK', 'budget' => 600_000]);
     $this->actingAs($this->treasurer)->post(route('admin.bos-bku.store'), [
-        'bos_activity_id' => BosActivity::query()->sole()->id, 'spent_date' => $this->today, 'amount' => 250_000, 'cash_box' => 'bank', 'description' => 'Kertas',
+        'bos_activity_id' => BosActivity::query()->sole()->id, 'spent_date' => $this->today, 'amount' => 250_000, 'cash_box_id' => $bankBoxId, 'description' => 'Kertas',
     ]);
 
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.bos', ['year' => $this->year]))
@@ -52,9 +53,10 @@ test('laporan kas BOS merangkum termin, pagu, realisasi, dan saldo per unit', fu
 });
 
 test('laporan kas ZIS menghitung saldo per kategori dan penyaluran per golongan', function (): void {
+    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
     $post = fn (string $kind, string $cat, int $amount, string $type) => $this->actingAs($this->treasurer)->post(route('admin.zis.store'), [
         'unit_id' => $this->unit->id, 'kind' => $kind, 'category' => $cat, 'transaction_date' => $this->today,
-        'amount' => $amount, 'cash_box' => 'cash', 'party_type' => $type, 'party_name' => 'Fulan',
+        'amount' => $amount, 'cash_box_id' => $cashBoxId, 'party_type' => $type, 'party_name' => 'Fulan',
     ]);
     $post('receipt', 'zakat_fitrah', 500_000, 'guardian');
     $post('distribution', 'zakat_fitrah', 200_000, 'fakir');

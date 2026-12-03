@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Accounting\BillingReportController;
 use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
 use App\Http\Controllers\Admin\Accounting\CashBookController;
+use App\Http\Controllers\Admin\Accounting\CashBoxController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
 use App\Http\Controllers\Admin\Accounting\FinanceReportController;
 use App\Http\Controllers\Admin\Accounting\JournalController;
@@ -30,6 +31,15 @@ Route::prefix('akuntansi')
 
             Route::get('alokasi-dana', 'allocations')->name('cash-allocations.index');
             Route::put('alokasi-dana/{account}', 'updateAllocation')->whereNumber('account')->name('cash-allocations.update');
+        });
+
+        Route::controller(CashBoxController::class)->group(function (): void {
+            Route::get('rekening-kas', 'index')->name('cash-boxes.index');
+            Route::post('rekening-kas', 'store')->name('cash-boxes.store');
+            Route::put('rekening-kas/{cashBox}', 'update')->whereNumber('cashBox')->name('cash-boxes.update');
+            Route::patch('rekening-kas/{cashBox}/aktif', 'toggleActive')->whereNumber('cashBox')->name('cash-boxes.toggle');
+            Route::patch('rekening-kas/{cashBox}/bawaan', 'setDefault')->whereNumber('cashBox')->name('cash-boxes.default');
+            Route::delete('rekening-kas/{cashBox}', 'destroy')->whereNumber('cashBox')->name('cash-boxes.destroy');
         });
 
         // Pembukuan berpasangan (ADR-037).

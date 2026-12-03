@@ -12,6 +12,7 @@ use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Services\Accounting\BosService;
 use App\Services\Accounting\BosSpjQuery;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
@@ -35,6 +36,7 @@ class BosController extends Controller
     public function __construct(
         private readonly BosService $bos,
         private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
     ) {}
 
@@ -64,7 +66,7 @@ class BosController extends Controller
                 'spent' => array_sum(array_intersect_key($spent, $active->keyBy('id')->all())),
             ],
             ...$this->scopeProps($unitId, $year),
-            'boxOptions' => self::boxOptions(),
+            'cashBoxOptions' => $unitId === 0 ? [] : $this->cashBoxes->activeOptionsForUnit($unitId),
             'fundTypeOptions' => array_map(fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(BosTranche::FUND_TYPES), BosTranche::FUND_TYPES),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
@@ -109,17 +111,17 @@ class BosController extends Controller
             'name' => ['required', 'string', 'max:60'],
             'received_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:255'],
         ], [], [
             'unit_id' => 'unit', 'fiscal_year' => 'tahun anggaran', 'fund_type' => 'jenis dana', 'name' => 'nama termin', 'received_date' => 'tanggal cair',
-            'amount' => 'nominal', 'cash_box' => 'rekening', 'reference_no' => 'no. bukti', 'notes' => 'keterangan',
+            'amount' => 'nominal', 'cash_box_id' => 'rekening', 'reference_no' => 'no. bukti', 'notes' => 'keterangan',
         ]);
 
         $tranche = $this->bos->receiveTranche([
             'unit_id' => (int) $data['unit_id'], 'fiscal_year' => (int) $data['fiscal_year'], 'fund_type' => (string) $data['fund_type'], 'name' => (string) $data['name'],
-            'received_date' => (string) $data['received_date'], 'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'],
+            'received_date' => (string) $data['received_date'], 'amount' => (int) $data['amount'], 'cash_box_id' => (int) $data['cash_box_id'],
             'reference_no' => $data['reference_no'] ?? null, 'notes' => $data['notes'] ?? null,
         ], CashAccountController::actor($request));
 
@@ -225,7 +227,7 @@ class BosController extends Controller
                 'left' => $a['budget'] - $a['spent'], 'received_date' => $a['received_date'],
             ])->values()->all(),
             ...$this->scopeProps($unitId, $year),
-            'boxOptions' => self::boxOptions(),
+            'cashBoxOptions' => $unitId === 0 ? [] : $this->cashBoxes->activeOptionsForUnit($unitId),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
     }
@@ -236,17 +238,17 @@ class BosController extends Controller
             'bos_activity_id' => ['required', 'integer', Rule::exists('bos_activities', 'id')],
             'spent_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'vendor' => ['nullable', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:200'],
         ], [], [
-            'bos_activity_id' => 'kegiatan', 'spent_date' => 'tanggal', 'amount' => 'nominal', 'cash_box' => 'kas',
+            'bos_activity_id' => 'kegiatan', 'spent_date' => 'tanggal', 'amount' => 'nominal', 'cash_box_id' => 'rekening',
             'reference_no' => 'no. bukti', 'vendor' => 'toko/penerima', 'description' => 'uraian belanja',
         ]);
 
         $expense = $this->bos->recordExpense(BosActivity::query()->findOrFail((int) $data['bos_activity_id']), [
-            'spent_date' => (string) $data['spent_date'], 'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'],
+            'spent_date' => (string) $data['spent_date'], 'amount' => (int) $data['amount'], 'cash_box_id' => (int) $data['cash_box_id'],
             'reference_no' => $data['reference_no'] ?? null, 'vendor' => $data['vendor'] ?? null, 'description' => (string) $data['description'],
         ], CashAccountController::actor($request));
 

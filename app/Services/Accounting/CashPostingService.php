@@ -27,7 +27,10 @@ final class CashPostingService
 
     public const string SOURCE_TOPUP = 'wallet_topup';
 
-    public function __construct(private readonly CashLedgerService $ledger) {}
+    public function __construct(
+        private readonly CashLedgerService $ledger,
+        private readonly CashBoxService $cashBoxes,
+    ) {}
 
     public function postPayment(Payment $payment): void
     {
@@ -45,6 +48,8 @@ final class CashPostingService
             $groups[$feeType->id]['items'][] = $alloc->invoice->description;
         }
 
+        $cashBoxId = $this->cashBoxes->defaultFor($student->unit_id, $payment->method === PaymentMethod::Cash ? 'cash' : 'bank')->id;
+
         foreach ($groups as $group) {
             /** @var FeeType $fee */
             $fee = $group['fee'];
@@ -53,7 +58,7 @@ final class CashPostingService
                 'entry_date' => $payment->paid_at->timezone(AppTimezone::name())->toDateString(),
                 'cash_account_id' => $this->feeAccount($student->unit_id, $fee)->id,
                 'amount' => $group['amount'],
-                'cash_box' => $payment->method === PaymentMethod::Cash ? 'cash' : 'bank',
+                'cash_box_id' => $cashBoxId,
                 'reference_no' => $payment->receipt_number,
                 'counterparty' => $student->name,
                 'description' => mb_substr('Pembayaran '.implode(', ', array_unique($group['items'])).' ('.$payment->method->label().')', 0, 255),
@@ -81,7 +86,7 @@ final class CashPostingService
             'entry_date' => $entry->created_at->timezone(AppTimezone::name())->toDateString(),
             'cash_account_id' => $this->walletAccount($student->unit_id)->id,
             'amount' => $entry->amount,
-            'cash_box' => $online ? 'bank' : 'cash',
+            'cash_box_id' => $this->cashBoxes->defaultFor($student->unit_id, $online ? 'bank' : 'cash')->id,
             'reference_no' => 'TOPUP-'.$entry->id,
             'counterparty' => $student->name,
             'description' => mb_substr(($entry->description ?? 'Isi saldo kantin').($online ? ' (online)' : ' (tunai)'), 0, 255),

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CashEntry;
 use App\Models\Unit;
 use App\Models\ZisTransaction;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\ZisService;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
@@ -30,6 +31,7 @@ class ZisController extends Controller
 {
     public function __construct(
         private readonly ZisService $zis,
+        private readonly CashBoxService $cashBoxes,
         private readonly ReportExportService $exports,
     ) {}
 
@@ -60,7 +62,7 @@ class ZisController extends Controller
             'categoryOptions' => self::options(ZisTransaction::CATEGORIES),
             'donorOptions' => self::options(ZisTransaction::DONOR_TYPES),
             'recipientOptions' => self::options(ZisTransaction::RECIPIENT_TYPES),
-            'boxOptions' => self::options(CashEntry::BOXES),
+            'cashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($f['unit']),
             'today' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
         ]);
     }
@@ -73,19 +75,19 @@ class ZisController extends Controller
             'category' => ['required', Rule::in(array_keys(ZisTransaction::CATEGORIES))],
             'transaction_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000000'],
-            'cash_box' => ['required', Rule::in(array_keys(CashEntry::BOXES))],
+            'cash_box_id' => ['required', 'integer'],
             'party_type' => ['required', 'string', 'max:20'],
             'party_name' => ['required', 'string', 'max:120'],
             'reference_no' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:200'],
         ], [], [
             'unit_id' => 'unit', 'category' => 'kategori', 'transaction_date' => 'tanggal', 'amount' => 'nominal',
-            'cash_box' => 'kas', 'party_type' => 'golongan', 'party_name' => 'nama', 'reference_no' => 'no. bukti', 'notes' => 'keterangan',
+            'cash_box_id' => 'rekening', 'party_type' => 'golongan', 'party_name' => 'nama', 'reference_no' => 'no. bukti', 'notes' => 'keterangan',
         ]);
 
         $trx = $this->zis->record([
             'unit_id' => (int) $data['unit_id'], 'kind' => (string) $data['kind'], 'category' => (string) $data['category'],
-            'transaction_date' => (string) $data['transaction_date'], 'amount' => (int) $data['amount'], 'cash_box' => (string) $data['cash_box'],
+            'transaction_date' => (string) $data['transaction_date'], 'amount' => (int) $data['amount'], 'cash_box_id' => (int) $data['cash_box_id'],
             'party_type' => (string) $data['party_type'], 'party_name' => (string) $data['party_name'],
             'reference_no' => $data['reference_no'] ?? null, 'notes' => $data['notes'] ?? null,
         ], CashAccountController::actor($request));

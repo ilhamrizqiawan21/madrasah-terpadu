@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Accounting;
 
 use App\Models\CashAccount;
+use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\LedgerAccount;
 use App\Models\LedgerMapping;
@@ -31,6 +32,13 @@ final class LedgerReportService
     public function compute(int $unitId, ?string $from, string $to, ?int $detailAccountId = null): array
     {
         $ids = $this->accounts->ensureDefaults($unitId);
+        $boxAccounts = [];
+        foreach (CashBox::query()->where('unit_id', $unitId)->get() as $cashBox) {
+            $ledgerAccount = $cashBox->ledger_account_id !== null
+                ? null
+                : $this->accounts->ensureCashBoxAccount($cashBox);
+            $boxAccounts[$cashBox->id] = (int) ($cashBox->ledger_account_id ?? $ledgerAccount?->id);
+        }
         $accounts = array_values(LedgerAccount::query()->where('unit_id', $unitId)->orderBy('code')->orderBy('id')->get()->all());
         $rows = [];
         foreach ($accounts as $a) {
@@ -63,10 +71,12 @@ final class LedgerReportService
         }
 
         $entries = CashEntry::query()->where('unit_id', $unitId)->whereDate('entry_date', '<=', $to)
-            ->orderBy('id')->select(['id', 'entry_date', 'cash_account_id', 'direction', 'amount', 'cash_box', 'reference_no', 'description'])->cursor();
+            ->orderBy('id')->select(['id', 'entry_date', 'cash_account_id', 'direction', 'amount', 'cash_box', 'cash_box_id', 'reference_no', 'description'])->cursor();
         foreach ($entries as $e) {
             $date = $e->entry_date->toDateString();
-            $box = $ids[$e->cash_box === 'cash' ? 'kas' : 'bank'];
+            $box = $e->cash_box_id !== null && isset($boxAccounts[$e->cash_box_id])
+                ? $boxAccounts[$e->cash_box_id]
+                : $ids[$e->cash_box === 'cash' ? 'kas' : 'bank'];
             $other = $counter[$e->cash_account_id] ?? $ids[$e->direction === CashAccount::IN ? 'income_other' : 'expense_other'];
             $ref = $e->reference_no ?? sprintf('%s/%s/%06d', $e->direction === CashAccount::IN ? 'BKM' : 'BKK', $e->entry_date->format('Y/m'), $e->id);
             if ($e->direction === CashAccount::IN) {

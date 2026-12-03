@@ -24,9 +24,11 @@ beforeEach(function (): void {
 
 function zis(object $t, string $kind, string $category, int $amount, array $extra = [])
 {
+    $boxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($t->unit->id, 'cash')->id;
+
     return $t->actingAs($t->treasurer)->post(route('admin.zis.store'), [
         'unit_id' => $t->unit->id, 'kind' => $kind, 'category' => $category, 'transaction_date' => $t->today,
-        'amount' => $amount, 'cash_box' => 'cash', 'party_type' => $kind === 'receipt' ? 'guardian' : 'miskin',
+        'amount' => $amount, 'cash_box_id' => $boxId, 'party_type' => $kind === 'receipt' ? 'guardian' : 'miskin',
         'party_name' => 'Bapak Ahmad', ...$extra,
     ]);
 }
@@ -69,6 +71,6 @@ test('penerimaan yang sudah disalurkan tidak bisa dibatalkan; dana ZIS tidak bis
     $power = CashAccount::query()->create(['unit_id' => $this->unit->id, 'name' => 'Listrik', 'direction' => 'out', 'is_active' => true]);
     $this->actingAs($this->treasurer)->post(route('admin.cash-book.expense'), [
         'unit_id' => $this->unit->id, 'cash_account_id' => $power->id, 'funding_account_id' => $fund->id,
-        'cash_box' => 'cash', 'amount' => 1_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
+        'cash_box_id' => app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id, 'amount' => 1_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
     ])->assertSessionHasErrors('funding_account_id');
 });

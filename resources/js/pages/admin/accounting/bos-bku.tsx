@@ -12,10 +12,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import BosController from '@/actions/App/Http/Controllers/Admin/Accounting/BosController';
-import type {
-    BosScopeProps,
-    BoxOption,
-} from '@/components/accounting/bos-scope';
+import type { BosScopeProps } from '@/components/accounting/bos-scope';
 import {
     BosScope,
     SummaryTile,
@@ -69,23 +66,37 @@ type Activity = {
     received_date: string;
 };
 
+type CashBoxOption = {
+    id: number;
+    unit_id: number;
+    kind: string;
+    name: string;
+    is_default: boolean;
+};
+
 type Props = BosScopeProps & {
     rows: Row[];
     summary: { opening: number; in: number; out: number; closing: number };
     activities: Activity[];
-    boxOptions: BoxOption[];
+    cashBoxOptions: CashBoxOption[];
     today: string;
 };
 
 export default function BosBku(props: Props) {
-    const { rows, summary, activities, boxOptions, today, filters } = props;
+    const { rows, summary, activities, cashBoxOptions, today, filters } = props;
     const [open, setOpen] = useState(false);
     const [cancelling, setCancelling] = useState<Row | null>(null);
+    const defaultCashBoxId = String(
+        (
+            cashBoxOptions.find((b) => b.is_default && b.kind === 'bank') ??
+            cashBoxOptions[0]
+        )?.id ?? '',
+    );
     const blank = {
         bos_activity_id: '',
         spent_date: today,
         amount: '',
-        cash_box: 'bank',
+        cash_box_id: defaultCashBoxId,
         reference_no: '',
         vendor: '',
         description: '',
@@ -386,20 +397,23 @@ export default function BosBku(props: Props) {
                     <div className="grid gap-2">
                         <Label htmlFor="bb-box">Dibayar dari</Label>
                         <Select
-                            value={form.data.cash_box}
-                            onValueChange={(v) => form.setData('cash_box', v)}
+                            value={form.data.cash_box_id || undefined}
+                            onValueChange={(v) =>
+                                form.setData('cash_box_id', v)
+                            }
                         >
                             <SelectTrigger id="bb-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {cashBoxOptions.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={form.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="bb-ref">No. bukti / kuitansi</Label>

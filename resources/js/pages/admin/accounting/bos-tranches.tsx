@@ -59,19 +59,33 @@ type Row = {
     cash_entry_id: number;
 };
 
+type CashBoxOption = {
+    id: number;
+    unit_id: number;
+    kind: string;
+    name: string;
+    is_default: boolean;
+};
+
 type Props = BosScopeProps & {
     rows: Row[];
     summary: { received: number; budgeted: number; spent: number };
-    boxOptions: BoxOption[];
+    cashBoxOptions: CashBoxOption[];
     fundTypeOptions: BoxOption[];
     today: string;
 };
 
 export default function BosTranches(props: Props) {
-    const { rows, summary, boxOptions, fundTypeOptions, today, filters } =
+    const { rows, summary, cashBoxOptions, fundTypeOptions, today, filters } =
         props;
     const [open, setOpen] = useState(false);
     const [cancelling, setCancelling] = useState<Row | null>(null);
+    const defaultCashBoxId = String(
+        (
+            cashBoxOptions.find((b) => b.is_default && b.kind === 'bank') ??
+            cashBoxOptions[0]
+        )?.id ?? '',
+    );
     const blank = {
         unit_id: String(filters.unit),
         fiscal_year: String(filters.year),
@@ -81,7 +95,7 @@ export default function BosTranches(props: Props) {
             : 'Tahap I (Jan–Jun)',
         received_date: today,
         amount: '',
-        cash_box: 'bank',
+        cash_box_id: defaultCashBoxId,
         reference_no: '',
         notes: '',
     };
@@ -368,20 +382,23 @@ export default function BosTranches(props: Props) {
                     <div className="grid gap-2">
                         <Label htmlFor="bt-box">Rekening penampung</Label>
                         <Select
-                            value={form.data.cash_box}
-                            onValueChange={(v) => form.setData('cash_box', v)}
+                            value={form.data.cash_box_id || undefined}
+                            onValueChange={(v) =>
+                                form.setData('cash_box_id', v)
+                            }
                         >
                             <SelectTrigger id="bt-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {cashBoxOptions.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={form.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="bt-ref">

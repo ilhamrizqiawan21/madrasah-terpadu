@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $direction in|out
  * @property int $amount
  * @property string $cash_box cash|bank
+ * @property int|null $cash_box_id
  * @property int $funding_account_id
  * @property string|null $reference_no
  * @property string|null $counterparty
@@ -32,12 +33,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $recorded_by
  * @property CarbonImmutable $created_at
  * @property-read CashAccount $account
+ * @property-read CashBox|null $cashBox
  * @property-read CashAccount $fundingAccount
  * @property-read User|null $recorder
  * @property-read CashEntry|null $reversedBy
  */
 #[Fillable([
-    'unit_id', 'entry_date', 'cash_account_id', 'direction', 'amount', 'cash_box', 'funding_account_id',
+    'unit_id', 'entry_date', 'cash_account_id', 'direction', 'amount', 'cash_box', 'cash_box_id', 'funding_account_id',
     'reference_no', 'counterparty', 'description', 'source_type', 'source_id', 'reverses_entry_id',
     'reversal_reason', 'recorded_by', 'created_at',
 ])]
@@ -72,6 +74,14 @@ class CashEntry extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(CashAccount::class, 'cash_account_id');
+    }
+
+    /**
+     * @return BelongsTo<CashBox, $this>
+     */
+    public function cashBox(): BelongsTo
+    {
+        return $this->belongsTo(CashBox::class, 'cash_box_id');
     }
 
     /**

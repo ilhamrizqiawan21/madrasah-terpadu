@@ -56,7 +56,16 @@ type Props = {
     periodOptions: Option[];
     unitOptions: Option[];
     incomeAccounts: { id: number; unit_id: number; name: string }[];
-    boxOptions: Option[];
+    cashBoxesByUnit: Record<
+        number,
+        {
+            id: number;
+            unit_id: number;
+            kind: string;
+            name: string;
+            is_default: boolean;
+        }[]
+    >;
     today: string;
 };
 
@@ -71,7 +80,7 @@ export default function ExternalIncome(props: Props) {
         periodOptions,
         unitOptions,
         incomeAccounts,
-        boxOptions,
+        cashBoxesByUnit,
         today,
     } = props;
     const [search, setSearch] = useState(filters.search);
@@ -79,16 +88,30 @@ export default function ExternalIncome(props: Props) {
     const timer = useRef<number | undefined>(undefined);
     const [open, setOpen] = useState(false);
     const [reversing, setReversing] = useState<CashRow | null>(null);
+    const defaultBoxForAccount = (accountId: string): string => {
+        const acc = incomeAccounts.find((a) => String(a.id) === accountId);
+        const boxes = acc ? (cashBoxesByUnit[acc.unit_id] ?? []) : [];
+        const def =
+            boxes.find((b) => b.is_default && b.kind === 'bank') ?? boxes[0];
+
+        return def ? String(def.id) : '';
+    };
     const blank = {
         cash_account_id: '',
         counterparty: '',
-        cash_box: 'bank',
+        cash_box_id: '',
         reference_no: '',
         amount: '',
         entry_date: today,
         description: '',
     };
     const form = useForm(blank);
+    const selectedAccount = incomeAccounts.find(
+        (a) => String(a.id) === form.data.cash_account_id,
+    );
+    const availableBoxes = selectedAccount
+        ? (cashBoxesByUnit[selectedAccount.unit_id] ?? [])
+        : [];
     const reverseForm = useForm({ reason: '' });
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -424,9 +447,13 @@ export default function ExternalIncome(props: Props) {
                         <Label htmlFor="inc-account">Pos pendapatan</Label>
                         <Select
                             value={form.data.cash_account_id || undefined}
-                            onValueChange={(v) =>
-                                form.setData('cash_account_id', v)
-                            }
+                            onValueChange={(v) => {
+                                form.setData((prev) => ({
+                                    ...prev,
+                                    cash_account_id: v,
+                                    cash_box_id: defaultBoxForAccount(v),
+                                }));
+                            }}
                         >
                             <SelectTrigger id="inc-account">
                                 <SelectValue placeholder="Pilih pos pendapatan" />
@@ -488,20 +515,30 @@ export default function ExternalIncome(props: Props) {
                     <div className="grid gap-2">
                         <Label htmlFor="inc-box">Rekening penampung</Label>
                         <Select
-                            value={form.data.cash_box}
-                            onValueChange={(v) => form.setData('cash_box', v)}
+                            value={form.data.cash_box_id || undefined}
+                            onValueChange={(v) =>
+                                form.setData('cash_box_id', v)
+                            }
+                            disabled={availableBoxes.length === 0}
                         >
                             <SelectTrigger id="inc-box">
-                                <SelectValue />
+                                <SelectValue
+                                    placeholder={
+                                        selectedAccount
+                                            ? 'Pilih rekening'
+                                            : 'Pilih pos pendapatan dulu'
+                                    }
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {availableBoxes.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={form.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="inc-ref">No. ref / bukti</Label>

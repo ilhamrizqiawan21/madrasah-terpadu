@@ -101,7 +101,13 @@ type Props = {
     monthLabel: string;
     unitOptions: Option[];
     fundingAccounts: { id: number; name: string; balance: number }[];
-    boxOptions: Option[];
+    cashBoxOptions: {
+        id: number;
+        unit_id: number;
+        kind: string;
+        name: string;
+        is_default: boolean;
+    }[];
     today: string;
 };
 
@@ -127,12 +133,18 @@ export default function Payroll(props: Props) {
         monthLabel,
         unitOptions,
         fundingAccounts,
-        boxOptions,
+        cashBoxOptions,
         today,
     } = props;
     const [editing, setEditing] = useState<Row | null>(null);
     const [selected, setSelected] = useState<number[]>([]);
     const [paying, setPaying] = useState(false);
+    const defaultCashBoxId = String(
+        (
+            cashBoxOptions.find((b) => b.is_default && b.kind === 'bank') ??
+            cashBoxOptions[0]
+        )?.id ?? '',
+    );
     const [cancelling, setCancelling] = useState<Row | null>(null);
     const [deleting, setDeleting] = useState<Row | null>(null);
     const [busy, setBusy] = useState(false);
@@ -149,7 +161,7 @@ export default function Payroll(props: Props) {
     const payForm = useForm({
         slip_ids: [] as number[],
         funding_account_id: '',
-        cash_box: 'bank',
+        cash_box_id: defaultCashBoxId,
         paid_date: today,
     });
     const cancelForm = useForm({ reason: '' });
@@ -755,22 +767,23 @@ export default function Payroll(props: Props) {
                     <div className="grid gap-2">
                         <Label htmlFor="pp-box">Dibayar dari</Label>
                         <Select
-                            value={payForm.data.cash_box}
+                            value={payForm.data.cash_box_id || undefined}
                             onValueChange={(v) =>
-                                payForm.setData('cash_box', v)
+                                payForm.setData('cash_box_id', v)
                             }
                         >
                             <SelectTrigger id="pp-box">
-                                <SelectValue />
+                                <SelectValue placeholder="Pilih rekening" />
                             </SelectTrigger>
                             <SelectContent>
-                                {boxOptions.map((o) => (
-                                    <SelectItem key={o.value} value={o.value}>
-                                        {o.label}
+                                {cashBoxOptions.map((o) => (
+                                    <SelectItem key={o.id} value={String(o.id)}>
+                                        {o.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        <InputError message={payForm.errors.cash_box_id} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="pp-date">Tanggal bayar</Label>

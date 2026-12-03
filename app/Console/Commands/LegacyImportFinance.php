@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\Accounting\CashBoxService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -307,10 +308,12 @@ class LegacyImportFinance extends Command
                 $funding = $this->account($unit, $fundName, 'in');
             }
 
+            $legacyBox = preg_match('/Transfer|Bank|BOS/u', $desc.$ref) ? 'bank' : 'cash';
             DB::table('cash_entries')->insert([
                 'unit_id' => $this->units[$unit], 'entry_date' => $date, 'cash_account_id' => $accountId,
                 'direction' => $direction, 'amount' => $amount,
-                'cash_box' => (preg_match('/Transfer|Bank|BOS/u', $desc.$ref) ? 'bank' : 'cash'),
+                'cash_box' => $legacyBox,
+                'cash_box_id' => app(CashBoxService::class)->defaultFor($this->units[$unit], $legacyBox)->id,
                 'funding_account_id' => $funding, 'reference_no' => mb_substr($ref, 0, 50), 'counterparty' => null,
                 'description' => mb_substr($desc, 0, 255), 'source_type' => 'legacy', 'source_id' => null,
                 'recorded_by' => null, 'created_at' => $date.' 12:00:00',
@@ -355,7 +358,7 @@ class LegacyImportFinance extends Command
             $acc = $this->account($unit, 'Tagihan · '.$fee->name, 'in', 'fee_'.$fee->id);
             DB::table('cash_entries')->insert([
                 'unit_id' => $fee->unit_id, 'entry_date' => $date, 'cash_account_id' => $acc, 'direction' => 'in',
-                'amount' => $amount, 'cash_box' => $cashBox, 'funding_account_id' => $acc, 'reference_no' => $ref,
+                'amount' => $amount, 'cash_box' => $cashBox, 'cash_box_id' => app(CashBoxService::class)->defaultFor((int) $fee->unit_id, $cashBox)->id, 'funding_account_id' => $acc, 'reference_no' => $ref,
                 'counterparty' => mb_substr($name, 0, 120), 'description' => mb_substr('Pembayaran '.$invDesc.' (siswa tidak ada di aplikasi baru)', 0, 255),
                 'source_type' => 'legacy', 'source_id' => null, 'recorded_by' => null, 'created_at' => $date.' 12:00:00',
             ]);
@@ -386,7 +389,7 @@ class LegacyImportFinance extends Command
         $acc = $this->account($inv['unit'], 'Tagihan · '.$fee->name, 'in', 'fee_'.$fee->id);
         DB::table('cash_entries')->insert([
             'unit_id' => $fee->unit_id, 'entry_date' => $date, 'cash_account_id' => $acc, 'direction' => 'in',
-            'amount' => $amount, 'cash_box' => $cashBox, 'funding_account_id' => $acc, 'reference_no' => $receipt,
+            'amount' => $amount, 'cash_box' => $cashBox, 'cash_box_id' => app(CashBoxService::class)->defaultFor((int) $fee->unit_id, $cashBox)->id, 'funding_account_id' => $acc, 'reference_no' => $receipt,
             'counterparty' => mb_substr($inv['student'], 0, 120), 'description' => mb_substr('Pembayaran '.$invDesc, 0, 255),
             'source_type' => 'payment', 'source_id' => $paymentId, 'recorded_by' => null, 'created_at' => $date.' 12:00:00',
         ]);

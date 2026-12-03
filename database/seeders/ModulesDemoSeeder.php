@@ -70,6 +70,7 @@ use App\Models\Wallet;
 use App\Models\WebsiteMenu;
 use App\Models\ZisTransaction;
 use App\Services\Accounting\BosService;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\JournalService;
 use App\Services\Accounting\LedgerAccountService;
@@ -510,6 +511,7 @@ class ModulesDemoSeeder extends Seeder
             return;
         }
         $ledger = app(CashLedgerService::class);
+        $cashBoxes = app(CashBoxService::class);
         $acc = CashAccount::query()->where('unit_id', $unit->id)->get()->keyBy('name');
         $need = ['Hibah & donasi', 'Sewa gedung', 'Biaya operasional', 'Biaya listrik, air & internet', 'Biaya program', 'Biaya pembangunan'];
         foreach ($need as $n) {
@@ -532,7 +534,7 @@ class ModulesDemoSeeder extends Seeder
         foreach ($incomes as [$date, $account, $amount, $box, $party, $desc]) {
             $this->at($date.' 10:00');
             $ledger->record(['unit_id' => $unit->id, 'entry_date' => $date, 'cash_account_id' => $acc[$account]->id, 'amount' => $amount,
-                'cash_box' => $box, 'counterparty' => $party, 'description' => $desc], $this->treasurer);
+                'cash_box_id' => $cashBoxes->defaultFor($unit->id, $box)->id, 'counterparty' => $party, 'description' => $desc], $this->treasurer);
         }
 
         $spp = CashAccount::query()->where('unit_id', $unit->id)->where('direction', 'in')->where('name', 'like', 'Tagihan · SPP%')->value('name') ?? 'Sewa gedung';
@@ -554,7 +556,7 @@ class ModulesDemoSeeder extends Seeder
             $this->at($date.' 13:00');
             try {
                 $ledger->record(['unit_id' => $unit->id, 'entry_date' => $date, 'cash_account_id' => $acc[$account]->id, 'amount' => $amount,
-                    'cash_box' => $box, 'funding_account_id' => $fund->id, 'counterparty' => $party, 'description' => $desc], $this->treasurer);
+                    'cash_box_id' => $cashBoxes->defaultFor($unit->id, $box)->id, 'funding_account_id' => $fund->id, 'counterparty' => $party, 'description' => $desc], $this->treasurer);
             } catch (Throwable $e) {
                 $this->command?->warn("    lewati pengeluaran {$desc}: ".$e->getMessage());
             }
@@ -569,13 +571,14 @@ class ModulesDemoSeeder extends Seeder
         }
         $unit = $this->unit('MI');
         $bos = app(BosService::class);
+        $bankBoxId = app(CashBoxService::class)->defaultFor($unit->id, 'bank')->id;
 
         $this->at('2026-02-16 10:00');
         $t1 = $bos->receiveTranche(['unit_id' => $unit->id, 'fiscal_year' => 2026, 'fund_type' => 'reguler', 'name' => 'Tahap 1',
-            'received_date' => '2026-02-16', 'amount' => 48_600_000, 'cash_box' => 'bank', 'reference_no' => 'SP2D/BOS/2026/01'], $this->treasurer);
+            'received_date' => '2026-02-16', 'amount' => 48_600_000, 'cash_box_id' => $bankBoxId, 'reference_no' => 'SP2D/BOS/2026/01'], $this->treasurer);
         $this->at('2026-08-14 10:00');
         $t2 = $bos->receiveTranche(['unit_id' => $unit->id, 'fiscal_year' => 2026, 'fund_type' => 'reguler', 'name' => 'Tahap 2',
-            'received_date' => '2026-08-14', 'amount' => 48_600_000, 'cash_box' => 'bank', 'reference_no' => 'SP2D/BOS/2026/02'], $this->treasurer);
+            'received_date' => '2026-08-14', 'amount' => 48_600_000, 'cash_box_id' => $bankBoxId, 'reference_no' => 'SP2D/BOS/2026/02'], $this->treasurer);
 
         $plan = [
             [$t1, '01', 'Pengembangan perpustakaan', 9_000_000, [['2026-03-10', 4_250_000, 'CV Pustaka Ilmu', 'Pembelian buku teks utama kelas 1–6']]],
@@ -590,7 +593,7 @@ class ModulesDemoSeeder extends Seeder
             $activity = $bos->saveActivity($tranche, ['code' => $code, 'name' => $name, 'budget' => $budget], $this->treasurer);
             foreach ($expenses as $n => [$date, $amount, $vendor, $desc]) {
                 $this->at($date.' 11:00');
-                $bos->recordExpense($activity, ['spent_date' => $date, 'amount' => $amount, 'cash_box' => 'bank', 'vendor' => $vendor,
+                $bos->recordExpense($activity, ['spent_date' => $date, 'amount' => $amount, 'cash_box_id' => $bankBoxId, 'vendor' => $vendor,
                     'description' => $desc, 'reference_no' => 'BKU-BOS-'.str_replace('-', '', $date).'-'.($n + 1)], $this->treasurer);
             }
         }
@@ -604,6 +607,7 @@ class ModulesDemoSeeder extends Seeder
         }
         $unit = $this->unit('MI');
         $zis = app(ZisService::class);
+        $cashBoxes = app(CashBoxService::class);
         $rows = [
             ['2026-08-07', 'receipt', 'infaq', 1_250_000, 'cash', 'student', 'Infaq Jumat siswa kelas 1–6'],
             ['2026-08-21', 'receipt', 'shodaqoh', 2_000_000, 'bank', 'guardian', 'Hj. Nurhayati (wali kelas 4-A)'],
@@ -619,7 +623,7 @@ class ModulesDemoSeeder extends Seeder
         foreach ($rows as [$date, $kind, $category, $amount, $box, $party, $name]) {
             $this->at($date.' 10:30');
             $zis->record(['unit_id' => $unit->id, 'kind' => $kind, 'category' => $category, 'transaction_date' => $date, 'amount' => $amount,
-                'cash_box' => $box, 'party_type' => $party, 'party_name' => $name], $this->treasurer);
+                'cash_box_id' => $cashBoxes->defaultFor($unit->id, $box)->id, 'party_type' => $party, 'party_name' => $name], $this->treasurer);
         }
         Carbon::setTestNow();
     }
@@ -667,11 +671,11 @@ class ModulesDemoSeeder extends Seeder
             $this->at($paidOn->format('Y-m-d').' 08:00');
             $total = PayrollSlip::query()->whereDate('period', $period)->where('status', PayrollSlip::DRAFT)->get()->sum(fn (PayrollSlip $s): int => $s->net());
             app(CashLedgerService::class)->record(['unit_id' => $unit->id, 'entry_date' => $paidOn->toDateString(), 'cash_account_id' => $funding->id,
-                'amount' => $total, 'cash_box' => 'bank', 'counterparty' => 'Yayasan', 'reference_no' => 'YYS/GJ/'.$paidOn->format('Ym'),
+                'amount' => $total, 'cash_box_id' => app(CashBoxService::class)->defaultFor($unit->id, 'bank')->id, 'counterparty' => 'Yayasan', 'reference_no' => 'YYS/GJ/'.$paidOn->format('Ym'),
                 'description' => 'Subsidi gaji pegawai '.$paidOn->translatedFormat('F Y')], $this->treasurer);
             $this->at($paidOn->format('Y-m-d').' 10:00');
             $payroll->pay(array_values(PayrollSlip::query()->whereDate('period', $period)->where('status', PayrollSlip::DRAFT)->pluck('id')->map(fn ($id): int => (int) $id)->all()),
-                $funding->id, 'cash', $paidOn->toDateString(), $this->treasurer);
+                $funding->id, app(CashBoxService::class)->defaultFor($unit->id, 'cash')->id, $paidOn->toDateString(), $this->treasurer);
         }
         Carbon::setTestNow();
     }

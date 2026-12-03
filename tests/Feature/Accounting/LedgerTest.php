@@ -26,13 +26,16 @@ beforeEach(function (): void {
     $this->today = now('Asia/Makassar')->toDateString();
     $this->ids = app(LedgerAccountService::class)->ensureDefaults($this->unit->id);
 
+    $bankBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'bank')->id;
+    $cashBoxId = app(\App\Services\Accounting\CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
+
     $this->actingAs($this->treasurer)->post(route('admin.external-income.store'), [
-        'cash_account_id' => $this->grant->id, 'counterparty' => 'Mitra', 'cash_box' => 'bank',
+        'cash_account_id' => $this->grant->id, 'counterparty' => 'Mitra', 'cash_box_id' => $bankBoxId,
         'amount' => 1_000_000, 'entry_date' => $this->today, 'description' => 'Hibah masuk',
     ])->assertSessionHasNoErrors();
     $this->actingAs($this->treasurer)->post(route('admin.cash-book.expense'), [
         'unit_id' => $this->unit->id, 'cash_account_id' => $this->power->id, 'funding_account_id' => $this->grant->id,
-        'cash_box' => 'cash', 'amount' => 300_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
+        'cash_box_id' => $cashBoxId, 'amount' => 300_000, 'entry_date' => $this->today, 'description' => 'Bayar listrik',
     ])->assertSessionHasNoErrors();
 });
 

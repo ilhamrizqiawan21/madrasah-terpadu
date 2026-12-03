@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Accounting;
 
 use App\Models\CashAccount;
+use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -24,15 +25,12 @@ final class CashLedgerService
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * @param  array{unit_id: int, entry_date: string, cash_account_id: int, amount: int, cash_box: string, funding_account_id?: int|null, reference_no?: string|null, counterparty?: string|null, description: string, source_type?: string|null, source_id?: int|null}  $data
+     * @param  array{unit_id: int, entry_date: string, cash_account_id: int, amount: int, cash_box_id: int, funding_account_id?: int|null, reference_no?: string|null, counterparty?: string|null, description: string, source_type?: string|null, source_id?: int|null}  $data
      */
     public function record(array $data, ?User $actor): CashEntry
     {
         if ($data['amount'] <= 0) {
             throw ValidationException::withMessages(['amount' => 'Nominal harus lebih dari nol.']);
-        }
-        if (! array_key_exists($data['cash_box'], CashEntry::BOXES)) {
-            throw ValidationException::withMessages(['cash_box' => 'Pilih kas tunai atau rekening bank.']);
         }
         $date = CarbonImmutable::parse($data['entry_date'], AppTimezone::name())->startOfDay();
         if ($date->greaterThan(CarbonImmutable::now(AppTimezone::name())->startOfDay())) {
@@ -43,6 +41,12 @@ final class CashLedgerService
             $account = CashAccount::query()->whereKey($data['cash_account_id'])->lockForUpdate()->first();
             if (! $account instanceof CashAccount || $account->unit_id !== $data['unit_id'] || ! $account->is_active) {
                 throw ValidationException::withMessages(['cash_account_id' => 'Pos akun tidak ditemukan, nonaktif, atau milik unit lain.']);
+            }
+
+            $cashBoxId = (int) ($data['cash_box_id'] ?? 0);
+            $cashBox = $cashBoxId > 0 ? CashBox::query()->whereKey($cashBoxId)->first() : null;
+            if (! $cashBox instanceof CashBox || $cashBox->unit_id !== $data['unit_id'] || ! $cashBox->is_active) {
+                throw ValidationException::withMessages(['cash_box_id' => 'Rekening tidak aktif atau bukan milik unit ini.']);
             }
 
             if ($account->direction === CashAccount::IN) {
@@ -63,7 +67,8 @@ final class CashLedgerService
                 'cash_account_id' => $account->id,
                 'direction' => $account->direction,
                 'amount' => $data['amount'],
-                'cash_box' => $data['cash_box'],
+                'cash_box' => $cashBox->kind === CashBox::KIND_CASH ? 'cash' : 'bank',
+                'cash_box_id' => $cashBox->id,
                 'funding_account_id' => $funding->id,
                 'reference_no' => self::clean($data['reference_no'] ?? null),
                 'counterparty' => self::clean($data['counterparty'] ?? null),
@@ -119,6 +124,7 @@ final class CashLedgerService
                 'direction' => $locked->direction === CashAccount::IN ? CashAccount::OUT : CashAccount::IN,
                 'amount' => $locked->amount,
                 'cash_box' => $locked->cash_box,
+                'cash_box_id' => $locked->cash_box_id,
                 'funding_account_id' => $locked->funding_account_id,
                 'reference_no' => $locked->reference_no,
                 'counterparty' => $locked->counterparty,
