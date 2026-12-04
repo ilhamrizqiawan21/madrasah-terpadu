@@ -286,9 +286,7 @@ export default function ReportGradeAssessment(props: Props) {
                                                         s.remedial_originals
                                                             .scopes,
                                                     )
-                                                        .map(
-                                                            (v) => v ?? '—',
-                                                        )
+                                                        .map((v) => v ?? '—')
                                                         .join(', ')}`}
                                                     className="ml-1 inline-flex size-4 items-center justify-center rounded bg-amber-500/15 text-[10px] font-bold text-amber-700 dark:text-amber-400"
                                                 >
@@ -313,10 +311,13 @@ export default function ReportGradeAssessment(props: Props) {
                                             )}
                                         <td className="px-2 py-2 text-center tabular-nums">
                                             {displayScore(s.test)}
-                                            {(term === 'mid'
-                                                ? s.remedial_originals?.mid_test
-                                                : s.remedial_originals
-                                                      ?.final_test) ? (
+                                            {(
+                                                term === 'mid'
+                                                    ? s.remedial_originals
+                                                          ?.mid_test
+                                                    : s.remedial_originals
+                                                          ?.final_test
+                                            ) ? (
                                                 <span
                                                     title={`Nilai asli tes: ${term === 'mid' ? s.remedial_originals?.mid_test : s.remedial_originals?.final_test}`}
                                                     className="ml-1 inline-flex size-4 items-center justify-center rounded bg-amber-500/15 text-[10px] font-bold text-amber-700 dark:text-amber-400"
