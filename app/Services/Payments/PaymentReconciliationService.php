@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\PaymentReconciliationNotification;
 use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -42,8 +43,10 @@ final class PaymentReconciliationService
     public function reconcileOrder(PaymentOrder $order, ?User $actor = null): array
     {
         return DB::transaction(function () use ($order, $actor): array {
-            /** @var PaymentOrder $locked */
-            $locked = PaymentOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked = $this->processor->lockOrderForReconcile($order->id);
+            if ($locked === null) {
+                throw new ModelNotFoundException("PaymentOrder {$order->id} tidak ditemukan.");
+            }
             $before = $locked->status;
 
             $result = $this->processor->reconcile($locked);

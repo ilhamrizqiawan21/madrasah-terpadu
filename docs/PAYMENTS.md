@@ -5,7 +5,7 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 
 ## 1. Prinsip
 
-1. Midtrans hanya untuk **uang masuk**: pelunasan tagihan (`purpose=invoices`), isi saldo kantin (`purpose=wallet_topup`), dan biaya formulir PPDB (`purpose=ppdb_fee`, ADR-041).
+1. Midtrans hanya untuk **uang masuk**: pelunasan tagihan (`purpose=invoices`), isi saldo kantin (`purpose=wallet_topup`), biaya formulir PPDB (`purpose=ppdb_fee`, ADR-041), dan uang pangkal PPDB (`purpose=ppdb_entrance_fee`, ADR-053 / T-2304).
 2. **Satu-satunya** pemicu status lunas/saldo bertambah adalah notifikasi webhook yang (a) lolos `MidtransSignature` **atau** (ADR-046) tiba untuk order yang ada dan masih `pending`, lalu (b) dikonfirmasi Get Status API, dan (c) nominalnya cocok dengan database. Isi webhook tidak pernah dipercaya.
 3. Callback JavaScript Snap (`onSuccess`, `onPending`, `onError`, `onClose`) hanya untuk navigasi UI.
 4. `gross_amount` selalu dihitung server dari database. Browser hanya mengirim **id tagihan**, **nominal top-up** yang divalidasi rentangnya, atau pendaftar PPDB terverifikasi (`ppdb_waves.form_fee`).
@@ -14,7 +14,8 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 | -------------- | ----------------- | -------------------- | -------------------------------- |
 | `invoices`     | `INV-` + ULID     | `student`+`guardian` | Sisa tagihan di `invoices`       |
 | `wallet_topup` | `TOP-` + ULID     | `student`+`guardian` | Input tervalidasi rentang top-up |
-| `ppdb_fee`     | `PPD-` + ULID     | `ppdb_applicant`     | `ppdb_waves.form_fee`            |
+| `ppdb_fee`          | `PPD-` + ULID     | `ppdb_applicant`     | `ppdb_waves.form_fee`            |
+| `ppdb_entrance_fee` | `PPE-` + ULID     | `ppdb_entrance_bill` | `ppdb_entrance_bills.amount`     |
 
 5. Pemrosesan idempoten: notifikasi yang sama boleh datang berkali-kali dan urutannya tidak dijamin.
 6. Server Key hanya di `.env` dan `config('services.midtrans.server_key')`. Client Key boleh ke frontend.
@@ -166,4 +167,10 @@ Pakai simulator pembayaran sandbox Midtrans untuk QRIS/GoPay/VA. Untuk webhook d
 
 Tagihan uang pangkal disimpan di `ppdb_entrance_bills` milik pendaftar, terpisah dari invoice siswa dan biaya formulir. Nominal per gelombang serta tenggat satu bulan kalender WITA dibekukan pada pengumuman pertama; pengumuman ulang tidak meresetnya. Penanda terlambat hanya informasi, tanpa gugur otomatis.
 
-`ppdb_applicants.status=paid` adalah pelunasan formulir; `reregistered_at` adalah konfirmasi daftar ulang. Keduanya tidak mengisi `ppdb_entrance_bills.paid_at`, tidak mencatat pemasukan uang pangkal, dan tidak boleh dipakai sebagai bukti pelunasannya. T-2303 belum menambah purpose/order atau endpoint pelunasan; kasir/Midtrans beserta rekonsiliasi khusus uang pangkal dilanjutkan T-2304 mengikuti aturan verifikasi dan ledger dokumen ini.
+`ppdb_applicants.status=paid` adalah pelunasan formulir; `reregistered_at` adalah konfirmasi daftar ulang. Keduanya tidak mengisi `ppdb_entrance_bills.paid_at`, tidak mencatat pemasukan uang pangkal, dan tidak boleh dipakai sebagai bukti pelunasannya.
+
+### Pelunasan uang pangkal (T-2304, 2026-12-04)
+
+- Purpose `ppdb_entrance_fee` (`PPE-` + ULID) terikat ke `ppdb_entrance_bill_id` dan `ppdb_applicant_id`. Nominal diambil dari `ppdb_entrance_bills.amount` (dibekukan); order `pending` belum kedaluwarsa dipakai ulang (`PaymentOrderService::createForPpdbEntrance`).
+- Kasir (`PpdbEntrancePaymentService::payCash`) dan gateway (`settleGateway`) memakai satu jalur pencatatan kas `source_type=ppdb_entrance_fee` di bawah urutan kunci seragam **`wave → applicant → bill → order`** (diterapkan juga di `MidtransNotificationProcessor::lockOrderForReconcile` untuk webhook, rekonsiliasi, dan `ExpirePaymentOrders`), sehingga balapan kasir/gateway bebas deadlock dan hanya mencatat satu entri kas.
+- Pembayaran baru setelah tenggat (`due_at`) wajib persetujuan panitia beralasan (`approveLate`). Dana Midtrans yang terkonfirmasi terlambat tanpa persetujuan ditandai `review_reason=late_payment` dan ditahan dari pelunasan sampai panitia menyetujui lalu direkonsiliasi ulang. Order ganda ditandai `overpaid` (bukan pemasukan kedua). Koreksi kelulusan ditahan setelah ada order/pelunasan uang pangkal.

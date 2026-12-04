@@ -43,13 +43,18 @@ while (! is_file($barrier.'.go')) {
     }
     usleep(10000);
 }
-if ($mode === 'cash') {
-    app(PpdbEntrancePaymentService::class)->payCash(PpdbEntranceBill::query()->findOrFail($billId), (int) $cashBoxId, User::query()->findOrFail($actorId));
-} else {
-    Http::fake(['https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
-        'transaction_status' => 'settlement', 'gross_amount' => '2500000.00', 'payment_type' => 'qris',
-        'settlement_time' => '2027-01-10 09:00:00',
-    ])]);
-    app(PaymentReconciliationService::class)->reconcileOrder(PaymentOrder::query()->findOrFail($orderId));
+try {
+    if ($mode === 'cash') {
+        app(PpdbEntrancePaymentService::class)->payCash(PpdbEntranceBill::query()->findOrFail($billId), (int) $cashBoxId, User::query()->findOrFail($actorId));
+    } else {
+        Http::fake(['https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+            'transaction_status' => 'settlement', 'gross_amount' => '2500000.00', 'payment_type' => 'qris',
+            'settlement_time' => '2027-01-10 09:00:00',
+        ])]);
+        app(PaymentReconciliationService::class)->reconcileOrder(PaymentOrder::query()->findOrFail($orderId));
+    }
+    file_put_contents($barrier.'.'.$workerId.'.result', json_encode(['wait_ms' => $waitMs], JSON_THROW_ON_ERROR));
+} catch (Throwable $e) {
+    fwrite(STDERR, $e::class.': '.$e->getMessage()."\n");
+    exit(1);
 }
-file_put_contents($barrier.'.'.$workerId.'.result', json_encode(['wait_ms' => $waitMs], JSON_THROW_ON_ERROR));

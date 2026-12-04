@@ -20,7 +20,9 @@ use App\Models\PaymentAllocation;
 use App\Models\PaymentNotification;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
+use App\Models\PpdbApplicant;
 use App\Models\PpdbEntranceBill;
+use App\Models\PpdbWave;
 use App\Models\User;
 use App\Notifications\InvoicePaidNotification;
 use App\Notifications\PaymentReviewRequiredNotification;
@@ -68,8 +70,7 @@ final class MidtransNotificationProcessor
         $orderId = (string) $notification->order_id;
 
         $result = DB::transaction(function () use ($orderId): string {
-            /** @var PaymentOrder|null $order */
-            $order = PaymentOrder::query()->where('order_id', $orderId)->lockForUpdate()->first();
+            $order = $this->lockOrderForReconcile($orderId, byOrderId: true);
 
             if ($order === null) {
                 return 'unknown_order';
@@ -84,6 +85,45 @@ final class MidtransNotificationProcessor
         ])->save();
 
         return $result;
+    }
+
+    /**
+     * Mengunci PaymentOrder dalam transaksi sebelum rekonsiliasi/status update.
+     *
+     * Untuk uang pangkal PPDB, kunci diambil mengikuti urutan kasir (`wave -> applicant -> bill -> order`)
+     * agar pembaruan status order (FK ke applicant/bill) tidak pernah memicu deadlock dengan kasir.
+     */
+    public function lockOrderForReconcile(int|string $identifier, bool $byOrderId = false): ?PaymentOrder
+    {
+        $query = PaymentOrder::query()->select(['id', 'purpose', 'ppdb_applicant_id', 'ppdb_entrance_bill_id']);
+        /** @var PaymentOrder|null $meta */
+        $meta = $byOrderId ? $query->where('order_id', (string) $identifier)->first() : $query->whereKey((int) $identifier)->first();
+
+        if ($meta === null) {
+            return null;
+        }
+
+        if ($meta->purpose === PaymentOrderPurpose::PpdbEntranceFee) {
+            $applicantId = $meta->ppdb_applicant_id;
+            if ($applicantId === null && $meta->ppdb_entrance_bill_id !== null) {
+                $applicantId = PpdbEntranceBill::query()->whereKey($meta->ppdb_entrance_bill_id)->value('ppdb_applicant_id');
+            }
+            if ($applicantId !== null) {
+                $waveId = PpdbApplicant::query()->whereKey($applicantId)->value('ppdb_wave_id');
+                if ($waveId !== null) {
+                    PpdbWave::query()->whereKey($waveId)->lockForUpdate()->first();
+                }
+                PpdbApplicant::query()->whereKey($applicantId)->lockForUpdate()->first();
+            }
+            if ($meta->ppdb_entrance_bill_id !== null) {
+                PpdbEntranceBill::query()->whereKey($meta->ppdb_entrance_bill_id)->lockForUpdate()->first();
+            }
+        }
+
+        /** @var PaymentOrder|null $locked */
+        $locked = PaymentOrder::query()->whereKey($meta->id)->lockForUpdate()->first();
+
+        return $locked;
     }
 
     /**

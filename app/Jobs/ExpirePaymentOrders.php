@@ -56,8 +56,7 @@ final class ExpirePaymentOrders implements ShouldQueue
     private function closeOne(int $id, MidtransNotificationProcessor $processor, AuditLogger $audit): bool
     {
         return DB::transaction(function () use ($id, $processor, $audit): bool {
-            /** @var PaymentOrder|null $order */
-            $order = PaymentOrder::query()->whereKey($id)->lockForUpdate()->first();
+            $order = $processor->lockOrderForReconcile($id);
 
             if ($order === null || $order->status !== PaymentOrderStatus::Pending) {
                 return false;
