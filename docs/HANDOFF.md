@@ -12,6 +12,15 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Tinjauan antara T-2402 (belum commit) — Claude, 2026-12-04.** Arah sudah benar: `PpdbApplicant::isExpired/assertNotExpired`, penjaga order formulir, kasir, pangkal, konversi, persyaratan, portal, alasan tinjau `after_expiry`, dan pangkal via gateway yang dibayar sesudah `starts_on` dicatat lalu ditandai. **Keputusan pemilik:** gelombang #3 dan #4 (TA 2026/2027, mulai 2026-07-01, 5 pendaftar) mengikuti aturan, yaitu langsung kedaluwarsa, data tetap ada, dan tidak menerima pendaftar baru. Gelombang #1 (TA 2027/2028) tidak terdampak. Yang wajib sebelum commit:
+1. **Aturan di level gelombang.** Tambah `PpdbWave::hasAcademicYearStarted()`; `PpdbApplicant::isExpired()` = belum converted && wave started. Jangan memuat seluruh pendaftar untuk mengecek (lihat butir 2).
+2. **`issueForWave` jangan melempar galat untuk seluruh gelombang.** Bila gelombang sudah dimulai, kembalikan 0 tanpa menerbitkan tagihan. Jangan sampai koreksi keputusan (`PpdbService` baris ~454) atau pengumuman gagal total karenanya. Hapus `pluck`+`get` di luar kunci.
+3. **Penjaga yang belum ada:** `PpdbSelectionSessionService::assign` (pesan dan ganti sesi; reschedule panitia juga ditolak), `PpdbService::registerOnline` dan `saveApplicant` untuk pendaftar **baru** pada gelombang yang sudah dimulai (pendaftaran baru ditolak dengan pesan daftar TA berikutnya), serta pembuatan order uang pangkal bila tidak melalui `assertPayable`.
+4. **Webhook formulir:** `payByGateway` harus mengembalikan `expired_payment` dengan aturan yang sama seperti pangkal, yaitu waktu bayar (bukan waktu webhook) ≥ `starts_on`. Uang dicatat ke kas seperti biasa, status tahap tidak maju. Pembayaran sebelum `starts_on` yang webhooknya terlambat tetap diproses normal. Satukan perbandingan tanggal ke helper gelombang.
+5. **Tes lama yang gagal:** perbaiki fixture (tahun ajaran gelombang uji `starts_on` di masa depan), **jangan** melemahkan aturan. Laporkan daftar tes yang disesuaikan.
+6. Panitia: lencana dan filter Kedaluwarsa di daftar pendaftar; notifikasi panitia boleh memakai antrean tinjauan pembayaran yang sudah ada (`flagForReview`).
+7. Tes minimum sesuai entri arahan sebelumnya (H-1/hari-H WITA, tiap penjaga, converted tidak terdampak, webhook formulir & pangkal setelah kedaluwarsa, webhook terlambat atas bayar sebelum kedaluwarsa).
+
 **Tinjauan Claude R1 + arahan rancangan T-2402 — 2026-12-04.** R1 (`0d33688`) **disetujui**: `match` L/P dengan fallback tarif umum, tes dataset mencakup satu tarif kosong serta gender `l`/`X`. T-2401 kini tuntas dari sisi tinjauan; sisa hanya uji MySQL (butir 4).
 Rancangan awal T-2402 (bayar sah tetap dicatat, akses tetap tertutup, panitia memutuskan) **disetujui arahnya**, dengan ketentuan:
 - **Satu sumber kebenaran:** satu method (mis. `PpdbApplicant::isExpired()` atau di `PpdbPortalService`) = belum `converted` DAN hari ini WITA ≥ `academic_years.starts_on` gelombang. Semua penjaga memanggilnya; jangan menyalin perbandingan tanggal. Berlaku untuk flow staged dan legacy. Terpisah dari `disqualified_at` (gugur ≠ kedaluwarsa).
