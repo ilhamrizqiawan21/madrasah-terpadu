@@ -106,6 +106,16 @@ class PpdbApplicant extends Model
 
     public const DECISIONS = ['pending' => 'Belum dinilai', 'passed' => 'Lulus seleksi', 'failed' => 'Tidak lulus'];
 
+    public static function decisionLabel(?string $decision): string
+    {
+        return match ($decision) {
+            'passed', 'accepted' => self::DECISIONS['passed'],
+            'failed', 'rejected' => self::DECISIONS['failed'],
+            'pending', null => self::DECISIONS['pending'],
+            default => $decision,
+        };
+    }
+
     /**
      * @return array<string, string>
      */

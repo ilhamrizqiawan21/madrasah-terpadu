@@ -396,7 +396,7 @@ class PpdbController extends Controller
             ['No', 'No. daftar', 'Nama', 'L/P', 'Nilai akademik', 'Nilai wawancara', 'Keputusan', 'Catatan'],
             fn (): array => TableExport::numbered((clone $base)->get()->map(fn (PpdbApplicant $a): array => [
                 $a->registration_number, $a->name, $a->gender, $a->academic_score, $a->interview_score,
-                PpdbApplicant::DECISIONS[$a->decision ?? 'pending'] ?? $a->decision, $a->decision_note,
+                PpdbApplicant::decisionLabel($a->decision), $a->decision_note,
             ])),
             'portrait',
         );
@@ -681,7 +681,7 @@ class PpdbController extends Controller
             'unit' => $a->unit->code,
             'wave' => $a->wave->name,
             'status_label' => PpdbApplicant::STATUSES[$a->status] ?? $a->status,
-            'decision_label' => PpdbApplicant::DECISIONS[$a->decision] ?? $a->decision,
+            'decision_label' => PpdbApplicant::decisionLabel($a->decision),
             'average' => $a->average(),
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
             'has_account' => $a->user_id !== null,
