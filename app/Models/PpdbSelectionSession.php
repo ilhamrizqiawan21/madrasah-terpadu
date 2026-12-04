@@ -15,15 +15,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable $ends_at
  * @property bool $is_active
+ * @property int|null $capacity
  * @property-read PpdbWave $wave
  */
-#[Fillable(['ppdb_wave_id', 'starts_at', 'ends_at', 'is_active'])]
+#[Fillable(['ppdb_wave_id', 'starts_at', 'ends_at', 'is_active', 'capacity'])]
 class PpdbSelectionSession extends Model
 {
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'capacity' => 'integer',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'is_active' => 'boolean',

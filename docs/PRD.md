@@ -241,3 +241,9 @@ uji beban scan pagi (300 scan dalam 15 menit) lulus · backup & restore teruji �
 10. Data awal: daftar siswa + wali + no. HP dalam Excel; tagihan berjalan yang harus dimigrasikan dari aplikasi lama (saldo awal).
 11. ~~Syarat lunas untuk ikut ujian~~ — diputuskan, ADR-016.
 12. ~~CBT native~~ — diputuskan, ADR-020.
+
+## Tambahan PPDB bertahap (ADR-053, T-2302; disetujui pemilik 2026-12-04)
+
+Gelombang baru dapat menggunakan alur bertahap; gelombang lama tetap pada alur sebelumnya. Setelah formulir lunas, pendaftar memilih atau mengganti sesi yang disediakan panitia sebelum tenggat. Kuota ditentukan panitia per sesi. Setelah tenggat, penjadwalan ulang hanya oleh panitia dengan alasan wajib dan tetap mengikuti kuota.
+
+Tidak memilih sampai tenggat menyebabkan pendaftaran gugur, terpisah dari tidak lulus seleksi. Peserta yang sudah memilih tetapi tidak hadir dapat dijadwalkan ulang panitia. Proses gugur berulang tidak menggandakan audit/notifikasi, dan peserta gugur tidak menghalangi pengumuman hasil gelombang. Pendaftaran gugur tetap disimpan; pembayaran baru, penilaian dan konversi ditolak. Tampilan pemilihan sesi diselesaikan pada T-2306.

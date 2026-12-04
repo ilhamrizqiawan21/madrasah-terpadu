@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\SelectionAttendance;
 use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Calon siswa PPDB. Ditulis hanya lewat App\Services\Ppdb\PpdbService.
@@ -56,6 +58,13 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $converted_at
  * @property CarbonImmutable|null $reregistered_at
  * @property int|null $created_by
+ * @property int|null $selection_session_id
+ * @property CarbonImmutable|null $selection_booked_at
+ * @property SelectionAttendance $selection_attendance
+ * @property CarbonImmutable|null $selection_attended_at
+ * @property CarbonImmutable|null $disqualified_at
+ * @property string|null $disqualification_reason
+ * @property-read PpdbSelectionSession|null $selectionSession
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PpdbApplicantDocument> $documents
@@ -99,6 +108,10 @@ class PpdbApplicant extends Model
     protected function casts(): array
     {
         return [
+            'selection_booked_at' => 'immutable_datetime',
+            'selection_attended_at' => 'immutable_datetime',
+            'selection_attendance' => SelectionAttendance::class,
+            'disqualified_at' => 'immutable_datetime',
             'birth_date' => 'immutable_date',
             'fee_paid_at' => 'immutable_datetime',
             'converted_at' => 'immutable_datetime',
@@ -170,5 +183,18 @@ class PpdbApplicant extends Model
     public function isPaid(): bool
     {
         return $this->status !== self::REGISTERED;
+    }
+
+    /** @return BelongsTo<PpdbSelectionSession, $this> */
+    public function selectionSession(): BelongsTo
+    {
+        return $this->belongsTo(PpdbSelectionSession::class, 'selection_session_id');
+    }
+
+    public function assertNotDisqualified(): void
+    {
+        if ($this->disqualified_at !== null) {
+            throw ValidationException::withMessages(['applicant' => 'Pendaftaran ini sudah gugur. Silakan membuat pendaftaran baru.']);
+        }
     }
 }

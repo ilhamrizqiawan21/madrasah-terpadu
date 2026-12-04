@@ -139,6 +139,13 @@ final class PpdbService
 
         return DB::transaction(function () use ($applicant, $data, $wave, $path, $actor): PpdbApplicant {
             $isNew = $applicant === null;
+            PpdbWave::query()->whereIn('id', [$wave->id, $applicant->ppdb_wave_id ?? $wave->id])->orderBy('id')->lockForUpdate()->get();
+            if ($applicant !== null) {
+                $applicant = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+                if ($applicant->ppdb_wave_id !== $wave->id && ($applicant->selection_session_id !== null || $applicant->disqualified_at !== null)) {
+                    throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran dengan riwayat sesi atau gugur tidak dapat dipindahkan ke gelombang lain.']);
+                }
+            }
             $applicant ??= new PpdbApplicant(['created_by' => $actor->id]);
             $number = trim((string) ($data['registration_number'] ?? ''));
             unset($data['registration_number']);
@@ -240,6 +247,7 @@ final class PpdbService
 
     public function deleteApplicant(PpdbApplicant $applicant, User $actor): void
     {
+        $applicant->assertNotDisqualified();
         if ($applicant->status !== PpdbApplicant::REGISTERED || $applicant->fee_paid_at !== null) {
             throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
         }
@@ -261,6 +269,7 @@ final class PpdbService
     {
         return DB::transaction(function () use ($applicant, $cashBoxId, $actor): PpdbApplicant {
             $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->assertNotDisqualified();
             if ($locked->status !== PpdbApplicant::REGISTERED) {
                 throw ValidationException::withMessages(['applicant' => 'Biaya formulir pendaftar ini sudah lunas.']);
             }
@@ -402,7 +411,9 @@ final class PpdbService
     public function score(PpdbApplicant $applicant, ?int $academic, ?int $interview, string $decision, ?string $note, User $actor): PpdbApplicant
     {
         return DB::transaction(function () use ($applicant, $academic, $interview, $decision, $note, $actor): PpdbApplicant {
+            PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
             $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->assertNotDisqualified();
             if ($locked->status === PpdbApplicant::CONVERTED) {
                 throw ValidationException::withMessages(['decision' => 'Pendaftar sudah menjadi siswa; nilai seleksi tidak bisa diubah.']);
             }
@@ -456,6 +467,7 @@ final class PpdbService
             throw ValidationException::withMessages(['applicant_ids' => 'Pilih pendaftar yang akan dikonversi.']);
         }
         foreach ($applicants as $a) {
+            $a->assertNotDisqualified();
             if ($a->status === PpdbApplicant::CONVERTED) {
                 throw ValidationException::withMessages(['applicant_ids' => "{$a->name} sudah menjadi siswa."]);
             }
@@ -471,9 +483,12 @@ final class PpdbService
         }
 
         return DB::transaction(function () use ($applicants, $classroomId, $actor): array {
+            PpdbWave::query()->whereIn('id', $applicants->pluck('ppdb_wave_id'))->orderBy('id')->lockForUpdate()->get();
+            $applicants = PpdbApplicant::query()->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
             $converted = 0;
             $newAccounts = 0;
             foreach ($applicants as $a) {
+                $a->assertNotDisqualified();
                 $photo = $a->photo_path !== null && Storage::disk('local')->exists($a->photo_path)
                     ? new UploadedFile(Storage::disk('local')->path($a->photo_path), basename($a->photo_path), null, null, true)
                     : null;

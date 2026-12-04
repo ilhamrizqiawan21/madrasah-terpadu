@@ -19,6 +19,7 @@ use App\Models\PpdbWave;
 use App\Models\User;
 use App\Notifications\PpdbStatusNotification;
 use App\Services\Audit\AuditLogger;
+use App\Services\Notifications\GuardianNotifier;
 use App\Support\AppTimezone;
 use App\Support\InitialPassword;
 use App\Support\PhoneNumber;
@@ -29,7 +30,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -640,6 +640,7 @@ final class PpdbPortalService
 
             $pendingCount = PpdbApplicant::query()
                 ->where('ppdb_wave_id', $locked->id)
+                ->whereNull('disqualified_at')
                 ->where('decision', 'pending')
                 ->count();
 
@@ -674,6 +675,7 @@ final class PpdbPortalService
                 PpdbApplicant::query()
                     ->with(['user', 'student.guardians.user'])
                     ->where('ppdb_wave_id', $locked->id)
+                    ->whereNull('disqualified_at')
                     ->orderBy('id')
                     ->get()
                     ->each(function (PpdbApplicant $applicant) use ($locked): void {
@@ -868,8 +870,10 @@ final class PpdbPortalService
 
     /**
      * Kirim notifikasi push + kotak masuk ke akun pendaftar dan wali terhubung (sekali per user per kejadian).
+     *
+     * @param  Collection<int, Guardian>|null  $guardians
      */
-    public function notifyApplicantAndGuardian(PpdbApplicant $applicant, PpdbStatusNotification $notification): void
+    public function notifyApplicantAndGuardian(PpdbApplicant $applicant, PpdbStatusNotification $notification, ?Collection $guardians = null): void
     {
         $applicant->loadMissing(['user', 'student.guardians.user']);
 
@@ -889,9 +893,7 @@ final class PpdbPortalService
         } else {
             $applicantPhone = PpdbService::normalizedGuardianPhone($applicant);
             if ($applicantPhone !== null) {
-                Guardian::query()
-                    ->with('user')
-                    ->get()
+                ($guardians ?? Guardian::query()->with('user')->get())
                     ->each(static function (Guardian $g) use ($applicantPhone, &$recipients): void {
                         if (
                             PhoneNumber::normalize($g->phone) === $applicantPhone
@@ -903,8 +905,8 @@ final class PpdbPortalService
             }
         }
 
-        if ($recipients !== []) {
-            Notification::send(array_values($recipients), $notification);
+        foreach ($recipients as $recipient) {
+            app(GuardianNotifier::class)->notifyUser($recipient, $notification);
         }
     }
 

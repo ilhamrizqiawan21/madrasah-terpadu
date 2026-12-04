@@ -857,7 +857,7 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 ### Belum diputuskan / dependensi
 
-- Kuota tiap sesi **sudah diputuskan: ditentukan panitia**. Aturan ganti jadwal setelah tenggat masih terbuka.
+- Kuota tiap sesi **sudah diputuskan: ditentukan panitia**. **Keputusan pemilik 2026-12-04 (T-2302):** setelah tenggat hanya panitia yang boleh menjadwalkan ulang, dengan alasan wajib; kuota tetap berlaku. Pendaftar memilih/mengganti sendiri sebelum tenggat.
 - Pendaftar gugur boleh daftar baru dalam gelombang yang sama atau harus gelombang berikutnya.
 - Template kolom EMIS; rincian tenggat kelengkapan persyaratan setelah uang pangkal.
 - Kebijakan bayar setelah tenggat dan tindakan panitia (perpanjang/tolak/lanjut), termasuk efek perubahan kelulusan setelah uang pangkal dibayar.
