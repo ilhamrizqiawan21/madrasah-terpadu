@@ -273,7 +273,11 @@ export default function ReportClassStatus({
                             </div>
                         </div>
 
-                        <section className="grid gap-5 rounded-xl border border-border bg-card p-4 shadow-xs @2xl:grid-cols-2">
+                        <section className="grid gap-5 rounded-xl border border-border bg-card p-4 shadow-xs @2xl:grid-cols-3">
+                            <Progress
+                                label="Sumatif Lingkup Materi"
+                                value={status.progress.summative}
+                            />
                             <Progress
                                 label={`Nilai ${current.code}`}
                                 value={status.progress.test}
@@ -302,6 +306,9 @@ export default function ReportClassStatus({
                                             </th>
                                             <th className="px-4 py-2.5 text-left">
                                                 Guru
+                                            </th>
+                                            <th className="px-3 py-2.5">
+                                                Sumatif (SUM)
                                             </th>
                                             <th className="px-3 py-2.5">
                                                 {current.code}
@@ -333,8 +340,8 @@ export default function ReportClassStatus({
                                                             <td
                                                                 colSpan={
                                                                     can.manage
-                                                                        ? 5
-                                                                        : 4
+                                                                        ? 6
+                                                                        : 5
                                                                 }
                                                                 className="px-4 py-2.5 text-left font-semibold text-foreground"
                                                             >
@@ -382,6 +389,19 @@ export default function ReportClassStatus({
                                                         </td>
                                                         <td className="px-4 py-2.5 text-left text-muted-foreground">
                                                             {row.teacher}
+                                                        </td>
+                                                        <td className="px-3 py-2.5 text-center">
+                                                            <StatusBadge
+                                                                variant={
+                                                                    row.summative_filled
+                                                                        ? 'success'
+                                                                        : 'muted'
+                                                                }
+                                                            >
+                                                                {row.summative_filled
+                                                                    ? 'Terisi'
+                                                                    : 'Belum'}
+                                                            </StatusBadge>
                                                         </td>
                                                         <td className="px-3 py-2.5 text-center">
                                                             {row.test_weight ===
