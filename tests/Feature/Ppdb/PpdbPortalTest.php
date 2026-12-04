@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\FeeRecurrence;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
@@ -211,6 +212,7 @@ test('setelah konversi, portal tetap tampil selama masa transisi hingga starts_o
         'unit_id' => $this->unit->id,
         'name' => 'Daftar Ulang',
         'category' => 'other',
+        'recurrence' => FeeRecurrence::Once->value,
         'default_amount' => 500000,
         'is_active' => true,
     ]);

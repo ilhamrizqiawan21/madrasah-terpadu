@@ -32,7 +32,11 @@ beforeEach(function (): void {
     Carbon::setTestNow('2026-12-10 09:00:00');
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
-    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+    $this->year = AcademicYear::factory()->active()->create([
+        'name' => '2027/2028',
+        'starts_on' => '2026-07-13',
+        'ends_on' => '2027-06-30',
+    ]);
     $this->wave = PpdbWave::query()->create([
         'unit_id' => $this->unit->id, 'academic_year_id' => $this->year->id, 'name' => 'Gelombang 1', 'quota' => 5,
         'form_fee' => 0, 'requirements' => 'KK', 'opens_on' => '2026-12-01', 'closes_on' => '2027-01-31', 'is_active' => true,
@@ -74,8 +78,7 @@ test('siswa masuk lewat nomor pendaftaran, diarahkan ke beranda siswa, dan tidak
 
     $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('student.home'));
     $this->actingAs($user)->get(route('student.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('student/home')
-        ->where('student', null)
+        ->component('student/portal/home')
         ->where('applicant.registration_number', $result['registration_number'])
         ->where('applicant.converted', false));
     $this->actingAs($user)->get(route('admin.dashboard'))->assertForbidden();

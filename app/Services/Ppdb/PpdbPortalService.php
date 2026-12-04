@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Ppdb;
 
+use App\Enums\PaymentOrderPurpose;
+use App\Enums\PaymentOrderStatus;
+use App\Enums\Permission;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role;
 use App\Models\Enrollment;
@@ -121,7 +124,52 @@ final class PpdbPortalService
             ];
         }
 
+        // ADR-052 revisi 1 butir 3: berkas "Perlu perbaikan" tampil paling atas.
+        usort($slots, static function (array $a, array $b): int {
+            $aRev = $a['status'] === PpdbDocumentStatus::Revision->value ? 0 : 1;
+            $bRev = $b['status'] === PpdbDocumentStatus::Revision->value ? 0 : 1;
+
+            return $aRev <=> $bRev ?: $a['key'] <=> $b['key'];
+        });
+
         return $slots;
+    }
+
+    /**
+     * @return array{
+     *     id: int,
+     *     name: string,
+     *     registration_number: string,
+     *     unit: string,
+     *     wave: string,
+     *     academic_year: string,
+     *     status: string,
+     *     converted: bool
+     * }
+     */
+    public function applicantHeader(PpdbApplicant $applicant): array
+    {
+        $applicant->loadMissing(['unit:id,code,name', 'wave.academicYear:id,name,starts_on']);
+
+        return [
+            'id' => $applicant->id,
+            'name' => $applicant->name,
+            'registration_number' => $applicant->registration_number,
+            'unit' => $applicant->unit->name,
+            'wave' => $applicant->wave->name,
+            'academic_year' => $applicant->wave->academicYear->name,
+            'status' => $applicant->status,
+            'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+        ];
+    }
+
+    public function paidFormOrder(PpdbApplicant $applicant): ?PaymentOrder
+    {
+        return $applicant->paymentOrders()
+            ->where('purpose', PaymentOrderPurpose::PpdbFee->value)
+            ->where('status', PaymentOrderStatus::Paid->value)
+            ->latest('id')
+            ->first();
     }
 
     /**
@@ -326,7 +374,7 @@ final class PpdbPortalService
             return;
         }
 
-        if ($actor->can('ppdb.manage') && UnitScope::allows($actor, $applicant->unit_id)) {
+        if ($actor->can(Permission::StudentsManage->value) && UnitScope::allows($actor, $applicant->unit_id)) {
             return;
         }
 
@@ -352,7 +400,7 @@ final class PpdbPortalService
             throw ValidationException::withMessages(['requirement' => 'Slot persyaratan berkas tidak ditemukan pada gelombang ini.']);
         }
 
-        if (! $actor->can('ppdb.manage') && $wave->verification_deadline !== null && $this->today()->gt($wave->verification_deadline)) {
+        if (! $actor->can(Permission::StudentsManage->value) && $wave->verification_deadline !== null && $this->today()->gt($wave->verification_deadline)) {
             throw ValidationException::withMessages(['document' => 'Batas waktu unggah dan perbaikan berkas telah berakhir.']);
         }
 
@@ -449,7 +497,7 @@ final class PpdbPortalService
     {
         $document->loadMissing('applicant');
 
-        if (! $actor->can('ppdb.manage') || ! UnitScope::allows($actor, $document->applicant->unit_id)) {
+        if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $document->applicant->unit_id)) {
             throw new AuthorizationException('Anda tidak berhak memverifikasi berkas pendaftar di unit ini.');
         }
 

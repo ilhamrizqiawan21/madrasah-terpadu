@@ -29,7 +29,7 @@ use Inertia\Response;
  */
 class HomeController extends Controller
 {
-    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal, PpdbPortalController $ppdbPortal): Response
+    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -38,7 +38,10 @@ class HomeController extends Controller
         if ($portal->shouldShowPpdbPortal($applicant)) {
             assert($applicant instanceof PpdbApplicant);
 
-            return $ppdbPortal->home($request, $applicant);
+            return Inertia::render('student/portal/home', [
+                'applicant' => $portal->applicantHeader($applicant),
+                'summary' => $portal->homeSummary($applicant, $portal->paidFormOrder($applicant)),
+            ]);
         }
 
         $student = Student::query()->with('unit')->where('user_id', $user->id)->first();

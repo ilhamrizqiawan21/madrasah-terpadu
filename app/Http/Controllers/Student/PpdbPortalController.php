@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Student;
 
 use App\Enums\PaymentOrderPurpose;
-use App\Enums\PaymentOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\UploadPpdbDocumentRequest;
 use App\Models\Invoice;
@@ -36,20 +35,6 @@ class PpdbPortalController extends Controller
         private readonly PpdbPortalService $portal,
     ) {}
 
-    public function home(Request $request, PpdbApplicant $applicant): Response
-    {
-        $paidOrder = $applicant->paymentOrders()
-            ->where('purpose', PaymentOrderPurpose::PpdbFee->value)
-            ->where('status', PaymentOrderStatus::Paid->value)
-            ->latest('id')
-            ->first();
-
-        return Inertia::render('student/portal/home', [
-            'applicant' => $this->applicantHeader($applicant),
-            'summary' => $this->portal->homeSummary($applicant, $paidOrder),
-        ]);
-    }
-
     public function documents(Request $request): Response|RedirectResponse
     {
         $applicant = $this->resolveApplicantOrRedirect($request);
@@ -58,7 +43,7 @@ class PpdbPortalController extends Controller
         }
 
         return Inertia::render('student/portal/documents', [
-            'applicant' => $this->applicantHeader($applicant),
+            'applicant' => $this->portal->applicantHeader($applicant),
             'verificationDeadline' => $applicant->wave->verification_deadline?->toDateString(),
             'slots' => $this->portal->documentSlots($applicant),
         ]);
@@ -137,7 +122,7 @@ class PpdbPortalController extends Controller
             : [];
 
         return Inertia::render('student/portal/billing', [
-            'applicant' => $this->applicantHeader($applicant),
+            'applicant' => $this->portal->applicantHeader($applicant),
             'formFee' => [
                 'amount' => $applicant->wave->form_fee,
                 'paid' => $applicant->isPaid(),
@@ -201,7 +186,7 @@ class PpdbPortalController extends Controller
         }
 
         return Inertia::render('student/portal/announcements', [
-            'applicant' => $this->applicantHeader($applicant),
+            'applicant' => $this->portal->applicantHeader($applicant),
             'selection' => $this->portal->selectionSummary($applicant),
             // Kerangka T-2203: daftar pengumuman umum per gelombang akan diisi dari `ppdb_announcements` di T-2205.
             'announcements' => [],
@@ -218,7 +203,7 @@ class PpdbPortalController extends Controller
         $user = $this->actor($request);
 
         return Inertia::render('student/portal/account', [
-            'applicant' => $this->applicantHeader($applicant),
+            'applicant' => $this->portal->applicantHeader($applicant),
             'account' => [
                 'name' => $user->name,
                 'username' => $user->username,
@@ -231,7 +216,7 @@ class PpdbPortalController extends Controller
         $order->loadMissing('items');
 
         return Inertia::render('student/portal/payment', [
-            'applicant' => $this->applicantHeader($applicant),
+            'applicant' => $this->portal->applicantHeader($applicant),
             'view' => $view,
             'order' => [
                 'order_id' => $order->order_id,
@@ -259,32 +244,6 @@ class PpdbPortalController extends Controller
                 'script_url' => $midtrans->snapJsUrl(),
             ] : null,
         ]);
-    }
-
-    /**
-     * @return array{
-     *     id: int,
-     *     name: string,
-     *     registration_number: string,
-     *     unit: string,
-     *     wave: string,
-     *     academic_year: string,
-     *     status: string,
-     *     converted: bool
-     * }
-     */
-    private function applicantHeader(PpdbApplicant $applicant): array
-    {
-        return [
-            'id' => $applicant->id,
-            'name' => $applicant->name,
-            'registration_number' => $applicant->registration_number,
-            'unit' => $applicant->unit->name,
-            'wave' => $applicant->wave->name,
-            'academic_year' => $applicant->wave->academicYear->name,
-            'status' => $applicant->status,
-            'converted' => $applicant->status === PpdbApplicant::CONVERTED,
-        ];
     }
 
     private function resolveApplicantOrRedirect(Request $request): PpdbApplicant|RedirectResponse

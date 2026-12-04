@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CreditCard } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -54,6 +54,8 @@ export default function StudentPortalBilling({
     studentInvoices,
 }: Props) {
     const [submitting, setSubmitting] = useState(false);
+    const { errors } = usePage<{ errors?: Record<string, string> }>().props;
+    const paymentError = errors?.ppdb ?? errors?.payment;
 
     const startPayment = (): void => {
         setSubmitting(true);
@@ -99,6 +101,12 @@ export default function StudentPortalBilling({
                         </StatusBadge>
                     </div>
 
+                    {paymentError ? (
+                        <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                            {paymentError}
+                        </p>
+                    ) : null}
+
                     {!formFee.paid &&
                     formFee.amount > 0 &&
                     formFee.gateway_enabled ? (
@@ -139,45 +147,51 @@ export default function StudentPortalBilling({
                             Belum ada tagihan Keuangan Siswa.
                         </p>
                     ) : (
-                        <ul className="divide-y divide-border">
-                            {studentInvoices.map((inv) => (
-                                <li
-                                    key={inv.id}
-                                    className="flex items-start justify-between gap-3 py-2.5 text-sm"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="truncate font-medium">
-                                            {inv.description}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            Jatuh tempo{' '}
-                                            {formatDate(inv.due_date)}
-                                        </p>
-                                    </div>
-                                    <div className="shrink-0 text-right">
-                                        <MoneyText
-                                            amount={
-                                                inv.remaining > 0
-                                                    ? inv.remaining
-                                                    : inv.amount
-                                            }
-                                            className="font-semibold"
-                                        />
-                                        <div className="mt-0.5">
-                                            <StatusBadge
-                                                variant={
-                                                    inv.status === 'paid'
-                                                        ? 'success'
-                                                        : 'attention'
-                                                }
-                                            >
-                                                {inv.status_label}
-                                            </StatusBadge>
+                        <div className="space-y-2.5">
+                            <ul className="divide-y divide-border">
+                                {studentInvoices.map((inv) => (
+                                    <li
+                                        key={inv.id}
+                                        className="flex items-start justify-between gap-3 py-2.5 text-sm"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium">
+                                                {inv.description}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Jatuh tempo{' '}
+                                                {formatDate(inv.due_date)}
+                                            </p>
                                         </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                                        <div className="shrink-0 text-right">
+                                            <MoneyText
+                                                amount={
+                                                    inv.remaining > 0
+                                                        ? inv.remaining
+                                                        : inv.amount
+                                                }
+                                                className="font-semibold"
+                                            />
+                                            <div className="mt-0.5">
+                                                <StatusBadge
+                                                    variant={
+                                                        inv.status === 'paid'
+                                                            ? 'success'
+                                                            : 'attention'
+                                                    }
+                                                >
+                                                    {inv.status_label}
+                                                </StatusBadge>
+                                            </div>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="text-xs text-muted-foreground">
+                                Pelunasan tagihan sekolah dilakukan melalui
+                                portal wali atau kasir sekolah.
+                            </p>
+                        </div>
                     )}
                 </section>
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\GuardianRelation;
+use App\Enums\Permission;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
@@ -169,8 +170,8 @@ test('panitia wajib mengisi alasan saat meminta perbaikan dan dibatasi cakupan u
         ->and(AuditLog::query()->where('action', 'ppdb.document_revision')->exists())->toBeTrue();
 
     $otherHead = User::factory()->create();
-    $otherHead->assignRole(RoleEnum::Headmaster->value);
-    $otherHead->givePermissionTo('ppdb.manage');
+    $otherHead->assignRole(RoleEnum::UnitHead->value);
+    $otherHead->givePermissionTo(Permission::StudentsManage->value);
     StaffProfile::query()->create(['user_id' => $otherHead->id, 'unit_id' => $this->otherUnit->id]);
 
     expect(fn () => $portal->reviewDocument($doc, PpdbDocumentStatus::Accepted, null, $otherHead))
