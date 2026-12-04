@@ -43,6 +43,7 @@ class DemoSeeder extends Seeder
             ['username' => 'gerbang.uji', 'name' => 'Petugas Gerbang Uji', 'phone' => '081100000005', 'role' => RoleEnum::GateOfficer],
             ['username' => 'kantin.uji', 'name' => 'Kasir Kantin Uji', 'phone' => '081100000006', 'role' => RoleEnum::CanteenCashier],
             ['username' => 'kepala.uji', 'name' => 'Kepala Unit Uji', 'phone' => '081100000007', 'role' => RoleEnum::UnitHead],
+            ['username' => 'pembina.uji', 'name' => 'Pembina Yayasan Uji', 'phone' => '081100000008', 'role' => RoleEnum::FoundationAdvisor],
         ];
 
         $teacher = null;

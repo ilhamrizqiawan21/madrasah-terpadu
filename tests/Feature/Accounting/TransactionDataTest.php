@@ -47,7 +47,7 @@ beforeEach(function (): void {
     $this->raTreasurer = User::factory()->create();
     $this->raTreasurer->assignRole(Role::Treasurer->value);
     $this->raTreasurer->givePermissionTo(PermEnum::CashBookView->value);
-    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+    StaffProfile::query()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
 
     $this->today = now('Asia/Makassar')->toDateString();
 });
@@ -147,8 +147,6 @@ it('memformat keterangan baku multi-bulan dan multi-jenis melalui CashEntryDescr
         'student_id' => $student->id,
         'classroom_id' => $classroom->id,
         'academic_year_id' => $ay->id,
-        'status' => 'active',
-        'enrolled_at' => $this->today,
     ]);
 
     $spp = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp']);
@@ -174,8 +172,9 @@ it('memformat keterangan baku multi-bulan dan multi-jenis melalui CashEntryDescr
 
     expect($entries)->toHaveCount(2);
     $descriptions = $entries->pluck('description')->all();
+    $methodLabel = PaymentMethod::Transfer->label();
     expect($descriptions)->toContain(
-        'SPP MI Jul–Sep 2026 · Zaid (2026099, Kelas 1A) · Transfer bank',
-        'Buku Paket Jul 2026 · Zaid (2026099, Kelas 1A) · Transfer bank',
+        "SPP MI Jul–Sep 2026 · Zaid (2026099, Kelas 1A) · {$methodLabel}",
+        "Buku Paket Jul 2026 · Zaid (2026099, Kelas 1A) · {$methodLabel}",
     );
 });

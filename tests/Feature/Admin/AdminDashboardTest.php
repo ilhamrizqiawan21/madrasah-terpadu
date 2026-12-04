@@ -282,7 +282,11 @@ test('dasbor keuangan muncul saat billing atau wallet aktif untuk admin, bendaha
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
 
-    // Bawaan: billing & wallet nonaktif -> foundation tampil, finance null.
+    // Kondisi modul keuangan nonaktif dibuat eksplisit; bawaan produk kini aktif.
+    app(FeatureFlags::class)->update([
+        Feature::Billing->value => false,
+        Feature::Wallet->value => false,
+    ], $admin);
     $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertInertia(fn (Assert $page) => $page

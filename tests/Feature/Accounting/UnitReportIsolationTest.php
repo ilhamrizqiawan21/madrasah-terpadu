@@ -64,7 +64,7 @@ it('memisahkan komposisi dasbor per jenis tagihan dan unit', function (): void {
     $payments->receive($this->admin, $miStudent, PaymentMethod::Cash, [['invoice_id' => $invMi->id, 'amount' => 350_000]]);
     $payments->receive($this->admin, $raStudent, PaymentMethod::Cash, [['invoice_id' => $invRa->id, 'amount' => 450_000]]);
 
-    $data = app(FoundationDashboardService::class)->build(null, 'this_month');
+    $data = app(FoundationDashboardService::class)->build(null, 'bulan_ini', null, null);
     $labels = collect($data['composition'])->pluck('amount', 'label')->all();
 
     expect($labels)->toHaveKey('SPP MI', 350_000)
@@ -96,21 +96,21 @@ it('mewajibkan unit_id pada kategori SPP dan menolak generator tagihan lintas un
 
     $runService = app(BillingRunService::class);
 
-    expect(fn () => $runService->preview($this->admin, [
+    expect(fn () => $runService->preview([
         'fee_type_id' => $sppMi->id,
         'target_type' => BillingTargetType::Unit->value,
         'unit_id' => $this->ra->id,
         'due_date' => $this->today,
     ]))->toThrow(ValidationException::class, 'Unit tujuan harus sama');
 
-    expect(fn () => $runService->preview($this->admin, [
+    expect(fn () => $runService->preview([
         'fee_type_id' => $sppMi->id,
         'target_type' => BillingTargetType::Classroom->value,
         'classroom_id' => $raClass->id,
         'due_date' => $this->today,
     ]))->toThrow(ValidationException::class, 'Rombel tujuan harus berada pada unit yang sama');
 
-    expect(fn () => $runService->preview($this->admin, [
+    expect(fn () => $runService->preview([
         'fee_type_id' => $sppMi->id,
         'target_type' => BillingTargetType::Students->value,
         'student_ids' => [$raStudent->id],

@@ -145,7 +145,7 @@ it('mengizinkan Pembina Yayasan melihat ringkasan 5 kartu dan saldo rekening di 
     $advisor->assignRole(Role::FoundationAdvisor->value);
 
     $this->actingAs($advisor)
-        ->get(route('dashboard'))
+        ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('yayasan.ledger.in.total')

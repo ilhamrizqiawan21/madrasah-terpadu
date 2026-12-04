@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Validasi repo — Codex, 2026-12-04:** pemilik mengizinkan perbaikan penghalang check, setup tes lama, serta penyesuaian assertion sandi bawaan dan laporan per rekening/unit. Kontrak setup diselaraskan tanpa menghapus tes; sandi tetap diperiksa hash/auditnya. CashEntryDescriber memakai rombel siswa aktif pada tahun aktif (bukan kolom status enrollment yang tidak ada). Navigasi menyembunyikan tautan yang ditolak izin rute tanpa memberi izin tambahan; DemoSeeder melengkapi akun pembina lokal. Tes memaksa Midtrans sandbox; konfigurasi produksi tidak diubah. composer check kini memakai Pest paralel. Enam berkas penghalang format dirapikan; dua JSON legacy terbukti sama secara semantik. Bukti akhir: composer check lulus (1160 tes / 10733 assertions; Pint, PHPStan 0 galat, TypeScript, vp check lulus).
+
 2026-12-04 · Gemini. **Paket P-27 Portal Pendaftar PPDB (ADR-052 revisi 1) SELESAI** (T-2201, T-2203–T-2206; T-2202 ditunda). Seluruh 27 tes Pest PPDB (301 assertions), Larastan penuh (0 galat), Pint, `vp check`, `tsc --noEmit`, dan `npm run build` lulus. **Wajib `php artisan migrate --force` di server** untuk migrasi baru `2026_12_04_200002_create_ppdb_announcements_table`. Siap ditinjau akhir oleh Claude / ditutup pemilik.
 
 ## Portal pendaftar PPDB (Claude, 2026-12-03)

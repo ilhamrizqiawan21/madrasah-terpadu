@@ -127,7 +127,8 @@ final class CashEntryDescriber
     {
         $enrollment = Enrollment::query()
             ->where('student_id', $studentId)
-            ->where('status', 'active')
+            ->activeStudents()
+            ->whereHas('academicYear', fn ($query) => $query->where('is_active', true))
             ->latest('id')
             ->with('classroom:id,name')
             ->first();

@@ -17,6 +17,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     Storage::fake('local');
+    // Uji instalasi dengan pengaturan kosong, termasuk tanpa seed kota dari migrasi.
+    Setting::query()->delete();
 });
 
 function identityAdmin(): User

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Feature;
 use App\Enums\MutationType;
 use App\Enums\Role as RoleEnum;
 use App\Enums\StudentStatus;
@@ -9,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentMutation;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Features\FeatureFlags;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -65,6 +67,7 @@ test('luluskan satu siswa mencatat mutasi kelulusan dan mengubah status', functi
 });
 
 test('drop out tercatat terpisah dari pindah sekolah dan arsip menampilkan sisa tagihan', function (): void {
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $this->admin);
     $student = Student::factory()->create(['unit_id' => $this->unit->id, 'name' => 'Siswa DO']);
 
     $this->actingAs($this->admin)->post(route('admin.students.mutations.store-out'), [

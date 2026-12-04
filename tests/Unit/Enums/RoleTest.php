@@ -17,6 +17,6 @@ it('tidak memasukkan wali murid dan siswa ke daftar peran staf', function (): vo
 
 it('menyimpan nilai peran yang dipakai di tabel roles', function (): void {
     expect(array_map(fn (Role $role): string => $role->value, Role::cases()))->toBe([
-        'admin', 'bendahara', 'guru', 'bk', 'kepala_unit', 'petugas_gerbang', 'kasir_kantin', 'wali', 'siswa',
+        'admin', 'bendahara', 'guru', 'bk', 'kepala_unit', 'pembina_yayasan', 'petugas_gerbang', 'kasir_kantin', 'wali', 'siswa',
     ]);
 });

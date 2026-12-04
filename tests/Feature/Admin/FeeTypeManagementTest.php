@@ -31,6 +31,7 @@ test('tamu ditolak dan rute jenis tagihan 404 saat kunci fitur billing nonaktif'
 
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
 
     $this->actingAs($admin)
         ->get('/admin/keuangan/jenis-tagihan')

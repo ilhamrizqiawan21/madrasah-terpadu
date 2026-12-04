@@ -27,6 +27,7 @@ test('portal tagihan wali menampilkan daftar per anak urut jatuh tempo terdekat 
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
     app(FeatureFlags::class)->update([Feature::Billing->value => true], $admin);
+    app(FeatureFlags::class)->update([Feature::Midtrans->value => false], $admin);
 
     $mi = Unit::factory()->create(['code' => 'MI']);
     $child1 = Student::factory()->create(['unit_id' => $mi->id, 'name' => 'Anak Pertama']);

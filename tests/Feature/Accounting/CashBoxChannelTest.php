@@ -11,6 +11,7 @@ use App\Enums\PaymentOrderStatus;
 use App\Enums\Permission as PermEnum;
 use App\Enums\Role;
 use App\Enums\WalletEntryType;
+use App\Models\AcademicYear;
 use App\Models\CashBox;
 use App\Models\CashBoxChannel;
 use App\Models\CashEntry;
@@ -57,7 +58,6 @@ beforeEach(function (): void {
         Feature::Midtrans->value => true,
         Feature::Wallet->value => true,
         Feature::CashBook->value => true,
-        Feature::Ppdb->value => true,
     ], $this->admin);
 
     $this->mi = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqamah']);
@@ -66,7 +66,7 @@ beforeEach(function (): void {
     $this->raTreasurer = User::factory()->create();
     $this->raTreasurer->assignRole(Role::Treasurer->value);
     $this->raTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
-    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+    StaffProfile::query()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
 
     $this->student = Student::factory()->create(['unit_id' => $this->mi->id]);
     $this->guardianUser = User::factory()->create();
@@ -92,6 +92,7 @@ function createPaidOrderAndReconcile(
         'student_id' => $student->id,
         'fee_type_id' => $feeType->id,
         'description' => "SPP {$orderCode}",
+        'period' => null,
         'amount' => 150_000,
         'status' => InvoiceStatus::Unpaid,
     ]);
@@ -263,6 +264,7 @@ it('mengarahkan pembayaran tunai ke Kas Tunai dan transfer manual ke rekening ba
     $posting->postPayment($payCash);
 
     $invTransfer = Invoice::factory()->create([
+        'period' => now()->startOfMonth()->subMonth()->toDateString(),
         'student_id' => $this->student->id,
         'fee_type_id' => $this->feeType->id,
         'amount' => 100_000,
@@ -314,7 +316,7 @@ it('mengarahkan top-up dompet dan biaya PPDB online berdasarkan aturan kanal Mid
     ]);
     $walletEntry = WalletEntry::query()->create([
         'wallet_id' => $wallet->id,
-        'type' => WalletEntryType::TopUp,
+        'type' => WalletEntryType::Topup,
         'amount' => 50_000,
         'balance_after' => 50_000,
         'reference_type' => PaymentOrder::class,
@@ -331,23 +333,26 @@ it('mengarahkan top-up dompet dan biaya PPDB online berdasarkan aturan kanal Mid
     // Biaya PPDB
     $wave = PpdbWave::query()->create([
         'unit_id' => $this->mi->id,
+        'academic_year_id' => AcademicYear::factory()->create()->id,
         'name' => 'Gelombang 1',
-        'fee_amount' => 200_000,
+        'form_fee' => 200_000,
+        'quota' => 20,
         'is_active' => true,
     ]);
     $applicant = PpdbApplicant::query()->create([
         'unit_id' => $this->mi->id,
-        'wave_id' => $wave->id,
+        'ppdb_wave_id' => $wave->id,
         'registration_number' => 'PPDB-MI-001',
         'name' => 'Calon Santri',
         'gender' => 'L',
         'guardian_name' => 'Wali Calon',
         'guardian_phone' => '081234567890',
-        'status' => 'pending_payment',
+        'guardian_type' => 'other',
     ]);
     $ppdbOrder = PaymentOrder::query()->create([
         'order_id' => 'PPDB-BNI-01',
         'purpose' => PaymentOrderPurpose::PpdbFee,
+        'ppdb_applicant_id' => $applicant->id,
         'student_id' => null,
         'guardian_id' => null,
         'gross_amount' => 200_000,
@@ -359,7 +364,7 @@ it('mengarahkan top-up dompet dan biaya PPDB online berdasarkan aturan kanal Mid
     ]);
     app(PpdbService::class)->payByGateway($applicant, $ppdbOrder);
 
-    expect(CashEntry::query()->where('source_type', 'ppdb')->where('reference_no', 'PPDB-BNI-01')->value('cash_box_id'))
+    expect(CashEntry::query()->where('source_type', PpdbService::SOURCE)->where('reference_no', 'PPDB-BNI-01')->value('cash_box_id'))
         ->toBe($bniBox->id);
 });
 

@@ -47,12 +47,12 @@ beforeEach(function (): void {
     $this->miTreasurer = User::factory()->create();
     $this->miTreasurer->assignRole(Role::Treasurer->value);
     $this->miTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
-    StaffProfile::factory()->create(['user_id' => $this->miTreasurer->id, 'unit_id' => $this->mi->id]);
+    StaffProfile::query()->create(['user_id' => $this->miTreasurer->id, 'unit_id' => $this->mi->id]);
 
     $this->raTreasurer = User::factory()->create();
     $this->raTreasurer->assignRole(Role::Treasurer->value);
     $this->raTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
-    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+    StaffProfile::query()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
 
     $this->today = now('Asia/Makassar')->toDateString();
 });
@@ -128,7 +128,10 @@ it('menampilkan semua sumber Buku Kas dan jurnal manual secara berpaginasi, seim
 
     // Filter akun = Kas Tunai ($ids['kas']) -> hanya transaksi yang menyentuh Kas Tunai.
     $kasOnly = $reports->journals($this->mi->id, ['account_id' => $ids['kas']], 25);
-    expect($kasOnly['meta']['total'])->toBe(7);
+    expect($kasOnly['meta']['total'])->toBe(6);
+    $bankOnly = $reports->journals($this->mi->id, ['account_id' => $miBank->ledger_account_id], 25);
+    expect($bankOnly['meta']['total'])->toBe(1)
+        ->and($bankOnly['data'][0]['source'])->toBe('transfer');
 
     // Ekspor mengikuti filter dan seimbang (total debit == total kredit).
     $exportRows = $reports->exportJournals($this->mi->id, ['source' => 'manual']);

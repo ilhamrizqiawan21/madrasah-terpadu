@@ -72,6 +72,7 @@ test('profil siswa memuat keluarga, saudara berbagi wali, dan tagihan bila beriz
 
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
     $teacher = User::factory()->create();
     $teacher->assignRole(RoleEnum::Teacher->value);
 

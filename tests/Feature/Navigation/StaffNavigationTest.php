@@ -40,9 +40,8 @@ test('setiap item menu navigasi lolos otorisasi untuk peran tersebut', function 
 
     foreach ($groups as $group) {
         foreach ($group['items'] as $item) {
-            $this->actingAs($user)
-                ->get($item['href'])
-                ->assertOk();
+            $response = $this->actingAs($user)->get($item['href']);
+            expect([$item['href'] => $response->status()])->toBe([$item['href'] => 200]);
         }
     }
 

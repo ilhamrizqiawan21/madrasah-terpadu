@@ -35,7 +35,7 @@ beforeEach(function (): void {
     $guardian = Guardian::factory()->create(['user_id' => $guardianUser->id, 'phone' => '081234567890']);
     $guardian->students()->attach($this->studentMi->id, ['relation' => 'ibu', 'is_primary' => true]);
 
-    $fee = FeeType::factory()->create(['unit_id' => $this->mi->id, 'category' => 'SPP']);
+    $fee = FeeType::factory()->create(['unit_id' => $this->mi->id, 'category' => 'SPP', 'name' => 'SPP MI']);
     $feeRa = FeeType::factory()->create(['unit_id' => $this->ra->id, 'category' => 'Uang Pangkal']);
 
     $this->sppMi = Invoice::factory()->create([
@@ -83,7 +83,7 @@ test('angka kas masuk, piutang, komposisi, dan unit sesuai data nyata pada perio
             ->where('yayasan.receivables.due_in_period', 200_000)
             ->where('yayasan.receivables.collection_rate', 25)
             ->where('yayasan.composition', [
-                ['label' => 'SPP', 'amount' => 50_000],
+                ['label' => 'SPP MI', 'amount' => 50_000],
                 ['label' => 'Isi saldo kantin', 'amount' => 30_000],
             ])
             ->where('yayasan.trend.10.invoices', 50_000)

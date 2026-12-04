@@ -7,6 +7,7 @@ use App\Exceptions\StaffUserGuardException;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Users\StaffUserService;
+use App\Support\InitialPassword;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Support\SessionKey;
@@ -96,14 +97,14 @@ test('admin dapat mencari staf berdasarkan nama atau username', function (): voi
         );
 });
 
-test('admin menambah staf dengan banyak peran dan menerima kata sandi acak sekali', function (): void {
+test('admin menambah staf dengan banyak peran dan menerima kata sandi bawaan sekali', function (): void {
     $admin = staffAdmin();
 
     $this->actingAs($admin)
         ->post(route('admin.users.store'), [
             'name' => 'Staf Uji Baru',
             'username' => 'stafuji',
-            'phone' => '+62 812-3456-7890',
+            'phone' => '+62 819-8765-4320',
             'email' => null,
             'roles' => [RoleEnum::Teacher->value, RoleEnum::Counselor->value],
         ])
@@ -114,9 +115,9 @@ test('admin menambah staf dengan banyak peran dan menerima kata sandi acak sekal
     $password = flashedPassword();
 
     expect($user->is_active)->toBeTrue()
-        ->and($user->phone)->toBe('081234567890')
+        ->and($user->phone)->toBe('081987654320')
         ->and($user->getRoleNames()->sort()->values()->all())->toBe(['bk', 'guru'])
-        ->and(strlen($password))->toBeGreaterThanOrEqual(12)
+        ->and($password)->toBe(InitialPassword::STAFF_DEFAULT)
         ->and(Hash::check($password, $user->password))->toBeTrue();
 
     $audit = AuditLog::query()->where('action', 'created')->where('subject_id', $user->id)->firstOrFail();

@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Guardians\GuardianService;
+use App\Support\InitialPassword;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
@@ -263,7 +264,7 @@ test('kata sandi awal wali di-hash, ditampilkan sekali, dan tidak tersimpan polo
     $password = session(SessionKey::FLASH_DATA)['credentials']['password'];
     $user = User::query()->where('username', '080000000001')->firstOrFail();
 
-    expect(strlen($password))->toBeGreaterThanOrEqual(12)
+    expect($password)->toBe(InitialPassword::GUARDIAN_DEFAULT)
         ->and($user->password)->not->toBe($password)
         ->and(Hash::check($password, $user->password))->toBeTrue();
 

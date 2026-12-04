@@ -8,6 +8,7 @@ use App\Enums\PaymentOrderStatus;
 use App\Enums\PaymentReviewReason;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
+use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
@@ -15,6 +16,7 @@ use App\Models\PpdbWave;
 use App\Models\Unit;
 use App\Models\User;
 use App\Notifications\PaymentReviewRequiredNotification;
+use App\Services\Accounting\CashBoxService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbService;
@@ -394,7 +396,8 @@ test('webhook paid saat pendaftar sudah dibayar tunai di kasir ditandai overpaid
     ]);
 
     // Kasir menerima pembayaran tunai lebih dulu.
-    app(PpdbService::class)->pay($applicant, 'cash', $this->cashier);
+    $cashBox = app(CashBoxService::class)->defaultFor($applicant->unit_id, CashBox::KIND_CASH);
+    app(PpdbService::class)->pay($applicant, $cashBox->id, $this->cashier);
 
     Http::fake([
         'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([

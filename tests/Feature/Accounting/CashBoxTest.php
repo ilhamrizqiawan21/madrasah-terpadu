@@ -34,7 +34,7 @@ beforeEach(function (): void {
     $this->raTreasurer = User::factory()->create();
     $this->raTreasurer->assignRole(Role::Treasurer->value);
     $this->raTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
-    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+    StaffProfile::query()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
 
     $this->today = now('Asia/Makassar')->toDateString();
 });
@@ -236,14 +236,14 @@ it('memetakan CashPostingService ke rekening bawaan tunai atau bank sesuai metod
     $defaultBank = $cashBoxes->defaultFor($this->mi->id, 'bank');
 
     $student = Student::factory()->create(['unit_id' => $this->mi->id]);
-    $fee = FeeType::query()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp', 'amount' => 100_000, 'is_active' => true]);
+    $fee = FeeType::factory()->create(['unit_id' => $this->mi->id, 'name' => 'SPP MI', 'category' => 'spp', 'default_amount' => 100_000, 'is_active' => true]);
 
     $inv1 = Invoice::query()->create([
-        'student_id' => $student->id, 'fee_type_id' => $fee->id, 'invoice_number' => 'INV-CB-1',
+        'student_id' => $student->id, 'fee_type_id' => $fee->id,
         'description' => 'SPP Juli', 'amount' => 100_000, 'paid_total' => 100_000, 'status' => 'paid', 'due_date' => $this->today,
     ]);
     $inv2 = Invoice::query()->create([
-        'student_id' => $student->id, 'fee_type_id' => $fee->id, 'invoice_number' => 'INV-CB-2',
+        'student_id' => $student->id, 'fee_type_id' => $fee->id,
         'description' => 'SPP Agustus', 'amount' => 100_000, 'paid_total' => 100_000, 'status' => 'paid', 'due_date' => $this->today,
     ]);
 

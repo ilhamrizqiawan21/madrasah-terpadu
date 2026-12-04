@@ -35,6 +35,7 @@ beforeEach(function (): void {
 test('rute kelayakan ujian ditolak 404 saat fitur nonaktif dan hanya bisa diakses peran berizin', function (): void {
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::ExamEligibility->value => false], $admin);
 
     $this->actingAs($admin)
         ->get(route('admin.exam-periods.index'))

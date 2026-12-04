@@ -91,6 +91,9 @@ test('pengingat jatuh tempo mengirim notifikasi H-3 dan H+1 secara idempoten saa
 
 test('pengingat jatuh tempo tidak berjalan bila kunci fitur billing nonaktif', function (): void {
     Notification::fake();
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
     $this->travelTo(now('Asia/Makassar')->setDate(2026, 11, 10)->setTime(7, 0, 0));
 
     $mi = Unit::factory()->create(['code' => 'MI']);

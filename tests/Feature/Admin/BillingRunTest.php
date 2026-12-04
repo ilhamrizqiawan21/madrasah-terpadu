@@ -40,6 +40,7 @@ test('tamu ditolak, fitur nonaktif 404, dan peran tanpa izin penerbitan ditolak 
 
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
+    app(FeatureFlags::class)->update([Feature::Billing->value => false], $admin);
 
     $this->actingAs($admin)
         ->get('/admin/keuangan/terbitkan')

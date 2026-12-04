@@ -22,7 +22,8 @@ beforeEach(function (): void {
     $this->admin->assignRole(RoleEnum::Admin->value);
 });
 
-test('asrama bawaan nonaktif mengembalikan 404 dan disembunyikan dari menu', function (): void {
+test('asrama yang dinonaktifkan mengembalikan 404 dan disembunyikan dari menu', function (): void {
+    app(FeatureFlags::class)->update([Feature::Dormitory->value => false], $this->admin);
     $this->actingAs($this->admin)
         ->get(route('admin.dormitory.index'))
         ->assertNotFound();

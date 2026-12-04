@@ -35,7 +35,7 @@ beforeEach(function (): void {
     $this->raTreasurer = User::factory()->create();
     $this->raTreasurer->assignRole(Role::Treasurer->value);
     $this->raTreasurer->givePermissionTo(PermEnum::CashBookManage->value);
-    StaffProfile::factory()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
+    StaffProfile::query()->create(['user_id' => $this->raTreasurer->id, 'unit_id' => $this->ra->id]);
 
     $this->today = now('Asia/Makassar')->toDateString();
 
