@@ -73,6 +73,21 @@ function t2101Fixture(): array
     return compact('unit', 'year', 'classroom', 'subject', 'teacher', 'otherTeacher', 'admin', 'assignment', 'scope', 'below', 'above');
 }
 
+test('keputusan guru menuntaskan siswa menjaga nilai tertinggi dan menghentikan saran remedial berikutnya', function (): void {
+    $fx = t2101Fixture();
+    $service = app(RemedialService::class);
+    $data = ['term' => 'mid', 'component' => 'scope', 'assessment_scope_id' => $fx['scope']->id, 'method' => 'tes_tulis'];
+    $program = $service->createProgram($fx['assignment'], $data, $fx['teacher']);
+    $service->scoreParticipants($program, [[
+        'participant_id' => $program->participants[0]->id,
+        'status' => 'dinilai', 'remedial_score' => 55, 'mastery_override' => true,
+    ]], $fx['teacher']);
+    expect($program->participants[0]->fresh()->applied_score)->toBe('60.00')
+        ->and($program->participants[0]->fresh()->mastery_override)->toBeTrue();
+    expect(fn () => $service->createProgram($fx['assignment'], $data, $fx['teacher']))
+        ->toThrow(ValidationException::class, 'Tidak ada peserta');
+});
+
 test('kalkulator aturan nilai remedial tanpa batas dan batas KKTP tidak pernah menurunkan nilai', function (): void {
     // Mode tanpa_batas (bawaan klien)
     expect(RemedialScoreCalculator::appliedScore('60', '92', 75, RemedialCapMode::Unlimited))->toBe('92.00')

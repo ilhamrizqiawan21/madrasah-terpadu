@@ -40,6 +40,7 @@ import type { PaginatedResource } from '@/types';
 const ADMIN_RUN = 'admin';
 
 type ExamRow = {
+    report_term: string | null;
     id: number;
     subject_id: number;
     title: string;
@@ -80,6 +81,7 @@ type Props = {
 };
 
 type ExamForm = {
+    report_term: string;
     teacher_id: string;
     subject_id: string;
     title: string;
@@ -132,6 +134,7 @@ export default function CbtExamsIndex({
     const searchTimer = useRef<number | undefined>(undefined);
 
     const form = useForm<ExamForm>({
+        report_term: 'none',
         teacher_id: ADMIN_RUN,
         subject_id: '',
         title: '',
@@ -204,6 +207,7 @@ export default function CbtExamsIndex({
         setEditing(null);
         form.clearErrors();
         form.setData({
+            report_term: 'none',
             teacher_id: ADMIN_RUN,
             subject_id: subjectOptions[0] ? String(subjectOptions[0].id) : '',
             title: '',
@@ -229,6 +233,7 @@ export default function CbtExamsIndex({
         setEditing(exam);
         form.clearErrors();
         form.setData({
+            report_term: exam.report_term ?? 'none',
             teacher_id:
                 exam.teacher_id === null ? ADMIN_RUN : String(exam.teacher_id),
             subject_id: String(exam.subject_id),
@@ -273,6 +278,7 @@ export default function CbtExamsIndex({
         event.preventDefault();
 
         form.transform((data) => ({
+            report_term: data.report_term === 'none' ? null : data.report_term,
             teacher_id:
                 data.teacher_id === ADMIN_RUN ? null : Number(data.teacher_id),
             subject_id: Number(data.subject_id),
@@ -630,6 +636,29 @@ export default function CbtExamsIndex({
                             <InputError message={form.errors.teacher_id} />
                         </div>
                     )}
+                    <div className="space-y-1.5">
+                        <Label htmlFor="exam-report-term">Komponen rapor</Label>
+                        <Select
+                            value={form.data.report_term}
+                            onValueChange={(value) =>
+                                form.setData('report_term', value)
+                            }
+                        >
+                            <SelectTrigger id="exam-report-term">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">
+                                    Ujian biasa
+                                </SelectItem>
+                                <SelectItem value="mid">Tes STS</SelectItem>
+                                <SelectItem value="final">
+                                    Tes SAS/SAT
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError message={form.errors.report_term} />
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="exam-subject">Mata pelajaran</Label>

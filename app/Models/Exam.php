@@ -48,6 +48,7 @@ class Exam extends Model
 
     protected $fillable = [
         'exam_period_id',
+        'report_term',
         'subject_id',
         'title',
         'grade',

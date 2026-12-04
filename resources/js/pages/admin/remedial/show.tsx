@@ -31,6 +31,7 @@ import { formatDate } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
 
 type ParticipantRow = {
+    mastery_override: boolean | null;
     id: number;
     student_id: number;
     nis: string;
@@ -122,6 +123,12 @@ export default function RemedialShow({
     const [rows, setRows] = useState(
         participants.map((p) => ({
             participant_id: p.id,
+            mastery_override:
+                p.mastery_override === null
+                    ? 'auto'
+                    : p.mastery_override
+                      ? 'passed'
+                      : 'failed',
             status: p.status,
             remedial_score: p.remedial_score ?? '',
             note: p.note ?? '',
@@ -152,7 +159,15 @@ export default function RemedialShow({
     const submitScores = (e: FormEvent): void => {
         e.preventDefault();
         scoreForm.transform(() => ({
-            entries: rows.filter((r) => r.status !== 'dikecualikan'),
+            entries: rows
+                .filter((r) => r.status !== 'dikecualikan')
+                .map((r) => ({
+                    ...r,
+                    mastery_override:
+                        r.mastery_override === 'auto'
+                            ? null
+                            : r.mastery_override === 'passed',
+                })),
         }));
         scoreForm.post(ReportRemedialController.saveScores.url(program.id), {
             preserveScroll: true,
@@ -499,6 +514,39 @@ export default function RemedialShow({
                                                 )}
                                             </td>
                                             <td className="px-3 py-2.5">
+                                                {!excluded && (
+                                                    <Select
+                                                        value={
+                                                            state?.mastery_override ??
+                                                            'auto'
+                                                        }
+                                                        onValueChange={(
+                                                            value,
+                                                        ) =>
+                                                            updateRow(p.id, {
+                                                                mastery_override:
+                                                                    value,
+                                                            })
+                                                        }
+                                                    >
+                                                        <SelectTrigger
+                                                            aria-label={`Ketuntasan ${p.name}`}
+                                                        >
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="auto">
+                                                                Sesuai nilai
+                                                            </SelectItem>
+                                                            <SelectItem value="passed">
+                                                                Tuntas
+                                                            </SelectItem>
+                                                            <SelectItem value="failed">
+                                                                Belum tuntas
+                                                            </SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                )}
                                                 {excluded ? (
                                                     <span className="text-xs text-muted-foreground">
                                                         {p.note ?? '—'}

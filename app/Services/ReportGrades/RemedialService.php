@@ -116,12 +116,18 @@ final class RemedialService
         } else {
             $candidateIds = [];
             foreach ($enrolledStudentIds as $sid) {
+                $decision = $priorParticipants->get($sid, collect())
+                    ->where('status', '!=', RemedialParticipantStatus::Excluded)
+                    ->sortByDesc('id')->first();
+                if ($decision?->mastery_override === true) {
+                    continue;
+                }
                 $raw = $rawScores[$sid] ?? null;
                 $priorApplied = $priorParticipants->get($sid, collect())
                     ->where('status', RemedialParticipantStatus::Scored)
                     ->pluck('applied_score');
                 $effective = RemedialScoreCalculator::highestEffective($raw, $priorApplied);
-                if ($effective !== null && bccomp($effective, (string) $kktp, 2) < 0) {
+                if ($decision?->mastery_override === false || ($effective !== null && bccomp($effective, (string) $kktp, 2) < 0)) {
                     $candidateIds[] = $sid;
                 }
             }
@@ -248,7 +254,7 @@ final class RemedialService
     /**
      * Menyimpan nilai atau ketidakhadiran peserta dalam satu program remedial.
      *
-     * @param  list<array{participant_id: int, status: string, remedial_score?: string|int|float|null, note?: string|null}>  $entries
+     * @param  list<array{participant_id: int, status: string, remedial_score?: string|int|float|null, note?: string|null, mastery_override?: bool|null}>  $entries
      *
      * @throws AuthorizationException
      */
@@ -284,6 +290,15 @@ final class RemedialService
                     continue;
                 }
 
+                if (array_key_exists('mastery_override', $entry)) {
+                    $beforeMastery = $participant->mastery_override;
+                    $participant->forceFill(['mastery_override' => $entry['mastery_override']])->save();
+                    if ($beforeMastery !== $participant->mastery_override) {
+                        $this->audit->record('remedial.mastery_decided', $participant,
+                            ['mastery_override' => $beforeMastery],
+                            ['mastery_override' => $participant->mastery_override], $actor->id);
+                    }
+                }
                 $wasScored = $participant->status === RemedialParticipantStatus::Scored;
                 $status = RemedialParticipantStatus::from($entry['status']);
                 $note = isset($entry['note']) && trim((string) $entry['note']) !== '' ? trim((string) $entry['note']) : null;

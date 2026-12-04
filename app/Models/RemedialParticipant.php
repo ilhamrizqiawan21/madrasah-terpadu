@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\RemedialParticipantStatus;
+use App\Models\Concerns\BelongsToStudent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $remedial_score
  * @property string|null $applied_score
  * @property int $attempt
+ * @property bool|null $mastery_override
  * @property RemedialParticipantStatus $status
  * @property string|null $note
  * @property string|null $guidance_note
@@ -38,12 +40,15 @@ use Illuminate\Support\Carbon;
 ])]
 class RemedialParticipant extends Model
 {
+    use BelongsToStudent;
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'mastery_override' => 'boolean',
             'original_score' => 'decimal:2',
             'remedial_score' => 'decimal:2',
             'applied_score' => 'decimal:2',
@@ -57,12 +62,6 @@ class RemedialParticipant extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(RemedialProgram::class, 'remedial_program_id');
-    }
-
-    /** @return BelongsTo<Student, $this> */
-    public function student(): BelongsTo
-    {
-        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<User, $this> */

@@ -85,7 +85,7 @@ final class RemedialReportService
                 'applied_score' => $p->applied_score,
                 'kktp' => $kktp,
                 'status' => $p->status->value,
-                'status_label' => $p->status->label(),
+                'status_label' => $p->mastery_override === null ? $p->status->label() : ($p->mastery_override ? 'Tuntas · keputusan guru' : 'Belum tuntas · keputusan guru'),
                 'scheduled_on' => $prog->scheduled_on?->toDateString(),
             ];
         }
@@ -167,7 +167,7 @@ final class RemedialReportService
                     $grouped[$key]['scored']++;
                     $totals['scored']++;
 
-                    if (bccomp($p->applied_score, (string) $kktp, 2) >= 0) {
+                    if ($p->mastery_override ?? (bccomp($p->applied_score, (string) $kktp, 2) >= 0)) {
                         $grouped[$key]['passed']++;
                         $totals['passed']++;
                     } else {

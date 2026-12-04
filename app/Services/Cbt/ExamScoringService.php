@@ -7,6 +7,7 @@ namespace App\Services\Cbt;
 use App\Domain\Exam\ExamScorer;
 use App\Models\ExamResult;
 use App\Models\ExamSession;
+use App\Services\ReportGrades\CbtReportScoreService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -54,7 +55,7 @@ final class ExamScoringService
                 essayScoresByQuestionId: $essayScoresByQuestionId,
             );
 
-            return ExamResult::query()->updateOrCreate(
+            $result = ExamResult::query()->updateOrCreate(
                 ['exam_session_id' => $lockedSession->id],
                 [
                     'auto_points' => $computed['auto_points'],
@@ -65,6 +66,9 @@ final class ExamScoringService
                     'computed_at' => CarbonImmutable::now(),
                 ],
             );
+            app(CbtReportScoreService::class)->sync($result);
+
+            return $result;
         });
     }
 }

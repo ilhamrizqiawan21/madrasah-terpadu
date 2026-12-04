@@ -69,6 +69,26 @@ test('tamu diarahkan ke halaman login saat membuka daftar ujian', function (): v
     $this->get(route('admin.cbt.exams.index'))->assertRedirect(route('login'));
 });
 
+test('guru dapat menandai ujian sebagai sumber nilai STS', function (): void {
+    $teacher = examTeacher();
+    $unit = Unit::factory()->create();
+    $year = AcademicYear::factory()->active()->create();
+    $subject = Subject::factory()->for($unit)->create();
+    $classroom = Classroom::factory()->for($unit)->for($year)->create();
+    TeachingAssignment::factory()->create([
+        'user_id' => $teacher->id,
+        'subject_id' => $subject->id,
+        'classroom_id' => $classroom->id,
+        'academic_year_id' => $year->id,
+    ]);
+
+    $this->actingAs($teacher)->post(route('admin.cbt.exams.store'), examPayload(
+        $subject, [$classroom->id], ['report_term' => 'mid'],
+    ))->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('exams', ['subject_id' => $subject->id, 'report_term' => 'mid']);
+});
+
 test('peran tanpa izin ujian ditolak dan kepala unit hanya bisa melihat', function (): void {
     $treasurer = User::factory()->withTwoFactor()->create();
     $treasurer->assignRole(RoleEnum::Treasurer->value);

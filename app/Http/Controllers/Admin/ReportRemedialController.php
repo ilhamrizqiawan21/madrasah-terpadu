@@ -94,6 +94,13 @@ final class ReportRemedialController extends Controller
         // Saran komponen "Perlu remedial" (kueri batch lewat GradeSheetBuilder::buildMany, tanpa N+1).
         $builtSheets = $this->sheets->buildMany($assignments, $termEnum);
         $suggestions = [];
+        $masteryDecisions = RemedialParticipant::query()
+            ->with('program')
+            ->where('status', '!=', RemedialParticipantStatus::Excluded->value)
+            ->whereHas('program', fn ($q) => $q->whereIn('teaching_assignment_id', $assignmentIds)->where('term', $termEnum->value))
+            ->orderBy('id')->get()->mapWithKeys(static fn (RemedialParticipant $p): array => [
+                implode(':', [$p->program->teaching_assignment_id, $p->student_id, $p->program->component->value, $p->program->assessment_scope_id ?? 0]) => $p->mastery_override,
+            ]);
         foreach ($assignments as $assignment) {
             $sheet = $builtSheets[$assignment->id] ?? null;
             if ($sheet === null || $sheet['submitted_at'] !== null || $sheet['locked']) {
@@ -107,8 +114,11 @@ final class ReportRemedialController extends Controller
                 }
                 $belowCount = 0;
                 foreach ($sheet['students'] as $stu) {
+                    if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], 'scope', $scope['id']])) === true) {
+                        continue;
+                    }
                     $sc = $stu['scores'][$scope['id']] ?? null;
-                    if ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $scope['kktp'], 2) < 0) {
+                    if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], 'scope', $scope['id']])) === false || ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $scope['kktp'], 2) < 0)) {
                         $belowCount++;
                     }
                 }
@@ -131,8 +141,11 @@ final class ReportRemedialController extends Controller
             $testComp = $termEnum === ReportTerm::Mid ? RemedialComponent::MidTest : RemedialComponent::FinalTest;
             $testBelow = 0;
             foreach ($sheet['students'] as $stu) {
+                if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], $testComp->value, 0])) === true) {
+                    continue;
+                }
                 $sc = $stu[$testField];
-                if ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $kktp, 2) < 0) {
+                if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], $testComp->value, 0])) === false || ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $kktp, 2) < 0)) {
                     $testBelow++;
                 }
             }
@@ -288,6 +301,7 @@ final class ReportRemedialController extends Controller
                 'status_label' => $p->status->label(),
                 'note' => $p->note,
                 'guidance_note' => $p->guidance_note,
+                'mastery_override' => $p->mastery_override,
             ])->values()->all(),
         ]);
     }
@@ -302,6 +316,7 @@ final class ReportRemedialController extends Controller
             'entries.*.status' => ['required', 'string', Rule::in(array_column(RemedialParticipantStatus::cases(), 'value'))],
             'entries.*.remedial_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'entries.*.note' => ['nullable', 'string', 'max:500'],
+            'entries.*.mastery_override' => ['nullable', 'boolean'],
         ]);
 
         /** @var list<array{participant_id: int, status: string, remedial_score?: string|int|float|null, note?: string|null}> $entries */

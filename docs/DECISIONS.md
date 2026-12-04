@@ -775,6 +775,10 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 **Rencana kerja:** Fase 21, paket P-26, risiko S. Draf tugas: T-2101 migrasi + model + `RemedialService` (aturan nilai, kunci kiriman, audit); T-2102 nilai efektif di `GradeSheetBuilder`, tanda R, dan ekspor RDM; T-2103 layar guru Rapor › Remedial (mockup dulu); T-2104 Remedial Kelas (wali kelas) + Rekap Remedial (pemantau) + ekspor; T-2105 kartu portal wali/siswa + notifikasi; T-2106 (tahap 2) CBT remedial `exams.student_ids` + tarik nilai. Jalur dan eksekutor ditentukan pemilik; menurut `AGENTS.md` §7 grup akademik = Gemini, Claude meninjau.
 
+### Penyesuaian alur CBT awal dan Remedial — Disetujui pemilik
+
+Guru dapat menandai ujian sebagai tes STS atau SAS/SAT. Hasil final masuk nilai tes rapor dan tersaring otomatis pada panel Perlu Remedial bila di bawah KKTP. Guru menentukan pembuatan program, metode, dan jadwal remedial. Hasil yang masih menunggu esai belum disalin. Komponen yang terkirim atau rapor terkunci mengikuti proteksi yang sudah berlaku. Nilai efektif memakai nilai tertinggi. Guru dapat menyimpan keputusan ketuntasan terpisah dengan audit. Keputusan tuntas menghentikan saran remedial berikutnya untuk komponen tersebut.
+
 ## ADR-052 — Portal pendaftar PPDB (Diterima pemilik 2026-12-03; rekomendasi Claude, T-2202 ditunda; eksekutor Gemini)
 
 **Konteks:** sejak ADR-047, pendaftar online mendapat akun `siswa.<nomor pendaftaran>`, tetapi beranda `/siswa` hanya bisa dibaca: status, biaya, dan hasil seleksi. Berkas hanya bisa diunggah di formulir. Panitia tidak bisa menandai berkas diterima atau ditolak. Pembayaran masih lewat `/ppdb/cek` (nomor + tanggal lahir). Hasil seleksi langsung terlihat begitu panitia menilai. Portal wali belum punya kartu PPDB (ADR-045 "Belum"). Pemilik meminta portal lengkap yang bisa dimasuki dengan login.

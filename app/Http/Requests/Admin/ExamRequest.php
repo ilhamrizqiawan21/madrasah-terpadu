@@ -6,6 +6,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\ExamDeviceMode;
 use App\Enums\Permission;
+use App\Enums\ReportTerm;
 use App\Models\Classroom;
 use App\Models\Exam;
 use App\Models\Subject;
@@ -93,6 +94,7 @@ class ExamRequest extends FormRequest
                 },
             ],
             'classroom_ids.*' => ['integer', 'distinct'],
+            'report_term' => ['nullable', Rule::enum(ReportTerm::class)],
             'opens_at' => ['required', 'date'],
             'closes_at' => ['required', 'date', 'after:opens_at'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:300'],
@@ -143,6 +145,7 @@ class ExamRequest extends FormRequest
 
         return [
             'exam_period_id' => $validated['exam_period_id'] ?? null,
+            ...array_intersect_key($validated, ['report_term' => true]),
             'teacher_id' => $teacherId,
             'subject_id' => (int) $validated['subject_id'],
             'title' => trim((string) $validated['title']),

@@ -103,7 +103,7 @@
             "@php artisan config:clear --ansi",
             "pint --test",
             "phpstan analyse --memory-limit=1G --no-progress",
-            "pest --parallel",
+            "pest --parallel --max-batch-size=20",
             "npm run types:check",
             "npm run check"
         ],
