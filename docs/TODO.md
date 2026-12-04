@@ -39,6 +39,7 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 **P-29 PPDB runtut per jenjang** (Codex atas permintaan pemilik, risiko T, tinjau Claude, ADR-054).
 
 - [x] **T-2401 Alur portal, tarif, dan persyaratan PPDB** — tarif gender per gelombang unit, menu dan linimasa sesuai tahap, larangan unggah awal, rancangan MI/RA dapat diedit, rombel wajib sesuai tahun ajaran gelombang saat konversi. Bukti 2026-12-04: composer check lulus (1247 tes, 11406 asersi), build lulus, browser 360/768/1280px pada database SQLite terpisah, tarif gender serta 45 butir rancangan terverifikasi. Migrasi 220001 sudah diterapkan setelah backup. Uji MySQL tambahan tertahan izin database testing dan tinjauan Claude tetap diperlukan.
+- [ ] **T-2402 Kedaluwarsa pendaftar saat tahun pelajaran dimulai** (risiko T, tinjau Claude) — Ref: ADR-054 tambahan 2026-12-04. KP: pendaftar belum `converted` pada gelombang yang tahun ajarannya sudah `starts_on` (WITA) ditolak di server untuk bayar formulir/uang pangkal, pilih/ganti sesi, unggah/isian, dan konversi; portal menampilkan status berakhir + ajakan daftar tahun berikutnya; data tidak dihapus; panitia melihat lencana/filter Kedaluwarsa; order Midtrans pending yang lunas setelah kedaluwarsa ditangani sesuai PAYMENTS.md (jangan diam-diam membuka akses lagi). Tes: tiap aksi ditolak sesudah `starts_on`, masih boleh sehari sebelumnya, pendaftar converted tidak terdampak, webhook untuk pendaftar kedaluwarsa.
 
 **P-22 Jadwal pelajaran lanjutan** (jalur B, risiko S, T-1701–T-1708, Fase 17; U-16 diterima 2026-11-30).
 
@@ -48,9 +49,9 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 **P-25 Pembukuan terintegrasi per jenjang** (jalur B/Gemini, tinjau Claude **tiap tugas**, risiko T, T-2001–T-2009, Fase 20; ADR-050 diterima pemilik 2026-12-03). **Status 2026-12-04: temuan audit sudah diperbaiki Claude (Pint lulus, PHPStan 0 galat, uji halaman di server). Centang ulang T-2001–T-2009 setelah Pest penuh + `--group=mysql` hijau di mesin dev dan A6 selesai; lihat `docs/HANDOFF.md` › Audit P-25.**
 
-**P-26 Remedial** (jalur B/Gemini kecuali pemilik menunjuk lain, tinjau Claude tiap tugas, risiko S, T-2101–T-2106, Fase 21; ADR-051 diterima sementara 2026-12-04). Belum dimulai.
+**P-26 Remedial** (jalur B/Gemini kecuali pemilik menunjuk lain, tinjau Claude tiap tugas, risiko S, T-2101–T-2106, Fase 21; ADR-051 diterima sementara 2026-12-04). Selesai implementasi 2026-12-04 (lihat HANDOFF); menunggu tinjauan akhir Claude.
 
-**P-27 Portal pendaftar PPDB** (jalur B/**Gemini**, ditetapkan pemilik 2026-12-03; bagian bayar T-2203 dikerjakan/ditinjau Claude; tinjau Claude tiap tugas, risiko S, T-2201, T-2203–T-2206 (T-2202 ditunda), Fase 22; ADR-052 diterima pemilik 2026-12-03). **Siap dikerjakan, mulai T-2201.**
+**P-27 Portal pendaftar PPDB** (jalur B/**Gemini**, ditetapkan pemilik 2026-12-03; bagian bayar T-2203 dikerjakan/ditinjau Claude; tinjau Claude tiap tugas, risiko S, T-2201, T-2203–T-2206 (T-2202 ditunda), Fase 22; ADR-052 diterima pemilik 2026-12-03). Selesai implementasi 2026-12-04 (lihat HANDOFF); dilanjutkan P-28/P-29.
 
 P-13 Pelengkap (T-208, T-209, T-405) · P-18 Penilaian karakter (T-1201–T-1204, ADR-029) · P-19 Laporan non-keuangan (Fase 13 bagian presensi, BK, hafalan, pembiasaan).
 
