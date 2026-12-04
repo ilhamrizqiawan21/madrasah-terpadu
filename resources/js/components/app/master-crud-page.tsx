@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { DateInput } from '@/components/app/date-input';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -162,6 +163,12 @@ export function MasterCrudPage<T extends Row>({
                         router.delete(urls.destroy(row.id), {
                             preserveScroll: true,
                             onStart: () => setDeletingId(row.id),
+                            onError: (errors) => {
+                                toast.error(
+                                    Object.values(errors)[0] ||
+                                        `Data ${itemNoun} gagal dihapus. Silakan coba lagi.`,
+                                );
+                            },
                             onFinish: () => setDeletingId(null),
                         })
                     }

@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Toast penolakan penghapusan — Codex, 2026-12-04.** MasterCrudPage menangani onError pada router.delete dan menampilkan pesan validasi pertama melalui toast.error, dengan pesan pengganti bila respons kosong. Browser membuktikan penolakan penghapusan gelombang PPDB #3 tampil sebagai toast yang menjelaskan adanya pendaftar. Build dan composer check lulus (1243 tes, 11357 asersi). Sesi browser sementara sudah dibersihkan.
+
 **Pemeriksaan penghapusan gelombang PPDB — Codex, 2026-12-04.** PpdbService::deleteWave menolak gelombang yang mempunyai pendaftar melalui validasi wave. Pemeriksaan database menemukan gelombang #1 memiliki 4 pendaftar, #3 memiliki 4, dan #4 memiliki 1. Ketiganya tidak memiliki sesi seleksi. Belum mengubah kode atau menghapus data. Penonaktifan adalah jalur yang tersedia untuk gelombang berpendaftar.
 
 **Reset nilai evaluasi Remedial — Codex, 2026-12-04.** Atas permintaan pemilik, nilai remedial Farhan pada program #5 dan #6 (penugasan #301) dikosongkan melalui RemedialService dalam satu transaksi. remedial_score, applied_score, dan mastery_override null, status menunggu, nilai awal 50 tetap tersedia. Backup sebelum reset `storage/app/backups/pre-reset-remedial-evaluation-591d338.sql.gz` lolos gzip. Program dan jejak audit tetap tersedia untuk evaluasi ulang.
