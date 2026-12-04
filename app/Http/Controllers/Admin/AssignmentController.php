@@ -221,7 +221,7 @@ class AssignmentController extends Controller
         return back();
     }
 
-    public function answer(Assignment $assignment, Student $student): StreamedResponse
+    public function answer(Request $request, Assignment $assignment, Student $student): StreamedResponse
     {
         Gate::authorize('download', $assignment);
         $submission = AssignmentSubmission::query()
@@ -230,7 +230,13 @@ class AssignmentController extends Controller
             ->first();
         abort_if($submission?->file_path === null || ! Storage::disk('local')->exists($submission->file_path), 404);
 
-        return Storage::disk('local')->download($submission->file_path, $submission->file_name ?? basename($submission->file_path));
+        $filename = $submission->file_name ?? basename($submission->file_path);
+
+        if ($request->boolean('inline') && AssignmentSubmissionService::isImagePath($filename)) {
+            return Storage::disk('local')->response($submission->file_path, $filename);
+        }
+
+        return Storage::disk('local')->download($submission->file_path, $filename);
     }
 
     /**

@@ -11,6 +11,14 @@ import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,6 +33,7 @@ type Row = {
     submitted_at: string | null;
     late: boolean;
     has_file: boolean;
+    is_image: boolean;
     file_name: string | null;
     note: string | null;
     score: number | null;
@@ -52,6 +61,7 @@ export default function AssignmentSubmissions({
     canGrade,
 }: Props) {
     const [target, setTarget] = useState<Row | null>(null);
+    const [previewTarget, setPreviewTarget] = useState<Row | null>(null);
     const form = useForm({ score: '', feedback: '' });
 
     const submitted = roster.filter((r) => r.submitted_at !== null).length;
@@ -125,16 +135,42 @@ export default function AssignmentSubmissions({
             render: (row) => (
                 <div className="max-w-xs space-y-1 text-sm">
                     {row.has_file && (
-                        <a
-                            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                            href={AssignmentController.answer.url({
-                                assignment: assignment.id,
-                                student: row.student_id,
-                            })}
-                        >
-                            <Download className="size-3.5" />
-                            {row.file_name ?? 'Unduh berkas'}
-                        </a>
+                        <div className="space-y-1.5">
+                            {row.is_image && (
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewTarget(row)}
+                                    className="block overflow-hidden rounded-md border border-border bg-muted/30 transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    aria-label={`Pratinjau foto jawaban ${row.name}`}
+                                >
+                                    <img
+                                        src={AssignmentController.answer.url(
+                                            {
+                                                assignment: assignment.id,
+                                                student: row.student_id,
+                                            },
+                                            { query: { inline: 1 } },
+                                        )}
+                                        alt={
+                                            row.file_name ??
+                                            `Foto jawaban ${row.name}`
+                                        }
+                                        className="h-20 w-28 object-cover"
+                                        loading="lazy"
+                                    />
+                                </button>
+                            )}
+                            <a
+                                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                                href={AssignmentController.answer.url({
+                                    assignment: assignment.id,
+                                    student: row.student_id,
+                                })}
+                            >
+                                <Download className="size-3.5" />
+                                {row.file_name ?? 'Unduh berkas'}
+                            </a>
+                        </div>
                     )}
                     {row.note && (
                         <p className="whitespace-pre-line text-muted-foreground">
@@ -278,6 +314,62 @@ export default function AssignmentSubmissions({
                     </div>
                 </div>
             </FormDialog>
+
+            <Dialog
+                open={previewTarget !== null}
+                onOpenChange={(open) => !open && setPreviewTarget(null)}
+            >
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Foto jawaban · {previewTarget?.name ?? ''}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {previewTarget?.file_name ??
+                                'Berkas gambar jawaban'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {previewTarget && (
+                        <div className="flex justify-center rounded-lg border border-border bg-muted/20 p-2">
+                            <img
+                                src={AssignmentController.answer.url(
+                                    {
+                                        assignment: assignment.id,
+                                        student: previewTarget.student_id,
+                                    },
+                                    { query: { inline: 1 } },
+                                )}
+                                alt={
+                                    previewTarget.file_name ??
+                                    `Foto jawaban ${previewTarget.name}`
+                                }
+                                className="max-h-[65vh] w-auto rounded object-contain"
+                            />
+                        </div>
+                    )}
+                    <DialogFooter className="gap-2">
+                        {previewTarget && (
+                            <Button variant="outline" asChild>
+                                <a
+                                    href={AssignmentController.answer.url({
+                                        assignment: assignment.id,
+                                        student: previewTarget.student_id,
+                                    })}
+                                >
+                                    <Download className="size-4" />
+                                    Unduh asli
+                                </a>
+                            </Button>
+                        )}
+                        <Button
+                            type="button"
+                            onClick={() => setPreviewTarget(null)}
+                        >
+                            Tutup
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </StaffLayout>
     );
 }

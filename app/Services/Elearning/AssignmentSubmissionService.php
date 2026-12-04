@@ -177,7 +177,7 @@ final class AssignmentSubmissionService
     /**
      * Daftar siswa rombel beserta status pengumpulan dan nilainya.
      *
-     * @return list<array{student_id: int, nis: string, name: string, submitted_at: ?string, late: bool, has_file: bool, file_name: ?string, note: ?string, score: ?int, feedback: ?string}>
+     * @return list<array{student_id: int, nis: string, name: string, submitted_at: ?string, late: bool, has_file: bool, is_image: bool, file_name: ?string, note: ?string, score: ?int, feedback: ?string}>
      */
     public function roster(Assignment $assignment): array
     {
@@ -205,6 +205,7 @@ final class AssignmentSubmissionService
                     'submitted_at' => $s?->submitted_at?->setTimezone(AppTimezone::name())->toIso8601String(),
                     'late' => $s?->submitted_at !== null && $s->submitted_at->greaterThan($assignment->due_at),
                     'has_file' => $s?->file_path !== null,
+                    'is_image' => self::isImagePath($s !== null ? ($s->file_name ?? $s->file_path) : null),
                     'file_name' => $s?->file_name,
                     'note' => $s?->note,
                     'score' => $s?->score,
@@ -212,5 +213,14 @@ final class AssignmentSubmissionService
                 ];
             })
             ->all());
+    }
+
+    public static function isImagePath(?string $path): bool
+    {
+        if ($path === null || $path === '') {
+            return false;
+        }
+
+        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png'], true);
     }
 }

@@ -2,11 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Student\AssignmentController;
 use App\Http\Controllers\Student\HomeController;
 use App\Http\Controllers\Student\PpdbPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+Route::controller(AssignmentController::class)->group(function (): void {
+    Route::get('tugas', 'index')->name('assignments.index');
+    Route::get('tugas/{assignment}/lampiran', 'attachment')->whereNumber('assignment')->name('assignments.attachment');
+    Route::post('tugas/{assignment}/kumpul', 'submit')->whereNumber('assignment')->middleware('throttle:20,1')->name('assignments.submit');
+});
 
 Route::controller(PpdbPortalController::class)->name('portal.')->group(function (): void {
     Route::post('sesi', 'bookSession')->name('session.book');

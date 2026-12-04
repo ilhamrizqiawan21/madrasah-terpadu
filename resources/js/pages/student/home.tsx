@@ -1,5 +1,6 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Award, BookOpen, CalendarClock, FileText, LogOut } from 'lucide-react';
+import StudentAssignmentController from '@/actions/App/Http/Controllers/Student/AssignmentController';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { StudentRemedialItem } from '@/components/app/remedial-card';
 import { RemedialCard } from '@/components/app/remedial-card';
@@ -220,6 +221,20 @@ export default function StudentHome({
                                 </li>
                             ))}
                         </ul>
+                        <div className="mt-3 border-t border-border pt-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full"
+                                asChild
+                            >
+                                <Link
+                                    href={StudentAssignmentController.index.url()}
+                                >
+                                    Lihat &amp; kumpulkan tugas
+                                </Link>
+                            </Button>
+                        </div>
                     </Section>
                 ) : null}
 
