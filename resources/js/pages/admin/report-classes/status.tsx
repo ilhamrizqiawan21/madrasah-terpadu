@@ -87,10 +87,14 @@ function numberRows(rows: StatusRow[]): Numbered[] {
 
 function Progress({ label, value }: { label: string; value: number }) {
     return (
-        <div className="space-y-1">
-            <div className="flex justify-between text-sm">
-                <span>{label}</span>
-                <span className="font-semibold tabular-nums">{value}%</span>
+        <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                    {label}
+                </span>
+                <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {value}%
+                </span>
             </div>
             <div
                 role="progressbar"
@@ -98,7 +102,7 @@ function Progress({ label, value }: { label: string; value: number }) {
                 aria-valuenow={value}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="h-2.5 overflow-hidden rounded-full bg-muted"
+                className="h-2 overflow-hidden rounded-full bg-muted"
             >
                 <div
                     className="h-full rounded-full bg-primary transition-[width]"
@@ -240,30 +244,36 @@ export default function ReportClassStatus({
                     />
                 ) : (
                     <>
-                        <div className="flex flex-wrap items-end gap-3">
-                            <ClassroomPicker
-                                classrooms={classrooms}
-                                classroomId={classroom?.id ?? null}
-                                onChange={(id) => visit({ classroom_id: id })}
-                            />
-                            <TermTabs
-                                terms={terms}
-                                term={term}
-                                onChange={(t) => visit({ term: t })}
-                            />
-                            {lock !== null ? (
-                                <StatusBadge variant="attention">
-                                    Dikunci {lock.by} ·{' '}
-                                    {formatDateTime(lock.locked_at)}
-                                </StatusBadge>
-                            ) : (
-                                <StatusBadge variant="destructive">
-                                    Belum dikunci walas
-                                </StatusBadge>
-                            )}
+                        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xs sm:flex-row sm:items-end sm:justify-between">
+                            <div className="flex flex-wrap items-end gap-3">
+                                <ClassroomPicker
+                                    classrooms={classrooms}
+                                    classroomId={classroom?.id ?? null}
+                                    onChange={(id) =>
+                                        visit({ classroom_id: id })
+                                    }
+                                />
+                                <TermTabs
+                                    terms={terms}
+                                    term={term}
+                                    onChange={(t) => visit({ term: t })}
+                                />
+                            </div>
+                            <div className="flex items-center sm:pb-1">
+                                {lock !== null ? (
+                                    <StatusBadge variant="attention">
+                                        Dikunci {lock.by} ·{' '}
+                                        {formatDateTime(lock.locked_at)}
+                                    </StatusBadge>
+                                ) : (
+                                    <StatusBadge variant="destructive">
+                                        Belum dikunci walas
+                                    </StatusBadge>
+                                )}
+                            </div>
                         </div>
 
-                        <section className="grid gap-4 rounded-xl border bg-card p-4 @2xl:grid-cols-3">
+                        <section className="grid gap-5 rounded-xl border border-border bg-card p-4 shadow-xs @2xl:grid-cols-3">
                             <Progress
                                 label="Sumatif Lingkup Materi"
                                 value={status.progress.summative}
@@ -284,28 +294,30 @@ export default function ReportClassStatus({
                                 description="Mapel muncul setelah operator mengatur pembagian mengajar kelas ini."
                             />
                         ) : (
-                            <div className="overflow-x-auto rounded-xl border bg-card">
+                            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
                                 <table className="w-full min-w-max border-collapse text-sm">
                                     <thead>
                                         <tr className="border-b">
-                                            <th className="w-10 px-2 py-2">
+                                            <th className="w-12 px-3 py-2.5">
                                                 No
                                             </th>
-                                            <th className="min-w-56 px-3 py-2">
+                                            <th className="min-w-60 px-4 py-2.5">
                                                 Mapel
                                             </th>
-                                            <th className="px-3 py-2">Guru</th>
-                                            <th className="px-2 py-2">
+                                            <th className="min-w-44 px-4 py-2.5">
+                                                Guru
+                                            </th>
+                                            <th className="px-3 py-2.5">
                                                 Sumatif (SUM)
                                             </th>
-                                            <th className="px-2 py-2">
+                                            <th className="px-3 py-2.5">
                                                 {current.code}
                                             </th>
-                                            <th className="px-2 py-2">
+                                            <th className="px-3 py-2.5">
                                                 Status
                                             </th>
                                             {can.manage && (
-                                                <th className="w-28 px-2 py-2">
+                                                <th className="w-32 px-3 py-2.5">
                                                     Aksi
                                                 </th>
                                             )}
@@ -322,7 +334,7 @@ export default function ReportClassStatus({
                                                 <Fragment key={row.id}>
                                                     {header && (
                                                         <tr className="border-b bg-muted/40">
-                                                            <td className="px-2 py-2 text-center tabular-nums">
+                                                            <td className="px-3 py-2.5 text-center font-medium tabular-nums">
                                                                 {number}
                                                             </td>
                                                             <td
@@ -331,14 +343,14 @@ export default function ReportClassStatus({
                                                                         ? 6
                                                                         : 5
                                                                 }
-                                                                className="px-3 py-2 font-semibold"
+                                                                className="px-4 py-2.5 text-left font-semibold text-foreground"
                                                             >
                                                                 {header}
                                                             </td>
                                                         </tr>
                                                     )}
-                                                    <tr className="border-b last:border-b-0">
-                                                        <td className="px-2 py-2 text-center tabular-nums">
+                                                    <tr className="border-b transition-colors last:border-b-0 hover:bg-muted/20">
+                                                        <td className="px-3 py-2.5 text-center text-muted-foreground tabular-nums">
                                                             {letter
                                                                 ? ''
                                                                 : number}
@@ -346,8 +358,8 @@ export default function ReportClassStatus({
                                                         <td
                                                             className={
                                                                 letter
-                                                                    ? 'py-2 pr-3 pl-6 text-left'
-                                                                    : 'px-3 py-2 text-left'
+                                                                    ? 'py-2.5 pr-4 pl-7 text-left'
+                                                                    : 'px-4 py-2.5 text-left'
                                                             }
                                                         >
                                                             <Link
@@ -359,38 +371,48 @@ export default function ReportClassStatus({
                                                                         },
                                                                     },
                                                                 )}
-                                                                className="hover:underline"
+                                                                className="font-medium text-foreground hover:text-primary hover:underline"
                                                             >
                                                                 {letter &&
                                                                     `${letter}. `}
                                                                 {row.subject}
-                                                                {row.code &&
-                                                                    ` (${row.code})`}
+                                                                {row.code && (
+                                                                    <span className="ml-1 font-normal text-muted-foreground">
+                                                                        (
+                                                                        {
+                                                                            row.code
+                                                                        }
+                                                                        )
+                                                                    </span>
+                                                                )}
                                                             </Link>
                                                         </td>
-                                                        <td className="px-3 py-2">
+                                                        <td className="px-4 py-2.5 text-left text-muted-foreground">
                                                             {row.teacher}
                                                         </td>
-                                                        <td className="px-2 py-2 text-center">
-                                                            <span className="tabular-nums">
-                                                                {row.scopes} SUM
-                                                            </span>{' '}
-                                                            <StatusBadge
-                                                                variant={
-                                                                    row.summative_filled
-                                                                        ? 'success'
-                                                                        : 'muted'
-                                                                }
-                                                            >
-                                                                {row.summative_filled
-                                                                    ? 'Terisi'
-                                                                    : 'Belum'}
-                                                            </StatusBadge>
+                                                        <td className="px-3 py-2.5 text-center">
+                                                            <div className="inline-flex items-center justify-center gap-1.5">
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    {row.scopes}{' '}
+                                                                    SUM
+                                                                </span>
+                                                                <StatusBadge
+                                                                    variant={
+                                                                        row.summative_filled
+                                                                            ? 'success'
+                                                                            : 'muted'
+                                                                    }
+                                                                >
+                                                                    {row.summative_filled
+                                                                        ? 'Terisi'
+                                                                        : 'Belum'}
+                                                                </StatusBadge>
+                                                            </div>
                                                         </td>
-                                                        <td className="px-2 py-2 text-center">
+                                                        <td className="px-3 py-2.5 text-center">
                                                             {row.test_weight ===
                                                             0 ? (
-                                                                <span className="text-muted-foreground">
+                                                                <span className="text-xs text-muted-foreground">
                                                                     Bobot 0
                                                                 </span>
                                                             ) : (
@@ -407,7 +429,7 @@ export default function ReportClassStatus({
                                                                 </StatusBadge>
                                                             )}
                                                         </td>
-                                                        <td className="px-2 py-2 text-center">
+                                                        <td className="px-3 py-2.5 text-center">
                                                             {row.submitted ? (
                                                                 <StatusBadge variant="success">
                                                                     <Check className="mr-1 inline size-3" />
@@ -421,13 +443,14 @@ export default function ReportClassStatus({
                                                             )}
                                                         </td>
                                                         {can.manage && (
-                                                            <td className="px-2 py-2 text-center">
+                                                            <td className="px-3 py-2.5 text-center">
                                                                 {row.submitted &&
                                                                     lock ===
                                                                         null && (
                                                                         <Button
                                                                             size="sm"
-                                                                            variant="ghost"
+                                                                            variant="outline"
+                                                                            className="h-8 whitespace-nowrap"
                                                                             onClick={() =>
                                                                                 setReopening(
                                                                                     row,
@@ -435,7 +458,7 @@ export default function ReportClassStatus({
                                                                             }
                                                                         >
                                                                             <Undo2
-                                                                                className="size-4"
+                                                                                className="size-3.5"
                                                                                 strokeWidth={
                                                                                     1.75
                                                                                 }
