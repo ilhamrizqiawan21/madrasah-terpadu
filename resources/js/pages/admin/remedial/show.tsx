@@ -222,10 +222,10 @@ export default function RemedialShow({
         >
             <Head title={`Remedial · ${program.subject}`} />
 
-            <div className="@container space-y-4">
+            <div className="@container min-w-0 space-y-4 text-foreground">
                 <PageHeader
                     title={`${program.subject} · ${program.classroom}`}
-                    description={`${program.term_label} · ${program.component_label} · ${program.method_label}${program.scheduled_on ? ` · ${formatDate(program.scheduled_on)}` : ''} · KKTP ${program.kktp} · Aturan: ${program.cap_mode_label}`}
+                    description={`${program.term_label} · ${program.component_label}`}
                     actions={
                         <Button asChild variant="outline" size="sm">
                             <Link href={ReportRemedialController.index.url()}>
@@ -235,6 +235,27 @@ export default function RemedialShow({
                         </Button>
                     }
                 />
+
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-4">
+                    {[
+                        ['Metode', program.method_label],
+                        [
+                            'Jadwal',
+                            program.scheduled_on
+                                ? formatDate(program.scheduled_on)
+                                : 'Belum dijadwalkan',
+                        ],
+                        ['KKTP', String(program.kktp)],
+                        ['Aturan nilai', program.cap_mode_label],
+                    ].map(([label, value]) => (
+                        <div key={label} className="space-y-1">
+                            <dt className="text-xs text-muted-foreground">
+                                {label}
+                            </dt>
+                            <dd className="font-medium">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
 
                 {program.instructions ? (
                     <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
@@ -412,24 +433,20 @@ export default function RemedialShow({
 
                 <form onSubmit={submitScores} className="space-y-4">
                     <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                        <table className="w-full text-sm">
+                        <table className="w-full min-w-[920px] text-sm text-foreground">
                             <thead>
-                                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                                <tr className="border-b border-border bg-table-header text-center text-sm font-semibold">
                                     <th className="px-3 py-2.5">Siswa</th>
                                     <th className="px-3 py-2.5 text-center">
                                         Percobaan
                                     </th>
-                                    <th className="px-3 py-2.5 text-right">
-                                        Nilai asli
-                                    </th>
-                                    <th className="px-3 py-2.5 text-center">
-                                        KKTP
-                                    </th>
+                                    <th className="px-3 py-2.5">Nilai asli</th>
                                     <th className="px-3 py-2.5">Status</th>
+                                    <th className="px-3 py-2.5">Ketuntasan</th>
                                     <th className="px-3 py-2.5">
                                         Nilai remedial
                                     </th>
-                                    <th className="px-3 py-2.5 text-right">
+                                    <th className="px-3 py-2.5">
                                         Nilai dipakai
                                     </th>
                                     <th className="px-3 py-2.5 text-center">
@@ -455,7 +472,10 @@ export default function RemedialShow({
                                         : '—';
 
                                     return (
-                                        <tr key={p.id}>
+                                        <tr
+                                            key={p.id}
+                                            className="transition-colors hover:bg-muted/30"
+                                        >
                                             <td className="px-3 py-2.5">
                                                 <div className="font-medium">
                                                     {p.name}
@@ -476,9 +496,6 @@ export default function RemedialShow({
                                             <td className="px-3 py-2.5 text-right tabular-nums">
                                                 {p.original_score ?? '—'}
                                             </td>
-                                            <td className="px-3 py-2.5 text-center tabular-nums">
-                                                {program.kktp}
-                                            </td>
                                             <td className="px-3 py-2.5">
                                                 {excluded ? (
                                                     <StatusBadge variant="muted">
@@ -496,7 +513,10 @@ export default function RemedialShow({
                                                             })
                                                         }
                                                     >
-                                                        <SelectTrigger className="w-32">
+                                                        <SelectTrigger
+                                                            className="w-32 text-foreground"
+                                                            aria-label={`Status ${p.name}`}
+                                                        >
                                                             <SelectValue />
                                                         </SelectTrigger>
                                                         <SelectContent>
@@ -530,6 +550,7 @@ export default function RemedialShow({
                                                         }
                                                     >
                                                         <SelectTrigger
+                                                            className="w-36 text-foreground"
                                                             aria-label={`Ketuntasan ${p.name}`}
                                                         >
                                                             <SelectValue />
@@ -547,6 +568,13 @@ export default function RemedialShow({
                                                         </SelectContent>
                                                     </Select>
                                                 )}
+                                                {excluded && (
+                                                    <span className="text-muted-foreground">
+                                                        —
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5">
                                                 {excluded ? (
                                                     <span className="text-xs text-muted-foreground">
                                                         {p.note ?? '—'}
@@ -557,7 +585,7 @@ export default function RemedialShow({
                                                         min={0}
                                                         max={100}
                                                         step="0.01"
-                                                        className="w-24 tabular-nums"
+                                                        className="w-24 text-right tabular-nums"
                                                         aria-label={`Nilai remedial ${p.name}`}
                                                         value={
                                                             state?.remedial_score ??
@@ -640,10 +668,12 @@ export default function RemedialShow({
                         </table>
                     </div>
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end border-t border-border pt-4">
                         <Button type="submit" disabled={scoreForm.processing}>
                             <Save className="size-4" />
-                            Simpan nilai remedial
+                            {scoreForm.processing
+                                ? 'Menyimpan…'
+                                : 'Simpan nilai remedial'}
                         </Button>
                     </div>
                 </form>
