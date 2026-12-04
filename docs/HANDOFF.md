@@ -12,6 +12,16 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Tinjauan Claude R1 + arahan rancangan T-2402 — 2026-12-04.** R1 (`0d33688`) **disetujui**: `match` L/P dengan fallback tarif umum, tes dataset mencakup satu tarif kosong serta gender `l`/`X`. T-2401 kini tuntas dari sisi tinjauan; sisa hanya uji MySQL (butir 4).
+Rancangan awal T-2402 (bayar sah tetap dicatat, akses tetap tertutup, panitia memutuskan) **disetujui arahnya**, dengan ketentuan:
+- **Satu sumber kebenaran:** satu method (mis. `PpdbApplicant::isExpired()` atau di `PpdbPortalService`) = belum `converted` DAN hari ini WITA ≥ `academic_years.starts_on` gelombang. Semua penjaga memanggilnya; jangan menyalin perbandingan tanggal. Berlaku untuk flow staged dan legacy. Terpisah dari `disqualified_at` (gugur ≠ kedaluwarsa).
+- **Penjaga server:** buat order baru (formulir & pangkal), kasir tunai `PpdbService::pay`, pilih/ganti sesi, unggah/isian, `issueForWave` (jangan terbitkan tagihan pangkal ke pendaftar kedaluwarsa), dan `convert`. Tolak dengan ValidationException berpesan jelas.
+- **Webhook/rekonsiliasi:** order yang sudah dibuat sebelum kedaluwarsa lalu settlement → uang dicatat seperti biasa (ledger/cash entry tetap benar, PAYMENTS.md), tetapi tidak membuka tahap baru; tandai untuk panitia (audit + lencana "Bayar setelah kedaluwarsa") dan notifikasi panitia. Jangan refund otomatis.
+- **Order pending saat kedaluwarsa:** tidak perlu dibatalkan di Midtrans pada tugas ini; cukup jangan dipakai ulang/dibuat baru. Sebutkan di DECISIONS bila memilih lain.
+- **UI:** portal pendaftar menampilkan status berakhir + ajakan daftar TA berikutnya; panitia: lencana + filter Kedaluwarsa. Data tidak dihapus.
+- **Tes minimum:** H-1 masih boleh, hari-H ditolak (zona WITA), tiap penjaga di atas, converted tidak terdampak, webhook settlement setelah kedaluwarsa tercatat tetapi tahap tidak maju.
+Berhenti untuk tinjauan Claude setelah T-2402 sebelum mengerjakan bug hapus pendaftar.
+
 **Tinjauan R1 — Codex, 2026-12-04.** Tarif uang pangkal kini memilih tarif khusus hanya untuk gender `L` atau `P`; nilai lain memakai tarif umum. Tes tarif parsial dan gender tidak dikenal ditambahkan. T-2402 belum dimulai; arahan pemilik: pelunasan Midtrans yang sah setelah kedaluwarsa tetap tercatat tanpa membuka akses kembali, panitia memutuskan tindak lanjut. T-2402 wajib ditinjau sebelum pekerjaan berikutnya. Akses database uji masih memerlukan izin pemilik.
 
 **Tinjauan Claude T-2401 — 2026-12-04: DISETUJUI dengan satu perbaikan kecil wajib (boleh digabung ke awal T-2402, commit terpisah).** Diperiksa: `PpdbEntranceBillService::configureFee/issueForWave`, migrasi 220001, validasi `PpdbSelectionSessionController::configureEntranceFee`, `PpdbService::convert`, `StudentService::create/syncEnrollment`, readyCount. Benar: nominal dibaca dari baris gelombang terkunci dan dibekukan per tagihan; ubah tarif ditolak setelah pengumuman sehingga koreksi kelulusan memakai tarif yang sama; validasi tarif positif di request dan service; audit mencatat ketiga kolom; jalur legacy konversi tetap tahun aktif.
