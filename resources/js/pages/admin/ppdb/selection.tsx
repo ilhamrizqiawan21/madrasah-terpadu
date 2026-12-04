@@ -68,7 +68,9 @@ type Props = {
 const decisionVariant: Record<string, StatusBadgeVariant> = {
     pending: 'muted',
     passed: 'success',
+    accepted: 'success',
     failed: 'destructive',
+    rejected: 'destructive',
 };
 
 const NONE = 'none';
