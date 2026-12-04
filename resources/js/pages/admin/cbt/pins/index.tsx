@@ -37,6 +37,7 @@ type StudentPinRow = {
     nis: string;
     name: string;
     has_pin: boolean;
+    pin: string | null;
     reset_at: string | null;
 };
 
@@ -173,6 +174,23 @@ export default function CbtStudentPinsIndex({
             render: (row) => <span className="font-medium">{row.name}</span>,
         },
         {
+            key: 'pin',
+            label: 'PIN',
+            align: 'center',
+            render: (row) =>
+                row.pin ? (
+                    <span className="font-mono text-sm font-semibold tracking-wider text-foreground tabular-nums">
+                        {row.pin}
+                    </span>
+                ) : row.has_pin ? (
+                    <span className="text-xs text-muted-foreground">
+                        Perlu buat ulang
+                    </span>
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                ),
+        },
+        {
             key: 'status',
             label: 'Status PIN',
             align: 'center',
@@ -243,7 +261,7 @@ export default function CbtStudentPinsIndex({
                     title="PIN ujian siswa"
                     description={
                         activeYearLabel
-                            ? `Buat dan cetak PIN masuk ujian CBT siswa untuk tahun ajaran ${activeYearLabel}. PIN hanya ditampilkan sekali setelah dibuat.`
+                            ? `Buat, lihat, dan cetak PIN masuk ujian CBT siswa untuk tahun ajaran ${activeYearLabel}.`
                             : 'Aktifkan tahun ajaran terlebih dahulu untuk mengelola PIN ujian siswa.'
                     }
                     actions={

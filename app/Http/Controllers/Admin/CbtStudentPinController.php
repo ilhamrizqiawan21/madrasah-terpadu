@@ -53,7 +53,7 @@ class CbtStudentPinController extends Controller
 
         $students = $selectedClassroom !== null && $activeYear !== null
             ? Student::query()
-                ->with('examPin:id,student_id,reset_at')
+                ->with('examPin:id,student_id,pin_encrypted,reset_at')
                 ->where('status', StudentStatus::Active)
                 ->whereHas('enrollments', function (Builder $q) use ($selectedClassroom, $activeYear): void {
                     $q->where('classroom_id', $selectedClassroom->id)
@@ -67,6 +67,7 @@ class CbtStudentPinController extends Controller
                     'nis' => $student->nis,
                     'name' => $student->name,
                     'has_pin' => $student->examPin !== null,
+                    'pin' => $student->examPin?->pin_encrypted,
                     'reset_at' => $student->examPin?->reset_at->toIso8601String(),
                 ])
                 ->values()

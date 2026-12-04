@@ -82,7 +82,13 @@ test('admin dan wali kelas dapat mereset pin siswa sementara guru lain dan benda
 
     $pinRecord = StudentExamPin::query()->where('student_id', $student->id)->firstOrFail();
     expect(strlen($pinRecord->pin_hash))->toBeGreaterThan(20)
+        ->and($pinRecord->pin_encrypted)->not->toBeNull()
         ->and($pinRecord->reset_by)->toBe($homeroom->id);
+
+    $this->actingAs($homeroom)
+        ->get(route('admin.cbt.pins.index', ['classroom_id' => $classroom->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('students.0.pin', $pinRecord->pin_encrypted));
 
     // PIN tidak tersimpan plaintext di audit log.
     $audit = AuditLog::query()->where('subject_type', StudentExamPin::class)->firstOrFail();

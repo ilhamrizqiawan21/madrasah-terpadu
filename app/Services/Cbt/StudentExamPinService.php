@@ -62,6 +62,7 @@ final class StudentExamPinService
                 ['student_id' => $student->id],
                 [
                     'pin_hash' => Hash::make($pin),
+                    'pin_encrypted' => $pin,
                     'reset_by' => $actor->id,
                     'reset_at' => now(),
                 ],
@@ -105,6 +106,7 @@ final class StudentExamPinService
                     ['student_id' => $student->id],
                     [
                         'pin_hash' => Hash::make($pin),
+                        'pin_encrypted' => $pin,
                         'reset_by' => $actor->id,
                         'reset_at' => $now,
                     ],
