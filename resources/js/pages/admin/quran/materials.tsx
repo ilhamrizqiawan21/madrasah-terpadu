@@ -213,7 +213,7 @@ export default function MemorizationMaterialsIndex({
                         />
                     ) : null}
                     {row.latin_text ? (
-                        <div className="text-sm italic text-muted-foreground">
+                        <div className="text-sm text-muted-foreground italic">
                             {row.latin_text}
                         </div>
                     ) : null}

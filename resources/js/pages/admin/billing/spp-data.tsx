@@ -206,7 +206,7 @@ export default function SppDataIndex({
                 <DateText
                     value={row.paid_at}
                     mode="datetime"
-                    className="whitespace-nowrap text-xs"
+                    className="text-xs whitespace-nowrap"
                 />
             ),
         },
@@ -235,7 +235,7 @@ export default function SppDataIndex({
             key: 'student_nis',
             label: 'NIS',
             render: (row) => (
-                <span className="text-xs tabular-nums text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                     {row.student_nis}
                 </span>
             ),
@@ -243,13 +243,15 @@ export default function SppDataIndex({
         {
             key: 'classroom_name',
             label: 'Rombel',
-            render: (row) => <span className="text-xs">{row.classroom_name}</span>,
+            render: (row) => (
+                <span className="text-xs">{row.classroom_name}</span>
+            ),
         },
         {
             key: 'period_label',
             label: 'Bulan tagihan',
             render: (row) => (
-                <span className="whitespace-nowrap text-xs">
+                <span className="text-xs whitespace-nowrap">
                     {row.period_label}
                 </span>
             ),
@@ -271,12 +273,16 @@ export default function SppDataIndex({
         {
             key: 'method_label',
             label: 'Metode/kanal',
-            render: (row) => <span className="text-xs">{row.method_label}</span>,
+            render: (row) => (
+                <span className="text-xs">{row.method_label}</span>
+            ),
         },
         {
             key: 'receiver_name',
             label: 'Penerima',
-            render: (row) => <span className="text-xs">{row.receiver_name}</span>,
+            render: (row) => (
+                <span className="text-xs">{row.receiver_name}</span>
+            ),
         },
         {
             key: 'status',
@@ -314,7 +320,7 @@ export default function SppDataIndex({
             key: 'student_nis',
             label: 'NIS',
             render: (row) => (
-                <span className="text-xs tabular-nums text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                     {row.student_nis}
                 </span>
             ),
@@ -325,7 +331,7 @@ export default function SppDataIndex({
             render: (row) => (
                 <Link
                     href={InvoiceController.studentCard.url(row.student_id)}
-                    className="whitespace-nowrap font-medium text-foreground hover:text-primary hover:underline"
+                    className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
                 >
                     {row.student_name}
                 </Link>
@@ -335,34 +341,30 @@ export default function SppDataIndex({
             key: 'classroom_name',
             label: 'Rombel',
             render: (row) => (
-                <span className="whitespace-nowrap text-xs">
+                <span className="text-xs whitespace-nowrap">
                     {row.classroom_name}
                 </span>
             ),
         },
-        ...visibleMonths.map(
-            (m): DataTableColumn<RecapRow> => ({
-                key: `m_${m.value}`,
-                label: m.short,
-                align: 'center',
-                render: (row) => {
-                    const cell = row.months[m.value];
-                    if (!cell || cell.status === 'none') {
-                        return (
-                            <span className="text-xs text-muted-foreground">
-                                -
-                            </span>
-                        );
-                    }
-
+        ...visibleMonths.map((m): DataTableColumn<RecapRow> => ({
+            key: `m_${m.value}`,
+            label: m.short,
+            align: 'center',
+            render: (row) => {
+                const cell = row.months[m.value];
+                if (!cell || cell.status === 'none') {
                     return (
-                        <StatusBadge variant={recapBadgeVariant(cell.status)}>
-                            {recapBadgeLabel(cell.status)}
-                        </StatusBadge>
+                        <span className="text-xs text-muted-foreground">-</span>
                     );
-                },
-            }),
-        ),
+                }
+
+                return (
+                    <StatusBadge variant={recapBadgeVariant(cell.status)}>
+                        {recapBadgeLabel(cell.status)}
+                    </StatusBadge>
+                );
+            },
+        })),
         {
             key: 'total_billed',
             label: 'Tertagih',

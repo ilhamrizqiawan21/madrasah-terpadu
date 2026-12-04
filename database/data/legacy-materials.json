@@ -1,43 +1,350 @@
 {
-  "hadith": [
-    {"category": "100 Hadits Shahih", "no": "1", "title": "Dua Kalimat Ringan yang Berat di Timbangan", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيمِ", "latin": "Kalimatani khafifatani 'alal lisan, tsaqilatani fil mizan, habibatani ilar rahman: Subhanallahi wa bihamdihi, subhanallahil 'azhim.", "translation": "Ada dua kalimat yang ringan diucapkan di lisan, berat dalam timbangan amal, dan dicintai oleh Allah Yang Maha Pengasih: \"Subhanallahi wa bihamdihi, subhanallahil 'azhim\".", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "2", "title": "Ibu, Ibu, Ibu, Lalu Ayah: Berbakti kepada Orang Tua", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "جَاءَ رَجُلٌ إِلَى رَسُولِ اللهِ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، مَنْ أَحَقُّ النَّاسِ بِحُسْنِ صَحَابَتِي؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: ثُمَّ أَبُوكَ", "latin": "Ja'a rajulun ila rasulillah, faqala: Ya rasulallah, man ahaqqun nasi bihusni shahabati? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Tsumma abuka.\"", "translation": "Seorang laki-laki datang kepada Rasulullah ﷺ lalu bertanya, \"Wahai Rasulullah, siapakah orang yang paling berhak aku perlakukan dengan baik?\" Beliau menjawab, \"Ibumu.\" ... \"Kemudian ayahmu.\"", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "3", "title": "Jauhi Prasangka Buruk", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "إِيَّاكُمْ وَالظَّنَّ، فَإِنَّ الظَّنَّ أَكْذَبُ الْحَدِيثِ", "latin": "Iyyakum wazh-zhanna, fa innazh-zhanna akdzabul hadits.", "translation": "Jauhilah prasangka (buruk), karena prasangka adalah ucapan yang paling dusta.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "4", "title": "Bahaya Lisan: Satu Kata yang Menjerumuskan ke Neraka", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "إِنَّ الْعَبْدَ لَيَتَكَلَّمُ بِالْكَلِمَةِ مَا يَتَبَيَّنُ فِيهَا، يَزِلُّ بِهَا فِي النَّارِ أَبْعَدَ مَا بَيْنَ الْمَشْرِقِ وَالْمَغْرِبِ", "latin": "Innal 'abda layatakallamu bil kalimati ma yatabayyanu fiha, yazillu biha fin nari ab'ada ma bainal masyriqi wal maghrib.", "translation": "Sungguh seorang hamba bisa mengucapkan satu kata tanpa memikirkan akibatnya, yang membuatnya tergelincir ke dalam neraka sejauh jarak antara timur dan barat.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "17", "title": "Sempurnakan Wudhu, Jangan Sampai Tumit Terlewat", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "وَيْلٌ لِلْأَعْقَابِ مِنَ النَّارِ", "latin": "Wailun lil a'qabi minan nar.", "translation": "Celakalah tumit-tumit (yang tidak terkena air wudhu) dari api neraka.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "20", "title": "Tiga Tanda Orang Munafik", "narrator": "Abu Hurairah radhiyallahu 'anhu", "arabic": "آيَةُ الْمُنَافِقِ ثَلَاثٌ: إِذَا حَدَّثَ كَذَبَ، وَإِذَا وَعَدَ أَخْلَفَ، وَإِذَا اؤْتُمِنَ خَانَ", "latin": "Ayatul munafiqi tsalats: idza haddatsa kadzab, wa idza wa'ada akhlaf, wa idza' tumina khan.", "translation": "Tanda orang munafik ada tiga: jika berbicara ia berdusta, jika berjanji ia mengingkari, dan jika diberi amanah ia berkhianat.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "60", "title": "Iman Sempurna: Mencintai Saudara seperti Diri Sendiri", "narrator": "Anas bin Malik radhiyallahu 'anhu", "arabic": "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ", "latin": "La yu'minu ahadukum hatta yuhibba li akhihi ma yuhibbu linafsih.", "translation": "Tidaklah (sempurna) iman salah seorang di antara kalian hingga ia mencintai untuk saudaranya apa yang ia cintai untuk dirinya sendiri.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "100 Hadits Shahih", "no": "96", "title": "Sebaik-baik Manusia: Belajar dan Mengajarkan Al-Qur'an", "narrator": "Utsman bin Affan radhiyallahu 'anhu", "arabic": "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ", "latin": "Khairukum man ta'allamal qur'ana wa 'allamah.", "translation": "Sebaik-baik kalian adalah orang yang belajar Al-Qur'an dan mengajarkannya.", "source": "HR. Bukhari"},
-    {"category": "Arbain Nawawi", "no": "A1", "title": "Amal Tergantung pada Niat", "narrator": "Umar bin Al-Khaththab radhiyallahu 'anhu", "arabic": "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ فَهِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، وَمَنْ كَانَتْ هِجْرَتُهُ لِدُنْيَا يُصِيبُهَا أَوِ امْرَأَةٍ يَنْكِحُهَا فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ", "latin": "Innamal a'malu binniyyat, wa innama likullimri'in ma nawa, faman kanat hijratuhu ilallahi wa rasulihi fahijratuhu ilallahi wa rasulih, wa man kanat hijratuhu lidunya yushibuha awimra'atin yankihuha fahijratuhu ila ma hajara ilaih.", "translation": "Sesungguhnya setiap amal itu tergantung pada niatnya, dan setiap orang hanya mendapatkan apa yang ia niatkan...", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "Arbain Nawawi", "no": "A3", "title": "Lima Rukun Islam", "narrator": "Abdullah bin Umar radhiyallahu 'anhuma", "arabic": "بُنِيَ الْإِسْلَامُ عَلَى خَمْسٍ: شَهَادَةِ أَنْ لَا إِلَهَ إِلَّا اللهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللهِ، وَإِقَامِ الصَّلَاةِ، وَإِيتَاءِ الزَّكَاةِ، وَحَجِّ الْبَيْتِ، وَصَوْمِ رَمَضَانَ", "latin": "Buniyal islamu 'ala khams: syahadati an la ilaha illallah wa anna muhammadan rasulullah, wa iqamish shalah, wa ita'iz zakah, wa hajjil bait, wa shaumi ramadhan.", "translation": "Islam dibangun di atas lima perkara: bersaksi bahwa tidak ada sesembahan yang berhak disembah selain Allah dan bahwa Muhammad adalah utusan Allah, menegakkan shalat, menunaikan zakat, berhaji ke Baitullah, dan berpuasa Ramadhan.", "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"},
-    {"category": "Arbain Nawawi", "no": "A7", "title": "Agama Adalah Nasihat", "narrator": "Tamim bin Aus Ad-Dari radhiyallahu 'anhu", "arabic": "الدِّينُ النَّصِيحَةُ. قُلْنَا: لِمَنْ؟ قَالَ: لِلَّهِ، وَلِكِتَابِهِ، وَلِرَسُولِهِ، وَلِأَئِمَّةِ الْمُسْلِمِينَ وَعَامَّتِهِمْ", "latin": "Ad-dinun nashihah. Qulna: Liman? Qala: Lillahi, wa likitabihi, wa lirasulihi, wa li'a'immatil muslimina wa 'ammatihim.", "translation": "Agama itu adalah nasihat. Kami bertanya, \"Untuk siapa?\" Beliau menjawab, \"Untuk Allah, kitab-Nya, Rasul-Nya, para pemimpin kaum muslimin, dan masyarakat umum mereka.\"", "source": "HR. Muslim"}
-  ],
-  "prayer": [
-    {"category": "Al-Qur'an", "no": 1, "title": "Doa Memohon Ampunan dan Keteguhan Hati", "source": "Q.S. Ali Imran: 147", "arabic": "رَبَّنَا اغْفِرْ لَنَا ذُنُوبَنَا وَإِسْرَافَنَا فِي أَمْرِنَا وَثَبِّتْ أَقْدَامَنَا وَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ", "latin": "Rabbana ighfir lana dzunubana wa israfana fi amrina wa tsabbit aqdamana wanshurna ’alal qaumil kafirin.", "translation": "Ya Tuhan kami, ampunilah dosa-dosa kami dan sikap kami yang berlebihan dalam urusan kami, teguhkanlah pendirian kami, dan tolonglah kami menghadapi kaum yang kafir."},
-    {"category": "As-Sunnah", "no": 1, "title": "Doa Berlindung dari Kelemahan dan Memohon Ketakwaan Jiwa", "source": "HR. Muslim", "arabic": "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ وَالْجُبْنِ وَالْبُخْلِ وَالْهَرَمِ وَعَذَابِ الْقَبْرِ، اللَّهُمَّ آتِ نَفْسِي تَقْوَاهَا، وَزَكِّهَا أَنْتَ خَيْرُ مَنْ زَكَّاهَا، أَنْتَ وَلِيُّهَا وَمَوْلَاهَا", "latin": "Allahumma inni a’udzu bika minal ‘ajzi wal kasali wal jubni wal bukhli wal harami, wa ’adzabil qabr. Allahumma ati nafsi taqwaha, wa zakkiha anta khairu man zakkaha, anta waliyyuha wa maulaha.", "translation": "Ya Allah, aku berlindung kepada-Mu dari kelemahan, kemalasan, sifat pengecut, kebakhilan, pikun, dan azab kubur. Ya Allah, berilah jiwaku ketakwaannya dan sucikanlah ia..."},
-    {"category": "Al-Qur'an", "no": 2, "title": "Doa Memohon Ampunan, Dihapus Kesalahan, dan Wafat Bersama Orang Baik", "source": "Q.S. Ali Imran: 193–194", "arabic": "رَبَّنَا إِنَّنَا سَمِعْنَا مُنَادِيًا يُنَادِي لِلْإِيمَانِ أَنْ آمِنُوا بِرَبِّكُمْ فَآمَنَّا رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ * رَبَّنَا وَآتِنَا مَا وَعَدْتَنَا عَلَىٰ رُسُلِكَ وَلَا تُخْزِنَا يَوْمَ الْقِيَامَةِ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ", "latin": "Rabbana innana sami’na munadiyay yunadi lil iman an aminu bi rabbikum fa amanna. Rabbana faghfir lana dzunubana wa kaffir ’anna sayyi’atina wa tawaffana ma’al abrar. Rabbana wa atina ma wa’adtana ’ala rusulika wa la tukhzina yaumal qiyamah, innaka la tukhliful mi’ad.", "translation": "Ya Tuhan kami, kami mendengar seruan yang menyeru kepada iman, “Berimanlah kepada Tuhanmu,” maka kami pun beriman. Ya Tuhan kami, ampunilah dosa-dosa kami, hapuskan keburukan kami, dan wafatkan kami bersama orang-orang yang berbakti. Ya Tuhan kami, berikanlah kepada kami apa yang Engkau janjikan melalui para rasul-Mu, dan janganlah Engkau hinakan kami pada hari kiamat. Sungguh, Engkau tidak menyalahi janji."},
-    {"category": "As-Sunnah", "no": 2, "title": "Doa Memohon Maaf", "source": "HR. Tirmidzi & Ibnu Majah", "arabic": "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", "latin": "Allahumma innaka ’afuwwun tuhibbul ’afwa fa’fu ’anni.", "translation": "Ya Allah, sesungguhnya Engkau Maha Pemaaf dan menyukai maaf, maka maafkanlah aku."},
-    {"category": "Al-Qur'an", "no": 3, "title": "Doa Memohon Pelindung dan Penolong", "source": "Q.S. An-Nisa: 75", "arabic": "رَبَّنَا أَخْرِجْنَا مِنْ هَٰذِهِ الْقَرْيَةِ الظَّالِمِ أَهْلُهَا وَاجْعَلْ لَنَا مِنْ لَدُنْكَ وَلِيًّا وَاجْعَلْ لَنَا مِنْ لَدُنْكَ نَصِيرًا", "latin": "Rabbana akhrijna min hadzihil qaryatiz zhalimi ahluha waj’al lana min ladunka waliyyan waj’al lana min ladunka nashira.", "translation": "Ya Tuhan kami, keluarkanlah kami dari negeri yang penduduknya zalim ini, berilah kami pelindung dari sisi-Mu, dan berilah kami penolong dari sisi-Mu."},
-    {"category": "Al-Qur'an", "no": 4, "title": "Doa Memohon Dicatat Bersama Para Saksi Kebenaran", "source": "Q.S. Al-Ma’idah: 83", "arabic": "رَبَّنَا آمَنَّا فَاكْتُبْنَا مَعَ الشَّاهِدِينَ", "latin": "Rabbana amanna faktubna ma’asy syahidin.", "translation": "Ya Tuhan kami, kami telah beriman, maka catatlah kami bersama orang-orang yang menjadi saksi (kebenaran)."},
-    {"category": "Al-Qur'an", "no": 5, "title": "Doa Nabi Adam: Pengakuan Dosa dan Memohon Rahmat", "source": "Q.S. Al-A’raf: 23", "arabic": "رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ", "latin": "Rabbana zhalamna anfusana wa illam taghfir lana wa tarhamna lanakunanna minal khasirin.", "translation": "Ya Tuhan kami, kami telah menzalimi diri kami sendiri. Jika Engkau tidak mengampuni dan merahmati kami, niscaya kami termasuk orang-orang yang rugi."},
-    {"category": "Al-Qur'an", "no": 6, "title": "Doa Agar Tidak Dijadikan Bersama Kaum Zalim", "source": "Q.S. Al-A’raf: 47", "arabic": "رَبَّنَا لَا تَجْعَلْنَا مَعَ الْقَوْمِ الظَّالِمِينَ", "latin": "Rabbana la taj’alna ma’al qaumizh zhalimin.", "translation": "Ya Tuhan kami, janganlah Engkau tempatkan kami bersama orang-orang yang zalim."},
-    {"category": "Al-Qur'an", "no": 7, "title": "Doa Memohon Keputusan yang Adil", "source": "Q.S. Al-A’raf: 89", "arabic": "رَبَّنَا افْتَحْ بَيْنَنَا وَبَيْنَ قَوْمِنَا بِالْحَقِّ وَأَنْتَ خَيْرُ الْفَاتِحِينَ", "latin": "Rabbanaftah bainana wa baina qaumina bil haqqi wa anta khairul fatihin.", "translation": "Ya Tuhan kami, berilah keputusan antara kami dan kaum kami dengan benar, dan Engkaulah sebaik-baik pemberi keputusan."},
-    {"category": "As-Sunnah", "no": 7, "title": "Doa Sapu Jagat (Kebaikan Dunia dan Akhirat)", "source": "HR. Bukhari dan Muslim", "arabic": "اللَّهُمَّ رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً، وَفِي الْآخِرَةِ حَسَنَةً، وَقِنَا عَذَابَ النَّارِ", "latin": "Allahumma rabbana atina fid dunya hasanah, wa fil akhirati hasanah, wa qina ’adzaban nar.", "translation": "Ya Allah, Tuhan kami, berilah kami kebaikan di dunia dan kebaikan di akhirat, dan lindungilah kami dari azab neraka."},
-    {"category": "Al-Qur'an", "no": 8, "title": "Doa Memohon Kesabaran dan Wafat dalam Islam", "source": "Q.S. Al-A’raf: 126", "arabic": "رَبَّنَا أَفْرِغْ عَلَيْنَا صَبْرًا وَتَوَفَّنَا مُسْلِمِينَ", "latin": "Rabbana afrigh ’alaina shabran wa tawaffana muslimin.", "translation": "Ya Tuhan kami, limpahkanlah kesabaran kepada kami dan wafatkanlah kami dalam keadaan berserah diri (muslim)."},
-    {"category": "Al-Qur'an", "no": 9, "title": "Doa Memohon Dijauhkan dari Fitnah Kaum Zalim dan Diselamatkan dari Orang Kafir", "source": "Q.S. Yunus: 85–86", "arabic": "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِلْقَوْمِ الظَّالِمِينَ * وَنَجِّنَا بِرَحْمَتِكَ مِنَ الْقَوْمِ الْكَافِرِينَ", "latin": "Rabbana la taj’alna fitnatan lil qaumizh zhalimin. Wa najjina bi rahmatika minal qaumil kafirin.", "translation": "Ya Tuhan kami, janganlah Engkau jadikan kami sasaran fitnah bagi kaum yang zalim, dan selamatkanlah kami dengan rahmat-Mu dari orang-orang kafir."},
-    {"category": "Al-Qur'an", "no": 10, "title": "Doa Memohon Ampunan bagi Diri, Orang Tua, dan Kaum Mukminin", "source": "Q.S. Ibrahim: 41", "arabic": "رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ", "latin": "Rabbanaghfir li wa li walidayya wa lil mu’minina yauma yaqumul hisab.", "translation": "Ya Tuhan kami, ampunilah aku, kedua orang tuaku, dan seluruh orang beriman pada hari terjadinya perhitungan (hari kiamat)."},
-    {"category": "Al-Qur'an", "no": 11, "title": "Doa Ashabul Kahfi: Memohon Rahmat dan Petunjuk", "source": "Q.S. Al-Kahf: 10", "arabic": "رَبَّنَا آتِنَا مِنْ لَدُنْكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا", "latin": "Rabbana atina min ladunka rahmatan wa hayyi’ lana min amrina rasyada.", "translation": "Ya Tuhan kami, berilah kami rahmat dari sisi-Mu dan sempurnakanlah petunjuk yang lurus bagi kami dalam urusan kami."},
-    {"category": "As-Sunnah", "no": 11, "title": "Doa Memohon Ilmu Bermanfaat, Rezeki Baik, dan Amal Diterima", "source": "HR. Ibnu Majah", "arabic": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا", "latin": "Allahumma inni as’aluka ’ilman nafi’a, wa rizqan thayyiba, wa ’amalan mutaqabbala.", "translation": "Ya Allah, aku memohon kepada-Mu ilmu yang bermanfaat, rezeki yang baik, dan amal yang diterima."},
-    {"category": "Al-Qur'an", "no": 12, "title": "Doa Memohon Ampunan dan Rahmat", "source": "Q.S. Al-Mu’minun: 109", "arabic": "رَبَّنَا آمَنَّا فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنْتَ خَيْرُ الرَّاحِمِينَ", "latin": "Rabbana amanna faghfir lana warhamna wa anta khairur rahimin.", "translation": "Ya Tuhan kami, kami telah beriman, maka ampunilah kami dan rahmatilah kami, sebab Engkaulah pemberi rahmat yang terbaik."},
-    {"category": "Al-Qur'an", "no": 13, "title": "Doa Memohon Dijauhkan dari Azab Jahanam", "source": "Q.S. Al-Furqan: 65", "arabic": "رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ إِنَّ عَذَابَهَا كَانَ غَرَامًا", "latin": "Rabbanashrif ’anna ’adzaba jahannam, inna ’adzabaha kana gharama.", "translation": "Ya Tuhan kami, jauhkanlah azab Jahanam dari kami. Sesungguhnya azabnya itu kebinasaan yang kekal."},
-    {"category": "Al-Qur'an", "no": 14, "title": "Doa Memohon Keluarga yang Menyejukkan Hati dan Menjadi Pemimpin Orang Bertakwa", "source": "Q.S. Al-Furqan: 74", "arabic": "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا", "latin": "Rabbana hab lana min azwajina wa dzurriyyatina qurrata a’yunin waj’alna lil muttaqina imama.", "translation": "Ya Tuhan kami, anugerahkanlah kepada kami pasangan dan keturunan yang menjadi penyejuk hati kami, dan jadikanlah kami pemimpin bagi orang-orang yang bertakwa."},
-    {"category": "Al-Qur'an", "no": 21, "title": "Doa Nabi Ibrahim: Negeri yang Aman dan Rezeki", "source": "Q.S. Al-Baqarah: 126", "arabic": "رَبِّ اجْعَلْ هَٰذَا بَلَدًا آمِنًا وَارْزُقْ أَهْلَهُ مِنَ الثَّمَرَاتِ مَنْ آمَنَ مِنْهُمْ بِاللَّهِ وَالْيَوْمِ الْآخِرِ", "latin": "Rabbij’al hadza baladan aminan warzuq ahlahu minats tsamarati man amana minhum billahi wal yaumil akhir.", "translation": "Ya Tuhanku, jadikanlah (negeri Makkah) ini negeri yang aman, dan berilah rezeki berupa buah-buahan kepada penduduknya..."},
-    {"category": "Al-Qur'an", "no": 24, "title": "Doa untuk Kedua Orang Tua", "source": "Q.S. Al-Isra: 24", "arabic": "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا", "latin": "Rabbirhamhuma kama rabbayani shaghira.", "translation": "Ya Tuhanku, sayangilah keduanya sebagaimana mereka berdua telah mendidikku waktu kecil."},
-    {"category": "As-Sunnah", "no": 25, "title": "Doa Memohon Keteguhan Hati dalam Agama", "source": "HR. Tirmidzi", "arabic": "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ", "latin": "Ya muqallibal qulub! Tsabbit qalbi ’ala dinik.", "translation": "Wahai Zat yang membolak-balikkan hati, teguhkanlah hatiku di atas agama-Mu."},
-    {"category": "Al-Qur'an", "no": 26, "title": "Doa Memohon Kelapangan Dada", "source": "Q.S. Thaha: 25", "arabic": "رَبِّ اشْرَحْ لِي صَدْرِي", "latin": "Rabbisyrah li shadri.", "translation": "Ya Tuhanku, lapangkanlah dadaku."},
-    {"category": "Al-Qur'an", "no": 27, "title": "Doa Memohon Tambahan Ilmu", "source": "Q.S. Thaha: 114", "arabic": "رَبِّ زِدْنِي عِلْمًا", "latin": "Rabbi zidni ’ilma.", "translation": "Ya Tuhanku, tambahkanlah ilmu kepadaku."},
-    {"category": "Al-Qur'an", "no": 40, "title": "Doa Nabi Ibrahim: Memohon Anak yang Saleh", "source": "Q.S. Ash-Shaffat: 100", "arabic": "رَبِّ هَبْ لِي مِنَ الصَّالِحِينَ", "latin": "Rabbi hab li minash shalihin.", "translation": "Ya Tuhanku, anugerahkanlah kepadaku (seorang anak) yang termasuk orang-orang saleh."},
-    {"category": "As-Sunnah", "no": 55, "title": "Doa Memohon Kecukupan dengan yang Halal", "source": "HR. Tirmidzi", "arabic": "اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ", "latin": "Allahummakfini bihalalika ’an haramika, wa aghnini bifadhlika ’amman siwak.", "translation": "Ya Allah, cukupkanlah aku dengan yang halal dari-Mu sehingga aku terhindar dari yang haram, dan perkayalah aku dengan karunia-Mu sehingga aku tidak membutuhkan selain-Mu."},
-    {"category": "As-Sunnah", "no": 64, "title": "Shalawat Ibrahimiyah", "source": "HR. Bukhari dan Muslim", "arabic": "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى آلِ إِبْرَاهِيمَ، وَبَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى آلِ إِبْرَاهِيمَ فِي الْعَالَمِينَ، إِنَّكَ حَمِيدٌ مَجِيدٌ", "latin": "Allahumma shalli ’ala Muhammad wa ’ala ali Muhammad, kama shallaita ’ala ali Ibrahim, wa barik ’ala Muhammad wa ’ala ali Muhammad, kama barakta ’ala ali Ibrahim fil ’alamin, innaka hamidum majid.", "translation": "Ya Allah, limpahkanlah shalawat kepada Muhammad dan keluarga Muhammad, sebagaimana Engkau telah melimpahkan shalawat kepada keluarga Ibrahim..."}
-  ]
+    "hadith": [
+        {
+            "category": "100 Hadits Shahih",
+            "no": "1",
+            "title": "Dua Kalimat Ringan yang Berat di Timbangan",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيمِ",
+            "latin": "Kalimatani khafifatani 'alal lisan, tsaqilatani fil mizan, habibatani ilar rahman: Subhanallahi wa bihamdihi, subhanallahil 'azhim.",
+            "translation": "Ada dua kalimat yang ringan diucapkan di lisan, berat dalam timbangan amal, dan dicintai oleh Allah Yang Maha Pengasih: \"Subhanallahi wa bihamdihi, subhanallahil 'azhim\".",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "2",
+            "title": "Ibu, Ibu, Ibu, Lalu Ayah: Berbakti kepada Orang Tua",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "جَاءَ رَجُلٌ إِلَى رَسُولِ اللهِ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، مَنْ أَحَقُّ النَّاسِ بِحُسْنِ صَحَابَتِي؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: أُمُّكَ قَالَ: ثُمَّ مَنْ؟ قَالَ: ثُمَّ أَبُوكَ",
+            "latin": "Ja'a rajulun ila rasulillah, faqala: Ya rasulallah, man ahaqqun nasi bihusni shahabati? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Ummuka.\" Qala: Tsumma man? Qala: \"Tsumma abuka.\"",
+            "translation": "Seorang laki-laki datang kepada Rasulullah ﷺ lalu bertanya, \"Wahai Rasulullah, siapakah orang yang paling berhak aku perlakukan dengan baik?\" Beliau menjawab, \"Ibumu.\" ... \"Kemudian ayahmu.\"",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "3",
+            "title": "Jauhi Prasangka Buruk",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "إِيَّاكُمْ وَالظَّنَّ، فَإِنَّ الظَّنَّ أَكْذَبُ الْحَدِيثِ",
+            "latin": "Iyyakum wazh-zhanna, fa innazh-zhanna akdzabul hadits.",
+            "translation": "Jauhilah prasangka (buruk), karena prasangka adalah ucapan yang paling dusta.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "4",
+            "title": "Bahaya Lisan: Satu Kata yang Menjerumuskan ke Neraka",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "إِنَّ الْعَبْدَ لَيَتَكَلَّمُ بِالْكَلِمَةِ مَا يَتَبَيَّنُ فِيهَا، يَزِلُّ بِهَا فِي النَّارِ أَبْعَدَ مَا بَيْنَ الْمَشْرِقِ وَالْمَغْرِبِ",
+            "latin": "Innal 'abda layatakallamu bil kalimati ma yatabayyanu fiha, yazillu biha fin nari ab'ada ma bainal masyriqi wal maghrib.",
+            "translation": "Sungguh seorang hamba bisa mengucapkan satu kata tanpa memikirkan akibatnya, yang membuatnya tergelincir ke dalam neraka sejauh jarak antara timur dan barat.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "17",
+            "title": "Sempurnakan Wudhu, Jangan Sampai Tumit Terlewat",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "وَيْلٌ لِلْأَعْقَابِ مِنَ النَّارِ",
+            "latin": "Wailun lil a'qabi minan nar.",
+            "translation": "Celakalah tumit-tumit (yang tidak terkena air wudhu) dari api neraka.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "20",
+            "title": "Tiga Tanda Orang Munafik",
+            "narrator": "Abu Hurairah radhiyallahu 'anhu",
+            "arabic": "آيَةُ الْمُنَافِقِ ثَلَاثٌ: إِذَا حَدَّثَ كَذَبَ، وَإِذَا وَعَدَ أَخْلَفَ، وَإِذَا اؤْتُمِنَ خَانَ",
+            "latin": "Ayatul munafiqi tsalats: idza haddatsa kadzab, wa idza wa'ada akhlaf, wa idza' tumina khan.",
+            "translation": "Tanda orang munafik ada tiga: jika berbicara ia berdusta, jika berjanji ia mengingkari, dan jika diberi amanah ia berkhianat.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "60",
+            "title": "Iman Sempurna: Mencintai Saudara seperti Diri Sendiri",
+            "narrator": "Anas bin Malik radhiyallahu 'anhu",
+            "arabic": "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ",
+            "latin": "La yu'minu ahadukum hatta yuhibba li akhihi ma yuhibbu linafsih.",
+            "translation": "Tidaklah (sempurna) iman salah seorang di antara kalian hingga ia mencintai untuk saudaranya apa yang ia cintai untuk dirinya sendiri.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "100 Hadits Shahih",
+            "no": "96",
+            "title": "Sebaik-baik Manusia: Belajar dan Mengajarkan Al-Qur'an",
+            "narrator": "Utsman bin Affan radhiyallahu 'anhu",
+            "arabic": "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ",
+            "latin": "Khairukum man ta'allamal qur'ana wa 'allamah.",
+            "translation": "Sebaik-baik kalian adalah orang yang belajar Al-Qur'an dan mengajarkannya.",
+            "source": "HR. Bukhari"
+        },
+        {
+            "category": "Arbain Nawawi",
+            "no": "A1",
+            "title": "Amal Tergantung pada Niat",
+            "narrator": "Umar bin Al-Khaththab radhiyallahu 'anhu",
+            "arabic": "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ فَهِجْرَتُهُ إِلَى اللهِ وَرَسُولِهِ، وَمَنْ كَانَتْ هِجْرَتُهُ لِدُنْيَا يُصِيبُهَا أَوِ امْرَأَةٍ يَنْكِحُهَا فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ",
+            "latin": "Innamal a'malu binniyyat, wa innama likullimri'in ma nawa, faman kanat hijratuhu ilallahi wa rasulihi fahijratuhu ilallahi wa rasulih, wa man kanat hijratuhu lidunya yushibuha awimra'atin yankihuha fahijratuhu ila ma hajara ilaih.",
+            "translation": "Sesungguhnya setiap amal itu tergantung pada niatnya, dan setiap orang hanya mendapatkan apa yang ia niatkan...",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "Arbain Nawawi",
+            "no": "A3",
+            "title": "Lima Rukun Islam",
+            "narrator": "Abdullah bin Umar radhiyallahu 'anhuma",
+            "arabic": "بُنِيَ الْإِسْلَامُ عَلَى خَمْسٍ: شَهَادَةِ أَنْ لَا إِلَهَ إِلَّا اللهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللهِ، وَإِقَامِ الصَّلَاةِ، وَإِيتَاءِ الزَّكَاةِ، وَحَجِّ الْبَيْتِ، وَصَوْمِ رَمَضَانَ",
+            "latin": "Buniyal islamu 'ala khams: syahadati an la ilaha illallah wa anna muhammadan rasulullah, wa iqamish shalah, wa ita'iz zakah, wa hajjil bait, wa shaumi ramadhan.",
+            "translation": "Islam dibangun di atas lima perkara: bersaksi bahwa tidak ada sesembahan yang berhak disembah selain Allah dan bahwa Muhammad adalah utusan Allah, menegakkan shalat, menunaikan zakat, berhaji ke Baitullah, dan berpuasa Ramadhan.",
+            "source": "HR. Bukhari dan Muslim (Muttafaq 'alaih)"
+        },
+        {
+            "category": "Arbain Nawawi",
+            "no": "A7",
+            "title": "Agama Adalah Nasihat",
+            "narrator": "Tamim bin Aus Ad-Dari radhiyallahu 'anhu",
+            "arabic": "الدِّينُ النَّصِيحَةُ. قُلْنَا: لِمَنْ؟ قَالَ: لِلَّهِ، وَلِكِتَابِهِ، وَلِرَسُولِهِ، وَلِأَئِمَّةِ الْمُسْلِمِينَ وَعَامَّتِهِمْ",
+            "latin": "Ad-dinun nashihah. Qulna: Liman? Qala: Lillahi, wa likitabihi, wa lirasulihi, wa li'a'immatil muslimina wa 'ammatihim.",
+            "translation": "Agama itu adalah nasihat. Kami bertanya, \"Untuk siapa?\" Beliau menjawab, \"Untuk Allah, kitab-Nya, Rasul-Nya, para pemimpin kaum muslimin, dan masyarakat umum mereka.\"",
+            "source": "HR. Muslim"
+        }
+    ],
+    "prayer": [
+        {
+            "category": "Al-Qur'an",
+            "no": 1,
+            "title": "Doa Memohon Ampunan dan Keteguhan Hati",
+            "source": "Q.S. Ali Imran: 147",
+            "arabic": "رَبَّنَا اغْفِرْ لَنَا ذُنُوبَنَا وَإِسْرَافَنَا فِي أَمْرِنَا وَثَبِّتْ أَقْدَامَنَا وَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ",
+            "latin": "Rabbana ighfir lana dzunubana wa israfana fi amrina wa tsabbit aqdamana wanshurna ’alal qaumil kafirin.",
+            "translation": "Ya Tuhan kami, ampunilah dosa-dosa kami dan sikap kami yang berlebihan dalam urusan kami, teguhkanlah pendirian kami, dan tolonglah kami menghadapi kaum yang kafir."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 1,
+            "title": "Doa Berlindung dari Kelemahan dan Memohon Ketakwaan Jiwa",
+            "source": "HR. Muslim",
+            "arabic": "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ وَالْجُبْنِ وَالْبُخْلِ وَالْهَرَمِ وَعَذَابِ الْقَبْرِ، اللَّهُمَّ آتِ نَفْسِي تَقْوَاهَا، وَزَكِّهَا أَنْتَ خَيْرُ مَنْ زَكَّاهَا، أَنْتَ وَلِيُّهَا وَمَوْلَاهَا",
+            "latin": "Allahumma inni a’udzu bika minal ‘ajzi wal kasali wal jubni wal bukhli wal harami, wa ’adzabil qabr. Allahumma ati nafsi taqwaha, wa zakkiha anta khairu man zakkaha, anta waliyyuha wa maulaha.",
+            "translation": "Ya Allah, aku berlindung kepada-Mu dari kelemahan, kemalasan, sifat pengecut, kebakhilan, pikun, dan azab kubur. Ya Allah, berilah jiwaku ketakwaannya dan sucikanlah ia..."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 2,
+            "title": "Doa Memohon Ampunan, Dihapus Kesalahan, dan Wafat Bersama Orang Baik",
+            "source": "Q.S. Ali Imran: 193–194",
+            "arabic": "رَبَّنَا إِنَّنَا سَمِعْنَا مُنَادِيًا يُنَادِي لِلْإِيمَانِ أَنْ آمِنُوا بِرَبِّكُمْ فَآمَنَّا رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ * رَبَّنَا وَآتِنَا مَا وَعَدْتَنَا عَلَىٰ رُسُلِكَ وَلَا تُخْزِنَا يَوْمَ الْقِيَامَةِ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ",
+            "latin": "Rabbana innana sami’na munadiyay yunadi lil iman an aminu bi rabbikum fa amanna. Rabbana faghfir lana dzunubana wa kaffir ’anna sayyi’atina wa tawaffana ma’al abrar. Rabbana wa atina ma wa’adtana ’ala rusulika wa la tukhzina yaumal qiyamah, innaka la tukhliful mi’ad.",
+            "translation": "Ya Tuhan kami, kami mendengar seruan yang menyeru kepada iman, “Berimanlah kepada Tuhanmu,” maka kami pun beriman. Ya Tuhan kami, ampunilah dosa-dosa kami, hapuskan keburukan kami, dan wafatkan kami bersama orang-orang yang berbakti. Ya Tuhan kami, berikanlah kepada kami apa yang Engkau janjikan melalui para rasul-Mu, dan janganlah Engkau hinakan kami pada hari kiamat. Sungguh, Engkau tidak menyalahi janji."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 2,
+            "title": "Doa Memohon Maaf",
+            "source": "HR. Tirmidzi & Ibnu Majah",
+            "arabic": "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي",
+            "latin": "Allahumma innaka ’afuwwun tuhibbul ’afwa fa’fu ’anni.",
+            "translation": "Ya Allah, sesungguhnya Engkau Maha Pemaaf dan menyukai maaf, maka maafkanlah aku."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 3,
+            "title": "Doa Memohon Pelindung dan Penolong",
+            "source": "Q.S. An-Nisa: 75",
+            "arabic": "رَبَّنَا أَخْرِجْنَا مِنْ هَٰذِهِ الْقَرْيَةِ الظَّالِمِ أَهْلُهَا وَاجْعَلْ لَنَا مِنْ لَدُنْكَ وَلِيًّا وَاجْعَلْ لَنَا مِنْ لَدُنْكَ نَصِيرًا",
+            "latin": "Rabbana akhrijna min hadzihil qaryatiz zhalimi ahluha waj’al lana min ladunka waliyyan waj’al lana min ladunka nashira.",
+            "translation": "Ya Tuhan kami, keluarkanlah kami dari negeri yang penduduknya zalim ini, berilah kami pelindung dari sisi-Mu, dan berilah kami penolong dari sisi-Mu."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 4,
+            "title": "Doa Memohon Dicatat Bersama Para Saksi Kebenaran",
+            "source": "Q.S. Al-Ma’idah: 83",
+            "arabic": "رَبَّنَا آمَنَّا فَاكْتُبْنَا مَعَ الشَّاهِدِينَ",
+            "latin": "Rabbana amanna faktubna ma’asy syahidin.",
+            "translation": "Ya Tuhan kami, kami telah beriman, maka catatlah kami bersama orang-orang yang menjadi saksi (kebenaran)."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 5,
+            "title": "Doa Nabi Adam: Pengakuan Dosa dan Memohon Rahmat",
+            "source": "Q.S. Al-A’raf: 23",
+            "arabic": "رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ",
+            "latin": "Rabbana zhalamna anfusana wa illam taghfir lana wa tarhamna lanakunanna minal khasirin.",
+            "translation": "Ya Tuhan kami, kami telah menzalimi diri kami sendiri. Jika Engkau tidak mengampuni dan merahmati kami, niscaya kami termasuk orang-orang yang rugi."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 6,
+            "title": "Doa Agar Tidak Dijadikan Bersama Kaum Zalim",
+            "source": "Q.S. Al-A’raf: 47",
+            "arabic": "رَبَّنَا لَا تَجْعَلْنَا مَعَ الْقَوْمِ الظَّالِمِينَ",
+            "latin": "Rabbana la taj’alna ma’al qaumizh zhalimin.",
+            "translation": "Ya Tuhan kami, janganlah Engkau tempatkan kami bersama orang-orang yang zalim."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 7,
+            "title": "Doa Memohon Keputusan yang Adil",
+            "source": "Q.S. Al-A’raf: 89",
+            "arabic": "رَبَّنَا افْتَحْ بَيْنَنَا وَبَيْنَ قَوْمِنَا بِالْحَقِّ وَأَنْتَ خَيْرُ الْفَاتِحِينَ",
+            "latin": "Rabbanaftah bainana wa baina qaumina bil haqqi wa anta khairul fatihin.",
+            "translation": "Ya Tuhan kami, berilah keputusan antara kami dan kaum kami dengan benar, dan Engkaulah sebaik-baik pemberi keputusan."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 7,
+            "title": "Doa Sapu Jagat (Kebaikan Dunia dan Akhirat)",
+            "source": "HR. Bukhari dan Muslim",
+            "arabic": "اللَّهُمَّ رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً، وَفِي الْآخِرَةِ حَسَنَةً، وَقِنَا عَذَابَ النَّارِ",
+            "latin": "Allahumma rabbana atina fid dunya hasanah, wa fil akhirati hasanah, wa qina ’adzaban nar.",
+            "translation": "Ya Allah, Tuhan kami, berilah kami kebaikan di dunia dan kebaikan di akhirat, dan lindungilah kami dari azab neraka."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 8,
+            "title": "Doa Memohon Kesabaran dan Wafat dalam Islam",
+            "source": "Q.S. Al-A’raf: 126",
+            "arabic": "رَبَّنَا أَفْرِغْ عَلَيْنَا صَبْرًا وَتَوَفَّنَا مُسْلِمِينَ",
+            "latin": "Rabbana afrigh ’alaina shabran wa tawaffana muslimin.",
+            "translation": "Ya Tuhan kami, limpahkanlah kesabaran kepada kami dan wafatkanlah kami dalam keadaan berserah diri (muslim)."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 9,
+            "title": "Doa Memohon Dijauhkan dari Fitnah Kaum Zalim dan Diselamatkan dari Orang Kafir",
+            "source": "Q.S. Yunus: 85–86",
+            "arabic": "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِلْقَوْمِ الظَّالِمِينَ * وَنَجِّنَا بِرَحْمَتِكَ مِنَ الْقَوْمِ الْكَافِرِينَ",
+            "latin": "Rabbana la taj’alna fitnatan lil qaumizh zhalimin. Wa najjina bi rahmatika minal qaumil kafirin.",
+            "translation": "Ya Tuhan kami, janganlah Engkau jadikan kami sasaran fitnah bagi kaum yang zalim, dan selamatkanlah kami dengan rahmat-Mu dari orang-orang kafir."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 10,
+            "title": "Doa Memohon Ampunan bagi Diri, Orang Tua, dan Kaum Mukminin",
+            "source": "Q.S. Ibrahim: 41",
+            "arabic": "رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ",
+            "latin": "Rabbanaghfir li wa li walidayya wa lil mu’minina yauma yaqumul hisab.",
+            "translation": "Ya Tuhan kami, ampunilah aku, kedua orang tuaku, dan seluruh orang beriman pada hari terjadinya perhitungan (hari kiamat)."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 11,
+            "title": "Doa Ashabul Kahfi: Memohon Rahmat dan Petunjuk",
+            "source": "Q.S. Al-Kahf: 10",
+            "arabic": "رَبَّنَا آتِنَا مِنْ لَدُنْكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا",
+            "latin": "Rabbana atina min ladunka rahmatan wa hayyi’ lana min amrina rasyada.",
+            "translation": "Ya Tuhan kami, berilah kami rahmat dari sisi-Mu dan sempurnakanlah petunjuk yang lurus bagi kami dalam urusan kami."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 11,
+            "title": "Doa Memohon Ilmu Bermanfaat, Rezeki Baik, dan Amal Diterima",
+            "source": "HR. Ibnu Majah",
+            "arabic": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا",
+            "latin": "Allahumma inni as’aluka ’ilman nafi’a, wa rizqan thayyiba, wa ’amalan mutaqabbala.",
+            "translation": "Ya Allah, aku memohon kepada-Mu ilmu yang bermanfaat, rezeki yang baik, dan amal yang diterima."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 12,
+            "title": "Doa Memohon Ampunan dan Rahmat",
+            "source": "Q.S. Al-Mu’minun: 109",
+            "arabic": "رَبَّنَا آمَنَّا فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنْتَ خَيْرُ الرَّاحِمِينَ",
+            "latin": "Rabbana amanna faghfir lana warhamna wa anta khairur rahimin.",
+            "translation": "Ya Tuhan kami, kami telah beriman, maka ampunilah kami dan rahmatilah kami, sebab Engkaulah pemberi rahmat yang terbaik."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 13,
+            "title": "Doa Memohon Dijauhkan dari Azab Jahanam",
+            "source": "Q.S. Al-Furqan: 65",
+            "arabic": "رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ إِنَّ عَذَابَهَا كَانَ غَرَامًا",
+            "latin": "Rabbanashrif ’anna ’adzaba jahannam, inna ’adzabaha kana gharama.",
+            "translation": "Ya Tuhan kami, jauhkanlah azab Jahanam dari kami. Sesungguhnya azabnya itu kebinasaan yang kekal."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 14,
+            "title": "Doa Memohon Keluarga yang Menyejukkan Hati dan Menjadi Pemimpin Orang Bertakwa",
+            "source": "Q.S. Al-Furqan: 74",
+            "arabic": "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا",
+            "latin": "Rabbana hab lana min azwajina wa dzurriyyatina qurrata a’yunin waj’alna lil muttaqina imama.",
+            "translation": "Ya Tuhan kami, anugerahkanlah kepada kami pasangan dan keturunan yang menjadi penyejuk hati kami, dan jadikanlah kami pemimpin bagi orang-orang yang bertakwa."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 21,
+            "title": "Doa Nabi Ibrahim: Negeri yang Aman dan Rezeki",
+            "source": "Q.S. Al-Baqarah: 126",
+            "arabic": "رَبِّ اجْعَلْ هَٰذَا بَلَدًا آمِنًا وَارْزُقْ أَهْلَهُ مِنَ الثَّمَرَاتِ مَنْ آمَنَ مِنْهُمْ بِاللَّهِ وَالْيَوْمِ الْآخِرِ",
+            "latin": "Rabbij’al hadza baladan aminan warzuq ahlahu minats tsamarati man amana minhum billahi wal yaumil akhir.",
+            "translation": "Ya Tuhanku, jadikanlah (negeri Makkah) ini negeri yang aman, dan berilah rezeki berupa buah-buahan kepada penduduknya..."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 24,
+            "title": "Doa untuk Kedua Orang Tua",
+            "source": "Q.S. Al-Isra: 24",
+            "arabic": "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا",
+            "latin": "Rabbirhamhuma kama rabbayani shaghira.",
+            "translation": "Ya Tuhanku, sayangilah keduanya sebagaimana mereka berdua telah mendidikku waktu kecil."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 25,
+            "title": "Doa Memohon Keteguhan Hati dalam Agama",
+            "source": "HR. Tirmidzi",
+            "arabic": "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ",
+            "latin": "Ya muqallibal qulub! Tsabbit qalbi ’ala dinik.",
+            "translation": "Wahai Zat yang membolak-balikkan hati, teguhkanlah hatiku di atas agama-Mu."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 26,
+            "title": "Doa Memohon Kelapangan Dada",
+            "source": "Q.S. Thaha: 25",
+            "arabic": "رَبِّ اشْرَحْ لِي صَدْرِي",
+            "latin": "Rabbisyrah li shadri.",
+            "translation": "Ya Tuhanku, lapangkanlah dadaku."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 27,
+            "title": "Doa Memohon Tambahan Ilmu",
+            "source": "Q.S. Thaha: 114",
+            "arabic": "رَبِّ زِدْنِي عِلْمًا",
+            "latin": "Rabbi zidni ’ilma.",
+            "translation": "Ya Tuhanku, tambahkanlah ilmu kepadaku."
+        },
+        {
+            "category": "Al-Qur'an",
+            "no": 40,
+            "title": "Doa Nabi Ibrahim: Memohon Anak yang Saleh",
+            "source": "Q.S. Ash-Shaffat: 100",
+            "arabic": "رَبِّ هَبْ لِي مِنَ الصَّالِحِينَ",
+            "latin": "Rabbi hab li minash shalihin.",
+            "translation": "Ya Tuhanku, anugerahkanlah kepadaku (seorang anak) yang termasuk orang-orang saleh."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 55,
+            "title": "Doa Memohon Kecukupan dengan yang Halal",
+            "source": "HR. Tirmidzi",
+            "arabic": "اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ",
+            "latin": "Allahummakfini bihalalika ’an haramika, wa aghnini bifadhlika ’amman siwak.",
+            "translation": "Ya Allah, cukupkanlah aku dengan yang halal dari-Mu sehingga aku terhindar dari yang haram, dan perkayalah aku dengan karunia-Mu sehingga aku tidak membutuhkan selain-Mu."
+        },
+        {
+            "category": "As-Sunnah",
+            "no": 64,
+            "title": "Shalawat Ibrahimiyah",
+            "source": "HR. Bukhari dan Muslim",
+            "arabic": "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى آلِ إِبْرَاهِيمَ، وَبَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى آلِ إِبْرَاهِيمَ فِي الْعَالَمِينَ، إِنَّكَ حَمِيدٌ مَجِيدٌ",
+            "latin": "Allahumma shalli ’ala Muhammad wa ’ala ali Muhammad, kama shallaita ’ala ali Ibrahim, wa barik ’ala Muhammad wa ’ala ali Muhammad, kama barakta ’ala ali Ibrahim fil ’alamin, innaka hamidum majid.",
+            "translation": "Ya Allah, limpahkanlah shalawat kepada Muhammad dan keluarga Muhammad, sebagaimana Engkau telah melimpahkan shalawat kepada keluarga Ibrahim..."
+        }
+    ]
 }
