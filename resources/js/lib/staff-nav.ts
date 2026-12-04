@@ -44,13 +44,28 @@ export const groupIcons: Record<string, LucideIcon> = {
     settings: Settings,
 };
 
+const resolveNavPath = (path: string): string => {
+    if (/^\/admin\/ujian\/daftar\/\d+\/soal(\/|$)/.test(path)) {
+        return '/admin/ujian/bank-soal';
+    }
+    if (/^\/admin\/ujian\/daftar\/\d+\/monitor(\/|$)/.test(path)) {
+        return '/admin/ujian/pantau';
+    }
+    if (/^\/admin\/ujian\/daftar\/\d+\/(hasil|essay)(\/|$)/.test(path)) {
+        return '/admin/ujian/hasil';
+    }
+
+    return path;
+};
+
 /**
  * Hanya satu item menu yang aktif: item dengan path terpanjang yang cocok dengan URL sekarang
  * (mis. /admin/siswa/mutasi mengalahkan /admin/siswa). Item dengan path sama dibedakan lewat query.
  */
 export function usePathActive(hrefs: string[]) {
     const page = usePage();
-    const [currentPath, currentQuery = ''] = page.url.split('?');
+    const [rawPath, currentQuery = ''] = page.url.split('?');
+    const currentPath = resolveNavPath(rawPath);
 
     const matches = hrefs.filter((href) => {
         const path = href.split('?')[0];
