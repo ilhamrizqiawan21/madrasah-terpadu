@@ -1,0 +1,335 @@
+import { router, useForm } from '@inertiajs/react';
+import { CreditCard, Upload } from 'lucide-react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import GuardianPpdbController from '@/actions/App/Http/Controllers/Guardian/PpdbController';
+import { StatusBadge } from '@/components/app/status-badge';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { formatDate, formatRupiah } from '@/lib/format';
+
+export type GuardianPpdbSlot = {
+    key: number;
+    label: string;
+    required: boolean;
+    document_id: number | null;
+    status: 'unuploaded' | 'pending' | 'accepted' | 'revision';
+    status_label: string;
+    original_name: string | null;
+    size: number | null;
+    review_note: string | null;
+    can_upload: boolean;
+};
+
+export type GuardianPpdbApplicant = {
+    id: number;
+    name: string;
+    registration_number: string;
+    unit: string;
+    wave: string;
+    form_fee: number;
+    paid: boolean;
+    gateway_enabled: boolean;
+    converted: boolean;
+    announced: boolean;
+    decision: 'pending' | 'passed' | 'failed' | null;
+    decision_label: string | null;
+    placement: {
+        nis: string;
+        classroom: string | null;
+        homeroom_teacher: string | null;
+        starts_on: string | null;
+    } | null;
+    slots: GuardianPpdbSlot[];
+};
+
+export function GuardianPpdbCards({
+    applicants,
+}: {
+    applicants: GuardianPpdbApplicant[];
+}) {
+    const [uploadTarget, setUploadTarget] = useState<{
+        applicant: GuardianPpdbApplicant;
+        slot: GuardianPpdbSlot;
+    } | null>(null);
+    const [payingId, setPayingId] = useState<number | null>(null);
+
+    const form = useForm<{ requirement: string; document: File | null }>({
+        requirement: '',
+        document: null,
+    });
+
+    if (applicants.length === 0) {
+        return null;
+    }
+
+    const openUpload = (
+        applicant: GuardianPpdbApplicant,
+        slot: GuardianPpdbSlot,
+    ): void => {
+        form.reset();
+        form.clearErrors();
+        form.setData('requirement', slot.label);
+        setUploadTarget({ applicant, slot });
+    };
+
+    const submitUpload = (e: FormEvent): void => {
+        e.preventDefault();
+        if (!uploadTarget) {
+            return;
+        }
+        form.post(
+            GuardianPpdbController.uploadDocument.url(
+                uploadTarget.applicant.id,
+            ),
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        `${uploadTarget.slot.label} untuk ${uploadTarget.applicant.name} terkirim.`,
+                    );
+                    setUploadTarget(null);
+                },
+            },
+        );
+    };
+
+    return (
+        <div className="space-y-3">
+            {applicants.map((applicant) => {
+                const actionSlots = applicant.slots.filter(
+                    (s) => s.can_upload && s.status !== 'accepted',
+                );
+
+                return (
+                    <section
+                        key={applicant.id}
+                        className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-xs font-medium text-primary">
+                                    Pendaftaran PPDB
+                                </p>
+                                <h2 className="truncate text-base font-semibold">
+                                    {applicant.name}
+                                </h2>
+                                <p className="text-xs text-muted-foreground">
+                                    {applicant.registration_number} ·{' '}
+                                    {applicant.unit} · {applicant.wave}
+                                </p>
+                            </div>
+                            <StatusBadge
+                                variant={
+                                    applicant.converted
+                                        ? 'success'
+                                        : applicant.paid ||
+                                            applicant.form_fee === 0
+                                          ? 'default'
+                                          : 'attention'
+                                }
+                            >
+                                {applicant.converted
+                                    ? 'Sudah jadi siswa'
+                                    : applicant.paid || applicant.form_fee === 0
+                                      ? 'Formulir lunas'
+                                      : 'Belum bayar'}
+                            </StatusBadge>
+                        </div>
+
+                        {applicant.converted && applicant.placement ? (
+                            <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                                <p className="font-semibold text-foreground">
+                                    Penempatan rombel:{' '}
+                                    {applicant.placement.classroom ??
+                                        'Menunggu penempatan rombel'}
+                                </p>
+                                <p className="mt-0.5 text-muted-foreground">
+                                    NIS {applicant.placement.nis}
+                                    {applicant.placement.starts_on
+                                        ? ` · Mulai belajar ${formatDate(applicant.placement.starts_on)}`
+                                        : ''}
+                                </p>
+                            </div>
+                        ) : null}
+
+                        {applicant.announced && applicant.decision_label ? (
+                            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs">
+                                <span className="text-muted-foreground">
+                                    Hasil seleksi
+                                </span>
+                                <StatusBadge
+                                    variant={
+                                        applicant.decision === 'passed'
+                                            ? 'success'
+                                            : 'muted'
+                                    }
+                                >
+                                    {applicant.decision_label}
+                                </StatusBadge>
+                            </div>
+                        ) : null}
+
+                        {!applicant.paid &&
+                        applicant.form_fee > 0 &&
+                        applicant.gateway_enabled ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                className="w-full"
+                                disabled={payingId === applicant.id}
+                                onClick={() => {
+                                    setPayingId(applicant.id);
+                                    router.post(
+                                        GuardianPpdbController.pay.url(
+                                            applicant.id,
+                                        ),
+                                        {},
+                                        {
+                                            onFinish: () => setPayingId(null),
+                                        },
+                                    );
+                                }}
+                            >
+                                {payingId === applicant.id ? (
+                                    <Spinner />
+                                ) : (
+                                    <CreditCard className="size-4" />
+                                )}
+                                Bayar biaya formulir (
+                                {formatRupiah(applicant.form_fee)})
+                            </Button>
+                        ) : null}
+
+                        {actionSlots.length > 0 ? (
+                            <div className="space-y-2 border-t border-border pt-2.5">
+                                <p className="text-xs font-semibold">
+                                    Berkas persyaratan
+                                </p>
+                                <ul className="divide-y divide-border rounded-lg border border-border">
+                                    {actionSlots.map((slot) => (
+                                        <li
+                                            key={slot.key}
+                                            className="flex items-start justify-between gap-2 px-3 py-2 text-xs"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="font-medium">
+                                                    {slot.label}
+                                                    {slot.required ? ' *' : ''}
+                                                </p>
+                                                {slot.status === 'revision' &&
+                                                slot.review_note ? (
+                                                    <p className="text-destructive">
+                                                        Perlu diperbaiki:{' '}
+                                                        {slot.review_note}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-muted-foreground">
+                                                        {slot.status_label}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={
+                                                    slot.status === 'revision'
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                onClick={() =>
+                                                    openUpload(applicant, slot)
+                                                }
+                                            >
+                                                <Upload className="size-3.5" />
+                                                {slot.document_id !== null
+                                                    ? 'Ganti'
+                                                    : 'Unggah'}
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : null}
+                    </section>
+                );
+            })}
+
+            <Dialog
+                open={uploadTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setUploadTarget(null);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            Unggah berkas · {uploadTarget?.applicant.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {uploadTarget?.slot.label}. Format PDF, JPG, atau
+                            PNG maksimal 5 MB.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={submitUpload} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="guardian-ppdb-doc">
+                                Pilih berkas
+                            </Label>
+                            <Input
+                                id="guardian-ppdb-doc"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                onChange={(e) =>
+                                    form.setData(
+                                        'document',
+                                        e.target.files?.[0] ?? null,
+                                    )
+                                }
+                            />
+                            {form.errors.document ? (
+                                <p className="text-xs text-destructive">
+                                    {form.errors.document}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setUploadTarget(null)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={
+                                    form.processing ||
+                                    form.data.document === null
+                                }
+                            >
+                                {form.processing ? <Spinner /> : null}
+                                Kirim berkas
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}

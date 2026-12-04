@@ -25,6 +25,8 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Guardian/BillingController';
 import LeaveRequestController from '@/actions/App/Http/Controllers/Guardian/LeaveRequestController';
+import type { GuardianPpdbApplicant } from '@/components/guardian/ppdb-cards';
+import { GuardianPpdbCards } from '@/components/guardian/ppdb-cards';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
 import { MoneyText } from '@/components/app/money-text';
@@ -167,7 +169,7 @@ const shortcutIcon: Record<string, LucideIcon> = {
     character: HeartHandshake,
 };
 
-type Props = { home: Home | null };
+type Props = { home: Home | null; ppdbApplicants?: GuardianPpdbApplicant[] };
 
 /** Label status di kartu "Hari ini" mengikuti mockup 19 ("Tepat waktu"). */
 const todayBadge: Record<
@@ -231,7 +233,7 @@ function dateAt(day: string): Date {
     return new Date(`${day}T12:00:00+08:00`);
 }
 
-export default function GuardianHome({ home }: Props) {
+export default function GuardianHome({ home, ppdbApplicants = [] }: Props) {
     const [installPrompt, setInstallPrompt] =
         useState<BeforeInstallPromptEvent | null>(null);
     const [showIosHint, setShowIosHint] = useState(false);
@@ -276,8 +278,11 @@ export default function GuardianHome({ home }: Props) {
 
     if (!home) {
         return (
-            <GuardianLayout>
+            <GuardianLayout requireChild={ppdbApplicants.length === 0}>
                 <Head title="Beranda" />
+                {ppdbApplicants.length > 0 ? (
+                    <GuardianPpdbCards applicants={ppdbApplicants} />
+                ) : null}
             </GuardianLayout>
         );
     }
@@ -305,6 +310,8 @@ export default function GuardianHome({ home }: Props) {
             <Head title="Beranda" />
 
             <div className="space-y-4">
+                <GuardianPpdbCards applicants={ppdbApplicants} />
+
                 <ChildHeader student={student} />
 
                 {home.summons && (

@@ -11,7 +11,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import ReceiptController from '@/actions/App/Http/Controllers/Billing/ReceiptController';
 import BillingController from '@/actions/App/Http/Controllers/Guardian/BillingController';
+import HomeController from '@/actions/App/Http/Controllers/Guardian/HomeController';
 import PaymentController from '@/actions/App/Http/Controllers/Guardian/PaymentController';
+import GuardianPpdbController from '@/actions/App/Http/Controllers/Guardian/PpdbController';
 import WalletController from '@/actions/App/Http/Controllers/Guardian/WalletController';
 import { MoneyText } from '@/components/app/money-text';
 import { Button } from '@/components/ui/button';
@@ -26,7 +28,7 @@ type OrderItem = {
 
 type Order = {
     order_id: string;
-    purpose: 'invoices' | 'wallet_topup';
+    purpose: 'invoices' | 'wallet_topup' | 'ppdb_fee';
     purpose_label: string;
     student_id: number;
     student_name: string;
@@ -88,7 +90,9 @@ export default function GuardianPayment({ view, order, snap }: Props) {
                     <ArrowLeft className="size-4" strokeWidth={1.75} />
                     {order.purpose === 'wallet_topup'
                         ? 'Kembali ke dompet'
-                        : 'Kembali ke tagihan'}
+                        : order.purpose === 'ppdb_fee'
+                          ? 'Kembali ke beranda'
+                          : 'Kembali ke tagihan'}
                 </Link>
 
                 {view === 'confirm' && snap ? (
@@ -104,9 +108,14 @@ export default function GuardianPayment({ view, order, snap }: Props) {
 GuardianPayment.layout = (page: ReactNode) => page;
 
 function backHref(order: Order): string {
-    return order.purpose === 'wallet_topup'
-        ? WalletController.index.url(order.student_id)
-        : BillingController.url();
+    if (order.purpose === 'wallet_topup') {
+        return WalletController.index.url(order.student_id);
+    }
+    if (order.purpose === 'ppdb_fee') {
+        return HomeController.url();
+    }
+
+    return BillingController.url();
 }
 
 function OrderSummary({ order }: { order: Order }) {
@@ -183,7 +192,11 @@ function ConfirmView({ order, snap }: { order: Order; snap: Snap }) {
     }, [snap.script_url, snap.client_key]);
 
     const goToStatus = () => {
-        router.visit(PaymentController.finish.url(order.order_id));
+        router.visit(
+            order.purpose === 'ppdb_fee'
+                ? GuardianPpdbController.finishPayment.url(order.order_id)
+                : PaymentController.finish.url(order.order_id),
+        );
     };
 
     const pay = () => {
@@ -358,7 +371,9 @@ function StatusView({ order }: { order: Order }) {
                 <Link href={backHref(order)}>
                     {order.purpose === 'wallet_topup'
                         ? 'Kembali ke dompet'
-                        : 'Kembali ke tagihan'}
+                        : order.purpose === 'ppdb_fee'
+                          ? 'Kembali ke beranda'
+                          : 'Kembali ke tagihan'}
                 </Link>
             </Button>
         </div>

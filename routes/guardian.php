@@ -23,6 +23,7 @@ use App\Http\Controllers\Guardian\MemorizationController;
 use App\Http\Controllers\Guardian\NotificationInboxController;
 use App\Http\Controllers\Guardian\NotificationPreferenceController;
 use App\Http\Controllers\Guardian\PaymentController;
+use App\Http\Controllers\Guardian\PpdbController as GuardianPpdbController;
 use App\Http\Controllers\Guardian\ReportCardController;
 use App\Http\Controllers\Guardian\ScheduleController;
 use App\Http\Controllers\Guardian\ServicesController;
@@ -35,6 +36,12 @@ use Illuminate\Support\Facades\Route;
 | Portal wali murid (T-301+). Dimuat di dalam grup /wali pada routes/web.php.
 */
 Route::get('/', HomeController::class)->name('home');
+Route::prefix('ppdb')->name('ppdb.')->controller(GuardianPpdbController::class)->group(function (): void {
+    Route::post('{applicant}/berkas', 'uploadDocument')->whereNumber('applicant')->name('documents.upload');
+    Route::post('{applicant}/bayar', 'pay')->whereNumber('applicant')->middleware('throttle:10,1')->name('pay');
+    Route::get('bayar/{paymentOrder:order_id}', 'showPayment')->name('payment.show');
+    Route::get('bayar/{paymentOrder:order_id}/selesai', 'finishPayment')->name('payment.finish');
+});
 Route::post('anak', ChildContextController::class)->name('child.update');
 Route::get('riwayat', HistoryController::class)->name('history');
 Route::get('akun', AccountController::class)->name('account');

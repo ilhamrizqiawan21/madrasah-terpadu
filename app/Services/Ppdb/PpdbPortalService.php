@@ -10,12 +10,14 @@ use App\Enums\Permission;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role;
 use App\Models\Enrollment;
+use App\Models\Guardian;
 use App\Models\PaymentOrder;
 use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
 use App\Models\User;
+use App\Notifications\PpdbStatusNotification;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
 use App\Support\InitialPassword;
@@ -23,9 +25,11 @@ use App\Support\PhoneNumber;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -544,6 +548,23 @@ final class PpdbPortalService
                 $actor->id,
             );
 
+            $requirementLabel = $locked->requirement ?? $locked->original_name;
+            $applicant = $document->applicant;
+            $notification = $status === PpdbDocumentStatus::Accepted
+                ? new PpdbStatusNotification(
+                    titleText: 'Berkas PPDB Diterima',
+                    bodyText: "Berkas {$requirementLabel} ananda {$applicant->name} telah diterima panitia.",
+                    targetUrl: '/siswa/berkas',
+                    tagKey: "ppdb-doc-accepted-{$locked->id}",
+                )
+                : new PpdbStatusNotification(
+                    titleText: 'Berkas PPDB Perlu Diperbaiki',
+                    bodyText: "Berkas {$requirementLabel} ananda {$applicant->name} perlu diperbaiki: {$cleanNote}",
+                    targetUrl: '/siswa/berkas',
+                    tagKey: "ppdb-doc-revision-{$locked->id}",
+                );
+            $this->notifyApplicantAndGuardian($applicant, $notification);
+
             return $locked;
         });
     }
@@ -628,6 +649,7 @@ final class PpdbPortalService
                 ]);
             }
 
+            $wasAnnounced = $locked->announced_at !== null;
             $before = [
                 'announced_at' => $locked->announced_at?->toIso8601String(),
                 'show_scores' => $locked->show_scores,
@@ -647,6 +669,22 @@ final class PpdbPortalService
                 'show_scores' => $locked->show_scores,
                 'reregistration_deadline' => $locked->reregistration_deadline?->toDateString(),
             ], $actor->id);
+
+            if (! $wasAnnounced) {
+                PpdbApplicant::query()
+                    ->with(['user', 'student.guardians.user'])
+                    ->where('ppdb_wave_id', $locked->id)
+                    ->orderBy('id')
+                    ->get()
+                    ->each(function (PpdbApplicant $applicant) use ($locked): void {
+                        $this->notifyApplicantAndGuardian($applicant, new PpdbStatusNotification(
+                            titleText: 'Hasil Seleksi PPDB Diumumkan',
+                            bodyText: "Hasil seleksi {$locked->name} untuk ananda {$applicant->name} sudah diumumkan. Buka portal untuk melihatnya.",
+                            targetUrl: '/siswa/pengumuman',
+                            tagKey: "ppdb-announced-{$locked->id}-{$applicant->id}",
+                        ));
+                    });
+            }
 
             return $locked;
         });
@@ -787,6 +825,87 @@ final class PpdbPortalService
         }
 
         return null;
+    }
+
+    /**
+     * Daftar pendaftar PPDB milik akun wali yang masih berada dalam masa portal/transisi (T-2206).
+     *
+     * @return Collection<int, PpdbApplicant>
+     */
+    public function applicantsForGuardian(User $guardianUser): Collection
+    {
+        $guardian = $guardianUser->guardian;
+        if (! $guardian instanceof Guardian) {
+            return new Collection;
+        }
+
+        $studentIds = $guardian->students()->pluck('students.id')->all();
+        $normalizedPhone = PhoneNumber::normalize($guardian->phone);
+
+        $candidates = PpdbApplicant::query()
+            ->with([
+                'unit:id,code,name',
+                'wave.academicYear:id,name,starts_on',
+                'documents',
+                'student.enrollments.classroom.homeroomTeacher:id,name',
+            ])
+            ->where(function ($query) use ($studentIds, $normalizedPhone): void {
+                if ($studentIds !== []) {
+                    $query->whereIn('student_id', $studentIds);
+                }
+                if ($normalizedPhone !== null) {
+                    $query->orWhereNull('student_id');
+                }
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        return $candidates
+            ->filter(fn (PpdbApplicant $applicant): bool => $this->guardianOwnsApplicant($applicant, $guardianUser)
+                && $this->shouldShowPpdbPortal($applicant))
+            ->values();
+    }
+
+    /**
+     * Kirim notifikasi push + kotak masuk ke akun pendaftar dan wali terhubung (sekali per user per kejadian).
+     */
+    public function notifyApplicantAndGuardian(PpdbApplicant $applicant, PpdbStatusNotification $notification): void
+    {
+        $applicant->loadMissing(['user', 'student.guardians.user']);
+
+        /** @var array<int, User> $recipients */
+        $recipients = [];
+
+        if ($applicant->user instanceof User && $applicant->user->is_active) {
+            $recipients[$applicant->user->id] = $applicant->user;
+        }
+
+        if ($applicant->student !== null) {
+            foreach ($applicant->student->guardians as $guardian) {
+                if ($guardian->user->is_active) {
+                    $recipients[$guardian->user->id] = $guardian->user;
+                }
+            }
+        } else {
+            $applicantPhone = PpdbService::normalizedGuardianPhone($applicant);
+            if ($applicantPhone !== null) {
+                Guardian::query()
+                    ->with('user')
+                    ->get()
+                    ->each(static function (Guardian $g) use ($applicantPhone, &$recipients): void {
+                        if (
+                            PhoneNumber::normalize($g->phone) === $applicantPhone
+                            && $g->user->is_active
+                        ) {
+                            $recipients[$g->user->id] = $g->user;
+                        }
+                    });
+            }
+        }
+
+        if ($recipients !== []) {
+            Notification::send(array_values($recipients), $notification);
+        }
     }
 
     private function guardianOwnsApplicant(PpdbApplicant $applicant, User $actor): bool

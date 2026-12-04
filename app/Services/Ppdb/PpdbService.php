@@ -6,6 +6,7 @@ namespace App\Services\Ppdb;
 
 use App\Domain\Payments\MidtransChannel;
 use App\Enums\GuardianRelation;
+use App\Enums\NotificationCategory;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
@@ -18,6 +19,7 @@ use App\Models\PpdbApplicant;
 use App\Models\PpdbWave;
 use App\Models\Student;
 use App\Models\User;
+use App\Notifications\PpdbStatusNotification;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashEntryDescriber;
 use App\Services\Accounting\CashLedgerService;
@@ -26,6 +28,7 @@ use App\Services\Guardians\GuardianService;
 use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
 use App\Support\InitialPassword;
+use App\Support\Money;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -281,6 +284,14 @@ final class PpdbService
             }
             $this->audit->record('ppdb.fee_paid', $locked, null, ['amount' => $fee, 'cash_box_id' => $cashBoxId], $actor->id);
 
+            app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
+                titleText: 'Biaya Formulir PPDB Lunas',
+                bodyText: "Biaya formulir PPDB ananda {$locked->name} ({$locked->wave->name}) sebesar ".Money::format($fee).' telah lunas.',
+                targetUrl: '/siswa/tagihan',
+                tagKey: "ppdb-fee-paid-{$locked->id}",
+                notificationCategory: NotificationCategory::Billing,
+            ));
+
             return $locked;
         });
     }
@@ -349,6 +360,14 @@ final class PpdbService
                 'order_id' => $order->order_id,
             ]);
 
+            app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
+                titleText: 'Biaya Formulir PPDB Lunas',
+                bodyText: "Biaya formulir PPDB ananda {$locked->name} ({$locked->wave->name}) sebesar ".Money::format($amount).' telah lunas.',
+                targetUrl: '/siswa/tagihan',
+                tagKey: "ppdb-fee-paid-{$locked->id}-{$order->order_id}",
+                notificationCategory: NotificationCategory::Billing,
+            ));
+
             return 'paid';
         });
     }
@@ -410,6 +429,15 @@ final class PpdbService
                 $locked->only(['academic_score', 'interview_score', 'decision', 'decision_note']),
                 $actor->id,
             );
+
+            if ($decisionChangedAfterAnnounce) {
+                app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
+                    titleText: 'Pembaruan Hasil Seleksi PPDB',
+                    bodyText: "Hasil seleksi {$locked->wave->name} untuk ananda {$locked->name} telah diperbarui panitia.",
+                    targetUrl: '/siswa/pengumuman',
+                    tagKey: "ppdb-decision-changed-{$locked->id}",
+                ));
+            }
 
             return $locked;
         });

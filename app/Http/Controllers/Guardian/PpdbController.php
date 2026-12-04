@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Guardian;
+
+use App\Enums\PaymentOrderPurpose;
+use App\Http\Controllers\Controller;
+use App\Models\PaymentOrder;
+use App\Models\PaymentOrderItem;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbApplicantDocument;
+use App\Models\User;
+use App\Services\Payments\GatewayHealthService;
+use App\Services\Payments\MidtransClient;
+use App\Services\Payments\PaymentOrderService;
+use App\Services\Ppdb\PpdbPortalService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Aksi PPDB dari portal wali atas nama anak pendaftar (ADR-052 butir 7, T-2206):
+ * unggah/ganti berkas dan bayar biaya formulir lewat Midtrans.
+ */
+class PpdbController extends Controller
+{
+    public function __construct(
+        private readonly PpdbPortalService $portal,
+    ) {}
+
+    public function uploadDocument(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->portal->assertCanAccessApplicant($applicant, $actor);
+
+        $data = $request->validate([
+            'requirement' => ['required', 'string', 'max:100'],
+            'document' => [
+                'required',
+                'file',
+                'mimes:'.implode(',', PpdbApplicantDocument::MIMES),
+                'max:'.PpdbApplicantDocument::MAX_KB,
+            ],
+        ]);
+
+        $file = $request->file('document');
+        abort_unless($file instanceof UploadedFile, 422);
+
+        $doc = $this->portal->uploadDocument($applicant, (string) $data['requirement'], $file, $actor);
+
+        return back()->with('success', "{$doc->requirement} untuk {$applicant->name} terkirim.");
+    }
+
+    public function pay(
+        Request $request,
+        PpdbApplicant $applicant,
+        PaymentOrderService $paymentOrders,
+        GatewayHealthService $gateway,
+    ): RedirectResponse {
+        abort_unless($gateway->isConfigured(), 404);
+        $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
+
+        $order = $paymentOrders->createForPpdb($applicant);
+
+        return to_route('guardian.ppdb.payment.show', $order);
+    }
+
+    public function showPayment(
+        Request $request,
+        PaymentOrder $paymentOrder,
+        GatewayHealthService $gateway,
+        MidtransClient $midtrans,
+    ): Response|RedirectResponse {
+        abort_unless($gateway->isConfigured(), 404);
+        $applicant = $this->ownedOrderApplicant($request, $paymentOrder);
+
+        if (! $paymentOrder->isAwaitingPayment() || $paymentOrder->snap_token === null) {
+            return to_route('guardian.ppdb.payment.finish', $paymentOrder);
+        }
+
+        return $this->renderPayment($applicant, $paymentOrder, 'confirm', $midtrans);
+    }
+
+    public function finishPayment(Request $request, PaymentOrder $paymentOrder, MidtransClient $midtrans): Response
+    {
+        $applicant = $this->ownedOrderApplicant($request, $paymentOrder);
+
+        return $this->renderPayment($applicant, $paymentOrder, 'status', $midtrans);
+    }
+
+    private function renderPayment(PpdbApplicant $applicant, PaymentOrder $order, string $view, MidtransClient $midtrans): Response
+    {
+        $order->loadMissing('items');
+
+        return Inertia::render('guardian/payment', [
+            'view' => $view,
+            'order' => [
+                'order_id' => $order->order_id,
+                'purpose' => $order->purpose->value,
+                'purpose_label' => $order->purpose->label(),
+                'student_id' => $applicant->student_id ?? 0,
+                'student_name' => $applicant->name,
+                'gross_amount' => $order->gross_amount,
+                'status' => $order->status->value,
+                'status_label' => $order->status->label(),
+                'awaiting_payment' => $order->isAwaitingPayment(),
+                'expires_at' => $order->expires_at->toIso8601String(),
+                'paid_at' => $order->paid_at?->toIso8601String(),
+                'payment_id' => null,
+                'items' => $order->items
+                    ->sortBy('id')
+                    ->map(static fn (PaymentOrderItem $item): array => [
+                        'id' => $item->id,
+                        'description' => $item->description,
+                        'amount' => $item->amount,
+                    ])
+                    ->values()
+                    ->all(),
+            ],
+            'snap' => $view === 'confirm' ? [
+                'token' => $order->snap_token,
+                'redirect_url' => $order->snap_redirect_url,
+                'client_key' => (string) config('services.midtrans.client_key'),
+                'script_url' => $midtrans->snapJsUrl(),
+            ] : null,
+        ]);
+    }
+
+    private function ownedOrderApplicant(Request $request, PaymentOrder $order): PpdbApplicant
+    {
+        abort_unless(
+            $order->purpose === PaymentOrderPurpose::PpdbFee && $order->ppdb_applicant_id !== null,
+            404,
+        );
+
+        $order->loadMissing('ppdbApplicant');
+        $applicant = $order->ppdbApplicant;
+        abort_unless($applicant instanceof PpdbApplicant, 404);
+
+        $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
+
+        return $applicant;
+    }
+
+    private function actor(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+}
