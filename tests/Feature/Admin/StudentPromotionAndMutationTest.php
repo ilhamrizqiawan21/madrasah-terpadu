@@ -18,6 +18,7 @@ use App\Models\Student;
 use App\Models\StudentMutation;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Navigation;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -65,7 +66,7 @@ function promotionSetup(): array
     ]);
     $year2 = AcademicYear::factory()->active()->create([
         'name' => '2026/2027',
-        'semester' => Semester::Ganjil,
+        'semester' => Semester::Genap,
         'starts_on' => '2026-07-01',
         'ends_on' => '2026-12-20',
     ]);
@@ -270,4 +271,47 @@ test('mutasi masuk membuat siswa baru dengan enrollment tahun aktif dan catatan 
             ->component('admin/students/mutations')
             ->has('mutations.data', 1)
         );
+});
+
+test('kenaikan kelas nonaktif di menu dan ditolak saat tahun ajaran aktif semester ganjil', function (): void {
+    $admin = promotionAdmin();
+    ['unit' => $unit, 'year1' => $year1, 'year2' => $year2, 'room1a' => $room1a, 'room2a' => $room2a] = promotionSetup();
+    $year2->update(['semester' => Semester::Ganjil]);
+
+    $student = Student::factory()->for($unit)->create(['nis' => '5001']);
+    Enrollment::query()->create([
+        'student_id' => $student->id,
+        'classroom_id' => $room1a->id,
+        'academic_year_id' => $year1->id,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.students.promotions.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/students/promotions')
+            ->where('isEvenSemester', false)
+        );
+
+    $this->actingAs($admin)
+        ->post(route('admin.students.promotions.store'), [
+            'unit_id' => $unit->id,
+            'source_year_id' => $year1->id,
+            'source_classroom_id' => $room1a->id,
+            'target_year_id' => $year2->id,
+            'mode' => 'promote',
+            'target_classroom_id' => $room2a->id,
+            'student_ids' => [$student->id],
+        ])
+        ->assertSessionHasErrors('source_year_id');
+
+    $navTitles = collect(Navigation::forUser($admin))
+        ->flatMap(fn (array $group): array => array_merge(
+            $group['items'] ?? [],
+            collect($group['subsections'] ?? [])->flatMap(fn (array $sub): array => $sub['items'] ?? [])->all(),
+        ))
+        ->pluck('title')
+        ->all();
+
+    expect($navTitles)->not->toContain('Kenaikan Kelas');
 });

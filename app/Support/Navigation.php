@@ -7,6 +7,8 @@ namespace App\Support;
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Enums\Semester;
+use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Extracurricular;
 use App\Models\User;
@@ -33,6 +35,7 @@ use App\Services\Features\FeatureFlags;
  *     not_for?: list<string>,
  *     homeroom_only?: bool,
  *     homeroom_unless?: string,
+ *     even_semester_only?: bool,
  *     description?: string,
  *     plan?: string,
  * }
@@ -55,6 +58,7 @@ final class Navigation
         }
 
         $flags = app(FeatureFlags::class);
+        $isEvenSemester = AcademicYear::query()->where('is_active', true)->first()?->semester === Semester::Genap;
         $result = [];
 
         foreach (self::catalog() as $group) {
@@ -106,6 +110,10 @@ final class Navigation
                         ->where('is_active', true)
                         ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
                         ->exists()) {
+                    continue;
+                }
+
+                if (($item['even_semester_only'] ?? false) && ! $isEvenSemester) {
                     continue;
                 }
 
@@ -251,8 +259,8 @@ final class Navigation
                     ['section' => 'Kegiatan Belajar', 'label' => 'Supervisi Modul Ajar', 'route' => 'admin.teaching-modules.index', 'permission' => Permission::TeachingModulesUpload->value.'|'.Permission::TeachingModulesReview->value],
                     ['label' => 'Anggota & Nilai Ekskul', 'route' => 'admin.extracurriculars.members', 'permission' => Permission::ClassroomsManage->value.'|'.Permission::CbtTeach->value, 'coach_only' => true],
                     ['section' => 'Akhir Tahun', 'label' => 'Keputusan Kenaikan Kelas', 'route' => 'admin.students.promotion-decisions.index', 'permission' => Permission::CbtTeach->value, 'homeroom_only' => true, 'not_for' => [Role::Admin->value, Role::UnitHead->value]],
-                    ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
-                    ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value],
+                    ['label' => 'Kenaikan Kelas', 'route' => 'admin.students.promotions.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value, 'even_semester_only' => true],
+                    ['label' => 'Kelulusan & SKL', 'route' => 'admin.graduations.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::StudentsReview->value, 'even_semester_only' => true],
                 ],
             ],
             [

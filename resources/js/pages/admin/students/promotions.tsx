@@ -6,6 +6,7 @@ import StudentPromotionController from '@/actions/App/Http/Controllers/Admin/Stu
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { EmptyState } from '@/components/app/empty-state';
 import { ErrorState } from '@/components/app/error-state';
 import { PageHeader } from '@/components/app/page-header';
 import type { PromotionSummaryRow } from '@/components/app/promotion-decision-summary';
@@ -36,6 +37,8 @@ type Candidate = {
 };
 
 type Props = {
+    isEvenSemester: boolean;
+    activeSemesterLabel: string | null;
     filters: {
         unit_id: number | null;
         source_year_id: number | null;
@@ -65,6 +68,8 @@ const eligible = (c: Candidate, mode: Mode): boolean =>
 type Mode = 'promote' | 'graduate';
 
 export default function StudentPromotions({
+    isEvenSemester,
+    activeSemesterLabel,
     filters,
     unitOptions,
     yearOptions,
@@ -247,197 +252,88 @@ export default function StudentPromotions({
                     description="Naikkan siswa aktif per rombel ke tahun ajaran berikutnya atau tandai lulus. Riwayat rombel sebelumnya tetap tersimpan."
                 />
 
-                <PromotionDecisionSummary
-                    open={decisionRound.open}
-                    yearId={filters.source_year_id}
-                    canManage={canManage}
-                    rows={decisionRound.summary}
-                />
-
-                {!decisionRound.source_submitted && (
-                    <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-                        Wali kelas rombel asal belum mengajukan keputusan.
-                        Kenaikan kelas bisa diproses setelah keputusan diajukan.
-                    </p>
-                )}
-
-                {failed && (
-                    <ErrorState
-                        title="Gagal memuat data rombel"
-                        description="Periksa koneksi lalu muat ulang halaman."
-                        onRetry={() => navigate({})}
+                {!isEvenSemester ? (
+                    <EmptyState
+                        title="Halaman hanya aktif pada semester Genap"
+                        description={`Kenaikan kelas & kelulusan hanya dapat diakses saat tahun ajaran aktif berada di semester Genap (saat ini: ${activeSemesterLabel ?? 'belum ada tahun ajaran aktif'}).`}
                     />
-                )}
+                ) : (
+                    <>
+                        <PromotionDecisionSummary
+                            open={decisionRound.open}
+                            yearId={filters.source_year_id}
+                            canManage={canManage}
+                            rows={decisionRound.summary}
+                        />
 
-                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-                    <aside className="space-y-4 rounded-lg border border-border bg-card p-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo-unit">Unit</Label>
-                            <Select
-                                value={
-                                    filters.unit_id
-                                        ? String(filters.unit_id)
-                                        : ''
-                                }
-                                onValueChange={(v) =>
-                                    navigate({
-                                        unit_id: Number(v),
-                                        source_classroom_id: null,
-                                        target_classroom_id: null,
-                                    })
-                                }
-                            >
-                                <SelectTrigger id="promo-unit">
-                                    <SelectValue placeholder="Pilih unit" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {unitOptions.map((u) => (
-                                        <SelectItem
-                                            key={u.id}
-                                            value={String(u.id)}
-                                        >
-                                            {u.code} · {u.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        {!decisionRound.source_submitted && (
+                            <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                                Wali kelas rombel asal belum mengajukan
+                                keputusan. Kenaikan kelas bisa diproses setelah
+                                keputusan diajukan.
+                            </p>
+                        )}
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo-source-year">
-                                Tahun ajaran asal
-                            </Label>
-                            <Select
-                                value={
-                                    filters.source_year_id
-                                        ? String(filters.source_year_id)
-                                        : ''
-                                }
-                                onValueChange={(v) =>
-                                    navigate({
-                                        source_year_id: Number(v),
-                                        source_classroom_id: null,
-                                    })
-                                }
-                            >
-                                <SelectTrigger id="promo-source-year">
-                                    <SelectValue placeholder="Pilih tahun ajaran" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {yearOptions.map((y) => (
-                                        <SelectItem
-                                            key={y.id}
-                                            value={String(y.id)}
-                                        >
-                                            {y.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        {failed && (
+                            <ErrorState
+                                title="Gagal memuat data rombel"
+                                description="Periksa koneksi lalu muat ulang halaman."
+                                onRetry={() => navigate({})}
+                            />
+                        )}
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo-source-room">
-                                Rombel asal
-                            </Label>
-                            <Select
-                                value={
-                                    filters.source_classroom_id
-                                        ? String(filters.source_classroom_id)
-                                        : ''
-                                }
-                                onValueChange={(v) =>
-                                    navigate({
-                                        source_classroom_id: Number(v),
-                                    })
-                                }
-                            >
-                                <SelectTrigger id="promo-source-room">
-                                    <SelectValue placeholder="Pilih rombel asal" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {sourceClassroomOptions.map((c) => (
-                                        <SelectItem
-                                            key={c.id}
-                                            value={String(c.id)}
-                                        >
-                                            {c.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="space-y-1.5 border-t border-border pt-3">
-                            <Label>Tujuan</Label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={
-                                        mode === 'promote'
-                                            ? 'secondary'
-                                            : 'outline'
-                                    }
-                                    onClick={() => {
-                                        setMode('promote');
-                                        setSelectedIds(
-                                            candidates
-                                                .filter((c) =>
-                                                    eligible(c, 'promote'),
-                                                )
-                                                .map((c) => c.id),
-                                        );
-                                    }}
-                                >
-                                    <ArrowUpRight className="size-4" />
-                                    Naik kelas
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={
-                                        mode === 'graduate'
-                                            ? 'secondary'
-                                            : 'outline'
-                                    }
-                                    onClick={() => {
-                                        setMode('graduate');
-                                        setSelectedIds(
-                                            candidates
-                                                .filter((c) =>
-                                                    eligible(c, 'graduate'),
-                                                )
-                                                .map((c) => c.id),
-                                        );
-                                    }}
-                                >
-                                    <GraduationCap className="size-4" />
-                                    Lulus
-                                </Button>
-                            </div>
-                        </div>
-
-                        {mode === 'promote' && (
-                            <>
+                        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+                            <aside className="space-y-4 rounded-lg border border-border bg-card p-4">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="promo-target-year">
-                                        Tahun ajaran tujuan
-                                    </Label>
+                                    <Label htmlFor="promo-unit">Unit</Label>
                                     <Select
                                         value={
-                                            filters.target_year_id
-                                                ? String(filters.target_year_id)
+                                            filters.unit_id
+                                                ? String(filters.unit_id)
                                                 : ''
                                         }
                                         onValueChange={(v) =>
                                             navigate({
-                                                target_year_id: Number(v),
+                                                unit_id: Number(v),
+                                                source_classroom_id: null,
                                                 target_classroom_id: null,
                                             })
                                         }
                                     >
-                                        <SelectTrigger id="promo-target-year">
+                                        <SelectTrigger id="promo-unit">
+                                            <SelectValue placeholder="Pilih unit" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {unitOptions.map((u) => (
+                                                <SelectItem
+                                                    key={u.id}
+                                                    value={String(u.id)}
+                                                >
+                                                    {u.code} · {u.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="promo-source-year">
+                                        Tahun ajaran asal
+                                    </Label>
+                                    <Select
+                                        value={
+                                            filters.source_year_id
+                                                ? String(filters.source_year_id)
+                                                : ''
+                                        }
+                                        onValueChange={(v) =>
+                                            navigate({
+                                                source_year_id: Number(v),
+                                                source_classroom_id: null,
+                                            })
+                                        }
+                                    >
+                                        <SelectTrigger id="promo-source-year">
                                             <SelectValue placeholder="Pilih tahun ajaran" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -454,28 +350,28 @@ export default function StudentPromotions({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="promo-target-room">
-                                        Rombel tujuan
+                                    <Label htmlFor="promo-source-room">
+                                        Rombel asal
                                     </Label>
                                     <Select
                                         value={
-                                            filters.target_classroom_id
+                                            filters.source_classroom_id
                                                 ? String(
-                                                      filters.target_classroom_id,
+                                                      filters.source_classroom_id,
                                                   )
                                                 : ''
                                         }
                                         onValueChange={(v) =>
                                             navigate({
-                                                target_classroom_id: Number(v),
+                                                source_classroom_id: Number(v),
                                             })
                                         }
                                     >
-                                        <SelectTrigger id="promo-target-room">
-                                            <SelectValue placeholder="Pilih rombel tujuan" />
+                                        <SelectTrigger id="promo-source-room">
+                                            <SelectValue placeholder="Pilih rombel asal" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {targetClassroomOptions.map((c) => (
+                                            {sourceClassroomOptions.map((c) => (
                                                 <SelectItem
                                                     key={c.id}
                                                     value={String(c.id)}
@@ -485,78 +381,219 @@ export default function StudentPromotions({
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <InputError
-                                        message={
-                                            form.errors.target_classroom_id
-                                        }
-                                    />
                                 </div>
-                            </>
-                        )}
 
-                        <div className="space-y-2 border-t border-border pt-3 text-sm">
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">
-                                    Siswa dipilih
-                                </span>
-                                <span className="font-semibold tabular-nums">
-                                    {selectedIds.length} dari{' '}
-                                    {candidates.length}
-                                </span>
-                            </div>
-                            <InputError message={form.errors.student_ids} />
-                            {canManage ? (
-                                <Button
-                                    type="button"
-                                    className="w-full"
-                                    disabled={!canSubmit || form.processing}
-                                    onClick={() => setConfirming(true)}
-                                >
-                                    {mode === 'graduate'
-                                        ? `Luluskan ${selectedIds.length} siswa`
-                                        : `Naikkan ${selectedIds.length} siswa`}
-                                </Button>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">
-                                    Mode tinjau: proses kenaikan kelas
-                                    dijalankan oleh admin.
-                                </p>
-                            )}
-                        </div>
-                    </aside>
+                                <div className="space-y-1.5 border-t border-border pt-3">
+                                    <Label>Tujuan</Label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                mode === 'promote'
+                                                    ? 'secondary'
+                                                    : 'outline'
+                                            }
+                                            onClick={() => {
+                                                setMode('promote');
+                                                setSelectedIds(
+                                                    candidates
+                                                        .filter((c) =>
+                                                            eligible(
+                                                                c,
+                                                                'promote',
+                                                            ),
+                                                        )
+                                                        .map((c) => c.id),
+                                                );
+                                            }}
+                                        >
+                                            <ArrowUpRight className="size-4" />
+                                            Naik kelas
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                mode === 'graduate'
+                                                    ? 'secondary'
+                                                    : 'outline'
+                                            }
+                                            onClick={() => {
+                                                setMode('graduate');
+                                                setSelectedIds(
+                                                    candidates
+                                                        .filter((c) =>
+                                                            eligible(
+                                                                c,
+                                                                'graduate',
+                                                            ),
+                                                        )
+                                                        .map((c) => c.id),
+                                                );
+                                            }}
+                                        >
+                                            <GraduationCap className="size-4" />
+                                            Lulus
+                                        </Button>
+                                    </div>
+                                </div>
 
-                    <div className="space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm text-muted-foreground">
-                                Hapus centang pada siswa yang tinggal kelas agar
-                                tidak ikut dinaikkan.
-                            </p>
-                            {selectable.length > 0 && (
-                                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                                    <Checkbox
-                                        aria-label="Pilih semua siswa"
-                                        checked={allChecked}
-                                        onCheckedChange={(v) =>
-                                            toggleAll(v === true)
-                                        }
+                                {mode === 'promote' && (
+                                    <>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="promo-target-year">
+                                                Tahun ajaran tujuan
+                                            </Label>
+                                            <Select
+                                                value={
+                                                    filters.target_year_id
+                                                        ? String(
+                                                              filters.target_year_id,
+                                                          )
+                                                        : ''
+                                                }
+                                                onValueChange={(v) =>
+                                                    navigate({
+                                                        target_year_id:
+                                                            Number(v),
+                                                        target_classroom_id:
+                                                            null,
+                                                    })
+                                                }
+                                            >
+                                                <SelectTrigger id="promo-target-year">
+                                                    <SelectValue placeholder="Pilih tahun ajaran" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {yearOptions.map((y) => (
+                                                        <SelectItem
+                                                            key={y.id}
+                                                            value={String(y.id)}
+                                                        >
+                                                            {y.label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="promo-target-room">
+                                                Rombel tujuan
+                                            </Label>
+                                            <Select
+                                                value={
+                                                    filters.target_classroom_id
+                                                        ? String(
+                                                              filters.target_classroom_id,
+                                                          )
+                                                        : ''
+                                                }
+                                                onValueChange={(v) =>
+                                                    navigate({
+                                                        target_classroom_id:
+                                                            Number(v),
+                                                    })
+                                                }
+                                            >
+                                                <SelectTrigger id="promo-target-room">
+                                                    <SelectValue placeholder="Pilih rombel tujuan" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {targetClassroomOptions.map(
+                                                        (c) => (
+                                                            <SelectItem
+                                                                key={c.id}
+                                                                value={String(
+                                                                    c.id,
+                                                                )}
+                                                            >
+                                                                {c.name}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <InputError
+                                                message={
+                                                    form.errors
+                                                        .target_classroom_id
+                                                }
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                <div className="space-y-2 border-t border-border pt-3 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Siswa dipilih
+                                        </span>
+                                        <span className="font-semibold tabular-nums">
+                                            {selectedIds.length} dari{' '}
+                                            {candidates.length}
+                                        </span>
+                                    </div>
+                                    <InputError
+                                        message={form.errors.student_ids}
                                     />
-                                    <span>Pilih semua</span>
-                                </label>
-                            )}
+                                    {canManage ? (
+                                        <Button
+                                            type="button"
+                                            className="w-full"
+                                            disabled={
+                                                !canSubmit || form.processing
+                                            }
+                                            onClick={() => setConfirming(true)}
+                                        >
+                                            {mode === 'graduate'
+                                                ? `Luluskan ${selectedIds.length} siswa`
+                                                : `Naikkan ${selectedIds.length} siswa`}
+                                        </Button>
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">
+                                            Mode tinjau: proses kenaikan kelas
+                                            dijalankan oleh admin.
+                                        </p>
+                                    )}
+                                </div>
+                            </aside>
+
+                            <div className="space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm text-muted-foreground">
+                                        Hapus centang pada siswa yang tinggal
+                                        kelas agar tidak ikut dinaikkan.
+                                    </p>
+                                    {selectable.length > 0 && (
+                                        <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                            <Checkbox
+                                                aria-label="Pilih semua siswa"
+                                                checked={allChecked}
+                                                onCheckedChange={(v) =>
+                                                    toggleAll(v === true)
+                                                }
+                                            />
+                                            <span>Pilih semua</span>
+                                        </label>
+                                    )}
+                                </div>
+                                <DataTable
+                                    columns={columns}
+                                    data={candidates}
+                                    rowKey={(row) => row.id}
+                                    loading={loading}
+                                    empty={{
+                                        title: 'Tidak ada siswa aktif di rombel asal',
+                                        description:
+                                            'Pilih unit, tahun ajaran, dan rombel asal yang memiliki siswa aktif.',
+                                    }}
+                                />
+                            </div>
                         </div>
-                        <DataTable
-                            columns={columns}
-                            data={candidates}
-                            rowKey={(row) => row.id}
-                            loading={loading}
-                            empty={{
-                                title: 'Tidak ada siswa aktif di rombel asal',
-                                description:
-                                    'Pilih unit, tahun ajaran, dan rombel asal yang memiliki siswa aktif.',
-                            }}
-                        />
-                    </div>
-                </div>
+                    </>
+                )}
             </div>
 
             <ConfirmDialog

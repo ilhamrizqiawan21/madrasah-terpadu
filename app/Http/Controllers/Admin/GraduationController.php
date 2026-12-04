@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Permission;
+use App\Enums\Semester;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -105,7 +106,11 @@ class GraduationController extends Controller
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->orderBy('unit_id')->orderBy('grade')->orderBy('name')->get(['id', 'name']);
 
+        $isEvenSemester = $year?->semester === Semester::Genap;
+
         return Inertia::render('admin/academic/graduations', [
+            'isEvenSemester' => $isEvenSemester,
+            'activeSemesterLabel' => $year?->semester->label(),
             'yearLabel' => $year?->label(),
             'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'rows' => [
@@ -138,6 +143,7 @@ class GraduationController extends Controller
     {
         $data = $request->validate(['status' => ['required', Rule::in([Graduation::PASSED, Graduation::FAILED])]]);
         $year = AcademicYear::query()->where('is_active', true)->firstOrFail();
+        abort_if($year->semester !== Semester::Genap, 422, 'Penetapan kelulusan hanya aktif saat tahun ajaran aktif bersemester Genap.');
         abort_unless(Enrollment::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)->exists(), 404);
         $locked = PromotionDecision::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)
             ->whereIn('classroom_id', PromotionSubmission::query()->whereNotNull('submitted_at')->select('classroom_id'))->exists();

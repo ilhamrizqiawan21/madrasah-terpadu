@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Permission;
+use App\Enums\Semester;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StudentPromotionRequest;
 use App\Models\AcademicYear;
@@ -98,7 +99,12 @@ class StudentPromotionController extends Controller
             }
         }
 
+        $activeYear = $years->firstWhere('is_active', true);
+        $isEvenSemester = $activeYear?->semester === Semester::Genap;
+
         return Inertia::render('admin/students/promotions', [
+            'isEvenSemester' => $isEvenSemester,
+            'activeSemesterLabel' => $activeYear?->semester->label(),
             'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'filters' => [
                 'unit_id' => $unitId,
@@ -136,6 +142,11 @@ class StudentPromotionController extends Controller
 
     public function store(StudentPromotionRequest $request): RedirectResponse
     {
+        $activeYear = AcademicYear::query()->where('is_active', true)->first();
+        if ($activeYear?->semester !== Semester::Genap) {
+            throw ValidationException::withMessages(['source_year_id' => 'Kenaikan kelas hanya aktif saat tahun ajaran aktif bersemester Genap.']);
+        }
+
         $data = $request->validated();
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
