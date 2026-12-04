@@ -6,7 +6,7 @@ import {
     TrendingUp,
     Users,
 } from 'lucide-react';
-import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
+import CbtOverviewController from '@/actions/App/Http/Controllers/Admin/CbtOverviewController';
 import CbtResultController from '@/actions/App/Http/Controllers/Admin/CbtResultController';
 import AdminDashboardController from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import type { DataTableColumn } from '@/components/app/data-table';
@@ -209,7 +209,7 @@ export default function CbtResultsIndex({
                     { title: 'Beranda', href: AdminDashboardController.url() },
                     {
                         title: 'Hasil ujian',
-                        href: CbtExamController.index.url(),
+                        href: CbtOverviewController.results.url(),
                     },
                 ]}
             >
@@ -234,9 +234,12 @@ export default function CbtResultsIndex({
         <StaffLayout
             breadcrumbs={[
                 { title: 'Beranda', href: AdminDashboardController.url() },
-                { title: 'Daftar ujian', href: CbtExamController.index.url() },
                 {
                     title: 'Hasil ujian',
+                    href: CbtOverviewController.results.url(),
+                },
+                {
+                    title: exam.title,
                     href: CbtResultController.index.url(exam.id),
                 },
             ]}

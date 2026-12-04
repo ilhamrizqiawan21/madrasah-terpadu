@@ -57,5 +57,10 @@ test('admin dapat membuka bank soal, pantau ujian, dan hasil ujian lintas ujian'
 
     $this->actingAs($this->admin)
         ->get(route('admin.cbt.results-overview.index'))
-        ->assertRedirect(route('admin.cbt.results.index', $exam));
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/cbt/overview')
+            ->where('mode', 'results')
+            ->where('exams.data.0.title', 'PAS Matematika Ganjil')
+        );
 });
