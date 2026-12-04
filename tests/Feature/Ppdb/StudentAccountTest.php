@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\ExamResultStatus;
 use App\Enums\ExamSessionStatus;
 use App\Enums\Feature;
+use App\Enums\PaymentOrderPurpose;
+use App\Enums\PaymentOrderStatus;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
@@ -14,6 +16,7 @@ use App\Models\ExamResult;
 use App\Models\ExamSession;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
+use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbWave;
 use App\Models\ReportCard;
@@ -26,6 +29,7 @@ use App\Services\Ppdb\PpdbService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -142,6 +146,27 @@ test('menghapus pendaftar yang belum membayar ikut menghapus akun siswanya', fun
     app(PpdbService::class)->deleteApplicant(PpdbApplicant::query()->sole(), $admin);
 
     expect(User::withTrashed()->where('username', PpdbService::studentUsername($result['registration_number']))->exists())->toBeFalse();
+});
+
+test('pendaftar dengan order pembayaran tidak dapat dihapus dan order tetap tersimpan', function (): void {
+    $result = registerOnlineApplicant(['name' => 'Calon Dengan Order']);
+    $applicant = PpdbApplicant::query()->sole();
+    $this->wave->update(['form_fee' => 100000]);
+    $applicant->forceFill(['status' => PpdbApplicant::REGISTERED])->save();
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    $order = PaymentOrder::query()->create([
+        'order_id' => 'PPD-DELETE-TEST', 'purpose' => PaymentOrderPurpose::PpdbFee,
+        'ppdb_applicant_id' => $applicant->id, 'gross_amount' => 100000,
+        'status' => PaymentOrderStatus::Pending, 'expires_at' => now()->addDay(),
+    ]);
+
+    expect(fn () => app(PpdbService::class)->deleteApplicant($applicant, $admin))
+        ->toThrow(ValidationException::class);
+
+    expect(PpdbApplicant::query()->whereKey($applicant->id)->exists())->toBeTrue()
+        ->and(User::withTrashed()->where('username', $result['student_account']['username'])->exists())->toBeTrue()
+        ->and(PaymentOrder::query()->whereKey($order->id)->exists())->toBeTrue();
 });
 
 test('beranda siswa menampilkan jadwal hari ini, tugas, nilai ujian CBT, dan rapor terbit saat fitur aktif', function (): void {

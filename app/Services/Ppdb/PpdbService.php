@@ -262,18 +262,28 @@ final class PpdbService
 
     public function deleteApplicant(PpdbApplicant $applicant, User $actor): void
     {
-        $applicant->assertNotDisqualified();
-        if ($applicant->status !== PpdbApplicant::REGISTERED || $applicant->fee_paid_at !== null) {
-            throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
-        }
-        $files = [...($applicant->photo_path !== null ? [$applicant->photo_path] : []), ...$applicant->documents()->pluck('path')->all()];
-        $this->audit->record('ppdb.applicant_deleted', $applicant, ['registration_number' => $applicant->registration_number, 'name' => $applicant->name], null, $actor->id);
-        $userId = $applicant->user_id;
-        $applicant->delete();
-        // Akun siswa dari pendaftaran (ADR-047) ikut dihapus agar nomor pendaftaran tidak menyisakan akun yatim.
-        if ($userId !== null) {
-            User::withTrashed()->whereKey($userId)->forceDelete();
-        }
+        $files = DB::transaction(function () use ($applicant, $actor): array {
+            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->assertNotDisqualified();
+            if ($locked->status !== PpdbApplicant::REGISTERED || $locked->fee_paid_at !== null) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
+            }
+            if ($locked->paymentOrders()->exists()) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar memiliki order pembayaran dan tidak dapat dihapus. Riwayat order harus tetap tersimpan.']);
+            }
+
+            $files = [...($locked->photo_path !== null ? [$locked->photo_path] : []), ...$locked->documents()->pluck('path')->all()];
+            $this->audit->record('ppdb.applicant_deleted', $locked, ['registration_number' => $locked->registration_number, 'name' => $locked->name], null, $actor->id);
+            $userId = $locked->user_id;
+            $locked->delete();
+            // Akun siswa dari pendaftaran (ADR-047) ikut dihapus agar nomor pendaftaran tidak menyisakan akun yatim.
+            if ($userId !== null) {
+                User::withTrashed()->whereKey($userId)->forceDelete();
+            }
+
+            return $files;
+        });
+
         Storage::disk('local')->delete($files);
     }
 
