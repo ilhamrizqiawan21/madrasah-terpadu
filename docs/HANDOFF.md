@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Reset nilai evaluasi Remedial — Codex, 2026-12-04.** Atas permintaan pemilik, nilai remedial Farhan pada program #5 dan #6 (penugasan #301) dikosongkan melalui RemedialService dalam satu transaksi. remedial_score, applied_score, dan mastery_override null, status menunggu, nilai awal 50 tetap tersedia. Backup sebelum reset `storage/app/backups/pre-reset-remedial-evaluation-591d338.sql.gz` lolos gzip. Program dan jejak audit tetap tersedia untuk evaluasi ulang.
+
 **Validasi otomatisasi ketuntasan — Codex, 2026-12-04.** Composer check lulus (1243 tes, 11357 asersi), build lulus, dan PHPStan terarah pada pembacaan keputusan terbaru lulus. Nilai rendah langsung menampilkan checkbox Tuntaskan siswa, nilai mencapai KKTP otomatis Tuntas. Riwayat beberapa program membaca keputusan berdasarkan waktu penilaian terakhir. Pengecekan browser dilakukan tanpa menyimpan perubahan nilai evaluasi pemilik.
 
 **Otomatisasi ketuntasan Remedial — Codex, 2026-12-04.** Mengikuti koreksi pemilik, pilihan manual ketuntasan diganti status otomatis dari nilai efektif terhadap KKTP. Checkbox Tuntaskan siswa hanya tampil ketika nilai masih rendah. False lama mengikuti nilai otomatis, sementara true tetap mengesahkan ketuntasan guru. Batas dua percobaan dihapus dan bimbingan tersedia pada setiap program. Browser halaman #5 membuktikan nilai 60 otomatis Belum tuntas, 75/90 otomatis Tuntas, serta centang pada nilai 60 menjadi Tuntas. Tampilan diperiksa 360/768/1280px. Build lulus, composer check berjalan ulang setelah koreksi tipe nilai numerik di label rekap.
