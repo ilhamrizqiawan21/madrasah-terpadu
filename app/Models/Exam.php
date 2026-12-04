@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property string $title
  * @property string|null $grade
  * @property list<int> $classroom_ids
+ * @property list<int>|null $student_ids
  * @property CarbonImmutable $opens_at
  * @property CarbonImmutable $closes_at
  * @property int $duration_minutes
@@ -51,6 +52,7 @@ class Exam extends Model
         'title',
         'grade',
         'classroom_ids',
+        'student_ids',
         'opens_at',
         'closes_at',
         'duration_minutes',
@@ -71,6 +73,7 @@ class Exam extends Model
     {
         return [
             'classroom_ids' => 'array',
+            'student_ids' => 'array',
             'opens_at' => 'immutable_datetime',
             'closes_at' => 'immutable_datetime',
             'duration_minutes' => 'integer',
@@ -83,6 +86,15 @@ class Exam extends Model
             'status' => ExamStatus::class,
             'locked_at' => 'immutable_datetime',
         ];
+    }
+
+    public function allowsStudent(int $studentId, ?int $classroomId): bool
+    {
+        if (is_array($this->student_ids) && $this->student_ids !== []) {
+            return in_array($studentId, array_map('intval', $this->student_ids), true);
+        }
+
+        return $classroomId !== null && in_array($classroomId, array_map('intval', $this->classroom_ids ?? []), true);
     }
 
     /**

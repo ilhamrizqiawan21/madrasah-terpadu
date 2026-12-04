@@ -42,7 +42,7 @@ class ExamDashboardController extends Controller
                 ->whereIn('status', [ExamStatus::Scheduled, ExamStatus::Running])
                 ->orderBy('opens_at')
                 ->get()
-                ->filter(fn (Exam $exam): bool => in_array($classroomId, $exam->classroom_ids, true))
+                ->filter(fn (Exam $exam): bool => $exam->allowsStudent($student->id, $classroomId))
                 ->values()
             : collect();
 

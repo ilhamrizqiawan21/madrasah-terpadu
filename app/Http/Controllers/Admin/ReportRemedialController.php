@@ -13,11 +13,13 @@ use App\Enums\RemedialProgramStatus;
 use App\Enums\ReportTerm;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\Exam;
 use App\Models\RemedialParticipant;
 use App\Models\RemedialProgram;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\ReportGrades\GradeSheetBuilder;
+use App\Services\ReportGrades\RemedialCbtService;
 use App\Services\ReportGrades\RemedialService;
 use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -36,6 +38,7 @@ final class ReportRemedialController extends Controller
     public function __construct(
         private readonly RemedialService $remedial,
         private readonly GradeSheetBuilder $sheets,
+        private readonly RemedialCbtService $cbt,
     ) {}
 
     public function index(Request $request): Response
@@ -181,7 +184,7 @@ final class ReportRemedialController extends Controller
             'methods' => array_map(static fn (RemedialMethod $m): array => [
                 'value' => $m->value,
                 'label' => $m->label(),
-                'disabled' => $m === RemedialMethod::Cbt,
+                'disabled' => false,
             ], RemedialMethod::cases()),
         ]);
     }
@@ -233,6 +236,21 @@ final class ReportRemedialController extends Controller
         /** @var RemedialCapMode $capMode */
         $capMode = $assignment->classroom->unit->remedial_cap_mode ?? RemedialCapMode::Unlimited;
 
+        $cbtPreview = $program->method === RemedialMethod::Cbt && $program->exam_id !== null
+            ? $this->cbt->previewScores($program, $actor)
+            : null;
+        $sourceExams = $program->method === RemedialMethod::Cbt && $program->exam_id === null
+            ? Exam::query()
+                ->where('subject_id', $assignment->subject_id)
+                ->whereNull('student_ids')
+                ->orderByDesc('id')
+                ->limit(20)
+                ->get(['id', 'title'])
+                ->map(static fn (Exam $e): array => ['value' => (string) $e->id, 'label' => $e->title])
+                ->values()
+                ->all()
+            : [];
+
         return Inertia::render('admin/remedial/show', [
             'program' => [
                 'id' => $program->id,
@@ -255,6 +273,8 @@ final class ReportRemedialController extends Controller
                 'cap_mode_label' => $capMode->label(),
                 'exam_id' => $program->exam_id,
             ],
+            'cbtPreview' => $cbtPreview,
+            'sourceExams' => $sourceExams,
             'participants' => $program->participants->map(static fn (RemedialParticipant $p): array => [
                 'id' => $p->id,
                 'student_id' => $p->student_id,
@@ -315,5 +335,31 @@ final class ReportRemedialController extends Controller
         $this->remedial->recordGuidance($participant, (string) $data['guidance_note'], $actor);
 
         return back()->with('success', 'Catatan bimbingan berhasil disimpan.');
+    }
+
+    public function createCbtExam(Request $request, RemedialProgram $program): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'source_exam_id' => ['nullable', 'integer', 'exists:exams,id'],
+        ]);
+
+        $exam = $this->cbt->createExamForProgram(
+            $program,
+            isset($data['source_exam_id']) ? (int) $data['source_exam_id'] : null,
+            $actor,
+        );
+
+        return back()->with('success', "Ujian CBT remedial '{$exam->title}' berhasil dibuat.");
+    }
+
+    public function pullCbtScores(Request $request, RemedialProgram $program): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $result = $this->cbt->pullScores($program, $actor);
+
+        return back()->with('success', "{$result['pulled']} nilai CBT berhasil ditarik (sesi belum lengkap: {$result['incomplete']}).");
     }
 }

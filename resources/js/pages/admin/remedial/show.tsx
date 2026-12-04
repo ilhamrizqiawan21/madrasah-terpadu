@@ -1,5 +1,12 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, BookOpen, Save, UserMinus } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    BookOpen,
+    Download,
+    Laptop,
+    Save,
+    UserMinus,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -38,6 +45,22 @@ type ParticipantRow = {
     guidance_note: string | null;
 };
 
+type CbtPreview = {
+    exam_id: number;
+    exam_title: string;
+    exam_status: string;
+    can_pull: boolean;
+    incomplete_count: number;
+    items: {
+        participant_id: number;
+        student_name: string;
+        session_status: string | null;
+        cbt_score: number | null;
+        incomplete: boolean;
+        current_remedial_score: string | null;
+    }[];
+};
+
 type Props = {
     program: {
         id: number;
@@ -59,6 +82,8 @@ type Props = {
         exam_id: number | null;
     };
     participants: ParticipantRow[];
+    cbtPreview?: CbtPreview | null;
+    sourceExams?: { value: string; label: string }[];
 };
 
 function computePreview(
@@ -85,7 +110,15 @@ function computePreview(
     return applied.toFixed(2);
 }
 
-export default function RemedialShow({ program, participants }: Props) {
+export default function RemedialShow({
+    program,
+    participants,
+    cbtPreview = null,
+    sourceExams = [],
+}: Props) {
+    const [sourceExamId, setSourceExamId] = useState('none');
+    const [creatingCbt, setCreatingCbt] = useState(false);
+    const [pullingCbt, setPullingCbt] = useState(false);
     const [rows, setRows] = useState(
         participants.map((p) => ({
             participant_id: p.id,
@@ -192,6 +225,168 @@ export default function RemedialShow({ program, participants }: Props) {
                     <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
                         {program.instructions}
                     </p>
+                ) : null}
+
+                {program.method === 'cbt' ? (
+                    <section
+                        aria-label="CBT Remedial"
+                        className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs"
+                    >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 text-sm font-semibold">
+                                <Laptop className="size-4 text-primary" />
+                                Ujian CBT Remedial
+                            </h2>
+                            {cbtPreview ? (
+                                <StatusBadge
+                                    variant={
+                                        cbtPreview.can_pull
+                                            ? 'success'
+                                            : 'attention'
+                                    }
+                                >
+                                    Status ujian: {cbtPreview.exam_status}
+                                </StatusBadge>
+                            ) : null}
+                        </div>
+
+                        {!cbtPreview ? (
+                            <div className="flex flex-wrap items-end gap-3">
+                                <div className="grid min-w-56 flex-1 gap-1.5">
+                                    <Label htmlFor="rem-src-exam">
+                                        Salin soal dari ujian sumber (opsional)
+                                    </Label>
+                                    <Select
+                                        value={sourceExamId}
+                                        onValueChange={setSourceExamId}
+                                    >
+                                        <SelectTrigger id="rem-src-exam">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">
+                                                Buat ujian kosong
+                                            </SelectItem>
+                                            {sourceExams.map((e) => (
+                                                <SelectItem
+                                                    key={e.value}
+                                                    value={e.value}
+                                                >
+                                                    {e.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <Button
+                                    type="button"
+                                    disabled={creatingCbt}
+                                    onClick={() => {
+                                        setCreatingCbt(true);
+                                        router.post(
+                                            ReportRemedialController.createCbtExam.url(
+                                                program.id,
+                                            ),
+                                            {
+                                                source_exam_id:
+                                                    sourceExamId === 'none'
+                                                        ? null
+                                                        : Number(sourceExamId),
+                                            },
+                                            {
+                                                preserveScroll: true,
+                                                onFinish: () =>
+                                                    setCreatingCbt(false),
+                                            },
+                                        );
+                                    }}
+                                >
+                                    Buat ujian CBT remedial
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                <p className="text-xs text-muted-foreground">
+                                    {cbtPreview.exam_title} · Sesi belum
+                                    lengkap:{' '}
+                                    <strong className="tabular-nums">
+                                        {cbtPreview.incomplete_count}
+                                    </strong>
+                                </p>
+                                <div className="overflow-x-auto rounded-md border border-border">
+                                    <table className="w-full text-xs">
+                                        <thead>
+                                            <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
+                                                <th className="px-3 py-2">
+                                                    Siswa
+                                                </th>
+                                                <th className="px-3 py-2">
+                                                    Sesi CBT
+                                                </th>
+                                                <th className="px-3 py-2 text-right">
+                                                    Skor CBT
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-border">
+                                            {cbtPreview.items.map((item) => (
+                                                <tr key={item.participant_id}>
+                                                    <td className="px-3 py-2 font-medium">
+                                                        {item.student_name}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        {item.incomplete ? (
+                                                            <StatusBadge variant="attention">
+                                                                Belum lengkap (
+                                                                {item.session_status ??
+                                                                    'belum mulai'}
+                                                                )
+                                                            </StatusBadge>
+                                                        ) : (
+                                                            <StatusBadge variant="success">
+                                                                Selesai
+                                                            </StatusBadge>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                                                        {item.cbt_score ?? '—'}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={
+                                        !cbtPreview.can_pull || pullingCbt
+                                    }
+                                    onClick={() => {
+                                        setPullingCbt(true);
+                                        router.post(
+                                            ReportRemedialController.pullCbtScores.url(
+                                                program.id,
+                                            ),
+                                            {},
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () =>
+                                                    toast.success(
+                                                        'Nilai CBT ditarik ke remedial.',
+                                                    ),
+                                                onFinish: () =>
+                                                    setPullingCbt(false),
+                                            },
+                                        );
+                                    }}
+                                >
+                                    <Download className="size-3.5" />
+                                    Tarik nilai CBT
+                                </Button>
+                            </div>
+                        )}
+                    </section>
                 ) : null}
 
                 {(scoreForm.errors as Record<string, string>).term ? (

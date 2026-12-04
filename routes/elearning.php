@@ -71,6 +71,8 @@ Route::middleware(['permission:'.Permission::GradesInput->value.'|'.Permission::
         Route::post('{program}/nilai', 'saveScores')->whereNumber('program')->name('scores');
         Route::post('peserta/{participant}/keluarkan', 'excludeParticipant')->whereNumber('participant')->name('participants.exclude');
         Route::post('peserta/{participant}/bimbingan', 'recordGuidance')->whereNumber('participant')->name('participants.guidance');
+        Route::post('{program}/buat-cbt', 'createCbtExam')->whereNumber('program')->name('cbt.create');
+        Route::post('{program}/tarik-cbt', 'pullCbtScores')->whereNumber('program')->name('cbt.pull');
     });
 
 // Wali kelas: Remedial Kelas; Pemantau: Rekap Remedial (ADR-051 / T-2104).

@@ -419,7 +419,7 @@ final class GuardianHomeSummaryService
                 ->orderBy('id')
                 ->limit(30)
                 ->get()
-                ->filter(fn (Exam $exam): bool => in_array($classroomId, array_map('intval', $exam->classroom_ids ?? []), true))
+                ->filter(fn (Exam $exam): bool => $exam->allowsStudent($student->id, $classroomId))
                 ->take(3)
                 ->map(fn (Exam $exam): array => [
                     'id' => $exam->id,

@@ -46,14 +46,20 @@ final class ExamSessionService
             throw new ExamAccessException('exam', 'Ujian berada di luar jendela waktu pelaksanaan.');
         }
 
-        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
-        $enrolled = $activeYearId !== null && $student->enrollments()
-            ->where('academic_year_id', $activeYearId)
-            ->whereIn('classroom_id', $exam->classroom_ids)
-            ->exists();
+        if (is_array($exam->student_ids) && $exam->student_ids !== []) {
+            if (! in_array($student->id, array_map('intval', $exam->student_ids), true)) {
+                throw new ExamAccessException('exam', 'Ujian remedial ini hanya untuk peserta yang terdaftar.');
+            }
+        } else {
+            $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+            $enrolled = $activeYearId !== null && $student->enrollments()
+                ->where('academic_year_id', $activeYearId)
+                ->whereIn('classroom_id', $exam->classroom_ids)
+                ->exists();
 
-        if (! $enrolled) {
-            throw new ExamAccessException('exam', 'Ujian ini tidak dijadwalkan untuk rombel Anda.');
+            if (! $enrolled) {
+                throw new ExamAccessException('exam', 'Ujian ini tidak dijadwalkan untuk rombel Anda.');
+            }
         }
 
         if (! in_array($deviceType, $exam->device_modes, true)) {
