@@ -1,12 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import {
-    Download,
-    FileSpreadsheet,
-    FileText,
-    KeyRound,
-    Lock,
-    Plus,
-} from 'lucide-react';
+import { Download, FileSpreadsheet, KeyRound, Lock, Plus } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
@@ -87,6 +80,13 @@ export default function CbtQuestionsIndex({
     const [typeFilter, setTypeFilter] = useState<
         'all' | 'mcq' | 'matching' | 'essay_paper'
     >('all');
+    const [exportOpen, setExportOpen] = useState(false);
+    const [exportFormat, setExportFormat] = useState<'pdf' | 'word'>('pdf');
+    const [exportPaper, setExportPaper] = useState<'a4' | 'f4'>('a4');
+    const [exportOrientation, setExportOrientation] = useState<
+        'portrait' | 'landscape'
+    >('portrait');
+    const [exportIncludeKey, setExportIncludeKey] = useState(false);
 
     const form = useForm<{
         type: 'mcq' | 'matching' | 'essay_paper';
@@ -262,34 +262,17 @@ export default function CbtQuestionsIndex({
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             {questions.length > 0 && (
-                                <>
-                                    <Button variant="outline" asChild>
-                                        <a
-                                            href={CbtQuestionController.exportPdf.url(
-                                                exam.id,
-                                            )}
-                                        >
-                                            <Download
-                                                className="size-4"
-                                                strokeWidth={1.75}
-                                            />
-                                            Ekspor PDF
-                                        </a>
-                                    </Button>
-                                    <Button variant="outline" asChild>
-                                        <a
-                                            href={CbtQuestionController.exportWord.url(
-                                                exam.id,
-                                            )}
-                                        >
-                                            <FileText
-                                                className="size-4"
-                                                strokeWidth={1.75}
-                                            />
-                                            Ekspor Word
-                                        </a>
-                                    </Button>
-                                </>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setExportOpen(true)}
+                                >
+                                    <Download
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Ekspor PDF / Word
+                                </Button>
                             )}
                             {canEdit ? (
                                 <>
@@ -795,6 +778,114 @@ export default function CbtQuestionsIndex({
                         />
                         <InputError message={correctForm.errors.reason} />
                     </div>
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={exportOpen}
+                onOpenChange={setExportOpen}
+                title="Ekspor naskah ujian"
+                description="Pilih format berkas, ukuran kertas, dan orientasi cetak."
+                submitLabel="Unduh berkas"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const query = {
+                        paper: exportPaper,
+                        orientation: exportOrientation,
+                        include_key: exportIncludeKey ? 1 : 0,
+                    };
+                    const url =
+                        exportFormat === 'pdf'
+                            ? CbtQuestionController.exportPdf.url(exam.id, {
+                                  query,
+                              })
+                            : CbtQuestionController.exportWord.url(exam.id, {
+                                  query,
+                              });
+                    window.location.assign(url);
+                    setExportOpen(false);
+                }}
+            >
+                <div className="space-y-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="export-format">Format berkas</Label>
+                        <Select
+                            value={exportFormat}
+                            onValueChange={(value) =>
+                                setExportFormat(value as 'pdf' | 'word')
+                            }
+                        >
+                            <SelectTrigger id="export-format">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="pdf">PDF (.pdf)</SelectItem>
+                                <SelectItem value="word">
+                                    Word (.docx)
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="export-paper">Ukuran kertas</Label>
+                            <Select
+                                value={exportPaper}
+                                onValueChange={(value) =>
+                                    setExportPaper(value as 'a4' | 'f4')
+                                }
+                            >
+                                <SelectTrigger id="export-paper">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="a4">
+                                        A4 (210 × 297 mm)
+                                    </SelectItem>
+                                    <SelectItem value="f4">
+                                        F4 / Folio (215 × 330 mm)
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="export-orientation">
+                                Orientasi
+                            </Label>
+                            <Select
+                                value={exportOrientation}
+                                onValueChange={(value) =>
+                                    setExportOrientation(
+                                        value as 'portrait' | 'landscape',
+                                    )
+                                }
+                            >
+                                <SelectTrigger id="export-orientation">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="portrait">
+                                        Portrait (Tegak)
+                                    </SelectItem>
+                                    <SelectItem value="landscape">
+                                        Landscape (Mendatar)
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <Checkbox
+                            checked={exportIncludeKey}
+                            onCheckedChange={(checked) =>
+                                setExportIncludeKey(Boolean(checked))
+                            }
+                        />
+                        <span>Sertakan lembar kunci jawaban</span>
+                    </label>
                 </div>
             </FormDialog>
         </StaffLayout>

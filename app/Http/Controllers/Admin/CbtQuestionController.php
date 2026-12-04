@@ -11,11 +11,14 @@ use App\Http\Requests\Admin\CorrectAnswerKeyRequest;
 use App\Http\Requests\Admin\ExamQuestionRequest;
 use App\Http\Requests\Admin\ImportExamQuestionsRequest;
 use App\Http\Resources\ExamQuestionResource;
+use App\Models\AcademicYear;
 use App\Models\Exam;
 use App\Models\ExamQuestion;
 use App\Models\User;
 use App\Services\Cbt\ExamQuestionService;
+use App\Services\Settings\SettingsRepository;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -153,13 +156,19 @@ class CbtQuestionController extends Controller
         ]);
     }
 
-    public function exportPdf(Request $request, Exam $exam): HttpResponse
+    public function exportPdf(Request $request, Exam $exam, SettingsRepository $settings): HttpResponse
     {
         $actor = $this->actor($request);
         abort_unless($actor->can('view', $exam), 404);
 
-        $exam->load('subject');
+        $paper = $request->string('paper')->toString() === 'f4' ? 'f4' : 'a4';
+        $orientation = $request->string('orientation')->toString() === 'landscape' ? 'landscape' : 'portrait';
+        $includeKey = $request->boolean('include_key');
+
+        $exam->load(['subject.unit']);
         $questions = $exam->questions()->with('options')->get();
+        $identity = $settings->identity();
+        $activeYear = AcademicYear::query()->where('is_active', true)->first();
 
         $disk = Storage::disk(ExamQuestionService::DISK);
         $images = [];
@@ -173,54 +182,116 @@ class CbtQuestionController extends Controller
             }
         }
 
-        $filename = 'soal-ujian-'.Str::slug($exam->title).'.pdf';
+        $logoDataUri = null;
+        if ($identity['logo_path'] !== null && Storage::disk('public')->exists($identity['logo_path'])) {
+            $logoRaw = Storage::disk('public')->get($identity['logo_path']);
+            $logoMime = Storage::disk('public')->mimeType($identity['logo_path']) ?: 'image/png';
+            if ($logoRaw !== null) {
+                $logoDataUri = 'data:'.$logoMime.';base64,'.base64_encode($logoRaw);
+            }
+        }
 
-        return Pdf::loadView('pdf.cbt-exam-questions', [
-            'schoolName' => (string) config('sekolah.name', 'Madrasah Terpadu'),
+        $sections = $this->groupedSections($questions);
+        $filename = "soal-ujian-{$paper}-{$orientation}-".Str::slug($exam->title).'.pdf';
+
+        $pdf = Pdf::loadView('pdf.cbt-exam-questions', [
+            'identity' => $identity,
+            'logoDataUri' => $logoDataUri,
+            'unitName' => $exam->subject->unit->name ?? $identity['app_name'],
+            'academicYearLabel' => $activeYear !== null ? "{$activeYear->name} ({$activeYear->semester->label()})" : null,
             'exam' => $exam,
+            'sections' => $sections,
             'questions' => $questions,
             'images' => $images,
-        ])->setPaper('a4')->download($filename);
+            'includeKey' => $includeKey,
+        ]);
+
+        if ($paper === 'f4') {
+            // F4 / Folio = 215mm x 330mm (~609.45pt x 935.43pt)
+            $pdf->setPaper([0, 0, 609.45, 935.43], $orientation);
+        } else {
+            $pdf->setPaper('a4', $orientation);
+        }
+
+        return $pdf->download($filename);
     }
 
-    public function exportWord(Request $request, Exam $exam): BinaryFileResponse
+    public function exportWord(Request $request, Exam $exam, SettingsRepository $settings): BinaryFileResponse
     {
         $actor = $this->actor($request);
         abort_unless($actor->can('view', $exam), 404);
 
-        $exam->load('subject');
+        $paper = $request->string('paper')->toString() === 'f4' ? 'f4' : 'a4';
+        $orientation = $request->string('orientation')->toString() === 'landscape' ? 'landscape' : 'portrait';
+        $includeKey = $request->boolean('include_key');
+
+        $exam->load(['subject.unit']);
         $questions = $exam->questions()->with('options')->get();
+        $identity = $settings->identity();
+        $activeYear = AcademicYear::query()->where('is_active', true)->first();
 
         $paragraphs = [];
         $esc = static fn (string $text): string => htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-        $addParagraph = static function (string $text, bool $bold = false, bool $rtl = false) use (&$paragraphs, $esc): void {
+        $addParagraph = static function (string $text, bool $bold = false, bool $rtl = false, bool $center = false) use (&$paragraphs, $esc): void {
             $rPr = ($bold ? '<w:b/>' : '').($rtl ? '<w:rtl/>' : '');
-            $pPr = $rtl ? '<w:pPr><w:bidi/></w:pPr>' : '';
+            $jc = $center ? '<w:jc w:val="center"/>' : '';
+            $bidi = $rtl ? '<w:bidi/>' : '';
+            $pPr = ($jc !== '' || $bidi !== '') ? '<w:pPr>'.$jc.$bidi.'</w:pPr>' : '';
             $paragraphs[] = '<w:p>'.$pPr.'<w:r>'.($rPr !== '' ? '<w:rPr>'.$rPr.'</w:rPr>' : '').'<w:t xml:space="preserve">'.$esc($text).'</w:t></w:r></w:p>';
         };
 
-        $addParagraph((string) config('sekolah.name', 'Madrasah Terpadu'), true);
-        $addParagraph($exam->title, true);
-        $addParagraph("Mata Pelajaran: {$exam->subject->code} - {$exam->subject->name} | Durasi: {$exam->duration_minutes} menit | Jumlah Soal: {$questions->count()} butir");
+        $addParagraph(mb_strtoupper($identity['foundation_name']), true, false, true);
+        $addParagraph(mb_strtoupper($exam->subject->unit->name ?? $identity['app_name']), true, false, true);
+        $addressLine = implode(' · ', array_filter([$identity['address'], $identity['city'], $identity['phone'] ? 'Telp. '.$identity['phone'] : null]));
+        if ($addressLine !== '') {
+            $addParagraph($addressLine, false, false, true);
+        }
+        $addParagraph('====================================================================', false, false, true);
+        $addParagraph(mb_strtoupper($exam->title), true, false, true);
+        if ($activeYear !== null) {
+            $addParagraph("TAHUN PELAJARAN {$activeYear->name} ({$activeYear->semester->label()})", true, false, true);
+        }
+        $addParagraph('');
+        $addParagraph("Mata Pelajaran : {$exam->subject->name}          Hari / Tanggal : ..............................");
+        $addParagraph("Kelas / Ruang  : ..............................          Waktu          : {$exam->duration_minutes} menit");
+        $addParagraph('Nama / No. Pes : ..............................          Nilai          : ............');
         $addParagraph('');
 
-        foreach ($questions as $index => $question) {
-            $num = $index + 1;
-            $addParagraph("{$num}. [{$question->type->label()}]", true);
-            $addParagraph($question->body, false, $question->is_rtl);
-
-            foreach ($question->options as $opt) {
-                $addParagraph("   {$opt->label}. {$opt->body}");
-            }
-
-            if ($question->type === ExamQuestionType::EssayPaper) {
-                $addParagraph('   Jawaban: ____________________________________________');
-            }
-
+        $number = 1;
+        foreach ($this->groupedSections($questions) as $section) {
+            $addParagraph("{$section['letter']}. {$section['heading']}", true);
+            $addParagraph($section['instruction']);
             $addParagraph('');
+
+            foreach ($section['items'] as $question) {
+                $addParagraph("{$number}. {$question->body}", false, $question->is_rtl);
+
+                if ($question->type === ExamQuestionType::Mcq && $question->options->isNotEmpty()) {
+                    $opts = $question->options->values();
+                    for ($i = 0; $i < $opts->count(); $i += 2) {
+                        $left = $opts[$i];
+                        $right = $opts[$i + 1] ?? null;
+                        $line = "   {$left->label}. {$left->body}";
+                        if ($right !== null) {
+                            $line .= "\t\t{$right->label}. {$right->body}";
+                        }
+                        $addParagraph($line);
+                    }
+                } elseif ($question->type === ExamQuestionType::Matching) {
+                    foreach ($question->options as $opt) {
+                        $addParagraph("   {$opt->label}. {$opt->body}   ->   ( ................ )");
+                    }
+                } elseif ($question->type === ExamQuestionType::EssayPaper) {
+                    $addParagraph('   ................................................................................');
+                    $addParagraph('   ................................................................................');
+                }
+
+                $addParagraph('');
+                $number++;
+            }
         }
 
-        if ($questions->isNotEmpty()) {
+        if ($includeKey && $questions->isNotEmpty()) {
             $addParagraph('KUNCI JAWABAN', true);
             foreach ($questions as $index => $question) {
                 $num = $index + 1;
@@ -238,10 +309,19 @@ class CbtQuestionController extends Controller
             }
         }
 
+        // A4: 11906 x 16838 twips | F4 (215mm x 330mm): 12190 x 18709 twips
+        [$w, $h] = $paper === 'f4' ? [12190, 18709] : [11906, 16838];
+        if ($orientation === 'landscape') {
+            [$w, $h] = [$h, $w];
+            $orientAttr = ' w:orient="landscape"';
+        } else {
+            $orientAttr = '';
+        }
+
         $documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
             .implode('', $paragraphs)
-            .'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>'
+            ."<w:sectPr><w:pgSz w:w=\"{$w}\" w:h=\"{$h}\"{$orientAttr}/><w:pgMar w:top=\"907\" w:right=\"907\" w:bottom=\"907\" w:left=\"907\"/></w:sectPr>"
             .'</w:body></w:document>';
 
         $contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -266,11 +346,56 @@ class CbtQuestionController extends Controller
         $zip->addFromString('word/document.xml', $documentXml);
         $zip->close();
 
-        $filename = 'soal-ujian-'.Str::slug($exam->title).'.docx';
+        $filename = "soal-ujian-{$paper}-{$orientation}-".Str::slug($exam->title).'.docx';
 
         return response()->download($tmpPath, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Kelompokkan soal berdasarkan jenis (Pilihan Ganda, Menjodohkan, Uraian) berurutan A, B, C.
+     *
+     * @param  Collection<int, ExamQuestion>  $questions
+     * @return list<array{letter: string, type: ExamQuestionType, heading: string, instruction: string, items: list<ExamQuestion>}>
+     */
+    private function groupedSections(Collection $questions): array
+    {
+        $defs = [
+            [
+                'type' => ExamQuestionType::Mcq,
+                'heading' => 'PILIHAN GANDA',
+                'instruction' => 'Berilah tanda silang (X) pada huruf A, B, C, atau D jawaban yang paling benar!',
+            ],
+            [
+                'type' => ExamQuestionType::Matching,
+                'heading' => 'MENJODOHKAN',
+                'instruction' => 'Pasangkan setiap pernyataan berikut dengan jawaban yang tepat!',
+            ],
+            [
+                'type' => ExamQuestionType::EssayPaper,
+                'heading' => 'URAIAN / ESSAY',
+                'instruction' => 'Jawablah pertanyaan berikut dengan jelas dan lengkap!',
+            ],
+        ];
+
+        $sections = [];
+        $letters = ['A', 'B', 'C'];
+        foreach ($defs as $def) {
+            $items = array_values($questions->filter(static fn (ExamQuestion $q): bool => $q->type === $def['type'])->all());
+            if ($items === []) {
+                continue;
+            }
+            $sections[] = [
+                'letter' => $letters[count($sections)],
+                'type' => $def['type'],
+                'heading' => $def['heading'],
+                'instruction' => $def['instruction'],
+                'items' => $items,
+            ];
+        }
+
+        return $sections;
     }
 
     private function actor(Request $request): User

@@ -90,12 +90,12 @@ test('soal ujian dapat diekspor ke PDF dan Word docx', function (): void {
     ]);
 
     $this->actingAs($admin)
-        ->get(route('admin.cbt.questions.export.pdf', $exam))
+        ->get(route('admin.cbt.questions.export.pdf', ['exam' => $exam->id, 'paper' => 'f4', 'orientation' => 'landscape', 'include_key' => 1]))
         ->assertOk()
         ->assertHeader('content-type', 'application/pdf');
 
     $this->actingAs($admin)
-        ->get(route('admin.cbt.questions.export.word', $exam))
+        ->get(route('admin.cbt.questions.export.word', ['exam' => $exam->id, 'paper' => 'f4', 'orientation' => 'landscape', 'include_key' => 1]))
         ->assertOk()
         ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 });
