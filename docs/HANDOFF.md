@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Riset persyaratan MI/RA — Codex, 2026-12-04.** Ditemukan juknis PMB Madrasah 2026/2027, Kepdirjen Pendis 10041/2025, pada https://sulteng.kemenag.go.id/files/show/01kerfhybzfyk168p9n3nga946-AKe.pdf dan penjelasan operator EMIS terbaru https://mtsn2kotajambi.mdrsh.id/news/88755/operator-madrasah-kenali-aturan-baru-ppdb-dan-tarik-siswa-di-emis.html . RA memakai Input Data Baru; MI kelas 1 dapat menerima anak belum pernah sekolah atau menarik data lulusan TK/RA. Persyaratan ijazah MI/SD milik MTs tidak diterapkan ke MI/RA. Data NISN/sekolah asal perlu mendukung kondisi belum ada. Dokumen bawaan sekolah merupakan usulan konfigurasi, bukan daftar unggah wajib universal EMIS. Seleksi MI mengikuti perkembangan/kesiapan belajar sesuai juknis, dengan prioritas usia dan kapasitas. Belum mengubah kode atau skema.
+
 **Istilah penutupan gelombang PPDB — Codex, 2026-12-04.** Pesan penolakan penghapusan di PpdbService memakai arahan Tutup gelombang untuk menghentikan pendaftaran baru. Form yang tersedia sudah memakai Ubah gelombang → Status pendaftaran → Ditutup. Composer check lulus (1243 tes, 11357 asersi).
 
 **Toast penolakan penghapusan — Codex, 2026-12-04.** MasterCrudPage menangani onError pada router.delete dan menampilkan pesan validasi pertama melalui toast.error, dengan pesan pengganti bila respons kosong. Browser membuktikan penolakan penghapusan gelombang PPDB #3 tampil sebagai toast yang menjelaskan adanya pendaftar. Build dan composer check lulus (1243 tes, 11357 asersi). Sesi browser sementara sudah dibersihkan.
