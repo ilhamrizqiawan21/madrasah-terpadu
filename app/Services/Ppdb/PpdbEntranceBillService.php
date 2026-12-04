@@ -66,7 +66,11 @@ final class PpdbEntranceBillService
             $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, &$count): void {
                 foreach ($applicants as $applicant) {
                     $bill = PpdbEntranceBill::query()->create([
-                        'ppdb_applicant_id' => $applicant->id, 'amount' => ($applicant->gender === 'L' ? $locked->entrance_fee_male : $locked->entrance_fee_female) ?? $locked->entrance_fee,
+                        'ppdb_applicant_id' => $applicant->id, 'amount' => (match ($applicant->gender) {
+                            'L' => $locked->entrance_fee_male,
+                            'P' => $locked->entrance_fee_female,
+                            default => null,
+                        }) ?? $locked->entrance_fee,
                         'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $locked->entrance_fee_due_at,
                     ]);
                     $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'issued_at', 'due_at']), $actor->id);

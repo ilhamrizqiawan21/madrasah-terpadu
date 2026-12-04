@@ -12,7 +12,10 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Tinjauan R1 — Codex, 2026-12-04.** Tarif uang pangkal kini memilih tarif khusus hanya untuk gender `L` atau `P`; nilai lain memakai tarif umum. Tes tarif parsial dan gender tidak dikenal ditambahkan. T-2402 belum dimulai; arahan pemilik: pelunasan Midtrans yang sah setelah kedaluwarsa tetap tercatat tanpa membuka akses kembali, panitia memutuskan tindak lanjut. T-2402 wajib ditinjau sebelum pekerjaan berikutnya. Akses database uji masih memerlukan izin pemilik.
+
 **Tinjauan Claude T-2401 — 2026-12-04: DISETUJUI dengan satu perbaikan kecil wajib (boleh digabung ke awal T-2402, commit terpisah).** Diperiksa: `PpdbEntranceBillService::configureFee/issueForWave`, migrasi 220001, validasi `PpdbSelectionSessionController::configureEntranceFee`, `PpdbService::convert`, `StudentService::create/syncEnrollment`, readyCount. Benar: nominal dibaca dari baris gelombang terkunci dan dibekukan per tagihan; ubah tarif ditolak setelah pengumuman sehingga koreksi kelulusan memakai tarif yang sama; validasi tarif positif di request dan service; audit mencatat ketiga kolom; jalur legacy konversi tetap tahun aktif.
+
 - **Wajib (R1):** `issueForWave` memakai `gender === 'L' ? male : female`, sehingga nilai selain `L` (kosong, huruf kecil, data impor) diam-diam kena tarif perempuan. Ganti dengan `Gender::tryFrom()` + `match`: L → male, P → female, lainnya → `entrance_fee` umum. Tambah tes: (a) hanya tarif laki-laki diisi → perempuan dapat nominal umum, dan sebaliknya; (b) gender tak dikenal → nominal umum.
 - **Catatan (tidak memblokir):** (N1) `readyCount` di `PpdbController::selection` memuat semua pendaftar lulus beserta relasi tiap buka halaman; cukup untuk skala sekarang, catat bila gelombang besar. (N2) tarif tanpa batas atas; pertimbangkan `max` wajar di validasi. (N3) konkurensi MySQL T-2401 tetap terbuka sampai akses DB uji diberikan (butir 4 urutan kerja).
 

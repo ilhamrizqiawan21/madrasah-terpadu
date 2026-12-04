@@ -63,6 +63,18 @@ test('uang pangkal mengikuti jenis kelamin dalam gelombang unit dan dibekukan sa
         ->and($female->entranceBill()->firstOrFail()->amount)->toBe(2200000);
 });
 
+test('tarif umum dipakai bila tarif gender tidak tersedia atau gender tidak dikenal', function (string $gender, ?int $male, ?int $female): void {
+    $this->applicant->forceFill(['gender' => $gender])->save();
+    $this->bills->configureFee($this->wave, 2500000, $this->admin, $male, $female);
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    expect($this->applicant->entranceBill()->firstOrFail()->amount)->toBe(2500000);
+})->with([
+    ['L', null, 2200000],
+    ['P', 2000000, null],
+    ['l', 2000000, 2200000],
+    ['X', 2000000, 2200000],
+]);
+
 test('pengumuman pertama menerbitkan tagihan khusus pendaftar tanpa membuat siswa atau invoice', function (): void {
     $studentCount = Student::count();
     $invoiceCount = Invoice::count();
