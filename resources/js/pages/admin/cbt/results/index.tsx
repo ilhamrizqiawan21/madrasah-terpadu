@@ -1,8 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import {
     ClipboardCheck,
-    Download,
-    FileSpreadsheet,
     Sigma,
     TrendingDown,
     TrendingUp,
@@ -13,13 +11,13 @@ import CbtResultController from '@/actions/App/Http/Controllers/Admin/CbtResultC
 import AdminDashboardController from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { Series } from '@/components/charts/chart-card';
 import { ChartCard } from '@/components/charts/chart-card';
 import { ColumnChart } from '@/components/charts/column-chart';
-import { Button } from '@/components/ui/button';
 import {
     Select,
     SelectContent,
@@ -27,11 +25,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatNumber } from '@/lib/format';
 
@@ -214,44 +207,10 @@ export default function CbtResultsIndex({
                     title={`Hasil ujian — ${exam.title}`}
                     description={`${exam.subject} · ${results.length} peserta`}
                     actions={
-                        <div className="flex items-center gap-2">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        size="icon"
-                                        asChild
-                                        aria-label="Ekspor Excel hasil ujian"
-                                    >
-                                        <a href={exportHref}>
-                                            <FileSpreadsheet
-                                                className="size-4 text-success"
-                                                strokeWidth={1.75}
-                                            />
-                                        </a>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Ekspor Excel</TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        size="icon"
-                                        asChild
-                                        aria-label="Ekspor PDF hasil ujian"
-                                    >
-                                        <a href={exportPdfHref}>
-                                            <Download
-                                                className="size-4"
-                                                strokeWidth={1.75}
-                                            />
-                                        </a>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Ekspor PDF</TooltipContent>
-                            </Tooltip>
-                        </div>
+                        <ExportButtons
+                            pdfHref={exportPdfHref}
+                            excelHref={exportHref}
+                        />
                     }
                 />
 

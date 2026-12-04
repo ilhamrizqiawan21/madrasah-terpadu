@@ -1,10 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    Activity,
-    ClipboardCheck,
-    Download,
-    FileSpreadsheet,
-} from 'lucide-react';
+import { Activity, ClipboardCheck, FileSpreadsheet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import CbtEssayScoreController from '@/actions/App/Http/Controllers/Admin/CbtEssayScoreController';
@@ -16,6 +11,7 @@ import CbtResultController from '@/actions/App/Http/Controllers/Admin/CbtResultC
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateText } from '@/components/app/date-text';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
@@ -298,18 +294,10 @@ export default function CbtOverviewPage({
                                 Lihat hasil
                             </Link>
                         </Button>
-                        <Button asChild size="sm" variant="ghost">
-                            <a href={CbtResultController.export.url(row.id)}>
-                                <Download className="size-4" />
-                                Excel
-                            </a>
-                        </Button>
-                        <Button asChild size="sm" variant="ghost">
-                            <a href={CbtResultController.exportPdf.url(row.id)}>
-                                <Download className="size-4" />
-                                PDF
-                            </a>
-                        </Button>
+                        <ExportButtons
+                            pdfHref={CbtResultController.exportPdf.url(row.id)}
+                            excelHref={CbtResultController.export.url(row.id)}
+                        />
                     </div>
                 );
             },
