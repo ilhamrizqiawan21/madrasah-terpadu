@@ -14,9 +14,10 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            // Halaman staf, wali, & kiosk merender layout sendiri.
+            // Halaman staf, wali, portal siswa, & kiosk merender layout sendiri.
             case name.startsWith('admin/'):
             case name.startsWith('guardian/'):
+            case name.startsWith('student/portal/'):
             case name.startsWith('gate/'):
             case name.startsWith('canteen/'):
             case name === 'error':
