@@ -117,6 +117,11 @@ Jalankan skill **antislop-ui** sebelum menyatakan selesai. Jangan menambahkan te
 ## 8. Git
 
 - **Push, branch, merge, dan PR dilakukan oleh pemilik.** Agen boleh menjalankan `git commit` per tugas (setelah semua KP terbukti dan TODO dicentang), serta `git status`, `git diff`, `git log`. Agen tetap dilarang menjalankan `git push`, `git checkout -b`, `git merge`, `git rebase`, `git stash`, `git reset`, atau membuat PR.
+- **Folder `/var/www/madrasah-terpadu` adalah server yang melayani pengguna (sejak 2026-12-04).** Setiap berkas PHP yang disimpan di sini langsung aktif di dikolaka.com, dan `npm run build` langsung memasang tampilan. Karena itu:
+    - Tugas **risiko T** (uang, webhook, ledger, konkurensi, migrasi) dan tugas apa pun yang butuh lebih dari satu sesi dikerjakan di **worktree terpisah**: `git worktree add -b wip/T-xxxx ../madrasah-terpadu-wt/T-xxxx main` (pengecualian izin pemilik atas larangan membuat branch, khusus pola ini). Tes memakai database uji/SQLite, bukan DB produksi.
+    - Setelah KP terbukti, `composer check` hijau di worktree, dan disetujui Claude, **pemilik** (atau agen atas perintah eksplisit pemilik) memasukkan ke `main` secara fast-forward, lalu menjalankan backup, `migrate --force`, dan `npm run build` di folder server. Sesudahnya worktree dihapus (`git worktree remove`).
+    - Tugas kecil risiko R/S boleh langsung di folder server, tetapi jangan meninggalkan perubahan setengah jadi di sana; selesaikan dan commit dalam satu sesi.
+    - Jangan menjalankan `npm run build` di folder server selama ada perubahan agen lain yang belum di-commit.
 - Jaga perubahan per tugas tetap kecil (≤ ~400 baris diff bila memungkinkan) agar mudah ditinjau dan di-commit pemilik.
 - Pastikan berkas yang tidak boleh masuk repo tetap diabaikan: `.env`, `database/*.sqlite`, `storage/*`, `vendor`, `node_modules`, `public/build`, `resources/js/{actions,routes,wayfinder}` (hasil generate).
 
