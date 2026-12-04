@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ReportClassController;
 use App\Http\Controllers\Admin\ReportGradeController;
 use App\Http\Controllers\Admin\ReportMonitorController;
 use App\Http\Controllers\Admin\ReportRemedialController;
+use App\Http\Controllers\Admin\ReportRemedialReportController;
 use App\Http\Controllers\Admin\ReportSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +72,15 @@ Route::middleware(['permission:'.Permission::GradesInput->value.'|'.Permission::
         Route::post('peserta/{participant}/keluarkan', 'excludeParticipant')->whereNumber('participant')->name('participants.exclude');
         Route::post('peserta/{participant}/bimbingan', 'recordGuidance')->whereNumber('participant')->name('participants.guidance');
     });
+
+// Wali kelas: Remedial Kelas; Pemantau: Rekap Remedial (ADR-051 / T-2104).
+Route::middleware(['permission:'.Permission::GradesView->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->get('e-learning/rapor/remedial-kelas', [ReportRemedialReportController::class, 'classroom'])
+    ->name('remedial.classroom');
+
+Route::middleware(['permission:'.Permission::GradesMonitor->value, 'feature:'.Feature::ReportCards->value])
+    ->get('e-learning/pemantauan/rekap-remedial', [ReportRemedialReportController::class, 'recap'])
+    ->name('remedial.recap');
 
 // Wali kelas, operator, kepala: Kehadiran & Catatan, Status Nilai, Cetak Rapor.
 Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->value])
