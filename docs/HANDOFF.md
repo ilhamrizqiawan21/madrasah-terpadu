@@ -240,6 +240,10 @@ Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi de
 - Aplikasi lama hanya-baca (`docs/LEGACY_DUPLICATION.md`).
 - Kunci Midtrans, token, dan sandi tidak boleh masuk Git atau chat.
 
+## DB uji vs DB asli
+
+User `madrasah_test` + DB `madrasah_terpadu_testing` sudah dibuat pemilik (2026-12-04, terverifikasi). Resep menjalankan tes dan kembali/memastikan ke DB asli: `docs/DEPLOYMENT.md` §10.
+
 ## Cek UI lokal (resep singkat)
 
 ```bash

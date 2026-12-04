@@ -125,3 +125,35 @@ Jalankan berurutan; satu galat = berhenti dan perbaiki.
 8. Midtrans sandbox: buat tagihan, bayar lewat simulator, pastikan order `paid`, kuitansi terbit, dan Buku Kas tercatat. Cek di dasbor Midtrans bahwa Notification URL mengarah ke `https://<domain>/webhooks/midtrans`.
 9. Halaman publik `/`, `/ppdb`, dan `/ppdb/cek` terbuka; formulir PPDB menerima berkas ≤ 5 MB.
 10. Catat tanggal instal dan versi (`git rev-parse --short HEAD`) di `docs/HANDOFF.md`.
+
+## 10. Database uji vs database asli (resep kembali ke DB asli)
+
+Aplikasi selalu memakai **database asli `madrasah_terpadu`** dari `.env`. Tes MySQL memakai database terpisah `madrasah_terpadu_testing` dengan user `madrasah_test` (dibuat 2026-12-04, hanya berhak atas DB uji). Tes **mengosongkan** DB uji setiap kali jalan, jadi DB asli tidak boleh dipakai untuk tes.
+
+**Menjalankan tes MySQL** (sandi diketik di terminal, tidak disimpan di `.env` atau Git):
+
+```bash
+DB_USERNAME=madrasah_test DB_PASSWORD='…' composer check:mysql
+```
+
+**Sesudah tes, kembali/memastikan ke DB asli:**
+
+1. Jangan pernah mengubah `DB_DATABASE`/`DB_USERNAME` di `.env` ke DB uji. Variabel di atas hanya berlaku untuk satu perintah itu.
+2. Pastikan aplikasi tetap membaca DB asli:
+   `php artisan tinker --execute='echo DB::connection()->getDatabaseName(), PHP_EOL;'` → harus `madrasah_terpadu`.
+3. `composer check`/`check:mysql` menjalankan `config:clear`. Bila server memakai cache konfigurasi, pulihkan dengan `php artisan optimize`.
+4. Buka situs (beranda + login admin) dan pastikan worker antrean berjalan (`ps aux | grep queue:work`).
+
+**Bila DB asli ternyata ikut berubah** (mis. salah koneksi):
+
+1. `php artisan down`
+2. Pulihkan dari backup terbaru di `storage/app/backups/` (cek dulu `gzip -t berkas.sql.gz`):
+   `gunzip -c storage/app/backups/<berkas>.sql.gz | mysql -u <user_aplikasi> -p madrasah_terpadu`
+3. `php artisan migrate --force` (bila backup lebih tua dari migrasi terakhir), lalu `php artisan up`.
+
+**Membersihkan DB uji bila tidak dipakai lagi** (tidak menyentuh DB asli):
+
+```bash
+sudo mysql -e "DROP DATABASE madrasah_terpadu_testing; DROP USER 'madrasah_test'@'localhost';"
+```
+
