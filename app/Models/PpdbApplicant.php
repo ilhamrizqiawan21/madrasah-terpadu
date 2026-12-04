@@ -58,6 +58,7 @@ use Illuminate\Validation\ValidationException;
  * @property int|null $user_id
  * @property CarbonImmutable|null $converted_at
  * @property CarbonImmutable|null $reregistered_at
+ * @property int|null $requirement_version
  * @property int|null $created_by
  * @property int|null $selection_session_id
  * @property CarbonImmutable|null $selection_booked_at
@@ -70,6 +71,7 @@ use Illuminate\Validation\ValidationException;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PpdbApplicantDocument> $documents
+ * @property-read Collection<int, PpdbApplicantAnswer> $answers
  * @property-read Collection<int, PaymentOrder> $paymentOrders
  * @property-read Unit $unit
  * @property-read PpdbWave $wave
@@ -118,6 +120,7 @@ class PpdbApplicant extends Model
             'fee_paid_at' => 'immutable_datetime',
             'converted_at' => 'immutable_datetime',
             'reregistered_at' => 'immutable_datetime',
+            'requirement_version' => 'integer',
             'sibling_student_ids' => 'array',
             'fee_amount' => 'integer',
             'academic_score' => 'integer',
@@ -147,6 +150,14 @@ class PpdbApplicant extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(PpdbApplicantDocument::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<PpdbApplicantAnswer, $this>
+     */
+    public function answers(): HasMany
+    {
+        return $this->hasMany(PpdbApplicantAnswer::class)->orderBy('id');
     }
 
     /**

@@ -17,6 +17,7 @@ use App\Models\Classroom;
 use App\Models\FeeType;
 use App\Models\Invoice;
 use App\Models\InvoiceAdjustment;
+use App\Models\PpdbApplicant;
 use App\Models\Student;
 use App\Models\StudentDiscount;
 use App\Models\User;
@@ -77,7 +78,7 @@ final class BillingRunService
         $dueDay = $resolved['due_day'];
         $fixedDueDate = $resolved['fixed_due_date'];
 
-        $studentIds = $students->pluck('id')->all();
+        $studentIds = array_values($students->pluck('id')->map(intval(...))->all());
         $periodLookup = array_flip(array_map(static fn (CarbonImmutable $p): string => $p->toDateString(), $periods));
 
         $existingKeys = [];
@@ -93,6 +94,8 @@ final class BillingRunService
                 }
             }
         }
+
+        $paidEntranceStudents = $this->paidPpdbEntranceStudentIds($feeType, $studentIds);
 
         $items = [];
         $willCreate = 0;
@@ -123,6 +126,10 @@ final class BillingRunService
                 } elseif (isset($existingKeys[$key])) {
                     $state = 'already_exists';
                     $stateLabel = 'Sudah ada';
+                    $alreadyExists++;
+                } elseif (isset($paidEntranceStudents[$student->id])) {
+                    $state = 'already_exists';
+                    $stateLabel = 'Uang pangkal PPDB lunas';
                     $alreadyExists++;
                 } else {
                     $state = 'will_create';
@@ -257,9 +264,11 @@ final class BillingRunService
                     ->get()
                     ->groupBy('student_id');
 
+                $paidEntranceMap = $this->paidPpdbEntranceStudentIds($feeType, $studentIds);
+
                 foreach ($chunk as $item) {
                     $key = "{$item['student_id']}:{$item['period']}";
-                    if (isset($existingMap[$key])) {
+                    if (isset($existingMap[$key]) || isset($paidEntranceMap[$item['student_id']])) {
                         continue;
                     }
 
@@ -342,6 +351,29 @@ final class BillingRunService
 
             return $run;
         });
+    }
+
+    /**
+     * Siswa yang sudah melunasi uang pangkal lewat PPDB bertahap tidak boleh ditagih uang pangkal lagi (ADR-053 / T-2305).
+     *
+     * @param  list<int>  $studentIds
+     * @return array<int, true>
+     */
+    private function paidPpdbEntranceStudentIds(FeeType $feeType, array $studentIds): array
+    {
+        if ($studentIds === [] || ! $feeType->isEntranceFee()) {
+            return [];
+        }
+
+        $ids = PpdbApplicant::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereHas('entranceBill', static fn ($q) => $q->whereNotNull('paid_at'))
+            ->pluck('student_id')
+            ->filter()
+            ->map(intval(...))
+            ->all();
+
+        return array_fill_keys($ids, true);
     }
 
     /**

@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 Route::prefix('ppdb')->name('ppdb.')->controller(GuardianPpdbController::class)->group(function (): void {
     Route::post('{applicant}/berkas', 'uploadDocument')->whereNumber('applicant')->name('documents.upload');
+    Route::post('{applicant}/jawaban', 'storeAnswers')->whereNumber('applicant')->name('answers.store');
     Route::post('{applicant}/bayar', 'pay')->whereNumber('applicant')->middleware('throttle:10,1')->name('pay');
     Route::post('{applicant}/uang-pangkal/bayar', 'payEntranceFee')->whereNumber('applicant')->middleware('throttle:10,1')->name('entrance.pay');
     Route::get('bayar/{paymentOrder:order_id}', 'showPayment')->name('payment.show');

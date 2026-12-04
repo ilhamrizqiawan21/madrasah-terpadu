@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Guardian;
 
 use App\Enums\PaymentOrderPurpose;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
@@ -16,6 +17,7 @@ use App\Services\Payments\MidtransClient;
 use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -53,6 +55,20 @@ class PpdbController extends Controller
         $doc = $this->portal->uploadDocument($applicant, (string) $data['requirement'], $file, $actor);
 
         return back()->with('success', "{$doc->requirement} untuk {$applicant->name} terkirim.");
+    }
+
+    public function storeAnswers(
+        SavePpdbAnswersRequest $request,
+        PpdbApplicant $applicant,
+        PpdbRequirementService $requirements,
+    ): RedirectResponse {
+        $actor = $this->actor($request);
+        /** @var array<string, string|null> $answers */
+        $answers = $request->validated('answers');
+
+        $requirements->saveAnswers($applicant, $answers, $actor);
+
+        return back()->with('success', "Isian persyaratan untuk {$applicant->name} berhasil disimpan.");
     }
 
     public function pay(

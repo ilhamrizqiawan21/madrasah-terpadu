@@ -8,6 +8,8 @@ use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\Permission;
 use App\Enums\PpdbDocumentStatus;
+use App\Enums\PpdbFlow;
+use App\Enums\PpdbRequirementType;
 use App\Enums\Role;
 use App\Models\Enrollment;
 use App\Models\Guardian;
@@ -403,13 +405,35 @@ final class PpdbPortalService
         }
 
         $wave = $applicant->wave;
-        $matchedSlot = $this->findRequirementSlot($wave->requirementSlots(), $requirement);
-        if ($matchedSlot === null) {
-            throw ValidationException::withMessages(['requirement' => 'Slot persyaratan berkas tidak ditemukan pada gelombang ini.']);
-        }
+        $requirementKey = null;
 
-        if (! $actor->can(Permission::StudentsManage->value) && $wave->verification_deadline !== null && $this->today()->gt($wave->verification_deadline)) {
-            throw ValidationException::withMessages(['document' => 'Batas waktu unggah dan perbaikan berkas telah berakhir.']);
+        if ($wave->flow === PpdbFlow::Staged) {
+            $reqService = app(PpdbRequirementService::class);
+            $reqService->assertCanSubmit($applicant, $actor);
+
+            $fileDefs = $reqService->definitionsForApplicant($applicant)
+                ->where('type', PpdbRequirementType::File);
+
+            $matchedDef = $fileDefs->first(static fn ($d): bool => $d->key === trim($requirement)
+                || mb_strtolower($d->label) === mb_strtolower(trim($requirement)));
+
+            if ($matchedDef === null) {
+                throw ValidationException::withMessages(['requirement' => 'Slot persyaratan berkas tidak ditemukan pada versi persyaratan pendaftar.']);
+            }
+
+            $canonicalRequirement = $matchedDef->label;
+            $requirementKey = $matchedDef->key;
+        } else {
+            $matchedSlot = $this->findRequirementSlot($wave->requirementSlots(), $requirement);
+            if ($matchedSlot === null) {
+                throw ValidationException::withMessages(['requirement' => 'Slot persyaratan berkas tidak ditemukan pada gelombang ini.']);
+            }
+
+            if (! $actor->can(Permission::StudentsManage->value) && $wave->verification_deadline !== null && $this->today()->gt($wave->verification_deadline)) {
+                throw ValidationException::withMessages(['document' => 'Batas waktu unggah dan perbaikan berkas telah berakhir.']);
+            }
+
+            $canonicalRequirement = $matchedSlot['label'];
         }
 
         $this->validateDocumentFile($file);
@@ -420,17 +444,30 @@ final class PpdbPortalService
             throw ValidationException::withMessages(['document' => 'Berkas persyaratan gagal disimpan. Coba kirim ulang.']);
         }
 
-        $canonicalRequirement = $matchedSlot['label'];
-
         try {
-            return DB::transaction(function () use ($applicant, $canonicalRequirement, $file, $newPath, $actor, $disk): PpdbApplicantDocument {
-                PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            return DB::transaction(function () use ($applicant, $wave, $canonicalRequirement, $requirementKey, $file, $newPath, $actor, $disk): PpdbApplicantDocument {
+                /** @var PpdbApplicant $lockedApplicant */
+                $lockedApplicant = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
 
-                $existing = PpdbApplicantDocument::query()
-                    ->where('ppdb_applicant_id', $applicant->id)
-                    ->where('requirement', $canonicalRequirement)
-                    ->lockForUpdate()
-                    ->first();
+                if ($wave->flow === PpdbFlow::Staged) {
+                    app(PpdbRequirementService::class)->pinVersion($lockedApplicant);
+                }
+
+                $existingQuery = PpdbApplicantDocument::query()
+                    ->where('ppdb_applicant_id', $applicant->id);
+
+                if ($requirementKey !== null) {
+                    $existingQuery->where(function ($q) use ($requirementKey, $canonicalRequirement): void {
+                        $q->where('requirement_key', $requirementKey)
+                            ->orWhere(function ($legacy) use ($canonicalRequirement): void {
+                                $legacy->whereNull('requirement_key')->where('requirement', $canonicalRequirement);
+                            });
+                    });
+                } else {
+                    $existingQuery->where('requirement', $canonicalRequirement);
+                }
+
+                $existing = $existingQuery->lockForUpdate()->first();
 
                 if ($existing !== null) {
                     if ($existing->status === PpdbDocumentStatus::Accepted) {
@@ -444,6 +481,8 @@ final class PpdbPortalService
                     ];
 
                     $existing->forceFill([
+                        'requirement' => $canonicalRequirement,
+                        'requirement_key' => $requirementKey ?? $existing->requirement_key,
                         'original_name' => mb_substr($file->getClientOriginalName(), 0, 150),
                         'path' => $newPath,
                         'mime_type' => (string) $file->getMimeType(),
@@ -467,6 +506,7 @@ final class PpdbPortalService
                     $document = PpdbApplicantDocument::query()->create([
                         'ppdb_applicant_id' => $applicant->id,
                         'requirement' => $canonicalRequirement,
+                        'requirement_key' => $requirementKey,
                         'original_name' => mb_substr($file->getClientOriginalName(), 0, 150),
                         'path' => $newPath,
                         'mime_type' => (string) $file->getMimeType(),

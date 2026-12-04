@@ -11,6 +11,7 @@ Route::get('/', HomeController::class)->name('home');
 Route::controller(PpdbPortalController::class)->name('portal.')->group(function (): void {
     Route::get('berkas', 'documents')->name('documents');
     Route::post('berkas', 'uploadDocument')->name('documents.upload');
+    Route::post('berkas/jawaban', 'storeAnswers')->name('requirements.answers');
     Route::get('berkas/{document}/unduh', 'downloadDocument')->whereNumber('document')->name('documents.download');
 
     Route::get('tagihan', 'billing')->name('billing');

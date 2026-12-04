@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Student;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
 use App\Http\Requests\Student\UploadPpdbDocumentRequest;
 use App\Models\Invoice;
 use App\Models\PaymentOrder;
@@ -19,6 +20,7 @@ use App\Services\Payments\MidtransClient;
 use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -70,6 +72,17 @@ class PpdbPortalController extends Controller
         );
 
         return back()->with('success', "{$doc->requirement} terkirim. Panitia akan memeriksanya.");
+    }
+
+    public function storeAnswers(SavePpdbAnswersRequest $request, PpdbRequirementService $requirements): RedirectResponse
+    {
+        $applicant = $this->requireApplicant($request);
+        /** @var array<string, string|null> $answers */
+        $answers = $request->validated('answers');
+
+        $requirements->saveAnswers($applicant, $answers, $this->actor($request));
+
+        return back()->with('success', 'Isian persyaratan berhasil disimpan.');
     }
 
     public function downloadDocument(Request $request, PpdbApplicantDocument $document): BinaryFileResponse

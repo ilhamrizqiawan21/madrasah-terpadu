@@ -44,6 +44,11 @@ class PpdbEntranceBill extends Model
         return $this->belongsTo(PpdbApplicant::class, 'ppdb_applicant_id');
     }
 
+    public function isPaid(): bool
+    {
+        return $this->paid_at !== null;
+    }
+
     public function isOverdue(): bool
     {
         return $this->paid_at === null && CarbonImmutable::now(AppTimezone::name())->gt($this->due_at);

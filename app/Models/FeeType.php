@@ -35,6 +35,19 @@ class FeeType extends Model
     /** Kategori SPP (teks bebas, dibandingkan tanpa beda huruf besar/kecil). */
     public const string CATEGORY_SPP = 'spp';
 
+    /** Kategori uang pangkal (tidak ditagih ulang bila sudah lunas saat PPDB bertahap). */
+    public const string CATEGORY_ENTRANCE = 'uang_pangkal';
+
+    public function isEntranceFee(): bool
+    {
+        $category = mb_strtolower(trim($this->category));
+        if (in_array($category, [self::CATEGORY_ENTRANCE, 'pangkal', 'entrance_fee'], true)) {
+            return true;
+        }
+
+        return str_contains(mb_strtolower($this->name), 'uang pangkal');
+    }
+
     /**
      * @return array<string, string>
      */

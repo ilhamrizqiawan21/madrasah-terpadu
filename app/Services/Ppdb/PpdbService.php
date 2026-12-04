@@ -211,6 +211,9 @@ final class PpdbService
                 if ($wave === null || ! $this->isOpen($wave)) {
                     throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran untuk gelombang ini sudah ditutup.']);
                 }
+                if ($wave->flow === PpdbFlow::Staged && $stored !== []) {
+                    throw ValidationException::withMessages(['documents' => 'Persyaratan berkas pada gelombang bertahap hanya dapat diunggah setelah uang pangkal lunas.']);
+                }
 
                 $name = (string) preg_replace('/\s+/', ' ', trim((string) $data['name']));
                 $duplicate = PpdbApplicant::query()->where('ppdb_wave_id', $wave->id)
@@ -493,10 +496,12 @@ final class PpdbService
         return DB::transaction(function () use ($applicants, $classroomId, $actor): array {
             PpdbWave::query()->whereIn('id', $applicants->pluck('ppdb_wave_id'))->orderBy('id')->lockForUpdate()->get();
             $applicants = PpdbApplicant::query()->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
+            $requirementService = app(PpdbRequirementService::class);
             $converted = 0;
             $newAccounts = 0;
             foreach ($applicants as $a) {
                 $a->assertNotDisqualified();
+                $requirementService->assertReadyForConversion($a);
                 $photo = $a->photo_path !== null && Storage::disk('local')->exists($a->photo_path)
                     ? new UploadedFile(Storage::disk('local')->path($a->photo_path), basename($a->photo_path), null, null, true)
                     : null;

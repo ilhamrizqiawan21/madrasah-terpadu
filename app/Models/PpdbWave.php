@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $entrance_fee
  * @property CarbonImmutable|null $entrance_fee_due_at
  * @property string|null $requirements
+ * @property int $requirement_version
  * @property CarbonImmutable|null $opens_on
  * @property CarbonImmutable|null $closes_on
  * @property CarbonImmutable|null $verification_deadline
@@ -79,6 +80,7 @@ class PpdbWave extends Model
             'form_fee' => 'integer',
             'entrance_fee' => 'integer',
             'entrance_fee_due_at' => 'immutable_datetime',
+            'requirement_version' => 'integer',
             'is_active' => 'boolean',
             'opens_on' => 'immutable_date',
             'closes_on' => 'immutable_date',
@@ -120,6 +122,14 @@ class PpdbWave extends Model
     public function announcements(): HasMany
     {
         return $this->hasMany(PpdbAnnouncement::class)->orderByDesc('published_at')->orderByDesc('id');
+    }
+
+    /**
+     * @return HasMany<PpdbWaveRequirement, $this>
+     */
+    public function requirementDefinitions(): HasMany
+    {
+        return $this->hasMany(PpdbWaveRequirement::class)->orderBy('version')->orderBy('position')->orderBy('id');
     }
 
     /**
