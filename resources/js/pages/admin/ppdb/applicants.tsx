@@ -376,57 +376,53 @@ export default function PpdbApplicants({
                 a.status === 'converted' ? (
                     <span className="text-xs text-muted-foreground">—</span>
                 ) : (
-                    <RowActions
-                        itemName={a.name}
-                        extra={
-                            <>
-                                <Button
-                                    type="button"
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label={`Verifikasi berkas ${a.name}`}
-                                    title="Verifikasi berkas"
-                                    onClick={() => openDocPanel(a)}
-                                >
-                                    <FileCheck2 className="size-4" />
-                                </Button>
-                                {!a.has_account ? (
-                                    <Button
-                                        type="button"
-                                        size="icon-sm"
-                                        variant="ghost"
-                                        aria-label={`Buat akun pendaftar ${a.name}`}
-                                        title="Buat akun pendaftar"
-                                        onClick={() =>
-                                            router.post(
-                                                PpdbController.createAccount.url(
-                                                    a.id,
-                                                ),
-                                                {},
-                                                { preserveScroll: true },
-                                            )
-                                        }
-                                    >
-                                        <KeyRound className="size-4" />
-                                    </Button>
-                                ) : null}
-                            </>
-                        }
-                        onEdit={() => openEdit(a)}
-                        onDelete={
-                            a.status === 'registered'
-                                ? () =>
-                                      router.delete(
-                                          PpdbController.destroyApplicant.url(
-                                              a.id,
-                                          ),
-                                          { preserveScroll: true },
-                                      )
-                                : undefined
-                        }
-                        deleteTitle="Hapus data pendaftar?"
-                        deleteDescription={`${a.name} dihapus dari daftar pendaftar PPDB.`}
-                    />
+                    <div className="flex items-center justify-center gap-1">
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Verifikasi berkas ${a.name}`}
+                            title="Verifikasi berkas"
+                            onClick={() => openDocPanel(a)}
+                        >
+                            <FileCheck2 className="size-4" />
+                        </Button>
+                        {!a.has_account ? (
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`Buat akun pendaftar ${a.name}`}
+                                title="Buat akun pendaftar"
+                                onClick={() =>
+                                    router.post(
+                                        PpdbController.createAccount.url(a.id),
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <KeyRound className="size-4" />
+                            </Button>
+                        ) : null}
+                        <RowActions
+                            itemName={a.name}
+                            onEdit={() => openEdit(a)}
+                            onDelete={
+                                a.status === 'registered'
+                                    ? () =>
+                                          router.delete(
+                                              PpdbController.destroyApplicant.url(
+                                                  a.id,
+                                              ),
+                                              { preserveScroll: true },
+                                          )
+                                    : undefined
+                            }
+                            deleteTitle="Hapus data pendaftar?"
+                            deleteDescription={`${a.name} dihapus dari daftar pendaftar PPDB.`}
+                        />
+                    </div>
                 ),
         },
     ];

@@ -656,7 +656,7 @@ export default function PpdbWaves({
                                             </div>
                                             <Button
                                                 type="button"
-                                                size="icon-sm"
+                                                size="icon"
                                                 variant="ghost"
                                                 aria-label={`Hapus pengumuman ${a.title}`}
                                                 onClick={() =>
