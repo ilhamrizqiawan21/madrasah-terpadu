@@ -105,6 +105,14 @@ class PpdbWave extends Model
     }
 
     /**
+     * @return HasMany<PpdbAnnouncement, $this>
+     */
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(PpdbAnnouncement::class)->orderByDesc('published_at')->orderByDesc('id');
+    }
+
+    /**
      * Status pendaftaran untuk publik (ADR-039). $passed = jumlah keputusan lulus di gelombang ini.
      * Kuota penuh menutup pendaftaran otomatis, meski gelombang masih aktif.
      */

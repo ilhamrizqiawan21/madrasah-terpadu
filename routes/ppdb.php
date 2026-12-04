@@ -15,6 +15,9 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('pengaturan', 'storeWave')->name('waves.store');
         Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
         Route::put('pengaturan/kontak', 'updateContact')->name('contact.update');
+        Route::post('pengaturan/{wave}/umumkan', 'announceWave')->whereNumber('wave')->name('waves.announce');
+        Route::post('pengaturan/{wave}/pengumuman', 'storeAnnouncement')->whereNumber('wave')->name('waves.announcements.store');
+        Route::delete('pengumuman/{announcement}', 'destroyAnnouncement')->whereNumber('announcement')->name('announcements.destroy');
         Route::delete('pengaturan/{wave}', 'destroyWave')->whereNumber('wave')->name('waves.destroy');
 
         Route::get('pendaftar', 'applicants')->name('applicants.index');

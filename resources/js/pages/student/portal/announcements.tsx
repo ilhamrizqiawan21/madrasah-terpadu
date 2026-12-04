@@ -1,7 +1,12 @@
-import { Head } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { CheckCircle2, FileDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import PpdbPortalController from '@/actions/App/Http/Controllers/Student/PpdbPortalController';
 import { EmptyState } from '@/components/app/empty-state';
 import { StatusBadge } from '@/components/app/status-badge';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import type { PortalApplicantHeader } from '@/layouts/student-portal-layout';
 import StudentPortalLayout from '@/layouts/student-portal-layout';
 import { formatDate } from '@/lib/format';
@@ -18,6 +23,12 @@ type SelectionData = {
     reregistration_deadline: string | null;
     reregistered_at: string | null;
     converted: boolean;
+    next_wave: {
+        id: number;
+        name: string;
+        opens_on: string | null;
+        register_url: string;
+    } | null;
     placement: {
         nis: string;
         classroom: string | null;
@@ -44,6 +55,21 @@ export default function StudentPortalAnnouncements({
     selection,
     announcements,
 }: Props) {
+    const [confirming, setConfirming] = useState(false);
+    const { errors } = usePage<{ errors?: Record<string, string> }>().props;
+
+    const confirmReregister = (): void => {
+        setConfirming(true);
+        router.post(
+            PpdbPortalController.confirmReregistration.url(),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setConfirming(false),
+            },
+        );
+    };
+
     return (
         <StudentPortalLayout applicant={applicant} title="Pengumuman">
             <Head title="Pengumuman PPDB" />
@@ -79,7 +105,7 @@ export default function StudentPortalAnnouncements({
                 <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     {!selection.announced ? (
                         <div>
-                            <StatusBadge variant="default">
+                            <StatusBadge variant="muted">
                                 Belum diumumkan
                             </StatusBadge>
                             <h2 className="mt-2 text-sm font-semibold">
@@ -92,34 +118,121 @@ export default function StudentPortalAnnouncements({
                             </p>
                         </div>
                     ) : (
-                        <div>
-                            <StatusBadge
-                                variant={
-                                    selection.decision === 'passed'
-                                        ? 'success'
-                                        : 'default'
-                                }
-                            >
-                                {selection.decision_label}
-                            </StatusBadge>
-                            <h2 className="mt-2 text-sm font-semibold">
-                                {selection.decision === 'passed'
-                                    ? `Selamat, ${applicant.name} diterima di ${applicant.unit}`
-                                    : `Mohon maaf, ${applicant.name} belum diterima pada gelombang ini`}
-                            </h2>
-                            {selection.show_scores &&
-                            (selection.academic_score !== null ||
-                                selection.interview_score !== null) ? (
-                                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                                    Nilai tes: {selection.academic_score ?? '—'}{' '}
-                                    · Wawancara:{' '}
-                                    {selection.interview_score ?? '—'}
-                                </p>
+                        <div className="space-y-3">
+                            <div>
+                                <StatusBadge
+                                    variant={
+                                        selection.decision === 'passed'
+                                            ? 'success'
+                                            : 'muted'
+                                    }
+                                >
+                                    {selection.decision_label}
+                                </StatusBadge>
+                                <h2 className="mt-2 text-sm font-semibold">
+                                    {selection.decision === 'passed'
+                                        ? `Selamat, ${applicant.name} diterima di ${applicant.unit}`
+                                        : `Mohon maaf, ${applicant.name} belum diterima pada gelombang ini`}
+                                </h2>
+                                {selection.show_scores &&
+                                (selection.academic_score !== null ||
+                                    selection.interview_score !== null) ? (
+                                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                                        Nilai tes:{' '}
+                                        {selection.academic_score ?? '—'} ·
+                                        Wawancara:{' '}
+                                        {selection.interview_score ?? '—'}
+                                    </p>
+                                ) : null}
+                                {selection.decision_note ? (
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        {selection.decision_note}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            {selection.decision === 'passed' ? (
+                                <div className="space-y-2 border-t border-border pt-3">
+                                    {selection.reregistration_deadline ? (
+                                        <p className="text-xs text-muted-foreground">
+                                            Batas daftar ulang:{' '}
+                                            {formatDate(
+                                                selection.reregistration_deadline,
+                                            )}
+                                            .
+                                        </p>
+                                    ) : null}
+
+                                    {errors?.reregistration ? (
+                                        <p className="text-xs text-destructive">
+                                            {errors.reregistration}
+                                        </p>
+                                    ) : null}
+
+                                    {!selection.converted ? (
+                                        selection.reregistered_at ? (
+                                            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                                <CheckCircle2 className="size-4" />
+                                                Daftar ulang terkonfirmasi pada{' '}
+                                                {formatDate(
+                                                    selection.reregistered_at,
+                                                )}
+                                            </p>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                className="w-full"
+                                                disabled={confirming}
+                                                onClick={confirmReregister}
+                                            >
+                                                {confirming ? (
+                                                    <Spinner />
+                                                ) : null}
+                                                Konfirmasi daftar ulang
+                                            </Button>
+                                        )
+                                    ) : null}
+
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full"
+                                    >
+                                        <a
+                                            href={PpdbPortalController.acceptanceLetter.url()}
+                                        >
+                                            <FileDown className="size-4" />
+                                            Unduh surat penerimaan (PDF)
+                                        </a>
+                                    </Button>
+                                </div>
                             ) : null}
-                            {selection.decision_note ? (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    {selection.decision_note}
-                                </p>
+
+                            {selection.decision === 'failed' &&
+                            selection.next_wave ? (
+                                <div className="space-y-2 border-t border-border pt-3">
+                                    <p className="text-xs text-muted-foreground">
+                                        {selection.next_wave.name} tersedia
+                                        {selection.next_wave.opens_on
+                                            ? ` (buka ${formatDate(selection.next_wave.opens_on)})`
+                                            : ''}
+                                        . Anda dapat mendaftar kembali di
+                                        gelombang tersebut.
+                                    </p>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full"
+                                    >
+                                        <a
+                                            href={
+                                                selection.next_wave.register_url
+                                            }
+                                        >
+                                            Daftar di {selection.next_wave.name}
+                                        </a>
+                                    </Button>
+                                </div>
                             ) : null}
                         </div>
                     )}

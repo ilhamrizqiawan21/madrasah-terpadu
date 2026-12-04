@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Student;
 
 use App\Enums\PaymentOrderPurpose;
+use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\UploadPpdbDocumentRequest;
 use App\Models\Invoice;
@@ -17,8 +18,13 @@ use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
 use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Settings\SettingsRepository;
+use App\Support\AppTimezone;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -188,9 +194,35 @@ class PpdbPortalController extends Controller
         return Inertia::render('student/portal/announcements', [
             'applicant' => $this->portal->applicantHeader($applicant),
             'selection' => $this->portal->selectionSummary($applicant),
-            // Kerangka T-2203: daftar pengumuman umum per gelombang akan diisi dari `ppdb_announcements` di T-2205.
-            'announcements' => [],
+            'announcements' => $this->portal->announcementsForWave($applicant->ppdb_wave_id),
         ]);
+    }
+
+    public function confirmReregistration(Request $request): RedirectResponse
+    {
+        $applicant = $this->requireApplicant($request);
+        $this->portal->confirmReregistration($applicant, $this->actor($request));
+
+        return back()->with('success', 'Konfirmasi daftar ulang tercatat.');
+    }
+
+    public function acceptanceLetter(Request $request, SettingsRepository $settings): HttpResponse
+    {
+        $applicant = $this->requireApplicant($request);
+        abort_unless($applicant->wave->isAnnounced() && $applicant->decision === 'passed', 403);
+
+        $applicant->loadMissing(['unit', 'wave.academicYear']);
+        $foundationName = (string) ($settings->get(SettingKey::FoundationName) ?? config('sekolah.foundation_name', 'Yayasan Amal Jaya Berkah'));
+        $city = (string) ($settings->get(SettingKey::City) ?? 'Kolaka');
+
+        $pdf = Pdf::loadView('pdf.ppdb-acceptance', [
+            'applicant' => $applicant,
+            'foundationName' => $foundationName,
+            'city' => $city,
+            'printedOn' => CarbonImmutable::now(AppTimezone::name())->translatedFormat('d F Y'),
+        ])->setPaper('a4');
+
+        return $pdf->download("surat-penerimaan-{$applicant->registration_number}.pdf");
     }
 
     public function account(Request $request): Response|RedirectResponse

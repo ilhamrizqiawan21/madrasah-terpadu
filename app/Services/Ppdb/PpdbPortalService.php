@@ -11,8 +11,10 @@ use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role;
 use App\Models\Enrollment;
 use App\Models\PaymentOrder;
+use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\PpdbWave;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
@@ -331,6 +333,7 @@ final class PpdbPortalService
             'reregistration_deadline' => $wave->reregistration_deadline?->toDateString(),
             'reregistered_at' => $applicant->reregistered_at?->toIso8601String(),
             'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+            'next_wave' => ($announced && $applicant->decision === 'failed') ? $this->nextOpenWave($wave) : null,
             'placement' => $applicant->status === PpdbApplicant::CONVERTED ? [
                 'nis' => $applicant->student->nis ?? $applicant->registration_number,
                 'classroom' => $enrollment?->classroom?->name,
@@ -593,6 +596,197 @@ final class PpdbPortalService
 
             return ['username' => $username, 'password' => $password];
         });
+    }
+
+    /**
+     * Umumkan hasil seleksi per gelombang (ADR-052 butir 6, T-2205).
+     * Ditolak bila masih ada pendaftar pada gelombang tersebut yang belum dinilai (`decision = pending`).
+     *
+     * @throws AuthorizationException
+     */
+    public function announceWave(
+        PpdbWave $wave,
+        bool $showScores,
+        ?string $reregistrationDeadline,
+        User $actor,
+    ): PpdbWave {
+        if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $wave->unit_id)) {
+            throw new AuthorizationException('Anda tidak berhak mengumumkan hasil gelombang di unit ini.');
+        }
+
+        return DB::transaction(function () use ($wave, $showScores, $reregistrationDeadline, $actor): PpdbWave {
+            $locked = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
+
+            $pendingCount = PpdbApplicant::query()
+                ->where('ppdb_wave_id', $locked->id)
+                ->where('decision', 'pending')
+                ->count();
+
+            if ($pendingCount > 0) {
+                throw ValidationException::withMessages([
+                    'wave' => "Masih ada {$pendingCount} pendaftar yang belum dinilai pada gelombang ini. Selesaikan penilaian terlebih dahulu.",
+                ]);
+            }
+
+            $before = [
+                'announced_at' => $locked->announced_at?->toIso8601String(),
+                'show_scores' => $locked->show_scores,
+                'reregistration_deadline' => $locked->reregistration_deadline?->toDateString(),
+            ];
+
+            $locked->forceFill([
+                'announced_at' => $locked->announced_at ?? CarbonImmutable::now(AppTimezone::name()),
+                'show_scores' => $showScores,
+                'reregistration_deadline' => $reregistrationDeadline !== null && trim($reregistrationDeadline) !== ''
+                    ? trim($reregistrationDeadline)
+                    : $locked->reregistration_deadline?->toDateString(),
+            ])->save();
+
+            $this->audit->record('ppdb.wave_announced', $locked, $before, [
+                'announced_at' => $locked->announced_at?->toIso8601String(),
+                'show_scores' => $locked->show_scores,
+                'reregistration_deadline' => $locked->reregistration_deadline?->toDateString(),
+            ], $actor->id);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Buat atau ubah pengumuman umum gelombang dari panitia (ADR-052 revisi 1, T-2205).
+     *
+     * @param  array{title: string, body: string}  $data
+     *
+     * @throws AuthorizationException
+     */
+    public function createAnnouncement(PpdbWave $wave, array $data, User $actor): PpdbAnnouncement
+    {
+        if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $wave->unit_id)) {
+            throw new AuthorizationException('Anda tidak berhak membuat pengumuman untuk unit ini.');
+        }
+
+        return DB::transaction(function () use ($wave, $data, $actor): PpdbAnnouncement {
+            $announcement = PpdbAnnouncement::query()->create([
+                'ppdb_wave_id' => $wave->id,
+                'title' => trim($data['title']),
+                'body' => trim($data['body']),
+                'published_at' => CarbonImmutable::now(AppTimezone::name()),
+                'created_by' => $actor->id,
+            ]);
+
+            $this->audit->record('ppdb.announcement_created', $announcement, null, [
+                'ppdb_wave_id' => $wave->id,
+                'title' => $announcement->title,
+            ], $actor->id);
+
+            return $announcement;
+        });
+    }
+
+    /**
+     * @throws AuthorizationException
+     */
+    public function deleteAnnouncement(PpdbAnnouncement $announcement, User $actor): void
+    {
+        $announcement->loadMissing('wave');
+        if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $announcement->wave->unit_id)) {
+            throw new AuthorizationException('Anda tidak berhak menghapus pengumuman untuk unit ini.');
+        }
+
+        DB::transaction(function () use ($announcement, $actor): void {
+            $this->audit->record('ppdb.announcement_deleted', $announcement, [
+                'ppdb_wave_id' => $announcement->ppdb_wave_id,
+                'title' => $announcement->title,
+            ], null, $actor->id);
+            $announcement->delete();
+        });
+    }
+
+    /**
+     * Konfirmasi daftar ulang oleh pendaftar lulus atau walinya sebelum `reregistration_deadline`.
+     */
+    public function confirmReregistration(PpdbApplicant $applicant, User $actor): PpdbApplicant
+    {
+        $this->assertCanAccessApplicant($applicant, $actor);
+
+        return DB::transaction(function () use ($applicant, $actor): PpdbApplicant {
+            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->wave->isAnnounced() || $locked->decision !== 'passed') {
+                throw ValidationException::withMessages(['reregistration' => 'Konfirmasi daftar ulang hanya untuk pendaftar yang dinyatakan lulus setelah pengumuman.']);
+            }
+
+            if ($locked->status === PpdbApplicant::CONVERTED) {
+                throw ValidationException::withMessages(['reregistration' => 'Pendaftar ini sudah menjadi siswa.']);
+            }
+
+            if ($locked->wave->reregistration_deadline !== null && $this->today()->gt($locked->wave->reregistration_deadline)) {
+                throw ValidationException::withMessages(['reregistration' => 'Batas waktu konfirmasi daftar ulang telah berakhir.']);
+            }
+
+            if ($locked->reregistered_at !== null) {
+                return $locked;
+            }
+
+            $locked->forceFill(['reregistered_at' => CarbonImmutable::now(AppTimezone::name())])->save();
+
+            $this->audit->record('ppdb.reregistered', $locked, null, [
+                'reregistered_at' => $locked->reregistered_at?->toIso8601String(),
+            ], $actor->id);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * @return list<array{id: int, title: string, body: string, published_at: string}>
+     */
+    public function announcementsForWave(int $waveId): array
+    {
+        return array_values(PpdbAnnouncement::query()
+            ->where('ppdb_wave_id', $waveId)
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(static fn (PpdbAnnouncement $item): array => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'body' => $item->body,
+                'published_at' => $item->published_at->toIso8601String(),
+            ])
+            ->all());
+    }
+
+    /**
+     * Gelombang lain yang sedang dibuka / akan dibuka di unit yang sama untuk ajakan bagi yang tidak lulus.
+     *
+     * @return array{id: int, name: string, opens_on: string|null, register_url: string}|null
+     */
+    private function nextOpenWave(PpdbWave $currentWave): ?array
+    {
+        $today = $this->today();
+        $candidates = PpdbWave::query()
+            ->where('unit_id', $currentWave->unit_id)
+            ->where('is_active', true)
+            ->whereKeyNot($currentWave->id)
+            ->withCount(['applicants as passed_count' => static fn ($q) => $q->where('decision', 'passed')])
+            ->orderBy('opens_on')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($candidates as $wave) {
+            $status = $wave->publicStatus((int) $wave->getAttribute('passed_count'), $today);
+            if (in_array($status, [PpdbWave::STATUS_OPEN, PpdbWave::STATUS_UPCOMING], true)) {
+                return [
+                    'id' => $wave->id,
+                    'name' => $wave->name,
+                    'opens_on' => $wave->opens_on?->toDateString(),
+                    'register_url' => route('site.ppdb.create', ['gelombang' => $wave->id]),
+                ];
+            }
+        }
+
+        return null;
     }
 
     private function guardianOwnsApplicant(PpdbApplicant $applicant, User $actor): bool

@@ -387,6 +387,10 @@ final class PpdbService
             if ($locked->status === PpdbApplicant::CONVERTED) {
                 throw ValidationException::withMessages(['decision' => 'Pendaftar sudah menjadi siswa; nilai seleksi tidak bisa diubah.']);
             }
+            $decisionChangedAfterAnnounce = $locked->wave->isAnnounced() && $locked->decision !== $decision;
+            if ($decisionChangedAfterAnnounce && ($note === null || trim($note) === '')) {
+                throw ValidationException::withMessages(['decision_note' => 'Alasan perubahan keputusan wajib diisi setelah hasil diumumkan.']);
+            }
             if ($decision === 'passed' && $locked->decision !== 'passed') {
                 PpdbWave::query()->whereKey($locked->ppdb_wave_id)->lockForUpdate()->first();
                 $passed = PpdbApplicant::query()->where('ppdb_wave_id', $locked->ppdb_wave_id)->where('decision', 'passed')->count();
@@ -394,12 +398,18 @@ final class PpdbService
                     throw ValidationException::withMessages(['decision' => "Kuota gelombang {$locked->wave->name} ({$locked->wave->quota} siswa) sudah penuh."]);
                 }
             }
-            $before = $locked->only(['academic_score', 'interview_score', 'decision']);
+            $before = $locked->only(['academic_score', 'interview_score', 'decision', 'decision_note']);
             $locked->forceFill([
                 'academic_score' => $academic, 'interview_score' => $interview, 'decision' => $decision,
                 'decision_note' => $note !== null && trim($note) !== '' ? trim($note) : null,
             ])->save();
-            $this->audit->record('ppdb.scored', $locked, $before, $locked->only(['academic_score', 'interview_score', 'decision']), $actor->id);
+            $this->audit->record(
+                $decisionChangedAfterAnnounce ? 'ppdb.decision_changed' : 'ppdb.scored',
+                $locked,
+                $before,
+                $locked->only(['academic_score', 'interview_score', 'decision', 'decision_note']),
+                $actor->id,
+            );
 
             return $locked;
         });

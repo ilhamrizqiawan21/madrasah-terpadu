@@ -19,5 +19,7 @@ Route::controller(PpdbPortalController::class)->name('portal.')->group(function 
     Route::get('tagihan/bayar/{paymentOrder:order_id}/selesai', 'finishPayment')->name('payment.finish');
 
     Route::get('pengumuman', 'announcements')->name('announcements');
+    Route::post('pengumuman/daftar-ulang', 'confirmReregistration')->name('reregister');
+    Route::get('pengumuman/surat-penerimaan', 'acceptanceLetter')->name('acceptance-letter');
     Route::get('akun', 'account')->name('account');
 });

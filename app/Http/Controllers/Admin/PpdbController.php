@@ -10,6 +10,7 @@ use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
 use App\Models\PpdbWave;
@@ -60,8 +61,10 @@ class PpdbController extends Controller
         $today = $this->service->today();
         $unitId = $request->integer('unit') ?: null;
         $search = trim($request->string('search')->toString());
-        $paginator = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->withCount([
-            'applicants', 'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
+        $paginator = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name', 'announcements'])->withCount([
+            'applicants',
+            'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
+            'applicants as pending_count' => fn (Builder $q) => $q->where('decision', 'pending'),
         ])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
@@ -83,6 +86,13 @@ class PpdbController extends Controller
                 'reregistration_deadline' => $w->reregistration_deadline?->toDateString(),
                 'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
                 'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
+                'pending_count' => (int) $w->getAttribute('pending_count'),
+                'announcements' => $w->announcements->map(static fn (PpdbAnnouncement $a): array => [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'body' => $a->body,
+                    'published_at' => $a->published_at->toIso8601String(),
+                ])->values()->all(),
             ]),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'contact' => [
@@ -133,6 +143,48 @@ class PpdbController extends Controller
         $this->service->deleteWave($wave, $this->actor($request));
 
         return $this->done('Gelombang PPDB dihapus.');
+    }
+
+    /** Panitia mengumumkan hasil seleksi per gelombang (T-2205). */
+    public function announceWave(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        $data = $request->validate([
+            'show_scores' => ['sometimes', 'boolean'],
+            'reregistration_deadline' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $this->portal->announceWave(
+            $wave,
+            (bool) ($data['show_scores'] ?? false),
+            isset($data['reregistration_deadline']) ? (string) $data['reregistration_deadline'] : null,
+            $this->actor($request),
+        );
+
+        return $this->done("Hasil seleksi {$wave->name} berhasil diumumkan.");
+    }
+
+    /** Panitia menambahkan pengumuman umum gelombang (T-2205). */
+    public function storeAnnouncement(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $this->portal->createAnnouncement($wave, [
+            'title' => (string) $data['title'],
+            'body' => (string) $data['body'],
+        ], $this->actor($request));
+
+        return $this->done('Pengumuman gelombang diterbitkan.');
+    }
+
+    /** Panitia menghapus pengumuman umum gelombang (T-2205). */
+    public function destroyAnnouncement(Request $request, PpdbAnnouncement $announcement): RedirectResponse
+    {
+        $this->portal->deleteAnnouncement($announcement, $this->actor($request));
+
+        return $this->done('Pengumuman dihapus.');
     }
 
     // ---------------------------------------------------------------- Data pendaftar
