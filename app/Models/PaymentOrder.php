@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $student_id
  * @property int|null $guardian_id
  * @property int|null $ppdb_applicant_id
+ * @property int|null $ppdb_entrance_bill_id
  * @property int $gross_amount
  * @property PaymentOrderStatus $status
  * @property string|null $snap_token
@@ -53,6 +54,7 @@ use Illuminate\Support\Carbon;
     'student_id',
     'guardian_id',
     'ppdb_applicant_id',
+    'ppdb_entrance_bill_id',
     'gross_amount',
     'status',
     'snap_token',

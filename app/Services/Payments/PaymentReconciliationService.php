@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
+use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
+use App\Enums\PaymentReviewReason;
 use App\Enums\Role;
 use App\Exceptions\Payments\MidtransException;
 use App\Models\PaymentOrder;
+use App\Models\PpdbEntranceBill;
 use App\Models\User;
 use App\Notifications\PaymentReconciliationNotification;
 use App\Services\Audit\AuditLogger;
@@ -124,6 +127,9 @@ final class PaymentReconciliationService
             /** @var PaymentOrder $locked */
             $locked = PaymentOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
+            if ($locked->purpose === PaymentOrderPurpose::PpdbEntranceFee && $locked->review_reason === PaymentReviewReason::LatePayment && PpdbEntranceBill::query()->whereKey($locked->ppdb_entrance_bill_id)->whereNull('paid_at')->exists()) {
+                throw ValidationException::withMessages(['order' => 'Persetujuan panitia dan rekonsiliasi pelunasan harus selesai sebelum tinjauan ditutup.']);
+            }
             if ($locked->review_reason === null || $locked->reviewed_at !== null) {
                 throw ValidationException::withMessages(['order' => 'Order ini tidak sedang menunggu tinjauan.']);
             }

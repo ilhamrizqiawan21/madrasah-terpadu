@@ -471,7 +471,7 @@ final class CashBoxService
             ->leftJoin('students', 'students.id', '=', 'payment_orders.student_id')
             ->leftJoin('ppdb_applicants', 'ppdb_applicants.id', '=', 'payment_orders.ppdb_applicant_id')
             ->where('payment_orders.status', PaymentOrderStatus::Paid->value)
-            ->whereIn('payment_orders.purpose', [PaymentOrderPurpose::WalletTopup->value, PaymentOrderPurpose::PpdbFee->value])
+            ->whereIn('payment_orders.purpose', [PaymentOrderPurpose::WalletTopup->value, PaymentOrderPurpose::PpdbFee->value, PaymentOrderPurpose::PpdbEntranceFee->value])
             ->when($unitId !== null, fn (Builder $q) => $q->whereRaw('COALESCE(students.unit_id, ppdb_applicants.unit_id) = ?', [$unitId]))
             ->select(['payment_orders.id', 'payment_orders.last_status_payload'])
             ->selectRaw('COALESCE(students.unit_id, ppdb_applicants.unit_id) AS order_unit_id')

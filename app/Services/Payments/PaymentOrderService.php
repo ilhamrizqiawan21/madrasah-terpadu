@@ -7,6 +7,7 @@ namespace App\Services\Payments;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
+use App\Enums\Role;
 use App\Enums\StudentStatus;
 use App\Exceptions\Payments\MidtransException;
 use App\Models\Guardian;
@@ -14,8 +15,12 @@ use App\Models\Invoice;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbEntranceBill;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Ppdb\PpdbEntrancePaymentService;
+use App\Services\Ppdb\PpdbPortalService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -229,6 +234,41 @@ final class PaymentOrderService
         return $this->requestSnapToken($order);
     }
 
+    public function createForPpdbEntrance(PpdbEntranceBill $bill, User $actor): PaymentOrder
+    {
+        [$order, $created] = app(PpdbEntrancePaymentService::class)->withLockedBill($bill, function (PpdbEntranceBill $locked, PpdbApplicant $applicant) use ($actor): array {
+            app(PpdbPortalService::class)->assertCanAccessApplicant($applicant, $actor);
+            app(PpdbEntrancePaymentService::class)->assertPayable($locked, $applicant);
+            if ($locked->paid_at !== null) {
+                throw ValidationException::withMessages(['ppdb' => 'Uang pangkal sudah lunas.']);
+            }
+            if (PaymentOrder::query()->where('ppdb_entrance_bill_id', $locked->id)->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)->where('status', PaymentOrderStatus::Paid->value)->exists()) {
+                throw ValidationException::withMessages(['ppdb' => 'Dana sudah terkonfirmasi. Selesaikan rekonsiliasi sebelum membuat pembayaran baru.']);
+            }
+            // Tanpa kunci order: pemroses webhook sudah memegang order sebelum mengambil kunci bill.
+            $existing = PaymentOrder::query()->where('ppdb_entrance_bill_id', $locked->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->where('status', PaymentOrderStatus::Pending->value)->where('expires_at', '>', now())->orderByDesc('id')->first();
+            if ($existing !== null) {
+                if ($existing->snap_token === null || $existing->gross_amount !== $locked->amount) {
+                    throw ValidationException::withMessages(['ppdb' => 'Order sedang disiapkan atau perlu diperiksa. Coba lagi setelah proses selesai.']);
+                }
+
+                return [$existing, false];
+            }
+            $order = $this->newOrder(PaymentOrderPurpose::PpdbEntranceFee, $locked->amount, ppdbApplicant: $applicant);
+            $order->forceFill(['ppdb_entrance_bill_id' => $locked->id])->save();
+            PaymentOrderItem::query()->create(['payment_order_id' => $order->id, 'invoice_id' => null, 'description' => Str::limit('Uang pangkal PPDB '.$applicant->wave->name, 100, ''), 'amount' => $locked->amount]);
+            $this->audit->record('payment_order.created', $order, null, ['order_id' => $order->order_id, 'purpose' => $order->purpose->value, 'ppdb_entrance_bill_id' => $locked->id, 'gross_amount' => $locked->amount], $actor->id);
+
+            return [$order, true];
+        });
+
+        $finishUrl = $actor->hasRole(Role::Guardian->value) ? route('guardian.ppdb.payment.finish', $order) : route('student.portal.payment.finish', $order);
+
+        return $created ? $this->requestSnapToken($order, finishUrl: $finishUrl) : $order;
+    }
+
     /**
      * Menyusun body Snap dari order yang tersimpan (PAYMENTS §3 langkah 4).
      *
@@ -244,6 +284,7 @@ final class PaymentOrderService
                 'id' => match (true) {
                     $item->invoice_id !== null => "invoice-{$item->invoice_id}",
                     $order->purpose === PaymentOrderPurpose::PpdbFee => "ppdb-{$order->ppdb_applicant_id}",
+                    $order->purpose === PaymentOrderPurpose::PpdbEntranceFee => "ppdb-entrance-{$order->ppdb_entrance_bill_id}",
                     default => 'wallet-topup',
                 },
                 'price' => $item->amount,
@@ -255,7 +296,7 @@ final class PaymentOrderService
 
         $hours = (int) config('sekolah.payments.order_expiry_hours', 24);
 
-        if ($order->purpose === PaymentOrderPurpose::PpdbFee) {
+        if (in_array($order->purpose, [PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee], true)) {
             $order->loadMissing('ppdbApplicant');
             $applicant = $order->ppdbApplicant;
             $customerName = $applicant !== null
@@ -271,7 +312,7 @@ final class PaymentOrderService
                     ?? $applicant->guardian_phone
                     ?? '')
                 : '';
-            $finishUrl = route('site.ppdb.check');
+            $finishUrl = $order->purpose === PaymentOrderPurpose::PpdbFee ? route('site.ppdb.check') : route('student.portal.payment.finish', $order);
         } else {
             $guardian ??= $order->guardian;
             $customerName = $guardian->name ?? 'Wali Murid';
@@ -329,7 +370,7 @@ final class PaymentOrderService
         ?PpdbApplicant $ppdbApplicant,
     ): void {
         $valid = match ($purpose) {
-            PaymentOrderPurpose::PpdbFee => $ppdbApplicant !== null && $student === null && $guardian === null,
+            PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee => $ppdbApplicant !== null && $student === null && $guardian === null,
             PaymentOrderPurpose::Invoices, PaymentOrderPurpose::WalletTopup => $student !== null && $guardian !== null && $ppdbApplicant === null,
         };
 
@@ -341,20 +382,29 @@ final class PaymentOrderService
     /**
      * Dipanggil setelah transaksi DB selesai: panggilan HTTP tidak boleh menahan kunci baris tagihan.
      */
-    private function requestSnapToken(PaymentOrder $order, ?Guardian $guardian = null): PaymentOrder
+    private function requestSnapToken(PaymentOrder $order, ?Guardian $guardian = null, ?string $finishUrl = null): PaymentOrder
     {
         try {
-            $snap = $this->midtrans->createSnapTransaction($this->snapPayload($order, $guardian));
+            $payload = $this->snapPayload($order, $guardian);
+            if ($finishUrl !== null) {
+                $payload['callbacks'] = ['finish' => $finishUrl];
+            }
+            $snap = $this->midtrans->createSnapTransaction($payload);
         } catch (MidtransException $e) {
             // Order gagal membebaskan tagihan untuk dicoba lagi; status ini bukan hasil pembayaran.
-            $order->forceFill(['status' => PaymentOrderStatus::Failed])->save();
-            $this->audit->record('payment_order.snap_failed', $order, null, ['order_id' => $order->order_id]);
+            DB::transaction(function () use ($order): void {
+                $locked = PaymentOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status === PaymentOrderStatus::Pending && $locked->snap_token === null) {
+                    $locked->forceFill(['status' => PaymentOrderStatus::Failed])->save();
+                    $this->audit->record('payment_order.snap_failed', $locked, null, ['order_id' => $locked->order_id]);
+                }
+            });
             Log::warning('Snap Midtrans gagal dibuat.', ['order_id' => $order->order_id, 'error' => $e->getMessage()]);
 
             // Kunci galat mengikuti form pemanggil: portal tagihan membaca `payment`, form isi saldo `amount`, PPDB `ppdb`.
             $field = match ($order->purpose) {
                 PaymentOrderPurpose::WalletTopup => 'amount',
-                PaymentOrderPurpose::PpdbFee => 'ppdb',
+                PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee => 'ppdb',
                 default => 'payment',
             };
 

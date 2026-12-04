@@ -15,6 +15,7 @@ Route::controller(PpdbPortalController::class)->name('portal.')->group(function 
 
     Route::get('tagihan', 'billing')->name('billing');
     Route::post('tagihan/bayar', 'payFormFee')->middleware('throttle:10,1')->name('billing.pay');
+    Route::post('tagihan/uang-pangkal/bayar', 'payEntranceFee')->middleware('throttle:10,1')->name('entrance.pay');
     Route::get('tagihan/bayar/{paymentOrder:order_id}', 'showPayment')->name('payment.show');
     Route::get('tagihan/bayar/{paymentOrder:order_id}/selesai', 'finishPayment')->name('payment.finish');
 

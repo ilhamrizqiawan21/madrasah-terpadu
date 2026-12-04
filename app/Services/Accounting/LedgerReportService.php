@@ -29,6 +29,7 @@ final class LedgerReportService
         'wallet_topup' => 'Isi Saldo Kantin',
         'ppdb' => 'PPDB',
         'ppdb_fee' => 'PPDB',
+        'ppdb_entrance_fee' => 'Uang Pangkal PPDB',
         'bos_tranche' => 'Dana BOS Masuk',
         'bos_expense' => 'BKU BOS',
         'zis_receipt' => 'ZIS Masuk',
@@ -343,7 +344,7 @@ final class LedgerReportService
             }))
             ->when($source !== null && $source !== 'manual', function (QueryBuilder $q) use ($source): void {
                 match ($source) {
-                    'ppdb' => $q->whereIn('cash_entries.source_type', ['ppdb', 'ppdb_fee']),
+                    'ppdb' => $q->whereIn('cash_entries.source_type', ['ppdb', 'ppdb_fee', 'ppdb_entrance_fee']),
                     'bos' => $q->whereIn('cash_entries.source_type', ['bos_tranche', 'bos_expense']),
                     'zis' => $q->whereIn('cash_entries.source_type', ['zis_receipt', 'zis_distribution']),
                     'cash_book' => $q->where(fn (QueryBuilder $i) => $i->whereNull('cash_entries.source_type')->orWhere('cash_entries.source_type', 'external_income')),

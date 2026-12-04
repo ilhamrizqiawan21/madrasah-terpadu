@@ -17,6 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $issued_at
  * @property CarbonImmutable $due_at
  * @property CarbonImmutable|null $paid_at
+ * @property int|null $cash_entry_id
+ * @property int|null $payment_order_id
+ * @property int|null $paid_by
+ * @property CarbonImmutable|null $late_approved_at
+ * @property int|null $late_approved_by
+ * @property string|null $late_approval_reason
  * @property-read PpdbApplicant $applicant
  */
 #[Fillable(['ppdb_applicant_id', 'amount', 'issued_at', 'due_at'])]
@@ -28,6 +34,7 @@ class PpdbEntranceBill extends Model
         return [
             'amount' => 'integer', 'issued_at' => 'immutable_datetime',
             'due_at' => 'immutable_datetime', 'paid_at' => 'immutable_datetime',
+            'late_approved_at' => 'immutable_datetime',
         ];
     }
 

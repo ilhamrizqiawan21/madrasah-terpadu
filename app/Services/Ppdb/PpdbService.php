@@ -7,6 +7,7 @@ namespace App\Services\Ppdb;
 use App\Domain\Payments\MidtransChannel;
 use App\Enums\GuardianRelation;
 use App\Enums\NotificationCategory;
+use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\PpdbFlow;
 use App\Enums\Role;
@@ -390,7 +391,7 @@ final class PpdbService
                 throw ValidationException::withMessages(['reason' => 'Hanya pembayaran yang belum dikonversi menjadi siswa yang bisa dibatalkan.']);
             }
             $paidViaGateway = $locked->fee_received_by === null
-                || $locked->paymentOrders()->where('status', PaymentOrderStatus::Paid->value)->exists();
+                || $locked->paymentOrders()->where('purpose', PaymentOrderPurpose::PpdbFee->value)->where('status', PaymentOrderStatus::Paid->value)->exists();
             if ($paidViaGateway) {
                 throw ValidationException::withMessages([
                     'reason' => 'Pembayaran formulir melalui Midtrans tidak dapat dibatalkan dari kasir. Lakukan pengembalian dana melalui dasbor Midtrans.',
@@ -419,6 +420,9 @@ final class PpdbService
                 throw ValidationException::withMessages(['decision' => 'Pendaftar sudah menjadi siswa; nilai seleksi tidak bisa diubah.']);
             }
             $decisionChangedAfterAnnounce = $locked->wave->isAnnounced() && $locked->decision !== $decision;
+            if ($decisionChangedAfterAnnounce && $locked->wave->flow === PpdbFlow::Staged && ($locked->entranceBill()->whereNotNull('paid_at')->exists() || $locked->paymentOrders()->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)->exists())) {
+                throw ValidationException::withMessages(['decision' => 'Keputusan tidak dapat diubah setelah ada order atau pelunasan uang pangkal. Hubungi penanggung jawab keuangan.']);
+            }
             if ($decisionChangedAfterAnnounce && ($note === null || trim($note) === '')) {
                 throw ValidationException::withMessages(['decision_note' => 'Alasan perubahan keputusan wajib diisi setelah hasil diumumkan.']);
             }

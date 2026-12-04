@@ -162,7 +162,7 @@ class PpdbPortalController extends Controller
         abort_unless($gateway->isConfigured(), 404);
         $applicant = $this->requireApplicant($request);
         abort_unless(
-            $paymentOrder->purpose === PaymentOrderPurpose::PpdbFee
+            in_array($paymentOrder->purpose, [PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee], true)
             && $paymentOrder->ppdb_applicant_id === $applicant->id,
             404,
         );
@@ -178,7 +178,7 @@ class PpdbPortalController extends Controller
     {
         $applicant = $this->requireApplicant($request);
         abort_unless(
-            $paymentOrder->purpose === PaymentOrderPurpose::PpdbFee
+            in_array($paymentOrder->purpose, [PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee], true)
             && $paymentOrder->ppdb_applicant_id === $applicant->id,
             404,
         );
@@ -247,6 +247,9 @@ class PpdbPortalController extends Controller
 
     private function renderPayment(PpdbApplicant $applicant, PaymentOrder $order, string $view, MidtransClient $midtrans): Response
     {
+        if ($order->purpose === PaymentOrderPurpose::PpdbEntranceFee) {
+            abort_unless($applicant->entranceBill()->whereKey($order->ppdb_entrance_bill_id)->exists(), 404);
+        }
         $order->loadMissing('items');
 
         return Inertia::render('student/portal/payment', [
@@ -305,5 +308,16 @@ class PpdbPortalController extends Controller
         abort_unless($user instanceof User, 403);
 
         return $user;
+    }
+
+    public function payEntranceFee(Request $request, PpdbEntranceBillService $bills, PaymentOrderService $orders, GatewayHealthService $gateway): RedirectResponse
+    {
+        abort_unless($gateway->isConfigured(), 404);
+        $applicant = $this->requireApplicant($request);
+        $bill = $bills->forApplicant($applicant, $this->actor($request));
+        abort_if($bill === null, 404);
+        $order = $orders->createForPpdbEntrance($bill, $this->actor($request));
+
+        return to_route('student.portal.payment.show', $order);
     }
 }

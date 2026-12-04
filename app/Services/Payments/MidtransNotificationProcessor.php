@@ -20,6 +20,7 @@ use App\Models\PaymentAllocation;
 use App\Models\PaymentNotification;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
+use App\Models\PpdbEntranceBill;
 use App\Models\User;
 use App\Notifications\InvoicePaidNotification;
 use App\Notifications\PaymentReviewRequiredNotification;
@@ -28,6 +29,7 @@ use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\ReceiptNumberSequence;
 use App\Services\Notifications\GuardianNotifier;
+use App\Services\Ppdb\PpdbEntrancePaymentService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Wallet\WalletService;
 use Illuminate\Support\Facades\DB;
@@ -137,6 +139,10 @@ final class MidtransNotificationProcessor
         if ($order->status === PaymentOrderStatus::Paid) {
             $order->save();
 
+            if ($order->purpose === PaymentOrderPurpose::PpdbEntranceFee && $order->review_reason === PaymentReviewReason::LatePayment) {
+                return $this->settleEntranceFee($order);
+            }
+
             return 'duplicate';
         }
 
@@ -165,6 +171,7 @@ final class MidtransNotificationProcessor
             PaymentOrderPurpose::Invoices => $this->settleInvoices($order, MidtransChannel::fromStatus($status)),
             PaymentOrderPurpose::WalletTopup => $this->settleTopUp($order),
             PaymentOrderPurpose::PpdbFee => $this->settlePpdbFee($order),
+            PaymentOrderPurpose::PpdbEntranceFee => $this->settleEntranceFee($order),
         };
     }
 
@@ -336,6 +343,31 @@ final class MidtransNotificationProcessor
         }
 
         return 'paid';
+    }
+
+    private function settleEntranceFee(PaymentOrder $order): string
+    {
+        $outcome = app(PpdbEntrancePaymentService::class)->settleGateway($order);
+        if ($outcome === 'overpaid') {
+            $this->flagForReview($order, PaymentReviewReason::Overpaid, 'Uang pangkal sudah lunas lebih dulu; pembayaran kedua perlu ditinjau tanpa mencatat pemasukan kedua.');
+
+            return 'paid_overpaid';
+        }
+        if (in_array($outcome, ['late_payment', 'needs_review'], true)) {
+            $reason = $outcome === 'late_payment' ? PaymentReviewReason::LatePayment : PaymentReviewReason::NeedsReview;
+            if ($order->review_reason !== $reason) {
+                $this->flagForReview($order, $reason, 'Dana uang pangkal terkonfirmasi, tetapi pelunasan ditahan. Periksa persetujuan keterlambatan atau data pendaftaran lalu rekonsiliasi ulang.');
+            }
+
+            return 'paid_needs_review';
+        }
+        if ($outcome === 'paid' && $order->review_reason === PaymentReviewReason::LatePayment) {
+            $bill = PpdbEntranceBill::query()->findOrFail($order->ppdb_entrance_bill_id);
+            $order->forceFill(['reviewed_at' => now(), 'reviewed_by' => $bill->late_approved_by])->save();
+            $this->audit->record('payment_order.review_resolved', $order, null, ['reason' => 'late_payment', 'ppdb_entrance_bill_id' => $bill->id], $bill->late_approved_by);
+        }
+
+        return $outcome;
     }
 
     private function holdChallenge(PaymentOrder $order): string

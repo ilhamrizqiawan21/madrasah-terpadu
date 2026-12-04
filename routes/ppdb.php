@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\PpdbController;
+use App\Http\Controllers\Admin\PpdbEntrancePaymentController;
 use Illuminate\Support\Facades\Route;
 
 /*
 | Penerimaan Siswa (PPDB): gelombang, pendaftar, seleksi + konversi jadi siswa, kasir formulir, laporan.
 */
 Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(function (): void {
+    Route::post('uang-pangkal/{bill}/bayar', [PpdbEntrancePaymentController::class, 'pay'])
+        ->whereNumber('bill')->middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value)->name('entrance.pay');
+    Route::post('uang-pangkal/{bill}/setujui-terlambat', [PpdbEntrancePaymentController::class, 'approveLate'])
+        ->whereNumber('bill')->middleware('permission:'.Permission::StudentsManage->value)->name('entrance.approve-late');
     Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
         Route::get('pengaturan', 'waves')->name('waves.index');
         Route::post('pengaturan', 'storeWave')->name('waves.store');

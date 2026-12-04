@@ -252,7 +252,7 @@ class TransactionDataController extends Controller
             ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end->addDay()->toDateString()))
             ->when($f['source'] !== null, function (Builder $q) use ($f): void {
                 match ($f['source']) {
-                    'ppdb' => $q->whereIn('source_type', ['ppdb', 'ppdb_fee']),
+                    'ppdb' => $q->whereIn('source_type', ['ppdb', 'ppdb_fee', 'ppdb_entrance_fee']),
                     'bos' => $q->whereIn('source_type', ['bos_tranche', 'bos_expense']),
                     'zis' => $q->whereIn('source_type', ['zis_receipt', 'zis_distribution']),
                     'cash_book' => $q->where(fn (Builder $i) => $i->whereNull('source_type')->orWhere('source_type', 'external_income')),

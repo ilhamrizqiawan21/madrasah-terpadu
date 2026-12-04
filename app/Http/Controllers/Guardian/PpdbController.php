@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
 use App\Services\Payments\PaymentOrderService;
+use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,12 +82,21 @@ class PpdbController extends Controller
             return to_route('guardian.ppdb.payment.finish', $paymentOrder);
         }
 
+        if ($paymentOrder->purpose === PaymentOrderPurpose::PpdbEntranceFee) {
+            abort_if($paymentOrder->snap_redirect_url === null, 404);
+
+            return redirect()->away($paymentOrder->snap_redirect_url);
+        }
+
         return $this->renderPayment($applicant, $paymentOrder, 'confirm', $midtrans);
     }
 
-    public function finishPayment(Request $request, PaymentOrder $paymentOrder, MidtransClient $midtrans): Response
+    public function finishPayment(Request $request, PaymentOrder $paymentOrder, MidtransClient $midtrans): Response|RedirectResponse
     {
         $applicant = $this->ownedOrderApplicant($request, $paymentOrder);
+        if ($paymentOrder->purpose === PaymentOrderPurpose::PpdbEntranceFee) {
+            return to_route('guardian.home');
+        }
 
         return $this->renderPayment($applicant, $paymentOrder, 'status', $midtrans);
     }
@@ -132,7 +142,7 @@ class PpdbController extends Controller
     private function ownedOrderApplicant(Request $request, PaymentOrder $order): PpdbApplicant
     {
         abort_unless(
-            $order->purpose === PaymentOrderPurpose::PpdbFee && $order->ppdb_applicant_id !== null,
+            in_array($order->purpose, [PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee], true) && $order->ppdb_applicant_id !== null,
             404,
         );
 
@@ -142,7 +152,21 @@ class PpdbController extends Controller
 
         $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
 
+        if ($order->purpose === PaymentOrderPurpose::PpdbEntranceFee) {
+            abort_unless($applicant->entranceBill()->whereKey($order->ppdb_entrance_bill_id)->exists(), 404);
+        }
+
         return $applicant;
+    }
+
+    public function payEntranceFee(Request $request, PpdbApplicant $applicant, PpdbEntranceBillService $bills, PaymentOrderService $orders, GatewayHealthService $gateway): RedirectResponse
+    {
+        abort_unless($gateway->isConfigured(), 404);
+        $bill = $bills->forApplicant($applicant, $this->actor($request));
+        abort_if($bill === null, 404);
+        $order = $orders->createForPpdbEntrance($bill, $this->actor($request));
+
+        return to_route('guardian.ppdb.payment.show', $order);
     }
 
     private function actor(Request $request): User

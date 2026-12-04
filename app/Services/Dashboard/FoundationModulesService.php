@@ -48,7 +48,7 @@ final class FoundationModulesService
 
         $in = [
             'invoices' => $sum(fn (string $k): bool => str_starts_with($k, 'fee_'), 'in'),
-            'ppdb' => $sum(fn (string $k): bool => in_array($k, ['ppdb', 'ppdb_fee'], true), 'in'),
+            'ppdb' => $sum(fn (string $k): bool => in_array($k, ['ppdb', 'ppdb_fee', 'ppdb_entrance_fee'], true), 'in'),
             'wallet' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_WALLET_DEPOSIT, 'in'),
             'bos' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_BOS_INCOME, 'in'),
             'zis' => $sum(fn (string $k): bool => str_starts_with($k, 'zis_'), 'in'),

@@ -13,6 +13,7 @@ enum PaymentReviewReason: string
     case NeedsReview = 'needs_review';
     case Overpaid = 'overpaid';
     case Challenge = 'challenge';
+    case LatePayment = 'late_payment';
 
     public function label(): string
     {
@@ -21,6 +22,7 @@ enum PaymentReviewReason: string
             self::NeedsReview => 'Refund/chargeback',
             self::Overpaid => 'Kelebihan bayar',
             self::Challenge => 'Ditahan fraud check',
+            self::LatePayment => 'Pembayaran melewati tenggat',
         };
     }
 }

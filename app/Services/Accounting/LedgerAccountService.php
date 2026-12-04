@@ -224,7 +224,7 @@ final class LedgerAccountService
             $systemKey === CashAccount::SYSTEM_BOS_INCOME => 'bos_income',
             $systemKey === CashAccount::SYSTEM_BOS_EXPENSE => 'bos_expense',
             $systemKey === CashAccount::SYSTEM_PAYROLL => 'payroll',
-            $systemKey === 'ppdb_fee', $systemKey !== null && str_starts_with($systemKey, 'fee_') => 'fees',
+            $systemKey === 'ppdb_fee', $systemKey === 'ppdb_entrance_fee', $systemKey !== null && str_starts_with($systemKey, 'fee_') => 'fees',
             $direction === CashAccount::IN => 'income_other',
             default => 'expense_other',
         };

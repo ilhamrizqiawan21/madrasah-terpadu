@@ -12,6 +12,7 @@ enum PaymentOrderPurpose: string
     case Invoices = 'invoices';
     case WalletTopup = 'wallet_topup';
     case PpdbFee = 'ppdb_fee';
+    case PpdbEntranceFee = 'ppdb_entrance_fee';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum PaymentOrderPurpose: string
             self::Invoices => 'Tagihan',
             self::WalletTopup => 'Isi saldo kantin',
             self::PpdbFee => 'Biaya formulir PPDB',
+            self::PpdbEntranceFee => 'Uang pangkal PPDB',
         };
     }
 
@@ -28,6 +30,7 @@ enum PaymentOrderPurpose: string
             self::Invoices => 'INV-',
             self::WalletTopup => 'TOP-',
             self::PpdbFee => 'PPD-',
+            self::PpdbEntranceFee => 'PPE-',
         };
     }
 }
