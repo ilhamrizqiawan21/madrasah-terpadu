@@ -44,7 +44,7 @@ beforeEach(function (): void {
     $this->student = User::factory()->create();
     $this->student->assignRole(Role::Student->value);
     $this->wave = PpdbWave::query()->create([
-        'unit_id' => Unit::factory()->create()->id, 'academic_year_id' => AcademicYear::factory()->create()->id,
+        'unit_id' => Unit::factory()->create()->id, 'academic_year_id' => AcademicYear::factory()->create(['starts_on' => '2030-07-01'])->id,
         'name' => 'Gelombang uang pangkal', 'quota' => 10, 'form_fee' => 100000, 'flow' => PpdbFlow::Staged, 'is_active' => true,
     ]);
     $this->applicant = new PpdbApplicant;

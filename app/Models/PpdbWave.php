@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PpdbFlow;
+use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -110,6 +111,17 @@ class PpdbWave extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    public function hasAcademicYearStarted(): bool
+    {
+        return $this->hasAcademicYearStartedAt(CarbonImmutable::now(AppTimezone::name()));
+    }
+
+    public function hasAcademicYearStartedAt(CarbonImmutable $at): bool
+    {
+        return $at->setTimezone(AppTimezone::name())->toDateString()
+            >= $this->academicYear->starts_on->toDateString();
     }
 
     /**

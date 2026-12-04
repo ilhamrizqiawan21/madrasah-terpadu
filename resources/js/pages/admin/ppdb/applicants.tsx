@@ -73,6 +73,7 @@ type Applicant = StagedApplicantItem & {
     guardian_phone: string | null;
     sibling_student_ids: string[];
     status_label: string;
+    expired: boolean;
     unit: string;
     photo_url: string | null;
     has_account: boolean;
@@ -102,6 +103,7 @@ type Props = {
         gender: string;
         search: string;
         needs_doc_review: boolean;
+        expired: boolean;
     };
     units: Option[];
     waves: (Option & { unit_id: number; requirements: string | null })[];
@@ -218,6 +220,7 @@ export default function PpdbApplicants({
         changes: Partial<
             Omit<Props['filters'], 'needs_doc_review'> & {
                 needs_doc_review?: number | boolean | null;
+                expired?: number | boolean | null;
             }
         >,
     ): void => {
@@ -362,6 +365,9 @@ export default function PpdbApplicants({
                     <StatusBadge variant={statusVariant[a.status] ?? 'muted'}>
                         {a.status_label}
                     </StatusBadge>
+                    {a.expired && (
+                        <StatusBadge variant="warning">Kedaluwarsa</StatusBadge>
+                    )}
                     {a.student_nis && (
                         <div className="text-xs text-muted-foreground">
                             NIS {a.student_nis}
@@ -520,6 +526,13 @@ export default function PpdbApplicants({
                             { value: 'P', label: 'Perempuan' },
                         ]}
                         onChange={(v) => visit({ gender: v })}
+                    />
+                    <FilterSelect
+                        label="Saring masa pendaftaran"
+                        all="Semua pendaftaran"
+                        value={filters.expired ? '1' : ''}
+                        options={[{ value: '1', label: 'Kedaluwarsa' }]}
+                        onChange={(v) => visit({ expired: v === '1' })}
                     />
                     <FilterSelect
                         label="Saring berkas"

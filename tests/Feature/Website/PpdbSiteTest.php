@@ -22,7 +22,7 @@ beforeEach(function (): void {
     Carbon::setTestNow('2026-12-10 09:00:00');
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
-    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028', 'starts_on' => '2027-07-01']);
 });
 
 afterEach(fn () => Carbon::setTestNow());

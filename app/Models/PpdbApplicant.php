@@ -221,6 +221,24 @@ class PpdbApplicant extends Model
         }
     }
 
+    public function isExpired(): bool
+    {
+        if ($this->status === self::CONVERTED) {
+            return false;
+        }
+
+        $this->loadMissing('wave.academicYear');
+
+        return $this->wave->hasAcademicYearStarted();
+    }
+
+    public function assertNotExpired(): void
+    {
+        if ($this->isExpired()) {
+            throw ValidationException::withMessages(['applicant' => 'Pendaftaran telah berakhir karena tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.']);
+        }
+    }
+
     /** @return HasOne<PpdbEntranceBill, $this> */
     public function entranceBill(): HasOne
     {

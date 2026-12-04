@@ -35,7 +35,7 @@ beforeEach(function (): void {
     $this->student->assignRole(Role::Student->value);
     $this->wave = PpdbWave::query()->create([
         'unit_id' => Unit::factory()->create()->id,
-        'academic_year_id' => AcademicYear::factory()->create()->id,
+        'academic_year_id' => AcademicYear::factory()->create(['starts_on' => '2028-07-01'])->id,
         'name' => 'Seleksi', 'quota' => 20, 'form_fee' => 100000, 'is_active' => true,
     ]);
     $this->service = app(PpdbSelectionSessionService::class);
@@ -90,6 +90,15 @@ test('kuota penuh menolak peserta berikutnya dan pergantian gagal mempertahankan
 test('formulir belum lunas tidak dapat memilih sesi', function (): void {
     $this->applicant->forceFill(['status' => PpdbApplicant::REGISTERED])->save();
     expect(fn () => $this->service->book($this->applicant, $this->session, $this->student))->toThrow(ValidationException::class);
+});
+
+test('pendaftar kedaluwarsa tidak dapat memilih atau mengganti sesi', function (): void {
+    $this->wave->academicYear()->update(['starts_on' => '2027-01-01']);
+    expect(fn () => $this->service->book($this->applicant, $this->session, $this->student))
+        ->toThrow(ValidationException::class);
+    $this->applicant->forceFill(['selection_session_id' => $this->session->id])->save();
+    expect(fn () => $this->service->reschedule($this->applicant, $this->otherSession, 'Alasan', $this->admin))
+        ->toThrow(ValidationException::class);
 });
 
 test('tenggat inklusif ditegakkan server saat memilih maupun mengganti sesi', function (bool $alreadyBooked): void {

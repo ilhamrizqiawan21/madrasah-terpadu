@@ -32,7 +32,7 @@ beforeEach(function (): void {
 
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
     $this->otherUnit = Unit::factory()->create(['code' => 'RA', 'name' => 'RA Darul Istiqomah']);
-    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028', 'starts_on' => '2027-07-13']);
     $this->wave = PpdbWave::query()->create([
         'unit_id' => $this->unit->id,
         'academic_year_id' => $this->year->id,

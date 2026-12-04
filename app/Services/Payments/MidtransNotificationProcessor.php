@@ -376,6 +376,12 @@ final class MidtransNotificationProcessor
 
         $outcome = $this->ppdb->payByGateway($order->ppdbApplicant, $order);
 
+        if ($outcome === 'expired_payment') {
+            $this->flagForReview($order, PaymentReviewReason::AfterExpiry, 'Pembayaran formulir tercatat setelah pendaftaran kedaluwarsa. Panitia perlu menentukan tindak lanjut; tahap pendaftaran tidak dibuka kembali.');
+
+            return 'paid_needs_review';
+        }
+
         if ($outcome === 'overpaid') {
             $this->flagForReview($order, PaymentReviewReason::Overpaid, 'Biaya formulir PPDB sudah dibayar lebih dulu di kasir; kelebihan belum dikembalikan dan perlu diputuskan bendahara.');
 
@@ -388,6 +394,11 @@ final class MidtransNotificationProcessor
     private function settleEntranceFee(PaymentOrder $order): string
     {
         $outcome = app(PpdbEntrancePaymentService::class)->settleGateway($order);
+        if ($outcome === 'expired_payment') {
+            $this->flagForReview($order, PaymentReviewReason::AfterExpiry, 'Pembayaran uang pangkal tercatat setelah pendaftaran kedaluwarsa. Panitia perlu menentukan tindak lanjut; tahap pendaftaran tidak dibuka kembali.');
+
+            return 'paid_needs_review';
+        }
         if ($outcome === 'overpaid') {
             $this->flagForReview($order, PaymentReviewReason::Overpaid, 'Uang pangkal sudah lunas lebih dulu; pembayaran kedua perlu ditinjau tanpa mencatat pemasukan kedua.');
 

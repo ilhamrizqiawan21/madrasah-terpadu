@@ -177,6 +177,7 @@ final class PaymentOrderService
         $order = DB::transaction(function () use ($applicant): PaymentOrder {
             $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
             $locked->assertNotDisqualified();
+            $locked->assertNotExpired();
 
             if ($locked->wave->form_fee <= 0) {
                 throw ValidationException::withMessages([

@@ -61,6 +61,7 @@ final class PpdbEntrancePaymentService
     public function assertPayable(PpdbEntranceBill $bill, PpdbApplicant $applicant): void
     {
         $applicant->assertNotDisqualified();
+        $applicant->assertNotExpired();
         if ($applicant->wave->flow !== PpdbFlow::Staged || $applicant->wave->announced_at === null || $applicant->decision !== 'passed') {
             throw ValidationException::withMessages(['bill' => 'Uang pangkal hanya dapat dibayar setelah dinyatakan lulus.']);
         }
@@ -128,6 +129,11 @@ final class PpdbEntrancePaymentService
                 return 'needs_review';
             }
             $paidAt = $this->gatewayPaidAt($order);
+            if ($applicant->wave->hasAcademicYearStartedAt($paidAt)) {
+                $this->recordExpiredGatewayPayment($locked, $applicant, $order, $paidAt);
+
+                return 'expired_payment';
+            }
             if ($paidAt->gt($locked->due_at) && $locked->late_approved_at === null) {
                 return 'late_payment';
             }
@@ -137,6 +143,14 @@ final class PpdbEntrancePaymentService
 
             return 'paid';
         });
+    }
+
+    private function recordExpiredGatewayPayment(PpdbEntranceBill $bill, PpdbApplicant $applicant, PaymentOrder $order, CarbonImmutable $paidAt): void
+    {
+        $channel = MidtransChannel::fromStatus($order->last_status_payload ?? []);
+        $box = $this->boxes->resolveForChannel($applicant->unit_id, $channel, CashBox::KIND_BANK);
+        $this->receive($bill, $applicant, $box, $paidAt, null, $order);
+        $this->audit->record('ppdb.payment_after_expiry', $bill, null, ['payment_order_id' => $order->id, 'paid_at' => $paidAt], null);
     }
 
     private function gatewayPaidAt(PaymentOrder $order): CarbonImmutable

@@ -17,6 +17,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -26,7 +27,7 @@ beforeEach(function (): void {
 
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
     $this->otherUnit = Unit::factory()->create(['code' => 'RA', 'name' => 'RA Darul Istiqomah']);
-    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028', 'starts_on' => '2027-07-13']);
     $this->wave = PpdbWave::query()->create([
         'unit_id' => $this->unit->id,
         'academic_year_id' => $this->year->id,
@@ -57,6 +58,29 @@ function createOfficeApplicant(User $actor, string $name = 'Calon Kantor'): Ppdb
         'parent_phone' => '081234560001',
     ], null, $actor);
 }
+
+test('panitia tidak dapat membuat pendaftar baru setelah tahun ajaran dimulai', function (): void {
+    $this->year->forceFill(['starts_on' => '2026-12-10'])->save();
+
+    expect(fn () => createOfficeApplicant($this->admin))->toThrow(ValidationException::class);
+    expect(PpdbApplicant::query()->count())->toBe(0);
+});
+
+test('daftar pendaftar menandai dan menyaring kedaluwarsa tanpa menghapus datanya', function (): void {
+    $applicant = createOfficeApplicant($this->admin);
+    $this->year->forceFill(['starts_on' => '2026-12-10'])->save();
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.ppdb.applicants.index', ['expired' => 1]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('applicants.data', 1)
+            ->where('applicants.data.0.id', $applicant->id)
+            ->where('applicants.data.0.expired', true)
+            ->where('filters.expired', true));
+
+    expect(PpdbApplicant::query()->whereKey($applicant->id)->exists())->toBeTrue();
+});
 
 test('panitia dapat membuat akun untuk pendaftar kantor sekali saja dan ditolak bila dibuat dua kali', function (): void {
     $applicant = createOfficeApplicant($this->admin);

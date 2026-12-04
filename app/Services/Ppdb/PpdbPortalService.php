@@ -134,7 +134,7 @@ final class PpdbPortalService
                 'size' => $doc?->size,
                 'review_note' => $doc?->review_note,
                 'updated_at' => $doc?->updated_at?->toIso8601String(),
-                'can_upload' => $notConverted && $beforeDeadline && ($doc === null || $doc->status !== PpdbDocumentStatus::Accepted),
+                'can_upload' => $notConverted && ! $applicant->isExpired() && $beforeDeadline && ($doc === null || $doc->status !== PpdbDocumentStatus::Accepted),
             ];
         }
 
@@ -175,6 +175,7 @@ final class PpdbPortalService
             'academic_year' => $applicant->wave->academicYear->name,
             'status' => $applicant->status,
             'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+            'expired' => $applicant->isExpired(),
             'access' => [
                 'documents' => app(PpdbRequirementService::class)->isUnlocked($applicant),
                 'announcements' => $applicant->wave->flow === PpdbFlow::Legacy || $applicant->wave->isAnnounced(),
@@ -202,6 +203,13 @@ final class PpdbPortalService
      */
     public function homeSummary(PpdbApplicant $applicant, ?PaymentOrder $paidOrder = null): array
     {
+        if ($applicant->isExpired()) {
+            return [
+                'action_needed' => ['title' => 'Pendaftaran berakhir', 'description' => 'Tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.', 'action_label' => 'Lihat informasi PPDB', 'target' => 'announcements'],
+                'timeline' => [],
+                'contact' => $applicant->wave->contact,
+            ];
+        }
         if ($applicant->wave->flow === PpdbFlow::Staged) {
             return $this->stagedHomeSummary($applicant);
         }

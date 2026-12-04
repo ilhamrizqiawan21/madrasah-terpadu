@@ -29,17 +29,17 @@ use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    Carbon::setTestNow('2026-12-10 09:00:00');
+    Carbon::setTestNow('2026-11-30 09:00:00');
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
     $this->year = AcademicYear::factory()->active()->create([
         'name' => '2027/2028',
-        'starts_on' => '2026-07-13',
-        'ends_on' => '2027-06-30',
+        'starts_on' => '2026-12-01',
+        'ends_on' => '2028-06-30',
     ]);
     $this->wave = PpdbWave::query()->create([
         'unit_id' => $this->unit->id, 'academic_year_id' => $this->year->id, 'name' => 'Gelombang 1', 'quota' => 5,
-        'form_fee' => 0, 'requirements' => 'KK', 'opens_on' => '2026-12-01', 'closes_on' => '2027-01-31', 'is_active' => true,
+        'form_fee' => 0, 'requirements' => 'KK', 'opens_on' => '2026-11-01', 'closes_on' => '2027-01-31', 'is_active' => true,
     ]);
 });
 
@@ -122,6 +122,7 @@ test('konversi menautkan akun siswa ke data siswa dan beranda menampilkan NIS da
     PpdbApplicant::query()->sole()->forceFill(['status' => PpdbApplicant::PAID, 'decision' => 'passed'])->save();
     $classroom = Classroom::factory()->for($this->unit)->for($this->year)->create(['name' => '1-A']);
     app(PpdbService::class)->convert([PpdbApplicant::query()->sole()->id], $classroom->id, $admin);
+    Carbon::setTestNow('2026-12-09 09:00:00');
 
     $student = Student::query()->where('nis', $result['registration_number'])->sole();
     expect($student->user_id)->toBe($user->id);
@@ -144,7 +145,7 @@ test('menghapus pendaftar yang belum membayar ikut menghapus akun siswanya', fun
 });
 
 test('beranda siswa menampilkan jadwal hari ini, tugas, nilai ujian CBT, dan rapor terbit saat fitur aktif', function (): void {
-    $this->travelTo(CarbonImmutable::parse('2026-12-02 08:00:00', 'Asia/Makassar')); // Rabu (weekday 3)
+    $this->travelTo(CarbonImmutable::parse('2026-11-30 08:00:00', 'Asia/Makassar'));
 
     $result = registerOnlineApplicant(['name' => 'Siswa Portal']);
     $user = User::query()->where('username', $result['student_account']['username'])->sole();
@@ -154,6 +155,7 @@ test('beranda siswa menampilkan jadwal hari ini, tugas, nilai ujian CBT, dan rap
     PpdbApplicant::query()->sole()->forceFill(['status' => PpdbApplicant::PAID, 'decision' => 'passed'])->save();
     $classroom = Classroom::factory()->for($this->unit)->for($this->year)->create(['name' => '1-B']);
     app(PpdbService::class)->convert([PpdbApplicant::query()->sole()->id], $classroom->id, $admin);
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 08:00:00', 'Asia/Makassar')); // Rabu (weekday 3)
     $student = Student::query()->where('nis', $result['registration_number'])->sole();
 
     app(FeatureFlags::class)->update([

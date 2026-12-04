@@ -132,7 +132,10 @@ final class PpdbService
         if ($applicant?->status === PpdbApplicant::CONVERTED) {
             throw ValidationException::withMessages(['name' => 'Pendaftar ini sudah menjadi siswa. Ubah datanya di menu Siswa.']);
         }
-        $wave = PpdbWave::query()->with('unit')->findOrFail((int) $data['ppdb_wave_id']);
+        $wave = PpdbWave::query()->with(['unit', 'academicYear'])->findOrFail((int) $data['ppdb_wave_id']);
+        if ($applicant === null && $wave->hasAcademicYearStarted()) {
+            throw ValidationException::withMessages(['ppdb_wave_id' => 'Tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.']);
+        }
         if ($applicant !== null && $applicant->ppdb_wave_id !== $wave->id && $applicant->unit_id !== $wave->unit_id) {
             throw ValidationException::withMessages(['ppdb_wave_id' => 'Gelombang pengganti harus di unit yang sama.']);
         }
@@ -142,6 +145,10 @@ final class PpdbService
         return DB::transaction(function () use ($applicant, $data, $wave, $path, $actor): PpdbApplicant {
             $isNew = $applicant === null;
             PpdbWave::query()->whereIn('id', [$wave->id, $applicant->ppdb_wave_id ?? $wave->id])->orderBy('id')->lockForUpdate()->get();
+            $wave->loadMissing('academicYear');
+            if ($isNew && $wave->hasAcademicYearStarted()) {
+                throw ValidationException::withMessages(['ppdb_wave_id' => 'Tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.']);
+            }
             if ($applicant !== null) {
                 $applicant = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
                 if ($applicant->ppdb_wave_id !== $wave->id && ($applicant->selection_session_id !== null || $applicant->disqualified_at !== null || ($applicant->wave->flow === PpdbFlow::Staged && $applicant->entranceBill()->exists()))) {
@@ -207,9 +214,12 @@ final class PpdbService
             }
 
             return DB::transaction(function () use ($data, $path, $stored): array {
-                $wave = PpdbWave::query()->with('unit')->whereKey((int) $data['ppdb_wave_id'])->lockForUpdate()->first();
+                $wave = PpdbWave::query()->with(['unit', 'academicYear'])->whereKey((int) $data['ppdb_wave_id'])->lockForUpdate()->first();
                 if ($wave === null || ! $this->isOpen($wave)) {
                     throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran untuk gelombang ini sudah ditutup.']);
+                }
+                if ($wave->hasAcademicYearStarted()) {
+                    throw ValidationException::withMessages(['ppdb_wave_id' => 'Tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.']);
                 }
                 if ($wave->flow === PpdbFlow::Staged && $stored !== []) {
                     throw ValidationException::withMessages(['documents' => 'Persyaratan berkas pada gelombang bertahap hanya dapat diunggah setelah uang pangkal lunas.']);
@@ -273,10 +283,16 @@ final class PpdbService
     public function pay(PpdbApplicant $applicant, int $cashBoxId, User $actor): PpdbApplicant
     {
         return DB::transaction(function () use ($applicant, $cashBoxId, $actor): PpdbApplicant {
-            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbApplicant::query()->with('wave.academicYear')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
             $locked->assertNotDisqualified();
+            $locked->assertNotExpired();
             if ($locked->status !== PpdbApplicant::REGISTERED) {
                 throw ValidationException::withMessages(['applicant' => 'Biaya formulir pendaftar ini sudah lunas.']);
+            }
+            if (PaymentOrder::query()->where('ppdb_applicant_id', $locked->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbFee->value)
+                ->where('status', PaymentOrderStatus::Paid->value)->exists()) {
+                throw ValidationException::withMessages(['applicant' => 'Dana online sudah tercatat dan menunggu tindak lanjut panitia. Jangan menerima pembayaran kedua.']);
             }
             $fee = $locked->wave->form_fee;
             $now = CarbonImmutable::now(AppTimezone::name());
@@ -334,15 +350,18 @@ final class PpdbService
                 return 'overpaid';
             }
 
-            $now = CarbonImmutable::now(AppTimezone::name());
+            $now = $this->gatewayPaidAt($order);
             $amount = $order->gross_amount;
+            $expiredPayment = $locked->wave->hasAcademicYearStartedAt($now);
 
-            $locked->forceFill([
-                'status' => PpdbApplicant::PAID,
-                'fee_amount' => $amount,
-                'fee_paid_at' => $now,
-                'fee_received_by' => null,
-            ])->save();
+            if (! $expiredPayment) {
+                $locked->forceFill([
+                    'status' => PpdbApplicant::PAID,
+                    'fee_amount' => $amount,
+                    'fee_paid_at' => $now,
+                    'fee_received_by' => null,
+                ])->save();
+            }
 
             if ($amount > 0) {
                 $this->ledger->record([
@@ -374,6 +393,12 @@ final class PpdbService
                 'order_id' => $order->order_id,
             ]);
 
+            if ($expiredPayment) {
+                $this->audit->record('ppdb.payment_after_expiry', $locked, null, ['payment_order_id' => $order->id, 'paid_at' => $now]);
+
+                return 'expired_payment';
+            }
+
             app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
                 titleText: 'Biaya Formulir PPDB Lunas',
                 bodyText: "Biaya formulir PPDB ananda {$locked->name} ({$locked->wave->name}) sebesar ".Money::format($amount).' telah lunas.',
@@ -384,6 +409,21 @@ final class PpdbService
 
             return 'paid';
         });
+    }
+
+    private function gatewayPaidAt(PaymentOrder $order): CarbonImmutable
+    {
+        $payload = $order->last_status_payload ?? [];
+        $key = ($payload['transaction_status'] ?? null) === 'capture' ? 'transaction_time' : 'settlement_time';
+        $value = $payload[$key] ?? null;
+        if (is_string($value) && CarbonImmutable::canBeCreatedFromFormat($value, 'Y-m-d H:i:s')) {
+            $paidAt = CarbonImmutable::createFromFormat('!Y-m-d H:i:s', $value, 'Asia/Jakarta');
+            if ($paidAt instanceof CarbonImmutable && $paidAt->format('Y-m-d H:i:s') === $value && $paidAt->lte(CarbonImmutable::now())) {
+                return $paidAt->setTimezone(AppTimezone::name());
+            }
+        }
+
+        return CarbonImmutable::now(AppTimezone::name());
     }
 
     public function cancelPayment(PpdbApplicant $applicant, string $reason, User $actor): PpdbApplicant
@@ -479,6 +519,7 @@ final class PpdbService
         }
         foreach ($applicants as $a) {
             $a->assertNotDisqualified();
+            $a->assertNotExpired();
             if ($a->status === PpdbApplicant::CONVERTED) {
                 throw ValidationException::withMessages(['applicant_ids' => "{$a->name} sudah menjadi siswa."]);
             }
@@ -504,6 +545,7 @@ final class PpdbService
             $newAccounts = 0;
             foreach ($applicants as $a) {
                 $a->assertNotDisqualified();
+                $a->assertNotExpired();
                 $requirementService->assertReadyForConversion($a);
                 if ($a->wave->flow === PpdbFlow::Staged && $classroomId === null) {
                     throw ValidationException::withMessages(['classroom_id' => 'Pilih rombel tujuan sebelum mengonversi calon siswa.']);

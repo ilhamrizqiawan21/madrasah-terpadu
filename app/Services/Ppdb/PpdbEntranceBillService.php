@@ -51,6 +51,10 @@ final class PpdbEntranceBillService
             if ($locked->flow !== PpdbFlow::Staged) {
                 return 0;
             }
+            $locked->loadMissing('academicYear');
+            if ($locked->hasAcademicYearStarted()) {
+                return 0;
+            }
             if ($locked->announced_at === null) {
                 throw ValidationException::withMessages(['wave' => 'Uang pangkal hanya ditagihkan setelah hasil diumumkan.']);
             }

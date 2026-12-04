@@ -125,6 +125,10 @@ final class PpdbSelectionSessionService
             } else {
                 $portal->assertCanAccessApplicant($locked, $actor);
             }
+            $wave->loadMissing('academicYear');
+            if ($wave->hasAcademicYearStarted()) {
+                throw ValidationException::withMessages(['session' => 'Tahun ajaran sudah dimulai; sesi pendaftaran tidak dapat dipilih atau diubah.']);
+            }
             $this->assertEditable($locked, $wave);
             $now = CarbonImmutable::now(AppTimezone::name());
             if ($locked->status !== PpdbApplicant::PAID || ($reason === null && ($wave->selection_booking_deadline === null || $now->gte($wave->selection_booking_deadline)))) {

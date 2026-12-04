@@ -14,6 +14,7 @@ enum PaymentReviewReason: string
     case Overpaid = 'overpaid';
     case Challenge = 'challenge';
     case LatePayment = 'late_payment';
+    case AfterExpiry = 'after_expiry';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum PaymentReviewReason: string
             self::Overpaid => 'Kelebihan bayar',
             self::Challenge => 'Ditahan fraud check',
             self::LatePayment => 'Pembayaran melewati tenggat',
+            self::AfterExpiry => 'Bayar setelah kedaluwarsa',
         };
     }
 }

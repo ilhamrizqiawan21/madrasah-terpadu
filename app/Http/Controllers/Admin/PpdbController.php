@@ -235,8 +235,13 @@ class PpdbController extends Controller
         $status = $request->string('status')->toString();
         $gender = $request->string('gender')->toString();
         $needsDocReview = $request->boolean('needs_doc_review');
+        $expired = $request->string('expired')->toString();
+        $expiredWaveIds = PpdbWave::query()->with('academicYear:id,starts_on')
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->get()->filter(static fn (PpdbWave $wave): bool => $wave->hasAcademicYearStarted())->modelKeys();
 
         $base = $this->applicantQuery($unitId, $search)
+            ->when($expired === '1', fn (Builder $q) => $q->whereIn('ppdb_wave_id', $expiredWaveIds)->where('status', '!=', PpdbApplicant::CONVERTED))
             ->when(array_key_exists($status, PpdbApplicant::STATUSES), fn (Builder $q) => $q->where('status', $status))
             ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender))
             ->when($needsDocReview, fn (Builder $q) => $q->whereHas('documents', fn (Builder $d) => $d->whereIn('status', [
@@ -277,7 +282,7 @@ class PpdbController extends Controller
 
         return Inertia::render('admin/ppdb/applicants', [
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
-            'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview],
+            'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview, 'expired' => $expired === '1'],
             'units' => $this->unitOptions(),
             'waves' => $waves->map(fn (PpdbWave $w): array => [
                 'value' => (string) $w->id, 'unit_id' => $w->unit_id,
@@ -644,6 +649,7 @@ class PpdbController extends Controller
         return PpdbApplicant::query()->with([
             'unit:id,code',
             'wave:id,name,academic_year_id,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version',
+            'wave.academicYear:id,starts_on',
             'student:id,nis',
             'user:id,username',
             'documents',
@@ -688,6 +694,7 @@ class PpdbController extends Controller
             'unit' => $a->unit->code,
             'wave' => $a->wave->name,
             'status_label' => PpdbApplicant::STATUSES[$a->status] ?? $a->status,
+            'expired' => $a->isExpired(),
             'decision_label' => PpdbApplicant::decisionLabel($a->decision),
             'average' => $a->average(),
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,

@@ -140,6 +140,10 @@ final class PpdbRequirementService
     {
         $applicant->loadMissing(['wave', 'entranceBill']);
 
+        if ($applicant->isExpired()) {
+            return false;
+        }
+
         if ($applicant->wave->flow === PpdbFlow::Legacy) {
             return true;
         }
@@ -165,6 +169,7 @@ final class PpdbRequirementService
         }
 
         $applicant->assertNotDisqualified();
+        $applicant->assertNotExpired();
         $applicant->loadMissing(['wave', 'entranceBill']);
 
         if ($applicant->wave->flow === PpdbFlow::Staged) {

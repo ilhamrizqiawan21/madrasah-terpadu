@@ -47,7 +47,7 @@ beforeEach(function (): void {
     $this->cashier->assignRole(RoleEnum::Admin->value);
 
     $this->unit = Unit::factory()->create(['code' => 'MI', 'name' => 'MI Darul Istiqomah']);
-    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+    $this->year = AcademicYear::factory()->active()->create(['name' => '2027/2028', 'starts_on' => '2027-07-01']);
 });
 
 afterEach(fn () => Carbon::setTestNow());
@@ -232,6 +232,14 @@ test('gelombang gratis tidak bisa membuat order pembayaran PPDB', function (): v
     Http::assertNothingSent();
 });
 
+test('pendaftaran situs ditolak sejak tanggal mulai tahun ajaran', function (): void {
+    $wave = ppdbWave();
+    $wave->academicYear()->update(['starts_on' => '2026-12-10']);
+
+    expect(fn () => registerPpdbApplicant($wave))->toThrow(ValidationException::class);
+    expect(PpdbApplicant::query()->count())->toBe(0);
+});
+
 test('webhook paid mencatat kas bank sekali, status pendaftar lunas, kuitansi penerima Midtrans, dan webhook ganda aman', function (): void {
     Http::fake([
         'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
@@ -283,6 +291,57 @@ test('webhook paid mencatat kas bank sekali, status pendaftar lunas, kuitansi pe
     // Pembatalan di kasir untuk pembayaran Midtrans ditolak dengan pesan jelas.
     expect(fn () => app(PpdbService::class)->cancelPayment($applicant, 'Salah input', $this->cashier))
         ->toThrow(ValidationException::class, 'Midtrans');
+});
+
+test('pelunasan formulir setelah awal tahun ajaran dicatat tanpa memajukan tahap', function (): void {
+    Http::fake(['https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'expired-token', 'redirect_url' => 'https://example.test/pay'], 201)]);
+    $applicant = registerPpdbApplicant(ppdbWave());
+    $order = app(PaymentOrderService::class)->createForPpdb($applicant);
+    $order->forceFill(['last_status_payload' => ['transaction_status' => 'settlement', 'settlement_time' => '2027-07-01 00:00:00', 'payment_type' => 'qris']])->save();
+    $this->travelTo(Carbon::parse('2027-07-02 10:00:00', 'Asia/Makassar'));
+
+    expect(app(PpdbService::class)->payByGateway($applicant, $order))->toBe('expired_payment')
+        ->and($applicant->fresh()->status)->toBe(PpdbApplicant::REGISTERED)
+        ->and($applicant->fresh()->fee_paid_at)->toBeNull()
+        ->and(CashEntry::query()->where('source_type', PpdbService::SOURCE)->where('source_id', $applicant->id)->count())->toBe(1);
+});
+
+test('webhook terlambat tetap memproses formulir yang dibayar sebelum awal tahun ajaran', function (): void {
+    Http::fake(['https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'late-webhook-token', 'redirect_url' => 'https://example.test/pay'], 201)]);
+    $applicant = registerPpdbApplicant(ppdbWave());
+    $order = app(PaymentOrderService::class)->createForPpdb($applicant);
+    $order->forceFill(['last_status_payload' => ['transaction_status' => 'settlement', 'settlement_time' => '2027-06-30 12:00:00', 'payment_type' => 'qris']])->save();
+    $this->travelTo(Carbon::parse('2027-07-02 10:00:00', 'Asia/Makassar'));
+
+    expect(app(PpdbService::class)->payByGateway($applicant, $order))->toBe('paid')
+        ->and($applicant->fresh()->status)->toBe(PpdbApplicant::PAID)
+        ->and($applicant->fresh()->fee_paid_at)->not->toBeNull();
+});
+
+test('webhook formulir setelah kedaluwarsa mencatat dana dan mengantrekan tinjauan panitia', function (): void {
+    Http::fake([
+        'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'expired-webhook-token', 'redirect_url' => 'https://example.test/pay'], 201),
+        'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+            'status_code' => '200', 'transaction_status' => 'settlement', 'fraud_status' => 'accept',
+            'gross_amount' => '150000.00', 'payment_type' => 'qris', 'transaction_id' => 'expired-transaction',
+        ], 200),
+    ]);
+    $applicant = registerPpdbApplicant(ppdbWave());
+    $order = app(PaymentOrderService::class)->createForPpdb($applicant);
+    $this->travelTo(Carbon::parse('2027-07-02 10:00:00', 'Asia/Makassar'));
+
+    $this->postJson(route('webhooks.midtrans'), ppdbWebhookBody($order->order_id))
+        ->assertOk()->assertJson(['status' => 'ok']);
+
+    expect($applicant->fresh()->status)->toBe(PpdbApplicant::REGISTERED)
+        ->and($applicant->fresh()->fee_paid_at)->toBeNull()
+        ->and(CashEntry::query()->where('source_type', PpdbService::SOURCE)->where('source_id', $applicant->id)->count())->toBe(1)
+        ->and($order->fresh()->review_reason)->toBe(PaymentReviewReason::AfterExpiry);
+    expect(fn () => app(PpdbService::class)->pay(
+        $applicant,
+        app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id,
+        $this->cashier,
+    ))->toThrow(ValidationException::class);
 });
 
 test('buat order PPDB dari halaman cek status setelah nomor dan tanggal lahir cocok, dan halaman admin pembayaran online tidak crash', function (): void {

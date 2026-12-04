@@ -36,7 +36,7 @@ beforeEach(function (): void {
     $this->user = User::factory()->create();
     $this->user->assignRole(Role::Student->value);
     $this->wave = PpdbWave::query()->create([
-        'unit_id' => Unit::factory()->create()->id, 'academic_year_id' => AcademicYear::factory()->create()->id,
+        'unit_id' => Unit::factory()->create()->id, 'academic_year_id' => AcademicYear::factory()->create(['starts_on' => '2030-07-01'])->id,
         'name' => 'Gelombang pangkal', 'quota' => 10, 'form_fee' => 100000, 'flow' => PpdbFlow::Staged,
         'is_active' => true,
     ]);
@@ -61,6 +61,24 @@ test('uang pangkal mengikuti jenis kelamin dalam gelombang unit dan dibekukan sa
     $this->portal->announceWave($this->wave, false, null, $this->admin);
     expect($this->applicant->entranceBill()->firstOrFail()->amount)->toBe(2000000)
         ->and($female->entranceBill()->firstOrFail()->amount)->toBe(2200000);
+});
+
+test('gelombang kedaluwarsa tidak menerbitkan tagihan dan tetap dapat menyimpan pengumuman', function (): void {
+    $this->wave->academicYear()->update(['starts_on' => '2027-01-31']);
+    $this->wave->forceFill(['announced_at' => CarbonImmutable::now('Asia/Makassar')])->save();
+
+    expect($this->wave->hasAcademicYearStarted())->toBeTrue()
+        ->and($this->bills->issueForWave($this->wave, $this->admin))->toBe(0)
+        ->and(PpdbEntranceBill::query()->count())->toBe(0);
+});
+
+test('kedaluwarsa dimulai tepat pada tanggal tahun ajaran dan tidak berlaku bagi pendaftar converted', function (): void {
+    $this->wave->academicYear()->update(['starts_on' => '2027-02-01']);
+    expect($this->applicant->isExpired())->toBeFalse();
+    $this->travelTo(CarbonImmutable::parse('2027-02-01 00:00:00', 'Asia/Makassar'));
+    expect($this->applicant->fresh()->isExpired())->toBeTrue();
+    $this->applicant->forceFill(['status' => PpdbApplicant::CONVERTED])->save();
+    expect($this->applicant->fresh()->isExpired())->toBeFalse();
 });
 
 test('tarif umum dipakai bila tarif gender tidak tersedia atau gender tidak dikenal', function (string $gender, ?int $male, ?int $female): void {
