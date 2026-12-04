@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\RemedialCapMode;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,10 +22,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $head_user_id
  * @property array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string, weekend_days?: list<int>, day_overrides?: array<string, array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}>} $attendance_settings
  * @property bool $is_active
+ * @property RemedialCapMode $remedial_cap_mode
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['code', 'name', 'head_user_id', 'attendance_settings', 'is_active'])]
+#[Fillable(['code', 'name', 'head_user_id', 'attendance_settings', 'is_active', 'remedial_cap_mode'])]
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
@@ -38,6 +40,7 @@ class Unit extends Model
         return [
             'attendance_settings' => 'array',
             'is_active' => 'boolean',
+            'remedial_cap_mode' => RemedialCapMode::class,
         ];
     }
 
