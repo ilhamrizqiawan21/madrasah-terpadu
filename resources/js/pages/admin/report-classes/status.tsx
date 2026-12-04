@@ -273,11 +273,7 @@ export default function ReportClassStatus({
                             </div>
                         </div>
 
-                        <section className="grid gap-5 rounded-xl border border-border bg-card p-4 shadow-xs @2xl:grid-cols-3">
-                            <Progress
-                                label="Sumatif Lingkup Materi"
-                                value={status.progress.summative}
-                            />
+                        <section className="grid gap-5 rounded-xl border border-border bg-card p-4 shadow-xs @2xl:grid-cols-2">
                             <Progress
                                 label={`Nilai ${current.code}`}
                                 value={status.progress.test}
@@ -295,20 +291,17 @@ export default function ReportClassStatus({
                             />
                         ) : (
                             <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
-                                <table className="w-full min-w-max border-collapse text-sm">
+                                <table className="w-full border-collapse text-sm">
                                     <thead>
                                         <tr className="border-b">
                                             <th className="w-12 px-3 py-2.5">
                                                 No
                                             </th>
-                                            <th className="min-w-60 px-4 py-2.5">
+                                            <th className="px-4 py-2.5 text-left">
                                                 Mapel
                                             </th>
-                                            <th className="min-w-44 px-4 py-2.5">
+                                            <th className="px-4 py-2.5 text-left">
                                                 Guru
-                                            </th>
-                                            <th className="px-3 py-2.5">
-                                                Sumatif (SUM)
                                             </th>
                                             <th className="px-3 py-2.5">
                                                 {current.code}
@@ -340,8 +333,8 @@ export default function ReportClassStatus({
                                                             <td
                                                                 colSpan={
                                                                     can.manage
-                                                                        ? 6
-                                                                        : 5
+                                                                        ? 5
+                                                                        : 4
                                                                 }
                                                                 className="px-4 py-2.5 text-left font-semibold text-foreground"
                                                             >
@@ -389,25 +382,6 @@ export default function ReportClassStatus({
                                                         </td>
                                                         <td className="px-4 py-2.5 text-left text-muted-foreground">
                                                             {row.teacher}
-                                                        </td>
-                                                        <td className="px-3 py-2.5 text-center">
-                                                            <div className="inline-flex items-center justify-center gap-1.5">
-                                                                <span className="text-xs text-muted-foreground tabular-nums">
-                                                                    {row.scopes}{' '}
-                                                                    SUM
-                                                                </span>
-                                                                <StatusBadge
-                                                                    variant={
-                                                                        row.summative_filled
-                                                                            ? 'success'
-                                                                            : 'muted'
-                                                                    }
-                                                                >
-                                                                    {row.summative_filled
-                                                                        ? 'Terisi'
-                                                                        : 'Belum'}
-                                                                </StatusBadge>
-                                                            </div>
                                                         </td>
                                                         <td className="px-3 py-2.5 text-center">
                                                             {row.test_weight ===
