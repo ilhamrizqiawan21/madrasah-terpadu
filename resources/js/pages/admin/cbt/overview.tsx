@@ -304,6 +304,12 @@ export default function CbtOverviewPage({
                                 Excel
                             </a>
                         </Button>
+                        <Button asChild size="sm" variant="ghost">
+                            <a href={CbtResultController.exportPdf.url(row.id)}>
+                                <Download className="size-4" />
+                                PDF
+                            </a>
+                        </Button>
                     </div>
                 );
             },

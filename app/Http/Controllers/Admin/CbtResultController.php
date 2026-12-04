@@ -10,9 +10,13 @@ use App\Models\Classroom;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\User;
+use App\Services\Settings\SettingsRepository;
 use App\Support\ExcelCell;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use OpenSpout\Common\Entity\Row;
@@ -95,6 +99,35 @@ class CbtResultController extends Controller
         return response()
             ->download($path, "hasil-ujian-{$exam->id}.xlsx")
             ->deleteFileAfterSend(true);
+    }
+
+    public function exportPdf(Request $request, Exam $exam, SettingsRepository $settings): HttpResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless($actor->can('view', $exam), 404);
+
+        $classroomId = $request->integer('classroom_id') ?: null;
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $exam->load('subject.unit');
+        $rows = $this->buildRows($exam, $classroomId, $activeYearId);
+        $classroomName = $classroomId !== null
+            ? Classroom::query()->whereKey($classroomId)->value('name')
+            : null;
+
+        $scores = array_values(array_filter(array_column($rows, 'score'), static fn (mixed $v): bool => $v !== null));
+        $average = $scores !== [] ? round(array_sum($scores) / count($scores), 1) : null;
+        $identity = $settings->identity();
+
+        return Pdf::loadView('pdf.cbt-exam-results', [
+            'identity' => $identity,
+            'unitName' => $exam->subject->unit->name ?? $identity['app_name'],
+            'exam' => $exam,
+            'classroomName' => is_string($classroomName) ? $classroomName : null,
+            'rows' => $rows,
+            'average' => $average,
+            'highest' => $scores !== [] ? max($scores) : null,
+            'lowest' => $scores !== [] ? min($scores) : null,
+        ])->setPaper('a4')->download('hasil-ujian-'.Str::slug($exam->title).'.pdf');
     }
 
     /**

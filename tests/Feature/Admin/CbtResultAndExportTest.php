@@ -99,6 +99,11 @@ test('ekspor excel hasil ujian menetralkan formula injection dan memfilter rombe
 
     expect(count($rows))->toBe(2)
         ->and($rows[1][1])->toBe("'=CMD(\"calc\")");
+
+    $this->actingAs($teacher)
+        ->get(route('admin.cbt.results.export-pdf', [$exam, 'classroom_id' => $classA->id]))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
 });
 
 test('wali hanya melihat hasil ujian anaknya sendiri yang final dan diizinkan tampil', function (): void {

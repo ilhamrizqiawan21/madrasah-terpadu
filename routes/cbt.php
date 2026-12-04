@@ -63,6 +63,7 @@ Route::middleware('feature:'.Feature::Cbt->value)
 
             Route::get('daftar/{exam}/hasil', [CbtResultController::class, 'index'])->whereNumber('exam')->name('results.index');
             Route::get('daftar/{exam}/hasil/ekspor', [CbtResultController::class, 'export'])->whereNumber('exam')->name('results.export');
+            Route::get('daftar/{exam}/hasil/pdf', [CbtResultController::class, 'exportPdf'])->whereNumber('exam')->name('results.export-pdf');
         });
 
         Route::middleware('permission:'.Permission::CbtManage->value)->group(function (): void {
