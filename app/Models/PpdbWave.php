@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int $quota
  * @property int $form_fee
+ * @property int|null $entrance_fee
+ * @property CarbonImmutable|null $entrance_fee_due_at
  * @property string|null $requirements
  * @property CarbonImmutable|null $opens_on
  * @property CarbonImmutable|null $closes_on
@@ -75,6 +77,8 @@ class PpdbWave extends Model
             'selection_booking_deadline' => 'immutable_datetime',
             'quota' => 'integer',
             'form_fee' => 'integer',
+            'entrance_fee' => 'integer',
+            'entrance_fee_due_at' => 'immutable_datetime',
             'is_active' => 'boolean',
             'opens_on' => 'immutable_date',
             'closes_on' => 'immutable_date',

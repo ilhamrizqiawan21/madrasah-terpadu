@@ -161,3 +161,9 @@ Pakai simulator pembayaran sandbox Midtrans untuk QRIS/GoPay/VA. Untuk webhook d
 - Kelebihan bayar (§4 langkah 6, ADR-009): **bawaan dimatikan (U-05, 2026-11-28)** — order ditandai `review_reason=overpaid`, bendahara diberi tahu dan mengembalikan manual. `PAYMENTS_OVERPAYMENT_TO_WALLET=true` mengaktifkan entri `adjustment` dompet berkunci `midtrans-overpaid:<order_id>`.
 - Tagihan `partial` tetap tidak bisa dibayar online (U-14 diputuskan: ikuti §3).
 - `payment_notifications` append-only; satu-satunya perubahan adalah pengisian `processed_at` + `process_result` sekali oleh pemroses.
+
+## 10. Fondasi tagihan uang pangkal PPDB (T-2303, 2026-12-04)
+
+Tagihan uang pangkal disimpan di `ppdb_entrance_bills` milik pendaftar, terpisah dari invoice siswa dan biaya formulir. Nominal per gelombang serta tenggat satu bulan kalender WITA dibekukan pada pengumuman pertama; pengumuman ulang tidak meresetnya. Penanda terlambat hanya informasi, tanpa gugur otomatis.
+
+`ppdb_applicants.status=paid` adalah pelunasan formulir; `reregistered_at` adalah konfirmasi daftar ulang. Keduanya tidak mengisi `ppdb_entrance_bills.paid_at`, tidak mencatat pemasukan uang pangkal, dan tidak boleh dipakai sebagai bukti pelunasannya. T-2303 belum menambah purpose/order atau endpoint pelunasan; kasir/Midtrans beserta rekonsiliasi khusus uang pangkal dilanjutkan T-2304 mengikuti aturan verifikasi dan ledger dokumen ini.

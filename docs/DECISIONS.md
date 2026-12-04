@@ -861,7 +861,9 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - Pendaftar gugur boleh daftar baru dalam gelombang yang sama atau harus gelombang berikutnya.
 - Template kolom EMIS; rincian tenggat kelengkapan persyaratan setelah uang pangkal.
 - Kebijakan bayar setelah tenggat dan tindakan panitia (perpanjang/tolak/lanjut), termasuk efek perubahan kelulusan setelah uang pangkal dibayar.
-- Persetujuan rincian teknis di atas, khususnya aturan akhir bulan, konversi, dan transisi gelombang lama. Tidak menganggap perintah mulai sebagai persetujuan otomatis atas rincian yang baru dibuat setelah perintah tersebut.
+- Persetujuan rincian teknis di atas, khususnya konversi dan transisi gelombang lama. Tidak menganggap perintah mulai sebagai persetujuan otomatis atas rincian yang baru dibuat setelah perintah tersebut.
+
+**Keputusan pemilik T-2303 (2026-12-04):** tenggat satu bulan kalender WITA memakai tanggal/jam yang sama; bila tanggal tidak ada, gunakan hari terakhir bulan berikutnya (`addMonthNoOverflow`). Contoh 31 Januari pukul 10.00 → 28/29 Februari pukul 10.00. Lewat tenggat tetap hanya ditandai tanpa otomatis gugur; kebijakan penerimaan pembayaran terlambat tetap dibahas saat T-2304.
 
 **Validasi sebelum aktivasi:** tes tahap terlarang lewat URL langsung; lintas pendaftar/unit; ganti sesi; gugur idempoten; tidak hadir; pengumuman berulang; akhir bulan; webhook ganda dan balapan kasir/gateway; telat bayar; perubahan keputusan; berkas lama; konversi tanpa tagihan ganda. `composer check` wajib hijau; UI sesuai mockup dan diverifikasi antislop-ui/playwright-cli.
 

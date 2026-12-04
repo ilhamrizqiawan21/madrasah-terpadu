@@ -8,6 +8,7 @@ use App\Domain\Payments\MidtransChannel;
 use App\Enums\GuardianRelation;
 use App\Enums\NotificationCategory;
 use App\Enums\PaymentOrderStatus;
+use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
 use App\Exceptions\GuardianAccountException;
@@ -142,8 +143,8 @@ final class PpdbService
             PpdbWave::query()->whereIn('id', [$wave->id, $applicant->ppdb_wave_id ?? $wave->id])->orderBy('id')->lockForUpdate()->get();
             if ($applicant !== null) {
                 $applicant = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
-                if ($applicant->ppdb_wave_id !== $wave->id && ($applicant->selection_session_id !== null || $applicant->disqualified_at !== null)) {
-                    throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran dengan riwayat sesi atau gugur tidak dapat dipindahkan ke gelombang lain.']);
+                if ($applicant->ppdb_wave_id !== $wave->id && ($applicant->selection_session_id !== null || $applicant->disqualified_at !== null || ($applicant->wave->flow === PpdbFlow::Staged && $applicant->entranceBill()->exists()))) {
+                    throw ValidationException::withMessages(['ppdb_wave_id' => 'Pendaftaran dengan riwayat sesi, gugur, atau uang pangkal tidak dapat dipindahkan ke gelombang lain.']);
                 }
             }
             $applicant ??= new PpdbApplicant(['created_by' => $actor->id]);
@@ -442,6 +443,9 @@ final class PpdbService
             );
 
             if ($decisionChangedAfterAnnounce) {
+                if ($decision === 'passed') {
+                    app(PpdbEntranceBillService::class)->issueForWave($locked->wave, $actor);
+                }
                 app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
                     titleText: 'Pembaruan Hasil Seleksi PPDB',
                     bodyText: "Hasil seleksi {$locked->wave->name} untuk ananda {$locked->name} telah diperbarui panitia.",

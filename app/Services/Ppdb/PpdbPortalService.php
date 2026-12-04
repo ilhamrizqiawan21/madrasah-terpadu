@@ -671,6 +671,8 @@ final class PpdbPortalService
                 'reregistration_deadline' => $locked->reregistration_deadline?->toDateString(),
             ], $actor->id);
 
+            app(PpdbEntranceBillService::class)->issueForWave($locked, $actor);
+
             if (! $wasAnnounced) {
                 PpdbApplicant::query()
                     ->with(['user', 'student.guardians.user'])

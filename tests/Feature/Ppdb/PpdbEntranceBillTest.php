@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\Permission;
+use App\Enums\PpdbFlow;
+use App\Enums\Role;
+use App\Models\AcademicYear;
+use App\Models\AuditLog;
+use App\Models\Guardian;
+use App\Models\Invoice;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbEntranceBill;
+use App\Models\PpdbWave;
+use App\Models\StaffProfile;
+use App\Models\Student;
+use App\Models\Unit;
+use App\Models\User;
+use App\Services\Ppdb\PpdbEntranceBillService;
+use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function (): void {
+    $this->travelTo(CarbonImmutable::parse('2027-01-31 10:00:00', 'Asia/Makassar'));
+    Notification::fake();
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->admin = User::factory()->create();
+    $this->admin->assignRole(Role::Admin->value);
+    $this->user = User::factory()->create();
+    $this->user->assignRole(Role::Student->value);
+    $this->wave = PpdbWave::query()->create([
+        'unit_id' => Unit::factory()->create()->id, 'academic_year_id' => AcademicYear::factory()->create()->id,
+        'name' => 'Gelombang pangkal', 'quota' => 10, 'form_fee' => 100000, 'flow' => PpdbFlow::Staged,
+        'is_active' => true,
+    ]);
+    $this->applicant = new PpdbApplicant;
+    $this->applicant->forceFill([
+        'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'PANGKAL-1', 'name' => 'Pendaftar', 'gender' => 'L',
+        'status' => PpdbApplicant::PAID, 'decision' => 'passed', 'user_id' => $this->user->id,
+    ])->save();
+    $this->bills = app(PpdbEntranceBillService::class);
+    $this->portal = app(PpdbPortalService::class);
+    $this->bills->configureFee($this->wave, 2500000, $this->admin);
+});
+
+test('pengumuman pertama menerbitkan tagihan khusus pendaftar tanpa membuat siswa atau invoice', function (): void {
+    $studentCount = Student::count();
+    $invoiceCount = Invoice::count();
+    expect($this->bills->forApplicant($this->applicant, $this->user))->toBeNull();
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $bill = $this->bills->forApplicant($this->applicant, $this->user);
+    expect($bill->amount)->toBe(2500000)
+        ->and($bill->issued_at->format('Y-m-d H:i:s'))->toBe('2027-01-31 10:00:00')
+        ->and($bill->due_at->format('Y-m-d H:i:s'))->toBe('2027-02-28 10:00:00')
+        ->and($bill->paid_at)->toBeNull()
+        ->and(Student::count())->toBe($studentCount)
+        ->and(Invoice::count())->toBe($invoiceCount)
+        ->and($this->applicant->fresh()->student_id)->toBeNull()
+        ->and(AuditLog::query()->where('action', 'ppdb.entrance_bill_issued')->count())->toBe(1);
+});
+
+test('pengumuman ulang tidak mengubah nominal tenggat atau menggandakan tagihan', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $this->travelTo(CarbonImmutable::now()->addDays(10));
+    $this->portal->announceWave($this->wave, true, '2027-05-31', $this->admin);
+    $bill = PpdbEntranceBill::query()->sole();
+    expect($bill->due_at->format('Y-m-d H:i:s'))->toBe('2027-02-28 10:00:00')
+        ->and($bill->amount)->toBe(2500000)
+        ->and(AuditLog::query()->where('action', 'ppdb.entrance_bill_issued')->count())->toBe(1);
+    expect(fn () => $this->bills->configureFee($this->wave, 3000000, $this->admin))->toThrow(ValidationException::class);
+});
+
+test('tenggat mengikuti bulan kalender WITA termasuk tahun kabisat', function (string $announcement, string $deadline): void {
+    $this->travelTo(CarbonImmutable::parse($announcement, 'Asia/Makassar'));
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    expect(PpdbEntranceBill::query()->sole()->due_at->format('Y-m-d H:i:s'))->toBe($deadline);
+})->with([
+    ['2028-01-31 23:30:00', '2028-02-29 23:30:00'],
+    ['2027-03-31 00:15:00', '2027-04-30 00:15:00'],
+    ['2027-12-15 10:00:00', '2028-01-15 10:00:00'],
+]);
+
+test('lewat tenggat hanya ditandai tanpa mengubah kelulusan atau menggugurkan pendaftar', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $bill = PpdbEntranceBill::query()->sole();
+    $this->travelTo($bill->due_at);
+    expect($bill->isOverdue())->toBeFalse();
+    $this->travelTo($bill->due_at->addSecond());
+    expect($bill->isOverdue())->toBeTrue()
+        ->and($this->bills->forApplicant($this->applicant, $this->user)->id)->toBe($bill->id)
+        ->and($this->applicant->fresh()->decision)->toBe('passed')
+        ->and($this->applicant->fresh()->disqualified_at)->toBeNull();
+});
+
+test('konfirmasi daftar ulang bukan pelunasan uang pangkal', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $this->portal->confirmReregistration($this->applicant, $this->user);
+    expect($this->applicant->fresh()->reregistered_at)->not->toBeNull()
+        ->and(PpdbEntranceBill::query()->sole()->paid_at)->toBeNull()
+        ->and($this->applicant->fresh()->status)->toBe(PpdbApplicant::PAID);
+});
+
+test('tagihan hanya tersedia bagi pendaftar lulus setelah diumumkan pada flow baru', function (string $state): void {
+    match ($state) {
+        'failed' => $this->applicant->forceFill(['decision' => 'failed'])->save(),
+        'disqualified' => $this->applicant->forceFill(['disqualified_at' => now()])->save(),
+        'legacy' => $this->wave->forceFill(['flow' => PpdbFlow::Legacy])->save(),
+    };
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    expect($this->bills->forApplicant($this->applicant, $this->user))->toBeNull()
+        ->and(PpdbEntranceBill::count())->toBe(0);
+})->with(['failed', 'disqualified', 'legacy']);
+
+test('nominal belum diatur membatalkan pengumuman dan tidak menerbitkan tagihan', function (): void {
+    $this->wave->forceFill(['entrance_fee' => null])->save();
+    expect(fn () => $this->portal->announceWave($this->wave, false, null, $this->admin))->toThrow(ValidationException::class);
+    expect($this->wave->fresh()->announced_at)->toBeNull()
+        ->and(PpdbEntranceBill::count())->toBe(0)
+        ->and(AuditLog::query()->where('action', 'ppdb.wave_announced')->count())->toBe(0);
+    Notification::assertNothingSent();
+});
+
+test('perubahan tidak lulus menjadi lulus memakai tenggat pengumuman pertama', function (): void {
+    $this->applicant->forceFill(['decision' => 'failed'])->save();
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $this->travelTo(CarbonImmutable::now()->addDays(40));
+    app(PpdbService::class)->score($this->applicant, 90, 90, 'passed', 'Koreksi hasil wawancara', $this->admin);
+    expect(PpdbEntranceBill::query()->sole()->due_at->format('Y-m-d H:i:s'))->toBe('2027-02-28 10:00:00')
+        ->and(PpdbEntranceBill::query()->sole()->isOverdue())->toBeTrue();
+});
+
+test('keputusan yang ditarik menutup akses tagihan tanpa menghapus riwayat', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    app(PpdbService::class)->score($this->applicant, 60, 60, 'failed', 'Koreksi keputusan', $this->admin);
+    expect($this->bills->forApplicant($this->applicant, $this->user))->toBeNull()
+        ->and(PpdbEntranceBill::count())->toBe(1);
+});
+
+test('akun lain tidak dapat membaca tagihan dan panitia unit lain tidak dapat mengatur nominal', function (): void {
+    $other = User::factory()->create();
+    $other->assignRole(Role::Student->value);
+    expect(fn () => $this->bills->forApplicant($this->applicant, $other))->toThrow(ModelNotFoundException::class);
+    $other->givePermissionTo(Permission::StudentsManage->value);
+    StaffProfile::query()->create(['user_id' => $other->id, 'unit_id' => Unit::factory()->create()->id]);
+    expect(fn () => $this->bills->configureFee($this->wave, 3000000, $other))->toThrow(AuthorizationException::class);
+    expect($this->wave->fresh()->entrance_fee)->toBe(2500000);
+});
+
+test('tagihan uang pangkal tersedia di respons tagihan siswa sesudah pengumuman', function (): void {
+    $this->actingAs($this->user)->get(route('student.portal.billing'))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->where('entranceBill', null));
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $this->actingAs($this->user)->get(route('student.portal.billing'))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('entranceBill.amount', 2500000)
+        ->where('entranceBill.paid_at', null)
+        ->where('entranceBill.overdue', false));
+});
+
+test('nominal dapat diatur panitia sebelum pengumuman dengan audit dan tidak menerima nilai nonpositif', function (): void {
+    $this->bills->configureFee($this->wave, 3000000, $this->admin);
+    expect($this->wave->fresh()->entrance_fee)->toBe(3000000)
+        ->and(AuditLog::query()->where('action', 'ppdb.entrance_fee_configured')->count())->toBe(2);
+    foreach ([0, -1] as $invalid) {
+        expect(fn () => $this->bills->configureFee($this->wave, $invalid, $this->admin))->toThrow(ValidationException::class);
+    }
+    expect(fn () => $this->bills->issueForWave($this->wave, $this->admin))->toThrow(ValidationException::class);
+    expect(PpdbEntranceBill::count())->toBe(0);
+});
+
+test('tagihan yang kelulusannya dikembalikan tidak diterbitkan ulang atau diperpanjang', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $original = PpdbEntranceBill::query()->sole();
+    app(PpdbService::class)->score($this->applicant, 60, 60, 'failed', 'Koreksi', $this->admin);
+    $this->travelTo(CarbonImmutable::now()->addDays(10));
+    app(PpdbService::class)->score($this->applicant, 90, 90, 'passed', 'Verifikasi ulang', $this->admin);
+    expect(PpdbEntranceBill::query()->sole()->id)->toBe($original->id)
+        ->and(PpdbEntranceBill::query()->sole()->due_at->equalTo($original->due_at))->toBeTrue()
+        ->and(AuditLog::query()->where('action', 'ppdb.entrance_bill_issued')->count())->toBe(1);
+});
+
+test('wali terhubung dapat membaca tagihan anaknya dan wali lain ditolak', function (): void {
+    $guardian = User::factory()->create();
+    $guardian->assignRole(Role::Guardian->value);
+    Guardian::factory()->create(['user_id' => $guardian->id, 'phone' => '081234567899']);
+    $this->applicant->forceFill(['parent_phone' => '081234567899', 'guardian_type' => 'father'])->save();
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    expect($this->bills->forApplicant($this->applicant, $guardian)->amount)->toBe(2500000);
+    $other = User::factory()->create();
+    $other->assignRole(Role::Guardian->value);
+    Guardian::factory()->create(['user_id' => $other->id, 'phone' => '081234567800']);
+    expect(fn () => $this->bills->forApplicant($this->applicant, $other))->toThrow(ModelNotFoundException::class);
+});
+
+test('pendaftar dengan tagihan tidak dapat dipindahkan ke gelombang lain', function (): void {
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $other = $this->wave->replicate();
+    $other->name = 'Gelombang lain';
+    $other->save();
+    expect(fn () => app(PpdbService::class)->saveApplicant($this->applicant, ['ppdb_wave_id' => $other->id], null, $this->admin))->toThrow(ValidationException::class);
+    expect($this->applicant->fresh()->ppdb_wave_id)->toBe($this->wave->id);
+});

@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
 use App\Services\Payments\PaymentOrderService;
+use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
@@ -82,7 +83,7 @@ class PpdbPortalController extends Controller
         ]);
     }
 
-    public function billing(Request $request, GatewayHealthService $gateway): Response|RedirectResponse
+    public function billing(Request $request, GatewayHealthService $gateway, PpdbEntranceBillService $entranceBills): Response|RedirectResponse
     {
         $applicant = $this->resolveApplicantOrRedirect($request);
         if ($applicant instanceof RedirectResponse) {
@@ -138,6 +139,7 @@ class PpdbPortalController extends Controller
             ],
             'orders' => $orders,
             'studentInvoices' => $studentInvoices,
+            'entranceBill' => $entranceBills->summaryForApplicant($applicant, $this->actor($request)),
         ]);
     }
 

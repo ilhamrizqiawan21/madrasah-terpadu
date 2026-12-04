@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -65,6 +66,7 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $disqualified_at
  * @property string|null $disqualification_reason
  * @property-read PpdbSelectionSession|null $selectionSession
+ * @property-read PpdbEntranceBill|null $entranceBill
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PpdbApplicantDocument> $documents
@@ -196,5 +198,11 @@ class PpdbApplicant extends Model
         if ($this->disqualified_at !== null) {
             throw ValidationException::withMessages(['applicant' => 'Pendaftaran ini sudah gugur. Silakan membuat pendaftaran baru.']);
         }
+    }
+
+    /** @return HasOne<PpdbEntranceBill, $this> */
+    public function entranceBill(): HasOne
+    {
+        return $this->hasOne(PpdbEntranceBill::class, 'ppdb_applicant_id');
     }
 }
