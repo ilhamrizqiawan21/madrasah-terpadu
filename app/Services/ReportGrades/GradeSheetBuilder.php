@@ -7,6 +7,9 @@ namespace App\Services\ReportGrades;
 use App\Domain\Grading\AchievementResolver;
 use App\Domain\Grading\CompetencyDescriber;
 use App\Domain\Grading\GradeCalculator;
+use App\Domain\Grading\RemedialScoreCalculator;
+use App\Enums\RemedialComponent;
+use App\Enums\RemedialParticipantStatus;
 use App\Enums\ReportTerm;
 use App\Models\AcademicYear;
 use App\Models\AssessmentScope;
@@ -15,6 +18,7 @@ use App\Models\CompetencyOverride;
 use App\Models\Enrollment;
 use App\Models\GradeSubmission;
 use App\Models\GradingConfig;
+use App\Models\RemedialParticipant;
 use App\Models\ReportKktpDefault;
 use App\Models\ReportLock;
 use App\Models\Student;
@@ -29,7 +33,7 @@ use Illuminate\Support\Collection;
  * ekspor format RDM, cetak rapor, dan leger. Kueri tetap, tidak bergantung jumlah siswa.
  *
  * @phpstan-type ScopeRow array{id: int, sequence: int, summary: string, kktp: int, include_in_mid: bool, learning_objective_id: int|null, counted: bool}
- * @phpstan-type StudentRow array{student_id: int, nis: string, nisn: string|null, name: string, gender: string|null, scores: array<int, string|null>, mid_test: string|null, final_test: string|null, average: string|null, report_score: int|null, achievement: string|null, achievement_label: string|null, description: string|null, description_edited: bool, status: string}
+ * @phpstan-type StudentRow array{student_id: int, nis: string, nisn: string|null, name: string, gender: string|null, scores: array<int, string|null>, mid_test: string|null, final_test: string|null, remedial_originals: array{scopes: array<int, string|null>, mid_test: string|null, final_test: string|null}, average: string|null, report_score: int|null, achievement: string|null, achievement_label: string|null, description: string|null, description_edited: bool, status: string}
  * @phpstan-type Sheet array{config: array<string, int>, weights: array{summative: int, mid_test: int, final_test: int}, test_code: string, scopes: list<ScopeRow>, students: list<StudentRow>, submitted_at: string|null, locked: bool, complete: bool, summative_filled: bool, test_filled: bool}
  */
 final class GradeSheetBuilder
@@ -84,6 +88,33 @@ final class GradeSheetBuilder
         $locked = ReportLock::query()->whereIn('classroom_id', $assignments->pluck('classroom_id')->unique())->where('term', $term->value)->pluck('classroom_id')->flip();
         $rosters = $this->rosters($assignments);
 
+        // Ambil seluruh hasil remedial yang dinilai dalam 1 kueri (tanpa N+1, ADR-051 butir 2 & 7).
+        /** @var array<string, list<string>> $remedialByKey */
+        $remedialByKey = [];
+        $remedialRows = RemedialParticipant::query()
+            ->join('remedial_programs', 'remedial_programs.id', '=', 'remedial_participants.remedial_program_id')
+            ->whereIn('remedial_programs.teaching_assignment_id', $ids)
+            ->where('remedial_participants.status', RemedialParticipantStatus::Scored->value)
+            ->whereNotNull('remedial_participants.applied_score')
+            ->get([
+                'remedial_programs.teaching_assignment_id',
+                'remedial_programs.component',
+                'remedial_programs.assessment_scope_id',
+                'remedial_participants.student_id',
+                'remedial_participants.applied_score',
+            ]);
+
+        foreach ($remedialRows as $row) {
+            $comp = (string) $row->getAttribute('component');
+            $taId = (int) $row->getAttribute('teaching_assignment_id');
+            $stuId = (int) $row->getAttribute('student_id');
+            $applied = (string) $row->getAttribute('applied_score');
+            $key = $comp === RemedialComponent::Scope->value
+                ? 'scope:'.(int) $row->getAttribute('assessment_scope_id').":{$stuId}"
+                : "{$comp}:{$taId}:{$stuId}";
+            $remedialByKey[$key][] = $applied;
+        }
+
         $sheets = [];
         foreach ($assignments as $assignment) {
             $grade = (string) $grades->get($assignment->classroom_id);
@@ -99,9 +130,45 @@ final class GradeSheetBuilder
 
             $students = [];
             foreach ($rosters["{$assignment->classroom_id}:{$assignment->academic_year_id}"] ?? [] as $student) {
-                $byScope = $scopes->mapWithKeys(fn (AssessmentScope $s): array => [$s->id => $summative->get("{$s->id}:{$student->id}")]);
-                $midTest = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Mid->value);
-                $finalTest = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Final->value);
+                $remedialScopes = [];
+                $byScope = $scopes->mapWithKeys(function (AssessmentScope $s) use ($summative, $remedialByKey, $student, &$remedialScopes): array {
+                    $raw = $summative->get("{$s->id}:{$student->id}");
+                    $appliedList = $remedialByKey["scope:{$s->id}:{$student->id}"] ?? [];
+                    if ($appliedList !== []) {
+                        $effective = RemedialScoreCalculator::highestEffective($raw, $appliedList);
+                        if ($effective !== null && ($raw === null || bccomp($effective, RemedialScoreCalculator::normalize($raw), 2) !== 0)) {
+                            $remedialScopes[$s->id] = $raw;
+                        }
+
+                        return [$s->id => $effective];
+                    }
+
+                    return [$s->id => $raw];
+                });
+
+                $rawMid = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Mid->value);
+                $midApplied = $remedialByKey[RemedialComponent::MidTest->value.":{$assignment->id}:{$student->id}"] ?? [];
+                $midTest = $rawMid;
+                $remedialMidOriginal = null;
+                if ($midApplied !== []) {
+                    $effectiveMid = RemedialScoreCalculator::highestEffective($rawMid, $midApplied);
+                    $midTest = $effectiveMid;
+                    if ($effectiveMid !== null && ($rawMid === null || bccomp($effectiveMid, RemedialScoreCalculator::normalize($rawMid), 2) !== 0)) {
+                        $remedialMidOriginal = $rawMid;
+                    }
+                }
+
+                $rawFinal = $tests->get("{$assignment->id}:{$student->id}:".ReportTerm::Final->value);
+                $finalApplied = $remedialByKey[RemedialComponent::FinalTest->value.":{$assignment->id}:{$student->id}"] ?? [];
+                $finalTest = $rawFinal;
+                $remedialFinalOriginal = null;
+                if ($finalApplied !== []) {
+                    $effectiveFinal = RemedialScoreCalculator::highestEffective($rawFinal, $finalApplied);
+                    $finalTest = $effectiveFinal;
+                    if ($effectiveFinal !== null && ($rawFinal === null || bccomp($effectiveFinal, RemedialScoreCalculator::normalize($rawFinal), 2) !== 0)) {
+                        $remedialFinalOriginal = $rawFinal;
+                    }
+                }
 
                 $average = GradeCalculator::average($counted->map(fn (AssessmentScope $s): ?string => $byScope->get($s->id)));
                 $score = GradeCalculator::round(GradeCalculator::weighted([
@@ -121,6 +188,11 @@ final class GradeSheetBuilder
                     'scores' => $byScope->all(),
                     'mid_test' => $midTest,
                     'final_test' => $finalTest,
+                    'remedial_originals' => [
+                        'scopes' => $remedialScopes,
+                        'mid_test' => $remedialMidOriginal,
+                        'final_test' => $remedialFinalOriginal,
+                    ],
                     'average' => $average,
                     'report_score' => $score,
                     'achievement' => $achievement?->value,

@@ -34,6 +34,11 @@ type Row = {
     average: string | null;
     test: string | null;
     mid_test: string | null;
+    remedial_originals?: {
+        scopes: Record<number, string | null>;
+        mid_test: string | null;
+        final_test: string | null;
+    };
     report_score: number | null;
     achievement: string | null;
     achievement_label: string | null;
@@ -272,15 +277,53 @@ export default function ReportGradeAssessment(props: Props) {
                                         </th>
                                         <td className="px-2 py-2 text-center tabular-nums">
                                             {displayScore(s.average)}
+                                            {s.remedial_originals &&
+                                            Object.keys(
+                                                s.remedial_originals.scopes,
+                                            ).length > 0 ? (
+                                                <span
+                                                    title={`Nilai asli sumatif sebelum remedial: ${Object.values(
+                                                        s.remedial_originals
+                                                            .scopes,
+                                                    )
+                                                        .map(
+                                                            (v) => v ?? '—',
+                                                        )
+                                                        .join(', ')}`}
+                                                    className="ml-1 inline-flex size-4 items-center justify-center rounded bg-amber-500/15 text-[10px] font-bold text-amber-700 dark:text-amber-400"
+                                                >
+                                                    R
+                                                </span>
+                                            ) : null}
                                         </td>
                                         {term === 'final' &&
                                             weights.mid_test > 0 && (
                                                 <td className="px-2 py-2 text-center tabular-nums">
                                                     {displayScore(s.mid_test)}
+                                                    {s.remedial_originals
+                                                        ?.mid_test ? (
+                                                        <span
+                                                            title={`Nilai asli STS: ${s.remedial_originals.mid_test}`}
+                                                            className="ml-1 inline-flex size-4 items-center justify-center rounded bg-amber-500/15 text-[10px] font-bold text-amber-700 dark:text-amber-400"
+                                                        >
+                                                            R
+                                                        </span>
+                                                    ) : null}
                                                 </td>
                                             )}
                                         <td className="px-2 py-2 text-center tabular-nums">
                                             {displayScore(s.test)}
+                                            {(term === 'mid'
+                                                ? s.remedial_originals?.mid_test
+                                                : s.remedial_originals
+                                                      ?.final_test) ? (
+                                                <span
+                                                    title={`Nilai asli tes: ${term === 'mid' ? s.remedial_originals?.mid_test : s.remedial_originals?.final_test}`}
+                                                    className="ml-1 inline-flex size-4 items-center justify-center rounded bg-amber-500/15 text-[10px] font-bold text-amber-700 dark:text-amber-400"
+                                                >
+                                                    R
+                                                </span>
+                                            ) : null}
                                         </td>
                                         <td className="px-2 py-2 text-center">
                                             <span className="text-base font-semibold tabular-nums">

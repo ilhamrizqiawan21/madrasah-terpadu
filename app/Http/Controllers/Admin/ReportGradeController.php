@@ -108,6 +108,7 @@ class ReportGradeController extends Controller
                 'average' => $s['average'],
                 'test' => $term === ReportTerm::Mid ? $s['mid_test'] : $s['final_test'],
                 'mid_test' => $s['mid_test'],
+                'remedial_originals' => $s['remedial_originals'],
                 'report_score' => $s['report_score'],
                 'achievement' => $s['achievement'],
                 'achievement_label' => $s['achievement_label'],

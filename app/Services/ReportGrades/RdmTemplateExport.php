@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace App\Services\ReportGrades;
 
 use App\Enums\ReportTerm;
-use App\Models\AssessmentScope;
 use App\Models\Student;
-use App\Models\SummativeScore;
 use App\Models\TeachingAssignment;
-use App\Models\TestScore;
 use App\Support\ExcelCell;
 use Illuminate\Support\Collection;
 use OpenSpout\Common\Entity\Row;
@@ -26,24 +23,26 @@ final class RdmTemplateExport
 {
     public function __construct(private readonly GradeSheetBuilder $sheets) {}
 
-    /** Satu sheet `SUM n` per lingkup materi. Mengembalikan path berkas sementara. */
+    /** Satu sheet `SUM n` per lingkup materi (memakai nilai efektif pasca-remedial, ADR-051). Mengembalikan path berkas sementara. */
     public function summative(TeachingAssignment $assignment): string
     {
         $layout = $this->layout();
         $students = $this->sheets->students($assignment);
-        $scopes = AssessmentScope::query()->where('teaching_assignment_id', $assignment->id)->orderBy('sequence')->get();
-        $scores = SummativeScore::query()
-            ->whereIn('assessment_scope_id', $scopes->pluck('id'))
-            ->get(['assessment_scope_id', 'student_id', 'score'])
-            ->groupBy('assessment_scope_id');
+        $sheetData = $this->sheets->build($assignment, ReportTerm::Final);
 
-        $sheets = array_values($scopes->map(fn (AssessmentScope $scope): array => [
-            'name' => str_replace(':n', (string) $scope->sequence, $layout['summative_sheet']),
-            'title' => $layout['summative_title'],
-            'label' => "Sumatif {$scope->sequence}",
-            'topic' => $scope->summary,
-            'scores' => ($scores->get($scope->id) ?? collect())->pluck('score', 'student_id'),
-        ])->all());
+        $sheets = array_map(static function (array $scope) use ($sheetData, $layout): array {
+            $byStudent = collect($sheetData['students'])
+                ->mapWithKeys(static fn (array $s): array => [$s['student_id'] => $s['scores'][$scope['id']] ?? null])
+                ->filter(static fn (?string $v): bool => $v !== null);
+
+            return [
+                'name' => str_replace(':n', (string) $scope['sequence'], $layout['summative_sheet']),
+                'title' => $layout['summative_title'],
+                'label' => "Sumatif {$scope['sequence']}",
+                'topic' => $scope['summary'],
+                'scores' => $byStudent,
+            ];
+        }, $sheetData['scopes']);
 
         if ($sheets === []) {
             $sheets[] = ['name' => str_replace(':n', '1', $layout['summative_sheet']), 'title' => $layout['summative_title'], 'label' => 'Sumatif 1', 'topic' => '', 'scores' => collect()];
@@ -52,21 +51,24 @@ final class RdmTemplateExport
         return $this->write($assignment, $students, $sheets);
     }
 
-    /** Satu sheet tes (`STS 1`, `SAS 1`, atau `SAT 1`). */
+    /** Satu sheet tes (`STS 1`, `SAS 1`, atau `SAT 1`) memakai nilai efektif pasca-remedial (ADR-051). */
     public function test(TeachingAssignment $assignment, ReportTerm $term): string
     {
         $layout = $this->layout();
         $code = $this->code($assignment, $term);
+        $sheetData = $this->sheets->build($assignment, $term);
+        $field = $term === ReportTerm::Mid ? 'mid_test' : 'final_test';
+
+        $scores = collect($sheetData['students'])
+            ->mapWithKeys(static fn (array $s): array => [$s['student_id'] => $s[$field]])
+            ->filter(static fn (?string $v): bool => $v !== null);
 
         return $this->write($assignment, $this->sheets->students($assignment), [[
             'name' => str_replace(':code', $code, $layout['test_sheet']),
             'title' => str_replace(':code', $code, $layout['test_title']),
             'label' => str_replace(':code', $code, $layout['test_sheet']),
             'topic' => "{$code} ".$assignment->subject()->value('name'),
-            'scores' => TestScore::query()
-                ->where('teaching_assignment_id', $assignment->id)
-                ->where('term', $term->value)
-                ->pluck('score', 'student_id'),
+            'scores' => $scores,
         ]]);
     }
 
@@ -77,7 +79,7 @@ final class RdmTemplateExport
 
     /**
      * @param  Collection<int, Student>  $students
-     * @param  list<array{name: string, title: string, label: string, topic: string, scores: Collection<int|string, mixed>}>  $sheets
+     * @param  list<array{name: string, title: string, label: string, topic: string, scores: Collection<int, string>}>  $sheets
      */
     private function write(TeachingAssignment $assignment, Collection $students, array $sheets): string
     {
