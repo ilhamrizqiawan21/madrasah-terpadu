@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Guardian;
 
+use App\Enums\Feature;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GuardianHomeResource;
 use App\Models\PpdbApplicant;
 use App\Models\User;
+use App\Services\Features\FeatureFlags;
 use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\ReportGrades\RemedialReportService;
 use App\Support\GuardianContext;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -24,7 +27,7 @@ class HomeController extends Controller
         private readonly GatewayHealthService $gateway,
     ) {}
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, FeatureFlags $features, RemedialReportService $remedialReports): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -61,6 +64,9 @@ class HomeController extends Controller
                 ? (new GuardianHomeResource($this->summary->forStudent($student)))->resolve($request)
                 : null,
             'ppdbApplicants' => $ppdbApplicants,
+            'remedials' => ($student !== null && $features->enabled(Feature::ReportCards))
+                ? $remedialReports->forStudent($student)
+                : [],
         ]);
     }
 }

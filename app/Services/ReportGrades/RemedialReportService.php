@@ -9,6 +9,9 @@ use App\Enums\ReportTerm;
 use App\Models\Classroom;
 use App\Models\RemedialParticipant;
 use App\Models\RemedialProgram;
+use App\Models\Student;
+use App\Support\AppTimezone;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -182,5 +185,62 @@ final class RemedialReportService
             'summary' => $totals,
             'rows' => array_values($grouped),
         ];
+    }
+
+    /**
+     * Daftar remedial aktif (terjadwal) + hasil 14 hari terakhir untuk kartu portal wali & siswa (T-2105).
+     *
+     * @return list<array{
+     *   id: int,
+     *   subject: string,
+     *   component_label: string,
+     *   method_label: string,
+     *   scheduled_on: string|null,
+     *   status: string,
+     *   status_label: string,
+     *   applied_score: string|null,
+     *   scored_at: string|null
+     * }>
+     */
+    public function forStudent(Student $student): array
+    {
+        $cutoff = CarbonImmutable::now(AppTimezone::name())->subDays(14);
+
+        return array_values(
+            RemedialParticipant::query()
+                ->with([
+                    'program.teachingAssignment.subject:id,name',
+                    'program.assessmentScope:id,sequence,summary',
+                ])
+                ->where('student_id', $student->id)
+                ->where(static function ($q) use ($cutoff): void {
+                    $q->where('status', RemedialParticipantStatus::Waiting->value)
+                        ->orWhere(static function ($sq) use ($cutoff): void {
+                            $sq->where('status', RemedialParticipantStatus::Scored->value)
+                                ->where('scored_at', '>=', $cutoff);
+                        });
+                })
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get()
+                ->map(static function (RemedialParticipant $p): array {
+                    $prog = $p->program;
+
+                    return [
+                        'id' => $p->id,
+                        'subject' => $prog->teachingAssignment->subject->name,
+                        'component_label' => $prog->assessmentScope !== null
+                            ? "LM {$prog->assessmentScope->sequence}: {$prog->assessmentScope->summary}"
+                            : $prog->component->label(),
+                        'method_label' => $prog->method->label(),
+                        'scheduled_on' => $prog->scheduled_on?->toDateString(),
+                        'status' => $p->status->value,
+                        'status_label' => $p->status->label(),
+                        'applied_score' => $p->status === RemedialParticipantStatus::Scored ? $p->applied_score : null,
+                        'scored_at' => $p->scored_at?->toIso8601String(),
+                    ];
+                })
+                ->all(),
+        );
     }
 }

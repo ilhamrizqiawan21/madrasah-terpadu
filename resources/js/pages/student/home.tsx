@@ -1,6 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import { Award, BookOpen, CalendarClock, FileText, LogOut } from 'lucide-react';
 import { StatusBadge } from '@/components/app/status-badge';
+import type { StudentRemedialItem } from '@/components/app/remedial-card';
+import { RemedialCard } from '@/components/app/remedial-card';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/auth-layout';
 import { formatDate, formatRupiah } from '@/lib/format';
@@ -55,6 +57,7 @@ type Props = {
     assignments: AssignmentItem[];
     examResults: ExamResultItem[];
     reportCards: ReportCardItem[];
+    remedials?: StudentRemedialItem[];
 };
 
 function Row({
@@ -100,6 +103,7 @@ export default function StudentHome({
     assignments,
     examResults,
     reportCards,
+    remedials = [],
 }: Props) {
     return (
         <>
@@ -243,6 +247,8 @@ export default function StudentHome({
                         </ul>
                     </Section>
                 ) : null}
+
+                <RemedialCard items={remedials} />
 
                 {reportCards.length > 0 ? (
                     <Section icon={FileText} title="Rapor terbit">

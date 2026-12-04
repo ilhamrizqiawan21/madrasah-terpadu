@@ -27,6 +27,8 @@ import BillingController from '@/actions/App/Http/Controllers/Guardian/BillingCo
 import LeaveRequestController from '@/actions/App/Http/Controllers/Guardian/LeaveRequestController';
 import type { GuardianPpdbApplicant } from '@/components/guardian/ppdb-cards';
 import { GuardianPpdbCards } from '@/components/guardian/ppdb-cards';
+import type { StudentRemedialItem } from '@/components/app/remedial-card';
+import { RemedialCard } from '@/components/app/remedial-card';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
 import { MoneyText } from '@/components/app/money-text';
@@ -169,7 +171,11 @@ const shortcutIcon: Record<string, LucideIcon> = {
     character: HeartHandshake,
 };
 
-type Props = { home: Home | null; ppdbApplicants?: GuardianPpdbApplicant[] };
+type Props = {
+    home: Home | null;
+    ppdbApplicants?: GuardianPpdbApplicant[];
+    remedials?: StudentRemedialItem[];
+};
 
 /** Label status di kartu "Hari ini" mengikuti mockup 19 ("Tepat waktu"). */
 const todayBadge: Record<
@@ -233,7 +239,11 @@ function dateAt(day: string): Date {
     return new Date(`${day}T12:00:00+08:00`);
 }
 
-export default function GuardianHome({ home, ppdbApplicants = [] }: Props) {
+export default function GuardianHome({
+    home,
+    ppdbApplicants = [],
+    remedials = [],
+}: Props) {
     const [installPrompt, setInstallPrompt] =
         useState<BeforeInstallPromptEvent | null>(null);
     const [showIosHint, setShowIosHint] = useState(false);
@@ -311,6 +321,7 @@ export default function GuardianHome({ home, ppdbApplicants = [] }: Props) {
 
             <div className="space-y-4">
                 <GuardianPpdbCards applicants={ppdbApplicants} />
+                <RemedialCard items={remedials} />
 
                 <ChildHeader student={student} />
 

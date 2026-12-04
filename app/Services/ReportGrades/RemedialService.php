@@ -25,7 +25,9 @@ use App\Models\TeachingAssignment;
 use App\Models\TestScore;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\RemedialNotification;
 use App\Services\Audit\AuditLogger;
+use App\Services\Notifications\GuardianNotifier;
 use App\Support\AppTimezone;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
@@ -42,6 +44,7 @@ final class RemedialService
 {
     public function __construct(
         private readonly AuditLogger $audit,
+        private readonly GuardianNotifier $notifier,
     ) {}
 
     /**
@@ -162,8 +165,9 @@ final class RemedialService
                 'created_by' => $actor->id,
             ]);
 
+            $createdParticipants = [];
             foreach ($participantRows as $row) {
-                RemedialParticipant::query()->create([
+                $createdParticipants[] = RemedialParticipant::query()->create([
                     'remedial_program_id' => $program->id,
                     'student_id' => $row['student_id'],
                     'original_score' => $row['original_score'],
@@ -181,7 +185,22 @@ final class RemedialService
                 'participants' => count($participantRows),
             ], $actor->id);
 
-            return $program->load('participants.student');
+            $subjectName = $assignment->subject->name;
+            $compLabel = $scope !== null ? "LM {$scope->sequence}: {$scope->summary}" : $component->label();
+            $scheduleSuffix = $program->scheduled_on !== null ? ' pada '.$program->scheduled_on->format('d/m/Y') : '';
+            $loaded = $program->load('participants.student');
+
+            foreach ($loaded->participants as $part) {
+                $studentName = $part->student->nickname ?? $part->student->name;
+                $this->notifier->notifyStudentGuardians($part->student, new RemedialNotification(
+                    titleText: "Jadwal Remedial · {$subjectName}",
+                    bodyText: "{$studentName} dijadwalkan mengikuti remedial {$compLabel} ({$method->label()}){$scheduleSuffix}.",
+                    targetUrl: route('guardian.home'),
+                    tagKey: "remedial-scheduled-{$part->id}",
+                ));
+            }
+
+            return $loaded;
         });
     }
 
@@ -247,10 +266,12 @@ final class RemedialService
         return DB::transaction(function () use ($program, $entries, $kktp, $capMode, $actor): RemedialProgram {
             $now = CarbonImmutable::now(AppTimezone::name());
             $updatedCount = 0;
+            $newlyScored = [];
 
             foreach ($entries as $idx => $entry) {
                 /** @var RemedialParticipant|null $participant */
                 $participant = RemedialParticipant::query()
+                    ->with('student')
                     ->where('remedial_program_id', $program->id)
                     ->whereKey((int) $entry['participant_id'])
                     ->lockForUpdate()
@@ -263,6 +284,7 @@ final class RemedialService
                     continue;
                 }
 
+                $wasScored = $participant->status === RemedialParticipantStatus::Scored;
                 $status = RemedialParticipantStatus::from($entry['status']);
                 $note = isset($entry['note']) && trim((string) $entry['note']) !== '' ? trim((string) $entry['note']) : null;
 
@@ -287,6 +309,10 @@ final class RemedialService
                         'scored_at' => $now,
                     ])->save();
                     $updatedCount++;
+
+                    if (! $wasScored) {
+                        $newlyScored[] = $participant;
+                    }
                 } elseif ($status === RemedialParticipantStatus::Absent) {
                     $participant->forceFill([
                         'status' => RemedialParticipantStatus::Absent,
@@ -318,6 +344,21 @@ final class RemedialService
                 'kktp' => $kktp,
                 'status' => $program->status->value,
             ], $actor->id);
+
+            $subjectName = $program->teachingAssignment->subject->name;
+            $compLabel = $program->assessmentScope !== null
+                ? "LM {$program->assessmentScope->sequence}: {$program->assessmentScope->summary}"
+                : $program->component->label();
+
+            foreach ($newlyScored as $part) {
+                $studentName = $part->student->nickname ?? $part->student->name;
+                $this->notifier->notifyStudentGuardians($part->student, new RemedialNotification(
+                    titleText: "Hasil Remedial · {$subjectName}",
+                    bodyText: "Remedial {$compLabel} untuk {$studentName} telah dinilai (nilai dipakai: {$part->applied_score}).",
+                    targetUrl: route('guardian.home'),
+                    tagKey: "remedial-scored-{$part->id}",
+                ));
+            }
 
             return $program->fresh(['participants.student']) ?? $program;
         });

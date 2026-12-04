@@ -19,6 +19,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\ReportGrades\RemedialReportService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ use Inertia\Response;
  */
 class HomeController extends Controller
 {
-    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal): Response
+    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal, RemedialReportService $remedialReports): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -159,6 +160,9 @@ class HomeController extends Controller
             'assignments' => $assignments,
             'examResults' => $examResults,
             'reportCards' => $reportCards,
+            'remedials' => ($student !== null && $features->enabled(Feature::ReportCards))
+                ? $remedialReports->forStudent($student)
+                : [],
         ]);
     }
 
