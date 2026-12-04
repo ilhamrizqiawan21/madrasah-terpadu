@@ -1074,11 +1074,11 @@ class FinanceFacilitiesAndPpdbDemoSeeder extends Seeder
         );
 
         $applicants = [
-            ['PPDB-MI-2026-001', $mi->id, $waveMi1->id, 'Rayyan Al-Fatih', 'L', 'accepted', 88, 90, true, 'Memenuhi syarat kelulusan seleksi.'],
-            ['PPDB-MI-2026-002', $mi->id, $waveMi1->id, 'Khaira Azzahra', 'P', 'accepted', 92, 89, true, 'Memenuhi syarat kelulusan seleksi.'],
+            ['PPDB-MI-2026-001', $mi->id, $waveMi1->id, 'Rayyan Al-Fatih', 'L', 'passed', 88, 90, true, 'Memenuhi syarat kelulusan seleksi.'],
+            ['PPDB-MI-2026-002', $mi->id, $waveMi1->id, 'Khaira Azzahra', 'P', 'passed', 92, 89, true, 'Memenuhi syarat kelulusan seleksi.'],
             ['PPDB-MI-2026-003', $mi->id, $waveMi1->id, 'Fathan Al-Ghazali', 'L', 'pending', 80, null, true, null],
             ['PPDB-MI-2026-004', $mi->id, $waveMi1->id, 'Salma Nurul Iman', 'P', 'pending', null, null, false, null],
-            ['PPDB-RA-2026-001', $ra->id, $waveRa1->id, 'Hana Humaira', 'P', 'accepted', 85, 88, true, 'Memenuhi syarat kelulusan seleksi.'],
+            ['PPDB-RA-2026-001', $ra->id, $waveRa1->id, 'Hana Humaira', 'P', 'passed', 85, 88, true, 'Memenuhi syarat kelulusan seleksi.'],
         ];
 
         $now = CarbonImmutable::now('Asia/Makassar');
@@ -1101,7 +1101,7 @@ class FinanceFacilitiesAndPpdbDemoSeeder extends Seeder
                     'mother_occupation' => 'Ibu Rumah Tangga',
                     'parent_phone' => '0813551100'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
                     'guardian_type' => 'father',
-                    'status' => $paid ? 'verified' : 'registered',
+                    'status' => $paid ? PpdbApplicant::PAID : PpdbApplicant::REGISTERED,
                     'fee_amount' => $unitId === $mi->id ? 150_000 : 100_000,
                     'fee_paid_at' => $paid ? $now->subDays(3) : null,
                     'fee_received_by' => $paid ? $treasurer->id : null,

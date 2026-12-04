@@ -15,6 +15,11 @@ import { StudentSearch } from '@/components/app/student-search';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -50,6 +55,7 @@ type Row = {
     student_nis: string | null;
     flow?: string;
     disqualified_at?: string | null;
+    expired?: boolean;
     disqualification_reason?: string | null;
     requirements_summary?: {
         ready_for_conversion: boolean;
@@ -102,12 +108,33 @@ export default function PpdbSelection({
         classroom_id: NONE,
     });
 
-    const ready = (r: Row): boolean =>
-        r.decision === 'passed' &&
-        r.status === 'paid' &&
-        !r.disqualified_at &&
-        (r.flow !== 'staged' ||
-            (r.requirements_summary?.ready_for_conversion ?? false));
+    const notReadyReason = (r: Row): string | null => {
+        if (r.status === 'converted') {
+            return 'Sudah menjadi siswa.';
+        }
+        if (r.disqualified_at) {
+            return 'Pendaftar gugur.';
+        }
+        if (r.expired) {
+            return 'Pendaftaran kedaluwarsa karena tahun ajaran sudah dimulai.';
+        }
+        if (r.decision !== 'passed') {
+            return 'Belum dinyatakan lulus seleksi.';
+        }
+        if (r.status !== 'paid') {
+            return 'Biaya formulir belum lunas.';
+        }
+        if (
+            r.flow === 'staged' &&
+            !(r.requirements_summary?.ready_for_conversion ?? false)
+        ) {
+            const reasons = r.requirements_summary?.missing_reasons ?? [];
+            return reasons.length > 0
+                ? `Persyaratan belum lengkap: ${reasons.join('; ')}.`
+                : 'Persyaratan konversi belum lengkap.';
+        }
+        return null;
+    };
     const selectedRows = applicants.data.filter((r) => selected.includes(r.id));
     const selectedUnit = selectedRows[0]?.unit_id;
     const selectedYear = selectedRows[0]?.academic_year_id;
@@ -177,8 +204,30 @@ export default function PpdbSelection({
         {
             key: 'pick',
             label: 'Pilih',
-            render: (r) =>
-                ready(r) ? (
+            render: (r) => {
+                const reason = notReadyReason(r);
+                if (reason !== null) {
+                    return (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span
+                                    tabIndex={0}
+                                    className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <Checkbox
+                                        aria-label={`${r.name} belum bisa dikonversi: ${reason}`}
+                                        checked={false}
+                                        disabled
+                                    />
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-64">
+                                {reason}
+                            </TooltipContent>
+                        </Tooltip>
+                    );
+                }
+                return (
                     <Checkbox
                         aria-label={`Pilih ${r.name}`}
                         checked={selected.includes(r.id)}
@@ -196,7 +245,8 @@ export default function PpdbSelection({
                             )
                         }
                     />
-                ) : null,
+                );
+            },
         },
         {
             key: 'name',
