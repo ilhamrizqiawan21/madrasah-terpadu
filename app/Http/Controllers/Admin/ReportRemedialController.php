@@ -98,7 +98,7 @@ final class ReportRemedialController extends Controller
             ->with('program')
             ->where('status', '!=', RemedialParticipantStatus::Excluded->value)
             ->whereHas('program', fn ($q) => $q->whereIn('teaching_assignment_id', $assignmentIds)->where('term', $termEnum->value))
-            ->orderBy('id')->get()->mapWithKeys(static fn (RemedialParticipant $p): array => [
+            ->orderBy('scored_at')->orderBy('id')->get()->mapWithKeys(static fn (RemedialParticipant $p): array => [
                 implode(':', [$p->program->teaching_assignment_id, $p->student_id, $p->program->component->value, $p->program->assessment_scope_id ?? 0]) => $p->mastery_override,
             ]);
         foreach ($assignments as $assignment) {
@@ -118,7 +118,7 @@ final class ReportRemedialController extends Controller
                         continue;
                     }
                     $sc = $stu['scores'][$scope['id']] ?? null;
-                    if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], 'scope', $scope['id']])) === false || ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $scope['kktp'], 2) < 0)) {
+                    if ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $scope['kktp'], 2) < 0) {
                         $belowCount++;
                     }
                 }
@@ -145,7 +145,7 @@ final class ReportRemedialController extends Controller
                     continue;
                 }
                 $sc = $stu[$testField];
-                if ($masteryDecisions->get(implode(':', [$assignment->id, $stu['student_id'], $testComp->value, 0])) === false || ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $kktp, 2) < 0)) {
+                if ($sc !== null && is_numeric($sc) && bccomp($sc, (string) $kktp, 2) < 0) {
                     $testBelow++;
                 }
             }

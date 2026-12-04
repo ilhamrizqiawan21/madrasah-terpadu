@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -123,12 +124,7 @@ export default function RemedialShow({
     const [rows, setRows] = useState(
         participants.map((p) => ({
             participant_id: p.id,
-            mastery_override:
-                p.mastery_override === null
-                    ? 'auto'
-                    : p.mastery_override
-                      ? 'passed'
-                      : 'failed',
+            mastery_override: p.mastery_override === true,
             status: p.status,
             remedial_score: p.remedial_score ?? '',
             note: p.note ?? '',
@@ -163,10 +159,7 @@ export default function RemedialShow({
                 .filter((r) => r.status !== 'dikecualikan')
                 .map((r) => ({
                     ...r,
-                    mastery_override:
-                        r.mastery_override === 'auto'
-                            ? null
-                            : r.mastery_override === 'passed',
+                    mastery_override: r.mastery_override ? true : null,
                 })),
         }));
         scoreForm.post(ReportRemedialController.saveScores.url(program.id), {
@@ -437,9 +430,6 @@ export default function RemedialShow({
                             <thead>
                                 <tr className="border-b border-border bg-table-header text-center text-sm font-semibold">
                                     <th className="px-3 py-2.5">Siswa</th>
-                                    <th className="px-3 py-2.5 text-center">
-                                        Percobaan
-                                    </th>
                                     <th className="px-3 py-2.5">Nilai asli</th>
                                     <th className="px-3 py-2.5">Status</th>
                                     <th className="px-3 py-2.5">Ketuntasan</th>
@@ -490,9 +480,6 @@ export default function RemedialShow({
                                                     </p>
                                                 ) : null}
                                             </td>
-                                            <td className="px-3 py-2.5 text-center tabular-nums">
-                                                Ke-{p.attempt}
-                                            </td>
                                             <td className="px-3 py-2.5 text-right tabular-nums">
                                                 {p.original_score ?? '—'}
                                             </td>
@@ -535,38 +522,59 @@ export default function RemedialShow({
                                             </td>
                                             <td className="px-3 py-2.5">
                                                 {!excluded && (
-                                                    <Select
-                                                        value={
-                                                            state?.mastery_override ??
-                                                            'auto'
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
-                                                            updateRow(p.id, {
-                                                                mastery_override:
-                                                                    value,
-                                                            })
-                                                        }
-                                                    >
-                                                        <SelectTrigger
-                                                            className="w-36 text-foreground"
-                                                            aria-label={`Ketuntasan ${p.name}`}
+                                                    <div className="space-y-2">
+                                                        <StatusBadge
+                                                            variant={
+                                                                state?.mastery_override ||
+                                                                (preview !==
+                                                                    '—' &&
+                                                                    Number(
+                                                                        preview,
+                                                                    ) >=
+                                                                        program.kktp)
+                                                                    ? 'success'
+                                                                    : 'muted'
+                                                            }
                                                         >
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="auto">
-                                                                Sesuai nilai
-                                                            </SelectItem>
-                                                            <SelectItem value="passed">
-                                                                Tuntas
-                                                            </SelectItem>
-                                                            <SelectItem value="failed">
-                                                                Belum tuntas
-                                                            </SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
+                                                            {state?.mastery_override ||
+                                                            (preview !== '—' &&
+                                                                Number(
+                                                                    preview,
+                                                                ) >=
+                                                                    program.kktp)
+                                                                ? 'Tuntas'
+                                                                : preview ===
+                                                                    '—'
+                                                                  ? 'Belum dinilai'
+                                                                  : 'Belum tuntas'}
+                                                        </StatusBadge>
+                                                        {preview !== '—' &&
+                                                            Number(preview) <
+                                                                program.kktp && (
+                                                                <Label className="flex items-center gap-2 text-xs whitespace-nowrap">
+                                                                    <Checkbox
+                                                                        checked={
+                                                                            state?.mastery_override ??
+                                                                            false
+                                                                        }
+                                                                        onCheckedChange={(
+                                                                            checked,
+                                                                        ) =>
+                                                                            updateRow(
+                                                                                p.id,
+                                                                                {
+                                                                                    mastery_override:
+                                                                                        checked ===
+                                                                                        true,
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    Tuntaskan
+                                                                    siswa
+                                                                </Label>
+                                                            )}
+                                                    </div>
                                                 )}
                                                 {excluded && (
                                                     <span className="text-muted-foreground">
@@ -638,8 +646,7 @@ export default function RemedialShow({
                                                             <UserMinus className="size-4" />
                                                         </Button>
                                                     ) : null}
-                                                    {p.attempt >= 2 &&
-                                                    !excluded ? (
+                                                    {!excluded ? (
                                                         <Button
                                                             type="button"
                                                             size="sm"
@@ -706,7 +713,7 @@ export default function RemedialShow({
                 open={guidanceTarget !== null}
                 onOpenChange={(o) => !o && setGuidanceTarget(null)}
                 title={`Catat bimbingan · ${guidanceTarget?.name ?? ''}`}
-                description="Catatan tindak lanjut setelah percobaan ke-2 (tidak mengubah nilai rapor)."
+                description="Catatan tindak lanjut pembelajaran siswa."
                 onSubmit={submitGuidance}
                 processing={guidanceForm.processing}
                 submitLabel="Simpan bimbingan"

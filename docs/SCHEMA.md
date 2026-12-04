@@ -354,7 +354,7 @@ Unik (`student_id`,`habit_item_id`,`log_date`). Indeks (`log_date`,`verification
 
 `report_term` opsional menyimpan pilihan komponen ujian rapor (`mid` untuk STS atau `final` untuk SAS/SAT). Nilai kosong mempertahankan perilaku ujian biasa.
 
-`remedial_participants.mastery_override` bernilai nullable boolean. Nilai null mengikuti perbandingan nilai dengan KKTP, true berarti tuntas menurut guru, dan false berarti belum tuntas menurut guru. Perubahan dicatat dalam audit.
+`remedial_participants.mastery_override` bernilai nullable boolean. Nilai true berarti guru mencentang Tuntaskan siswa. Nilai null atau false lama mengikuti perbandingan nilai efektif dengan KKTP. Checkbox yang dilepas disimpan sebagai null. Perubahan dicatat dalam audit.
 
 `exam_period_id null` (opsional, belum ber-FK sampai Rilis peralihan), `subject_id → subjects` (restrict), `title string(150)`, `grade string(10) null`, `classroom_ids json`, `opens_at`, `closes_at`, `duration_minutes`, `shuffle_questions bool`, `shuffle_options bool`, `weights json` (default `{mcq:2, matching:2, essay_paper:4}`), `access_token string(20) null`, `violation_limit tinyint default 3`, `device_modes json` (`lab|tablet|phone`), `show_result_to_guardian bool default false`, `status string(32)` (`draft|scheduled|running|finished`), `locked_at null`, `created_by → users` (restrict), timestamps. Ditulis lewat `ExamService`.
 

@@ -22,6 +22,7 @@ use App\Models\SummativeScore;
 use App\Models\TeachingAssignment;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\ReportGrades\RemedialReportService;
 use App\Services\ReportGrades\RemedialService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -88,6 +89,24 @@ test('keputusan guru menuntaskan siswa menjaga nilai tertinggi dan menghentikan 
         ->toThrow(ValidationException::class, 'Tidak ada peserta');
 });
 
+test('nilai mencapai KKTP otomatis tuntas walau keputusan lama belum tuntas', function (): void {
+    $fx = t2101Fixture();
+    $service = app(RemedialService::class);
+    $data = ['term' => 'mid', 'component' => 'scope', 'assessment_scope_id' => $fx['scope']->id, 'method' => 'tes_tulis'];
+    $program = $service->createProgram($fx['assignment'], $data, $fx['teacher']);
+    $participant = $program->participants[0];
+    $participant->forceFill(['mastery_override' => false])->save();
+    $service->scoreParticipants($program, [[
+        'participant_id' => $participant->id, 'status' => 'dinilai',
+        'remedial_score' => 75, 'mastery_override' => false,
+    ]], $fx['teacher']);
+    expect($participant->fresh()->mastery_override)->toBeNull();
+    $matrix = app(RemedialReportService::class)->classroomMatrix($fx['classroom'], ReportTerm::Mid);
+    expect($matrix['rows'][0]['status_label'])->toBe('Tuntas');
+    expect(fn () => $service->createProgram($fx['assignment'], $data, $fx['teacher']))
+        ->toThrow(ValidationException::class, 'Tidak ada peserta');
+});
+
 test('kalkulator aturan nilai remedial tanpa batas dan batas KKTP tidak pernah menurunkan nilai', function (): void {
     // Mode tanpa_batas (bawaan klien)
     expect(RemedialScoreCalculator::appliedScore('60', '92', 75, RemedialCapMode::Unlimited))->toBe('92.00')
@@ -103,7 +122,7 @@ test('kalkulator aturan nilai remedial tanpa batas dan batas KKTP tidak pernah m
     expect(RemedialScoreCalculator::highestEffective('60', ['72.00', '88.00', '70.00']))->toBe('88.00');
 });
 
-test('buat program remedial otomatis mengambil siswa < KKTP, batas 2 percobaan, bimbingan, dan nilai asli utuh', function (): void {
+test('buat program remedial otomatis mengambil siswa di bawah KKTP tanpa batas dua percobaan dan nilai asli utuh', function (): void {
     $fx = t2101Fixture();
     $service = app(RemedialService::class);
 
@@ -148,14 +167,14 @@ test('buat program remedial otomatis mengambil siswa < KKTP, batas 2 percobaan, 
 
     expect($prog2->participants[0]->fresh()->applied_score)->toBe('75.00');
 
-    // Percobaan ke-3 ditolak (maks 2 percobaan)
-    expect(fn () => $service->createProgram($fx['assignment'], [
+    $prog3 = $service->createProgram($fx['assignment'], [
         'term' => ReportTerm::Mid->value,
         'component' => RemedialComponent::Scope->value,
         'assessment_scope_id' => $fx['scope']->id,
         'method' => RemedialMethod::Assignment->value,
         'student_ids' => [$fx['below']->id],
-    ], $fx['teacher']))->toThrow(ValidationException::class, 'maksimal 2 kali');
+    ], $fx['teacher']);
+    expect($prog3->participants[0]->attempt)->toBe(3);
 
     // Catat bimbingan tidak mengubah applied_score
     $service->recordGuidance($prog2->participants[0], 'Diberi bimbingan privat 2 kali.', $fx['teacher']);

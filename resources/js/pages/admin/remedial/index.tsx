@@ -214,7 +214,7 @@ export default function RemedialIndex({
             <div className="@container space-y-4">
                 <PageHeader
                     title="Remedial"
-                    description="Perbaikan nilai komponen di bawah KKTP tanpa menimpa nilai asli. Maksimal 2 percobaan per komponen."
+                    description="Perbaikan nilai komponen di bawah KKTP. Ketuntasan dihitung otomatis dari nilai yang dipakai."
                     actions={
                         <Button
                             type="button"

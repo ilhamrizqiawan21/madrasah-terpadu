@@ -777,6 +777,8 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 ### Penyesuaian alur CBT awal dan Remedial — Disetujui pemilik
 
+Revisi pemilik 2026-12-04. Ketuntasan dihitung otomatis dari nilai efektif terhadap KKTP. Guru menuntaskan siswa yang nilainya masih rendah melalui checkbox Tuntaskan siswa. Keputusan lama bernilai false mengikuti perhitungan otomatis. Batas dua percobaan dan tahapan bimbingan khusus percobaan kedua dihapus, sementara riwayat program tetap disimpan.
+
 Guru dapat menandai ujian sebagai tes STS atau SAS/SAT. Hasil final masuk nilai tes rapor dan tersaring otomatis pada panel Perlu Remedial bila di bawah KKTP. Guru menentukan pembuatan program, metode, dan jadwal remedial. Hasil yang masih menunggu esai belum disalin. Komponen yang terkirim atau rapor terkunci mengikuti proteksi yang sudah berlaku. Nilai efektif memakai nilai tertinggi. Guru dapat menyimpan keputusan ketuntasan terpisah dengan audit. Keputusan tuntas menghentikan saran remedial berikutnya untuk komponen tersebut.
 
 ## ADR-052 — Portal pendaftar PPDB (Diterima pemilik 2026-12-03; rekomendasi Claude, T-2202 ditunda; eksekutor Gemini)

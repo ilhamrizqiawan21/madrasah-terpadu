@@ -44,8 +44,6 @@ use Illuminate\Support\Carbon;
 ])]
 class RemedialProgram extends Model
 {
-    public const int MAX_ATTEMPTS = 2;
-
     /**
      * @return array<string, string>
      */

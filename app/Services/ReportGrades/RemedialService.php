@@ -118,7 +118,7 @@ final class RemedialService
             foreach ($enrolledStudentIds as $sid) {
                 $decision = $priorParticipants->get($sid, collect())
                     ->where('status', '!=', RemedialParticipantStatus::Excluded)
-                    ->sortByDesc('id')->first();
+                    ->sortByDesc('id')->sortByDesc(fn (RemedialParticipant $p): int => $p->scored_at?->getTimestamp() ?? 0)->first();
                 if ($decision?->mastery_override === true) {
                     continue;
                 }
@@ -127,7 +127,7 @@ final class RemedialService
                     ->where('status', RemedialParticipantStatus::Scored)
                     ->pluck('applied_score');
                 $effective = RemedialScoreCalculator::highestEffective($raw, $priorApplied);
-                if ($decision?->mastery_override === false || ($effective !== null && bccomp($effective, (string) $kktp, 2) < 0)) {
+                if ($effective !== null && bccomp($effective, (string) $kktp, 2) < 0) {
                     $candidateIds[] = $sid;
                 }
             }
@@ -139,14 +139,6 @@ final class RemedialService
                 ->where('status', '!=', RemedialParticipantStatus::Excluded)
                 ->count();
 
-            if ($attemptsUsed >= RemedialProgram::MAX_ATTEMPTS) {
-                if ($explicitIds !== null) {
-                    throw ValidationException::withMessages(['student_ids' => 'Siswa sudah mencapai batas maksimal 2 kali remedial pada komponen ini. Gunakan Catat bimbingan.']);
-                }
-
-                continue;
-            }
-
             $participantRows[] = [
                 'student_id' => $sid,
                 'original_score' => $rawScores[$sid] ?? null,
@@ -155,7 +147,7 @@ final class RemedialService
         }
 
         if ($participantRows === []) {
-            throw ValidationException::withMessages(['student_ids' => 'Tidak ada peserta yang memenuhi syarat remedial (semua sudah tuntas atau mencapai batas 2 percobaan).']);
+            throw ValidationException::withMessages(['student_ids' => 'Tidak ada peserta yang memenuhi syarat remedial (semua sudah tuntas).']);
         }
 
         return DB::transaction(function () use ($assignment, $term, $component, $scope, $method, $data, $participantRows, $actor): RemedialProgram {
@@ -292,7 +284,7 @@ final class RemedialService
 
                 if (array_key_exists('mastery_override', $entry)) {
                     $beforeMastery = $participant->mastery_override;
-                    $participant->forceFill(['mastery_override' => $entry['mastery_override']])->save();
+                    $participant->forceFill(['mastery_override' => $entry['mastery_override'] === true ? true : null])->save();
                     if ($beforeMastery !== $participant->mastery_override) {
                         $this->audit->record('remedial.mastery_decided', $participant,
                             ['mastery_override' => $beforeMastery],
@@ -380,7 +372,7 @@ final class RemedialService
     }
 
     /**
-     * Mencatat bimbingan tindak lanjut setelah percobaan ke-2 tanpa mengubah nilai.
+     * Mencatat bimbingan tindak lanjut tanpa mengubah nilai.
      *
      * @throws AuthorizationException
      */
