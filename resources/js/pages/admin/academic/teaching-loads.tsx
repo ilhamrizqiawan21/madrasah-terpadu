@@ -98,7 +98,7 @@ export default function TeachingLoads({
                 />
 
                 <div className="flex flex-wrap items-end gap-3">
-                    <div className="space-y-2">
+                    <div className="w-full space-y-2 sm:w-auto">
                         <Label htmlFor="load-teacher">Guru</Label>
                         <Select
                             value={teacherId === null ? ALL : String(teacherId)}
@@ -110,7 +110,10 @@ export default function TeachingLoads({
                                 )
                             }
                         >
-                            <SelectTrigger id="load-teacher" className="w-72">
+                            <SelectTrigger
+                                id="load-teacher"
+                                className="w-full sm:w-72"
+                            >
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -171,14 +174,20 @@ export default function TeachingLoads({
                     <div className="overflow-x-auto rounded-xl border bg-card">
                         <table className="w-full min-w-[44rem] border-collapse text-sm">
                             <thead>
-                                <tr className="border-b">
-                                    <th className="w-10 px-2 py-2">No</th>
-                                    <th className="px-3 py-2">Guru</th>
-                                    <th className="px-3 py-2">
+                                <tr className="border-b bg-muted/30 text-xs font-medium text-muted-foreground">
+                                    <th className="w-12 px-2 py-2.5 text-center">
+                                        No
+                                    </th>
+                                    <th className="px-3 py-2.5 text-left">
+                                        Guru
+                                    </th>
+                                    <th className="px-3 py-2.5 text-left">
                                         Mata Pelajaran
                                     </th>
-                                    <th className="px-3 py-2">Kelas</th>
-                                    <th className="w-28 px-2 py-2">
+                                    <th className="w-24 px-3 py-2.5 text-center">
+                                        Kelas
+                                    </th>
+                                    <th className="w-36 px-3 py-2.5 text-center">
                                         JP/Minggu
                                     </th>
                                 </tr>
@@ -198,7 +207,7 @@ export default function TeachingLoads({
                                                                 t.rows.length +
                                                                 1
                                                             }
-                                                            className="px-2 py-2 text-center tabular-nums"
+                                                            className="border-r border-border/50 px-2 py-2.5 text-center tabular-nums"
                                                         >
                                                             {i + 1}
                                                         </td>
@@ -208,20 +217,20 @@ export default function TeachingLoads({
                                                                 t.rows.length +
                                                                 1
                                                             }
-                                                            className="px-3 py-2 text-left font-medium"
+                                                            className="border-r border-border/50 px-3 py-2.5 text-left font-medium"
                                                         >
                                                             {t.teacher}
                                                         </th>
                                                     </>
                                                 )}
-                                                <td className="px-3 py-2 text-left">
+                                                <td className="px-3 py-2.5 text-left">
                                                     {r.subject}
                                                 </td>
-                                                <td className="px-3 py-2">
+                                                <td className="px-3 py-2.5 text-center tabular-nums">
                                                     {r.classroom}
                                                 </td>
                                                 <td
-                                                    className="px-2 py-2 text-center tabular-nums"
+                                                    className="px-3 py-2.5 text-center whitespace-nowrap tabular-nums"
                                                     title={
                                                         r.scheduled > 0
                                                             ? 'Dari jadwal pelajaran'
@@ -246,13 +255,13 @@ export default function TeachingLoads({
                                         ))}
                                         <tr className="border-b bg-muted/40 font-semibold">
                                             <td
-                                                className="px-3 py-2"
+                                                className="px-3 py-2 text-right text-xs text-muted-foreground"
                                                 colSpan={2}
                                             >
                                                 {t.subjects} mapel · {t.classes}{' '}
                                                 kelas
                                             </td>
-                                            <td className="px-2 py-2 text-center tabular-nums">
+                                            <td className="px-3 py-2 text-center tabular-nums">
                                                 {t.jp} JP
                                             </td>
                                         </tr>
