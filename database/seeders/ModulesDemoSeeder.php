@@ -139,8 +139,8 @@ class ModulesDemoSeeder extends Seeder
                 'billing', 'payments', 'examPeriods', 'wallets', 'cashBook', 'bos', 'zis', 'payroll', 'ledger', 'cooperative', 'paymentOrders',
                 'staffAttendance', 'dormitory', 'guestBook', 'helpdesk', 'facilities', 'ppdb', 'websiteMenus', 'extras',
             ];
-            // `app:demo-fill` membatasi bagian lewat DEMO_SECTIONS (dipisah koma) agar data asli tidak tercampur.
-            $only = array_filter(array_map('trim', explode(',', (string) env('DEMO_SECTIONS', ''))));
+            // `app:demo-fill` membatasi bagian lewat config `sekolah.demo.sections` (dipisah koma) agar data asli tidak tercampur.
+            $only = array_filter(array_map('trim', explode(',', (string) config('sekolah.demo.sections', ''))));
             if ($only !== []) {
                 $sections = array_values(array_intersect($sections, $only));
             }

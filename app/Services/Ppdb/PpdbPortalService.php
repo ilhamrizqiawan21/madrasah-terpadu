@@ -6,6 +6,7 @@ namespace App\Services\Ppdb;
 
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\Role;
+use App\Models\Enrollment;
 use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
@@ -68,7 +69,7 @@ final class PpdbPortalService
 
         $startsOn = $applicant->wave->academicYear->starts_on;
 
-        return $startsOn !== null && $this->today()->lt($startsOn);
+        return $this->today()->lt($startsOn);
     }
 
     /**
@@ -202,7 +203,7 @@ final class PpdbPortalService
         $resultMeta = $announced
             ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision)
             : ($wave->announcement_on !== null
-                ? 'Diumumkan '.$wave->announcement_on->locale('id')->translatedFormat('d M Y')
+                ? 'Diumumkan '.$wave->announcement_on->translatedFormat('d M Y')
                 : 'Menunggu pengumuman panitia');
 
         $classroomName = $this->activeClassroomName($applicant);
@@ -215,7 +216,7 @@ final class PpdbPortalService
             [
                 'step' => 1,
                 'title' => 'Formulir terkirim',
-                'meta' => $applicant->created_at->timezone(AppTimezone::name())->locale('id')->translatedFormat('d M Y'),
+                'meta' => $applicant->created_at->timezone(AppTimezone::name())->translatedFormat('d M Y'),
                 'state' => 'done',
             ],
             [
@@ -282,18 +283,15 @@ final class PpdbPortalService
             'reregistered_at' => $applicant->reregistered_at?->toIso8601String(),
             'converted' => $applicant->status === PpdbApplicant::CONVERTED,
             'placement' => $applicant->status === PpdbApplicant::CONVERTED ? [
-                'nis' => $applicant->student?->nis ?? $applicant->registration_number,
+                'nis' => $applicant->student->nis ?? $applicant->registration_number,
                 'classroom' => $enrollment?->classroom?->name,
                 'homeroom_teacher' => $enrollment?->classroom?->homeroomTeacher?->name,
-                'starts_on' => $wave->academicYear->starts_on?->toDateString(),
+                'starts_on' => $wave->academicYear->starts_on->toDateString(),
             ] : null,
         ];
     }
 
-    /**
-     * @return \App\Models\Enrollment|null
-     */
-    private function activeEnrollment(PpdbApplicant $applicant): ?\App\Models\Enrollment
+    private function activeEnrollment(PpdbApplicant $applicant): ?Enrollment
     {
         if ($applicant->student === null) {
             return null;

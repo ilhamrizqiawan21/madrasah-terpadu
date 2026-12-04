@@ -6,13 +6,16 @@ namespace App\Http\Requests\Student;
 
 use App\Enums\Role;
 use App\Models\PpdbApplicantDocument;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UploadPpdbDocumentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole(Role::Student->value) ?? false;
+        $user = $this->user();
+
+        return $user instanceof User && $user->hasRole(Role::Student->value);
     }
 
     /**

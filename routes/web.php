@@ -16,7 +16,6 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SitePpdbController;
-use App\Http\Controllers\Student\HomeController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
 use Illuminate\Support\Facades\Route;
 

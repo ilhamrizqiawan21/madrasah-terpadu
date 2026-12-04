@@ -36,8 +36,7 @@ final class DemoFill extends Command
         $before = $this->maxIds();
 
         if (($sections = (string) $this->option('sections')) !== '') {
-            putenv("DEMO_SECTIONS={$sections}");
-            $_ENV['DEMO_SECTIONS'] = $_SERVER['DEMO_SECTIONS'] = $sections;
+            config(['sekolah.demo.sections' => $sections]);
         }
 
         if (($teacher = (string) $this->option('teacher')) !== '') {
