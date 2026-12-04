@@ -213,3 +213,7 @@ Setiap kelas di bawah punya docblock yang menjelaskan alur dan aturan yang tidak
 | Notifikasi wali                 | `Services/Notifications/GuardianNotifier`                                             | Satu pintu; notifikasi dikirim setelah commit lewat antrean.                    |
 | Beranda portal wali             | `Services/Guardian/GuardianHomeSummaryService`                                        | Cache 60 detik per siswa; pintasan muncul sesuai fitur aktif.                   |
 | Fitur aktif/nonaktif            | `Services/Features/FeatureFlags` + middleware `feature:`                              | Menu, rute, dan pintasan wali mengikuti flag ini.                               |
+
+### Fondasi sesi PPDB (ADR-053, T-2301)
+
+`Services/Ppdb/PpdbSelectionSessionService` menulis sesi dan konfigurasi flow dalam transaksi dengan kunci gelombang, pemeriksaan `students.manage` + `UnitScope`, dan `AuditLogger`. Sesi tidak dapat dipindahkan ke gelombang lain; waktu dinormalisasi WITA. `configureFlow` hanya sebelum ada sesi, pendaftar, atau pengumuman; flow bertahap memerlukan tenggat pilih sesi. Bawaan DB tetap `legacy`; belum ada rute atau aktivasi flow baru di portal, sehingga tahapan uang pangkal/persyaratan tidak berubah. Kuota dan pemesanan sesi dilanjutkan T-2302 setelah keputusan kuota.

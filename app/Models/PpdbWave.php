@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\PpdbFlow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +32,8 @@ use Illuminate\Support\Carbon;
  * @property bool $show_scores
  * @property CarbonImmutable|null $reregistration_deadline
  * @property bool $is_active
+ * @property PpdbFlow $flow
+ * @property CarbonImmutable|null $selection_booking_deadline
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Unit $unit
@@ -40,6 +43,7 @@ use Illuminate\Support\Carbon;
     'unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements',
     'opens_on', 'closes_on', 'verification_deadline', 'test_schedule', 'announcement_on', 'contact',
     'announced_at', 'show_scores', 'reregistration_deadline', 'is_active',
+    'flow', 'selection_booking_deadline',
 ])]
 class PpdbWave extends Model
 {
@@ -67,6 +71,8 @@ class PpdbWave extends Model
     protected function casts(): array
     {
         return [
+            'flow' => PpdbFlow::class,
+            'selection_booking_deadline' => 'immutable_datetime',
             'quota' => 'integer',
             'form_fee' => 'integer',
             'is_active' => 'boolean',
@@ -171,6 +177,12 @@ class PpdbWave extends Model
         }
 
         return $notes;
+    }
+
+    /** @return HasMany<PpdbSelectionSession, $this> */
+    public function selectionSessions(): HasMany
+    {
+        return $this->hasMany(PpdbSelectionSession::class)->orderBy('starts_at')->orderBy('id');
     }
 
     public function isAnnounced(): bool

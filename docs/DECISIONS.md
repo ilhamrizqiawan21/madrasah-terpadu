@@ -827,3 +827,44 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 - **Usulan:** wali dinyatakan memiliki akses ke `PpdbApplicant` apabila: (a) sesudah konversi, `student_id` tertaut ke wali di `guardian_student`; atau (b) sebelum konversi, nomor HP wali yang ternormalisasi (`PhoneNumber::normalize($guardian->phone)`) sama dengan nomor HP wali pendaftar (`PpdbService::normalizedGuardianPhone($applicant)`).
 - **Alternatif:** menambah kolom `guardian_id` nullable pada `ppdb_applicants` yang diisi saat `registerOnline` / tautan manual panitia (butuh migrasi baru, lebih eksplisit bila satu nomor HP dipakai bergantian).
 - **Status:** Usulan (menunggu konfirmasi pemilik/Claude sebelum T-2206).
+
+## ADR-053 — Alur PPDB bertahap: sesi seleksi, uang pangkal, persyaratan (Eksekusi bertahap disetujui, 2026-12-04)
+
+**Pengesahan lanjutan:** pemilik memerintahkan "mulai eksekusi satu persatu yang rapi" setelah rancangan disampaikan; Codex mengambil alih Claude. Pemilik memilih **kuota per sesi ditentukan panitia** melalui jawaban eksplisit. T-2301 menyiapkan fondasi saja; pemesanan dan penerapan kuota pada T-2302. Gelombang lama tetap `legacy`; belum ada aktivasi flow bertahap melalui UI. Rincian yang masih terbuka di bawah tetap menunggu keputusan saat tugas terkait dimulai.
+
+**Dasar:** catatan klien dan keputusan pemilik di HANDOFF bagian "Permintaan klien: alur PPDB baru", ditegaskan kembali dalam sesi Codex 2026-12-04; pemilik memerintahkan mulai dan menyatakan Codex menggantikan Claude karena token Claude habis. Keputusan bisnis di bawah sudah dikonfirmasi pemilik; rincian teknis baru tetap berstatus Usulan sesuai AGENTS §6. ADR-052 dipertahankan sebagai riwayat, bukan diedit agar seolah sudah mencakup flow ini.
+
+### Keputusan bisnis pemilik
+
+1. Urutan: daftar → bayar formulir → pilih sesi seleksi → wawancara → pengumuman kelulusan → bayar uang pangkal → lengkapi persyaratan ketik/unggah. Uang pangkal hanya terbuka bagi yang lulus setelah hasil diumumkan; persyaratan terbuka setelah uang pangkal lunas.
+2. Panitia menentukan sesi tanggal dan jam; pendaftar memilih sesi yang tersedia dan boleh mengganti pilihannya. Ini bukan input jadwal bebas oleh pendaftar.
+3. Tidak memilih sesi sampai tenggat = gugur, berbeda dari tidak lulus. Sudah memilih namun tidak hadir = dijadwalkan ulang panitia. Pendaftar gugur yang ikut lagi mendapat pendaftaran dan nomor baru, membayar formulir lagi; riwayat lama disimpan.
+4. Pengumuman serentak per gelombang, dilihat setelah login. Uang pangkal dibayar lunas sekali, nominal per jenjang/unit melalui pengaturan gelombang. Tenggat satu bulan sejak pengumuman; lewat tenggat hanya ditandai, keputusan lanjutan oleh panitia.
+5. Formulir juga sekali bayar. Persyaratan terdiri dari isian manual dan unggahan; data mengacu EMIS setelah template operator tersedia.
+6. "Nilai tertinggi" adalah aturan remedial ADR-051, bukan aturan seleksi PPDB.
+
+### Usulan rancangan teknis
+
+1. **Paket P-28, bertahap.** Tidak mengubah pembayaran formulir yang sudah ada. Migrasi baru, transaksi service + audit, otorisasi siswa/wali dan cakupan unit berlaku untuk semua jalur portal, kasir, gateway, serta aksi panitia.
+2. **Sesi:** tabel `ppdb_selection_sessions` milik gelombang, `starts_at`, `ends_at`, `is_active`; waktu WITA, akhir sesudah awal. Gelombang mempunyai `selection_booking_deadline`. Pendaftar mempunyai `selection_session_id`, `selection_booked_at`, `selection_attended_at`, `disqualified_at`, `disqualification_reason`. Referensi sesi harus milik gelombang pendaftar. Pemilihan setelah formulir lunas, sebelum batas, dan sesi belum dimulai; perubahan mengunci baris pendaftar dan sesi. Reschedule panitia dicatat dengan alasan dan notifikasi. Kuota tiap sesi ditentukan panitia (jawaban pemilik); tidak ada batas bawaan yang dikarang oleh sistem.
+3. **Gugur:** command terjadwal memproses pendaftar aktif yang sudah melewati batas tanpa sesi secara idempoten; simpan penanda gugur terpisah dari keputusan wawancara. Penilaian, pembayaran baru, dan konversi menolak pendaftar gugur. Pengumuman gelombang mengecualikan yang gugur dari pemeriksaan peserta belum dinilai. Tidak hadir tidak boleh ikut digugurkan otomatis.
+4. **Uang pangkal khusus pendaftar (opsi A pilihan pemilik):** tujuan PaymentOrder terpisah dari `ppdb_fee`, misalnya `ppdb_entrance_fee`; tidak membuat siswa `candidate` atau invoice siswa sebelum konversi. Nominal di gelombang; nilai tagihan dan tenggat dibekukan saat pengumuman pertama, satu bulan kalender WITA memakai `addMonthNoOverflow` sebagai usulan penanganan akhir bulan. Pengumuman ulang tidak mereset tenggat. Order pending digunakan ulang, nominal dari server, proses webhook mengikuti PAYMENTS sepenuhnya. Kasir dan gateway memakai satu service pelunasan dan pencatatan kas; callback browser tidak melunasi. Pembayaran ganda masuk peninjauan, bukan pemasukan kedua. Status `paid` formulir tidak dipakai sebagai bukti lunas uang pangkal.
+5. **Lewat tenggat:** tampilkan penanda tanpa otomatis menggugurkan atau menghapus tagihan. Penanganan order baru/tertunda setelah tenggat perlu keputusan eksplisit; settlement uang yang sudah diterima wajib direkonsiliasi, tidak boleh diabaikan hanya karena terlambat. Bila keputusan lulus diubah setelah ada pembayaran/order, tahan aksi dan arahkan peninjauan keuangan; jangan mengubah atau menghapus ledger.
+6. **Persyaratan:** definisi terstruktur per gelombang dengan key stabil, label, jenis `text|file`, penanda wajib dan urutan; jawaban ketik terpisah dari dokumen privat yang ada. Versi definisi untuk pendaftar aktif harus dijaga agar perubahan konfigurasi tidak merusak jawaban lama. Validasi server mengunci tahap sebelum uang pangkal lunas, termasuk URL lama dan unggah atas nama oleh wali/panitia. Tipe/kolom EMIS tidak dikarang sebelum template diterima. Berkas lama tetap tersimpan dan dapat ditinjau; jangan hapus atau memaksa unggah ulang otomatis.
+7. **Konversi:** usulan prasyarat hasil lulus sudah diumumkan, uang pangkal lunas, serta persyaratan wajib lengkap dan berkas wajib diterima. `confirmReregistration` bukan bukti pembayaran. Saat konversi, pertahankan tautan pembayaran uang pangkal dan cegah tagihan uang pangkal terbit lagi untuk siswa yang sudah lunas; integrasi Keuangan Siswa wajib diuji sebelum aktivasi.
+8. **Menu:** pertahankan portal lima menu Beranda · Berkas · Tagihan · Pengumuman · Akun; pemilihan sesi di Beranda, uang formulir/pangkal di Tagihan, isian dan unggahan di Berkas dengan status terkunci sebelum tahapnya. Panitia: Pengaturan PPDB (gelombang, sesi, persyaratan), Data Pendaftar (jadwal/kehadiran/persyaratan), Hasil Seleksi (nilai dan umumkan), Kasir PPDB (formulir/pangkal). Mockup P2–P5/P7–P9 harus diperbarui sebelum implementasi UI.
+9. **Transisi:** jangan mengaktifkan aturan baru ke gelombang berjalan secara otomatis. Usulan penanda flow per gelombang, gelombang lama tetap flow ADR-052 sampai pemilik menentukan migrasi. Pendaftar lama, pembayaran, berkas, dan hasil yang sudah diumumkan tidak boleh kehilangan akses atau dianggap gugur karena data sesi belum ada.
+
+### Belum diputuskan / dependensi
+
+- Kuota tiap sesi **sudah diputuskan: ditentukan panitia**. Aturan ganti jadwal setelah tenggat masih terbuka.
+- Pendaftar gugur boleh daftar baru dalam gelombang yang sama atau harus gelombang berikutnya.
+- Template kolom EMIS; rincian tenggat kelengkapan persyaratan setelah uang pangkal.
+- Kebijakan bayar setelah tenggat dan tindakan panitia (perpanjang/tolak/lanjut), termasuk efek perubahan kelulusan setelah uang pangkal dibayar.
+- Persetujuan rincian teknis di atas, khususnya aturan akhir bulan, konversi, dan transisi gelombang lama. Tidak menganggap perintah mulai sebagai persetujuan otomatis atas rincian yang baru dibuat setelah perintah tersebut.
+
+**Validasi sebelum aktivasi:** tes tahap terlarang lewat URL langsung; lintas pendaftar/unit; ganti sesi; gugur idempoten; tidak hadir; pengumuman berulang; akhir bulan; webhook ganda dan balapan kasir/gateway; telat bayar; perubahan keputusan; berkas lama; konversi tanpa tagihan ganda. `composer check` wajib hijau; UI sesuai mockup dan diverifikasi antislop-ui/playwright-cli.
+
+### Persetujuan perbaikan validasi pendukung (pemilik, 2026-12-04)
+
+Pemilik mengizinkan memperbaiki setup tes usang tanpa mengurangi assertion bisnis, kemudian secara eksplisit mengizinkan mengganti assertion panjang sandi dengan konstanta sandi bawaan (hash/audit/kebocoran tetap diuji), label komposisi menjadi SPP MI, serta mempertahankan total 7 jurnal dengan filter 6 Kas Tunai dan 1 Bank. Ini menyelaraskan tes dengan keputusan sebelumnya, bukan perubahan aturan produk baru.
