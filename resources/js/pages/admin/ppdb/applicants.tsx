@@ -855,7 +855,7 @@ export default function PpdbApplicants({
                     }
                 }}
             >
-                <DialogContent className="max-w-xl">
+                <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>
                             Verifikasi berkas · {docApplicant?.name}
@@ -867,21 +867,21 @@ export default function PpdbApplicants({
                     </DialogHeader>
 
                     {docApplicant ? (
-                        <div className="space-y-4">
+                        <div className="min-w-0 space-y-4">
                             {docApplicant.documents.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
                                     Belum ada berkas yang diunggah.
                                 </p>
                             ) : (
-                                <ul className="divide-y rounded-md border">
+                                <ul className="min-w-0 divide-y rounded-md border">
                                     {docApplicant.documents.map((d) => (
                                         <li
                                             key={d.id}
-                                            className="space-y-2 p-3 text-sm"
+                                            className="min-w-0 space-y-2 p-3 text-sm"
                                         >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0">
-                                                    <p className="font-medium">
+                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="font-medium break-words">
                                                         {d.requirement ??
                                                             d.name}
                                                     </p>
@@ -962,8 +962,9 @@ export default function PpdbApplicants({
                                             </div>
 
                                             {revisionDocId === d.id ? (
-                                                <div className="flex items-center gap-2 pt-1">
+                                                <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
                                                     <Input
+                                                        className="min-w-0 flex-1"
                                                         placeholder="Tulis alasan perbaikan (wajib)"
                                                         value={revisionNote}
                                                         onChange={(e) =>
@@ -1015,7 +1016,7 @@ export default function PpdbApplicants({
 
                             {docApplicant.wave_slots.length > 0 ? (
                                 <form
-                                    className="space-y-2 rounded-md border border-border p-3"
+                                    className="min-w-0 space-y-2 rounded-md border border-border p-3"
                                     onSubmit={(e) => {
                                         e.preventDefault();
                                         docUploadForm.post(
@@ -1037,7 +1038,7 @@ export default function PpdbApplicants({
                                     <p className="text-xs font-semibold">
                                         Unggah berkas atas nama pendaftar
                                     </p>
-                                    <div className="grid gap-2 sm:grid-cols-2">
+                                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                                         <Select
                                             value={
                                                 docUploadForm.data.requirement
@@ -1049,7 +1050,7 @@ export default function PpdbApplicants({
                                                 )
                                             }
                                         >
-                                            <SelectTrigger>
+                                            <SelectTrigger className="w-full min-w-0">
                                                 <SelectValue placeholder="Pilih slot syarat" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -1067,6 +1068,7 @@ export default function PpdbApplicants({
                                         </Select>
                                         <Input
                                             type="file"
+                                            className="w-full min-w-0"
                                             accept=".pdf,.jpg,.jpeg,.png"
                                             onChange={(e) =>
                                                 docUploadForm.setData(

@@ -570,7 +570,7 @@ export default function PpdbWaves({
                     }
                 }}
             >
-                <DialogContent className="max-w-xl">
+                <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-xl">
                     <DialogHeader>
                         <DialogTitle>
                             Pengumuman panitia · {boardWave?.name}

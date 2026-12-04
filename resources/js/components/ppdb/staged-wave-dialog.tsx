@@ -168,7 +168,7 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+            <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         Alur bertahap, sesi &amp; persyaratan · {wave.name}
