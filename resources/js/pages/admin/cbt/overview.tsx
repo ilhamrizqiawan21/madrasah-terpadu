@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     Activity,
-    BookOpen,
     ClipboardCheck,
     Download,
     FileSpreadsheet,
@@ -18,6 +17,7 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateText } from '@/components/app/date-text';
 import { PageHeader } from '@/components/app/page-header';
+import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,8 @@ type ExamRow = {
     submitted_sessions_count: number;
     final_results_count: number;
     awaiting_essay_count: number;
+    can_edit: boolean;
+    can_delete: boolean;
 };
 
 type Props = {
@@ -236,14 +238,32 @@ export default function CbtOverviewPage({
             render: (row) => {
                 if (mode === 'questions') {
                     return (
-                        <Button asChild size="sm" variant="outline">
-                            <Link
-                                href={CbtQuestionController.index.url(row.id)}
-                            >
-                                <BookOpen className="size-4" />
-                                Kelola soal
-                            </Link>
-                        </Button>
+                        <RowActions
+                            itemName={row.title}
+                            deleteTitle="Hapus paket soal ujian?"
+                            deleteDescription={`Paket soal "${row.title}" beserta seluruh ${row.questions_count} butir soal di dalamnya akan dihapus permanen.`}
+                            onEdit={
+                                row.can_edit
+                                    ? () =>
+                                          router.visit(
+                                              CbtQuestionController.index.url(
+                                                  row.id,
+                                              ),
+                                          )
+                                    : undefined
+                            }
+                            onDelete={
+                                row.can_delete
+                                    ? () =>
+                                          router.delete(
+                                              CbtExamController.destroy.url(
+                                                  row.id,
+                                              ),
+                                              { preserveScroll: true },
+                                          )
+                                    : undefined
+                            }
+                        />
                     );
                 }
 

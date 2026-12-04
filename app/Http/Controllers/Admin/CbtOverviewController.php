@@ -59,6 +59,7 @@ class CbtOverviewController extends Controller
             ->with(['subject:id,unit_id,code,name'])
             ->withCount([
                 'questions',
+                'sessions',
                 'sessions as active_sessions_count' => fn (Builder $q) => $q->where('status', ExamSessionStatus::InProgress->value),
                 'sessions as locked_sessions_count' => fn (Builder $q) => $q->where('status', ExamSessionStatus::Locked->value),
                 'sessions as submitted_sessions_count' => fn (Builder $q) => $q->whereIn('status', [
@@ -102,6 +103,8 @@ class CbtOverviewController extends Controller
                 'submitted_sessions_count' => (int) ($exam->submitted_sessions_count ?? 0),
                 'final_results_count' => (int) ($exam->final_results_count ?? 0),
                 'awaiting_essay_count' => (int) ($exam->awaiting_essay_count ?? 0),
+                'can_edit' => $actor->can('update', $exam),
+                'can_delete' => $actor->can('delete', $exam) && ! $exam->isLocked() && (int) ($exam->sessions_count ?? 0) === 0,
             ]);
 
         $subjects = Subject::query()

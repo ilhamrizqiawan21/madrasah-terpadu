@@ -1,5 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { FileSpreadsheet, KeyRound, Lock, Plus } from 'lucide-react';
+import {
+    Download,
+    FileSpreadsheet,
+    FileText,
+    KeyRound,
+    Lock,
+    Plus,
+} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
@@ -77,6 +84,9 @@ export default function CbtQuestionsIndex({
     const [correctTarget, setCorrectTarget] = useState<QuestionRow | null>(
         null,
     );
+    const [typeFilter, setTypeFilter] = useState<
+        'all' | 'mcq' | 'matching' | 'essay_paper'
+    >('all');
 
     const form = useForm<{
         type: 'mcq' | 'matching' | 'essay_paper';
@@ -220,6 +230,18 @@ export default function CbtQuestionsIndex({
         );
     };
 
+    const countsByType = {
+        all: questions.length,
+        mcq: questions.filter((q) => q.type === 'mcq').length,
+        matching: questions.filter((q) => q.type === 'matching').length,
+        essay_paper: questions.filter((q) => q.type === 'essay_paper').length,
+    };
+
+    const filteredQuestions =
+        typeFilter === 'all'
+            ? questions
+            : questions.filter((q) => q.type === typeFilter);
+
     return (
         <StaffLayout
             breadcrumbs={[
@@ -238,32 +260,67 @@ export default function CbtQuestionsIndex({
                     title={`Bank soal — ${exam.title}`}
                     description={`${exam.subject} · ${questions.length} soal (${exam.status_label})`}
                     actions={
-                        canEdit ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setImportOpen(true)}
-                                >
-                                    <FileSpreadsheet
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                    Impor Word/Excel
-                                </Button>
-                                <Button type="button" onClick={openCreate}>
-                                    <Plus
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                    Tambah soal
-                                </Button>
-                            </div>
-                        ) : exam.is_locked ? (
-                            <StatusBadge variant="warning">
-                                <Lock className="mr-1 size-3" /> Soal terkunci
-                            </StatusBadge>
-                        ) : undefined
+                        <div className="flex flex-wrap items-center gap-2">
+                            {questions.length > 0 && (
+                                <>
+                                    <Button variant="outline" asChild>
+                                        <a
+                                            href={CbtQuestionController.exportPdf.url(
+                                                exam.id,
+                                            )}
+                                        >
+                                            <Download
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Ekspor PDF
+                                        </a>
+                                    </Button>
+                                    <Button variant="outline" asChild>
+                                        <a
+                                            href={CbtQuestionController.exportWord.url(
+                                                exam.id,
+                                            )}
+                                        >
+                                            <FileText
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Ekspor Word
+                                        </a>
+                                    </Button>
+                                </>
+                            )}
+                            {canEdit ? (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setImportOpen(true)}
+                                    >
+                                        <FileSpreadsheet
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Impor Word/Excel
+                                    </Button>
+                                    <Button type="button" onClick={openCreate}>
+                                        <Plus
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Tambah soal
+                                    </Button>
+                                </>
+                            ) : (
+                                exam.is_locked && (
+                                    <StatusBadge variant="warning">
+                                        <Lock className="mr-1 size-3" /> Soal
+                                        terkunci
+                                    </StatusBadge>
+                                )
+                            )}
+                        </div>
                     }
                 />
 
@@ -289,35 +346,162 @@ export default function CbtQuestionsIndex({
                     />
                 ) : (
                     <div className="space-y-4">
-                        {questions.map((question, index) => (
-                            <div
-                                key={question.id}
-                                className="rounded-lg border border-border bg-card p-4 shadow-xs"
-                            >
-                                <div className="flex items-start justify-between gap-4">
-                                    <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {(
+                                [
+                                    ['all', 'Semua'],
+                                    ['mcq', 'Pilihan ganda'],
+                                    ['matching', 'Menjodohkan'],
+                                    ['essay_paper', 'Essay kertas'],
+                                ] as const
+                            ).map(([key, label]) => (
+                                <Button
+                                    key={key}
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                        typeFilter === key
+                                            ? 'default'
+                                            : 'outline'
+                                    }
+                                    onClick={() => setTypeFilter(key)}
+                                >
+                                    {label} ({countsByType[key]})
+                                </Button>
+                            ))}
+                        </div>
+
+                        {filteredQuestions.map((question) => {
+                            const questionNumber =
+                                questions.findIndex(
+                                    (q) => q.id === question.id,
+                                ) + 1;
+                            const pairEntries = Object.entries(
+                                question.answer_key?.pairs ?? {},
+                            );
+
+                            return (
+                                <div
+                                    key={question.id}
+                                    className="rounded-xl border border-border bg-card shadow-xs"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-sm font-semibold tabular-nums">
-                                                No. {index + 1}
+                                            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-primary/10 px-2 text-xs font-semibold text-primary tabular-nums">
+                                                No. {questionNumber}
                                             </span>
                                             <StatusBadge variant="muted">
                                                 {question.type_label}
                                             </StatusBadge>
-                                            {question.answer_key?.correct && (
+                                            {question.is_rtl && (
+                                                <StatusBadge variant="default">
+                                                    Arab (RTL)
+                                                </StatusBadge>
+                                            )}
+                                            {question.type === 'mcq' &&
+                                                question.answer_key
+                                                    ?.correct && (
+                                                    <StatusBadge variant="success">
+                                                        Kunci:{' '}
+                                                        {
+                                                            question.answer_key
+                                                                .correct
+                                                        }
+                                                    </StatusBadge>
+                                                )}
+                                            {question.type === 'matching' && (
                                                 <StatusBadge variant="success">
-                                                    Kunci:{' '}
-                                                    {
-                                                        question.answer_key
-                                                            .correct
-                                                    }
+                                                    {pairEntries.length}{' '}
+                                                    pasangan kunci
+                                                </StatusBadge>
+                                            )}
+                                            {question.type ===
+                                                'essay_paper' && (
+                                                <StatusBadge variant="muted">
+                                                    Dinilai manual
                                                 </StatusBadge>
                                             )}
                                         </div>
 
+                                        {(canEdit ||
+                                            (exam.is_locked &&
+                                                canCorrectKey &&
+                                                question.type === 'mcq')) && (
+                                            <RowActions
+                                                itemName={`Soal ${questionNumber}`}
+                                                onEdit={
+                                                    canEdit
+                                                        ? () =>
+                                                              openEdit(question)
+                                                        : undefined
+                                                }
+                                                onDelete={
+                                                    canEdit
+                                                        ? () =>
+                                                              router.delete(
+                                                                  CbtQuestionController.destroy.url(
+                                                                      [
+                                                                          exam.id,
+                                                                          question.id,
+                                                                      ],
+                                                                  ),
+                                                                  {
+                                                                      preserveScroll: true,
+                                                                  },
+                                                              )
+                                                        : undefined
+                                                }
+                                            >
+                                                {exam.is_locked &&
+                                                    canCorrectKey &&
+                                                    question.type === 'mcq' && (
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    aria-label={`Koreksi kunci soal ${questionNumber}`}
+                                                                    onClick={() => {
+                                                                        setCorrectTarget(
+                                                                            question,
+                                                                        );
+                                                                        correctForm.setData(
+                                                                            {
+                                                                                correct:
+                                                                                    question
+                                                                                        .answer_key
+                                                                                        ?.correct ??
+                                                                                    'A',
+                                                                                reason: '',
+                                                                            },
+                                                                        );
+                                                                    }}
+                                                                >
+                                                                    <KeyRound
+                                                                        className="size-4"
+                                                                        strokeWidth={
+                                                                            1.75
+                                                                        }
+                                                                    />
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                Koreksi kunci
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    )}
+                                            </RowActions>
+                                        )}
+                                    </div>
+
+                                    <div className="space-y-3 p-4">
                                         {question.is_rtl ? (
                                             <ArabicText text={question.body} />
                                         ) : (
-                                            <p className="text-sm whitespace-pre-wrap">
+                                            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                                                 {question.body}
                                             </p>
                                         )}
@@ -325,97 +509,72 @@ export default function CbtQuestionsIndex({
                                         {question.image_url && (
                                             <img
                                                 src={question.image_url}
-                                                alt={`Gambar soal ${index + 1}`}
+                                                alt={`Gambar soal ${questionNumber}`}
                                                 className="max-h-48 rounded-md border border-border object-contain"
                                             />
                                         )}
 
                                         {question.options.length > 0 && (
-                                            <ul className="space-y-1 pt-1 text-sm text-muted-foreground">
-                                                {question.options.map((opt) => (
-                                                    <li key={opt.id}>
-                                                        <span className="font-medium text-foreground">
-                                                            {opt.label}.
-                                                        </span>{' '}
-                                                        {opt.body}
-                                                    </li>
-                                                ))}
+                                            <ul className="grid gap-2 pt-1 text-sm sm:grid-cols-2">
+                                                {question.options.map((opt) => {
+                                                    const isCorrect =
+                                                        question.type ===
+                                                            'mcq' &&
+                                                        question.answer_key
+                                                            ?.correct ===
+                                                            opt.label;
+                                                    return (
+                                                        <li
+                                                            key={opt.id}
+                                                            className={
+                                                                isCorrect
+                                                                    ? 'rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-foreground'
+                                                                    : 'rounded-md border border-border bg-muted/20 px-3 py-2 text-muted-foreground'
+                                                            }
+                                                        >
+                                                            <span className="font-semibold text-foreground">
+                                                                {opt.label}.
+                                                            </span>{' '}
+                                                            {opt.body}
+                                                        </li>
+                                                    );
+                                                })}
                                             </ul>
                                         )}
-                                    </div>
 
-                                    {(canEdit ||
-                                        (exam.is_locked &&
-                                            canCorrectKey &&
-                                            question.type === 'mcq')) && (
-                                        <RowActions
-                                            itemName={`Soal ${index + 1}`}
-                                            onEdit={
-                                                canEdit
-                                                    ? () => openEdit(question)
-                                                    : undefined
-                                            }
-                                            onDelete={
-                                                canEdit
-                                                    ? () =>
-                                                          router.delete(
-                                                              CbtQuestionController.destroy.url(
-                                                                  [
-                                                                      exam.id,
-                                                                      question.id,
-                                                                  ],
-                                                              ),
-                                                              {
-                                                                  preserveScroll: true,
-                                                              },
-                                                          )
-                                                    : undefined
-                                            }
-                                        >
-                                            {exam.is_locked &&
-                                                canCorrectKey &&
-                                                question.type === 'mcq' && (
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                aria-label={`Koreksi kunci soal ${index + 1}`}
-                                                                onClick={() => {
-                                                                    setCorrectTarget(
-                                                                        question,
-                                                                    );
-                                                                    correctForm.setData(
-                                                                        {
-                                                                            correct:
-                                                                                question
-                                                                                    .answer_key
-                                                                                    ?.correct ??
-                                                                                'A',
-                                                                            reason: '',
-                                                                        },
-                                                                    );
-                                                                }}
-                                                            >
-                                                                <KeyRound
-                                                                    className="size-4"
-                                                                    strokeWidth={
-                                                                        1.75
-                                                                    }
-                                                                />
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>
-                                                            Koreksi kunci
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                )}
-                                        </RowActions>
-                                    )}
+                                        {question.type === 'matching' &&
+                                            pairEntries.length > 0 && (
+                                                <div className="rounded-md border border-border bg-muted/20 p-3 text-xs">
+                                                    <p className="mb-1.5 font-semibold text-foreground">
+                                                        Pasangan jawaban:
+                                                    </p>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {pairEntries.map(
+                                                            ([left, right]) => (
+                                                                <span
+                                                                    key={left}
+                                                                    className="rounded border border-border bg-background px-2 py-1 text-foreground"
+                                                                >
+                                                                    {left} →{' '}
+                                                                    {right}
+                                                                </span>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                        {question.type === 'essay_paper' && (
+                                            <p className="rounded-md border border-dashed border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                                                Jawaban ditulis pada lembar
+                                                kertas ujian dan dinilai manual
+                                                oleh guru.
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>

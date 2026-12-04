@@ -138,6 +138,19 @@ class CbtExamController extends Controller
         return back();
     }
 
+    public function destroy(Request $request, Exam $exam): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless($actor->can('delete', $exam), 404);
+        abort_if($exam->isLocked() || $exam->sessions()->exists(), 422, 'Paket soal ujian yang sudah memiliki sesi peserta tidak dapat dihapus.');
+
+        $this->service->delete($exam, $actor);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Paket soal ujian berhasil dihapus.']);
+
+        return back();
+    }
+
     private function actor(Request $request): User
     {
         $user = $request->user('web');

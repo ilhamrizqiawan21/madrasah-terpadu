@@ -7,10 +7,12 @@ namespace App\Services\Cbt;
 use App\Enums\ExamStatus;
 use App\Enums\Permission;
 use App\Models\Exam;
+use App\Models\ExamQuestion;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Satu-satunya penulis pengaturan ujian CBT (T-1503).
@@ -110,6 +112,38 @@ final class ExamService
 
             return $exam;
         });
+    }
+
+    public function delete(Exam $exam, User $actor): void
+    {
+        $imagePaths = $exam->questions()
+            ->whereNotNull('image_path')
+            ->pluck('image_path')
+            ->filter()
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($exam, $actor): void {
+            $this->auditLogger->record(
+                action: 'deleted',
+                subject: $exam,
+                before: $this->snapshot($exam),
+                userId: $actor->id,
+            );
+
+            $exam->questions()->with('options')->get()->each(static function (ExamQuestion $question): void {
+                $question->options()->delete();
+                $question->delete();
+            });
+
+            $exam->delete();
+        });
+
+        if ($imagePaths !== []) {
+            DB::afterCommit(static function () use ($imagePaths): void {
+                Storage::disk(ExamQuestionService::DISK)->delete($imagePaths);
+            });
+        }
     }
 
     /**

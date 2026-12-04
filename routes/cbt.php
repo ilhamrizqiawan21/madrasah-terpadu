@@ -38,9 +38,12 @@ Route::middleware('feature:'.Feature::Cbt->value)
             Route::get('hasil', [CbtOverviewController::class, 'results'])->name('results-overview.index');
             Route::post('daftar', [CbtExamController::class, 'store'])->name('exams.store');
             Route::put('daftar/{exam}', [CbtExamController::class, 'update'])->whereNumber('exam')->name('exams.update');
+            Route::delete('daftar/{exam}', [CbtExamController::class, 'destroy'])->whereNumber('exam')->name('exams.destroy');
             Route::patch('daftar/{exam}/status', [CbtExamController::class, 'updateStatus'])->whereNumber('exam')->name('exams.status.update');
 
             Route::get('daftar/{exam}/soal', [CbtQuestionController::class, 'index'])->whereNumber('exam')->name('questions.index');
+            Route::get('daftar/{exam}/soal/ekspor/pdf', [CbtQuestionController::class, 'exportPdf'])->whereNumber('exam')->name('questions.export.pdf');
+            Route::get('daftar/{exam}/soal/ekspor/word', [CbtQuestionController::class, 'exportWord'])->whereNumber('exam')->name('questions.export.word');
             Route::post('daftar/{exam}/soal', [CbtQuestionController::class, 'store'])->whereNumber('exam')->name('questions.store');
             Route::post('daftar/{exam}/soal/impor', [CbtQuestionController::class, 'import'])->whereNumber('exam')->name('questions.import');
             Route::put('daftar/{exam}/soal/{question}', [CbtQuestionController::class, 'update'])->whereNumber(['exam', 'question'])->name('questions.update');

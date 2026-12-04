@@ -36,4 +36,9 @@ class ExamPolicy
 
         return $exam->isOwnedBy($user);
     }
+
+    public function delete(User $user, Exam $exam): bool
+    {
+        return $this->update($user, $exam);
+    }
 }
