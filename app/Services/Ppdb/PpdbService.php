@@ -118,7 +118,7 @@ final class PpdbService
     public function deleteWave(PpdbWave $wave, User $actor): void
     {
         if ($wave->applicants()->exists()) {
-            throw ValidationException::withMessages(['wave' => 'Gelombang yang sudah punya pendaftar tidak bisa dihapus. Nonaktifkan saja.']);
+            throw ValidationException::withMessages(['wave' => 'Gelombang sudah memiliki pendaftar sehingga tidak dapat dihapus. Tutup gelombang untuk menghentikan pendaftaran baru.']);
         }
         $this->audit->record('ppdb.wave_deleted', $wave, $wave->only(['name', 'unit_id']), null, $actor->id);
         $wave->delete();

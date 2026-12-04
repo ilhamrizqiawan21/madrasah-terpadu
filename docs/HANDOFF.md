@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Istilah penutupan gelombang PPDB — Codex, 2026-12-04.** Pesan penolakan penghapusan di PpdbService memakai arahan Tutup gelombang untuk menghentikan pendaftaran baru. Form yang tersedia sudah memakai Ubah gelombang → Status pendaftaran → Ditutup. Composer check lulus (1243 tes, 11357 asersi).
+
 **Toast penolakan penghapusan — Codex, 2026-12-04.** MasterCrudPage menangani onError pada router.delete dan menampilkan pesan validasi pertama melalui toast.error, dengan pesan pengganti bila respons kosong. Browser membuktikan penolakan penghapusan gelombang PPDB #3 tampil sebagai toast yang menjelaskan adanya pendaftar. Build dan composer check lulus (1243 tes, 11357 asersi). Sesi browser sementara sudah dibersihkan.
 
 **Pemeriksaan penghapusan gelombang PPDB — Codex, 2026-12-04.** PpdbService::deleteWave menolak gelombang yang mempunyai pendaftar melalui validasi wave. Pemeriksaan database menemukan gelombang #1 memiliki 4 pendaftar, #3 memiliki 4, dan #4 memiliki 1. Ketiganya tidak memiliki sesi seleksi. Belum mengubah kode atau menghapus data. Penonaktifan adalah jalur yang tersedia untuk gelombang berpendaftar.
