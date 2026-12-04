@@ -1,0 +1,461 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft, BookOpen, Save, UserMinus } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import ReportRemedialController from '@/actions/App/Http/Controllers/Admin/ReportRemedialController';
+import { FormDialog } from '@/components/app/form-dialog';
+import { PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import StaffLayout from '@/layouts/staff-layout';
+import { formatDate } from '@/lib/format';
+import { dashboard } from '@/routes/admin';
+
+type ParticipantRow = {
+    id: number;
+    student_id: number;
+    nis: string;
+    name: string;
+    original_score: string | null;
+    remedial_score: string | null;
+    applied_score: string | null;
+    attempt: number;
+    status: string;
+    status_label: string;
+    note: string | null;
+    guidance_note: string | null;
+};
+
+type Props = {
+    program: {
+        id: number;
+        classroom: string;
+        subject: string;
+        term: string;
+        term_label: string;
+        component: string;
+        component_label: string;
+        method: string;
+        method_label: string;
+        scheduled_on: string | null;
+        instructions: string | null;
+        status: string;
+        status_label: string;
+        kktp: number;
+        cap_mode: 'tanpa_batas' | 'kktp';
+        cap_mode_label: string;
+        exam_id: number | null;
+    };
+    participants: ParticipantRow[];
+};
+
+function computePreview(
+    original: string | null,
+    remedial: string,
+    status: string,
+    kktp: number,
+    capMode: 'tanpa_batas' | 'kktp',
+): string {
+    if (status !== 'dinilai' || remedial.trim() === '') {
+        return '—';
+    }
+    const num = Number(remedial);
+    if (Number.isNaN(num) || num < 0 || num > 100) {
+        return '—';
+    }
+    const capped = capMode === 'kktp' ? Math.min(num, kktp) : num;
+    const origNum = original !== null ? Number(original) : null;
+    const applied =
+        origNum !== null && !Number.isNaN(origNum)
+            ? Math.max(origNum, capped)
+            : capped;
+
+    return applied.toFixed(2);
+}
+
+export default function RemedialShow({ program, participants }: Props) {
+    const [rows, setRows] = useState(
+        participants.map((p) => ({
+            participant_id: p.id,
+            status: p.status,
+            remedial_score: p.remedial_score ?? '',
+            note: p.note ?? '',
+        })),
+    );
+    const [excludeTarget, setExcludeTarget] = useState<ParticipantRow | null>(
+        null,
+    );
+    const [guidanceTarget, setGuidanceTarget] = useState<ParticipantRow | null>(
+        null,
+    );
+
+    const scoreForm = useForm<{ entries: typeof rows }>({ entries: rows });
+    const excludeForm = useForm({ reason: '' });
+    const guidanceForm = useForm({ guidance_note: '' });
+
+    const updateRow = (
+        participantId: number,
+        patch: Partial<(typeof rows)[number]>,
+    ): void => {
+        setRows((prev) =>
+            prev.map((r) =>
+                r.participant_id === participantId ? { ...r, ...patch } : r,
+            ),
+        );
+    };
+
+    const submitScores = (e: FormEvent): void => {
+        e.preventDefault();
+        scoreForm.transform(() => ({
+            entries: rows.filter((r) => r.status !== 'dikecualikan'),
+        }));
+        scoreForm.post(ReportRemedialController.saveScores.url(program.id), {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Nilai remedial tersimpan.'),
+        });
+    };
+
+    const submitExclude = (e: FormEvent): void => {
+        e.preventDefault();
+        if (!excludeTarget) {
+            return;
+        }
+        excludeForm.post(
+            ReportRemedialController.excludeParticipant.url(excludeTarget.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Peserta dikeluarkan.');
+                    setExcludeTarget(null);
+                },
+            },
+        );
+    };
+
+    const submitGuidance = (e: FormEvent): void => {
+        e.preventDefault();
+        if (!guidanceTarget) {
+            return;
+        }
+        guidanceForm.post(
+            ReportRemedialController.recordGuidance.url(guidanceTarget.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Catatan bimbingan tersimpan.');
+                    setGuidanceTarget(null);
+                },
+            },
+        );
+    };
+
+    return (
+        <StaffLayout
+            breadcrumbs={[
+                { title: 'Beranda', href: dashboard() },
+                { title: 'Remedial', href: ReportRemedialController.index() },
+                {
+                    title: program.component_label,
+                    href: ReportRemedialController.show(program.id),
+                },
+            ]}
+        >
+            <Head title={`Remedial · ${program.subject}`} />
+
+            <div className="@container space-y-4">
+                <PageHeader
+                    title={`${program.subject} · ${program.classroom}`}
+                    description={`${program.term_label} · ${program.component_label} · ${program.method_label}${program.scheduled_on ? ` · ${formatDate(program.scheduled_on)}` : ''} · KKTP ${program.kktp} · Aturan: ${program.cap_mode_label}`}
+                    actions={
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={ReportRemedialController.index.url()}>
+                                <ArrowLeft className="size-4" />
+                                Kembali
+                            </Link>
+                        </Button>
+                    }
+                />
+
+                {program.instructions ? (
+                    <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                        {program.instructions}
+                    </p>
+                ) : null}
+
+                {(scoreForm.errors as Record<string, string>).term ? (
+                    <p className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        {(scoreForm.errors as Record<string, string>).term}
+                    </p>
+                ) : null}
+
+                <form onSubmit={submitScores} className="space-y-4">
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                                    <th className="px-3 py-2.5">Siswa</th>
+                                    <th className="px-3 py-2.5 text-center">
+                                        Percobaan
+                                    </th>
+                                    <th className="px-3 py-2.5 text-right">
+                                        Nilai asli
+                                    </th>
+                                    <th className="px-3 py-2.5 text-center">
+                                        KKTP
+                                    </th>
+                                    <th className="px-3 py-2.5">Status</th>
+                                    <th className="px-3 py-2.5">
+                                        Nilai remedial
+                                    </th>
+                                    <th className="px-3 py-2.5 text-right">
+                                        Nilai dipakai
+                                    </th>
+                                    <th className="px-3 py-2.5 text-center">
+                                        Aksi
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {participants.map((p) => {
+                                    const state = rows.find(
+                                        (r) => r.participant_id === p.id,
+                                    );
+                                    const excluded =
+                                        p.status === 'dikecualikan';
+                                    const preview = state
+                                        ? computePreview(
+                                              p.original_score,
+                                              state.remedial_score,
+                                              state.status,
+                                              program.kktp,
+                                              program.cap_mode,
+                                          )
+                                        : '—';
+
+                                    return (
+                                        <tr key={p.id}>
+                                            <td className="px-3 py-2.5">
+                                                <div className="font-medium">
+                                                    {p.name}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground tabular-nums">
+                                                    {p.nis}
+                                                </div>
+                                                {p.guidance_note ? (
+                                                    <p className="mt-1 text-xs text-muted-foreground">
+                                                        Bimbingan:{' '}
+                                                        {p.guidance_note}
+                                                    </p>
+                                                ) : null}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-center tabular-nums">
+                                                Ke-{p.attempt}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right tabular-nums">
+                                                {p.original_score ?? '—'}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-center tabular-nums">
+                                                {program.kktp}
+                                            </td>
+                                            <td className="px-3 py-2.5">
+                                                {excluded ? (
+                                                    <StatusBadge variant="muted">
+                                                        Dikecualikan
+                                                    </StatusBadge>
+                                                ) : (
+                                                    <Select
+                                                        value={
+                                                            state?.status ??
+                                                            p.status
+                                                        }
+                                                        onValueChange={(v) =>
+                                                            updateRow(p.id, {
+                                                                status: v,
+                                                            })
+                                                        }
+                                                    >
+                                                        <SelectTrigger className="w-32">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="menunggu">
+                                                                Menunggu
+                                                            </SelectItem>
+                                                            <SelectItem value="dinilai">
+                                                                Dinilai
+                                                            </SelectItem>
+                                                            <SelectItem value="tidak_hadir">
+                                                                Tidak hadir
+                                                            </SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5">
+                                                {excluded ? (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {p.note ?? '—'}
+                                                    </span>
+                                                ) : (
+                                                    <Input
+                                                        type="number"
+                                                        min={0}
+                                                        max={100}
+                                                        step="0.01"
+                                                        className="w-24 tabular-nums"
+                                                        aria-label={`Nilai remedial ${p.name}`}
+                                                        value={
+                                                            state?.remedial_score ??
+                                                            ''
+                                                        }
+                                                        disabled={
+                                                            state?.status ===
+                                                            'tidak_hadir'
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateRow(p.id, {
+                                                                remedial_score:
+                                                                    e.target
+                                                                        .value,
+                                                                status:
+                                                                    e.target.value.trim() !==
+                                                                    ''
+                                                                        ? 'dinilai'
+                                                                        : (state?.status ??
+                                                                          'menunggu'),
+                                                            })
+                                                        }
+                                                    />
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                                                {excluded
+                                                    ? '—'
+                                                    : preview !== '—'
+                                                      ? preview
+                                                      : (p.applied_score ??
+                                                        '—')}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-center">
+                                                <div className="flex justify-center gap-1">
+                                                    {!excluded ? (
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            title="Keluarkan peserta"
+                                                            aria-label={`Keluarkan ${p.name}`}
+                                                            onClick={() => {
+                                                                excludeForm.reset();
+                                                                setExcludeTarget(
+                                                                    p,
+                                                                );
+                                                            }}
+                                                        >
+                                                            <UserMinus className="size-4" />
+                                                        </Button>
+                                                    ) : null}
+                                                    {p.attempt >= 2 &&
+                                                    !excluded ? (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                guidanceForm.setData(
+                                                                    'guidance_note',
+                                                                    p.guidance_note ??
+                                                                        '',
+                                                                );
+                                                                setGuidanceTarget(
+                                                                    p,
+                                                                );
+                                                            }}
+                                                        >
+                                                            <BookOpen className="size-3.5" />
+                                                            Catat bimbingan
+                                                        </Button>
+                                                    ) : null}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="flex justify-end">
+                        <Button type="submit" disabled={scoreForm.processing}>
+                            <Save className="size-4" />
+                            Simpan nilai remedial
+                        </Button>
+                    </div>
+                </form>
+            </div>
+
+            <FormDialog
+                open={excludeTarget !== null}
+                onOpenChange={(o) => !o && setExcludeTarget(null)}
+                title={`Keluarkan peserta · ${excludeTarget?.name ?? ''}`}
+                description="Alasan wajib diisi dan dicatat di log audit."
+                onSubmit={submitExclude}
+                processing={excludeForm.processing}
+                submitLabel="Keluarkan peserta"
+            >
+                <div className="grid gap-1.5">
+                    <Label htmlFor="rem-ex-reason">Alasan</Label>
+                    <Textarea
+                        id="rem-ex-reason"
+                        value={excludeForm.data.reason}
+                        onChange={(e) =>
+                            excludeForm.setData('reason', e.target.value)
+                        }
+                        maxLength={500}
+                    />
+                    <InputError message={excludeForm.errors.reason} />
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={guidanceTarget !== null}
+                onOpenChange={(o) => !o && setGuidanceTarget(null)}
+                title={`Catat bimbingan · ${guidanceTarget?.name ?? ''}`}
+                description="Catatan tindak lanjut setelah percobaan ke-2 (tidak mengubah nilai rapor)."
+                onSubmit={submitGuidance}
+                processing={guidanceForm.processing}
+                submitLabel="Simpan bimbingan"
+            >
+                <div className="grid gap-1.5">
+                    <Label htmlFor="rem-guid-note">Catatan bimbingan</Label>
+                    <Textarea
+                        id="rem-guid-note"
+                        value={guidanceForm.data.guidance_note}
+                        onChange={(e) =>
+                            guidanceForm.setData(
+                                'guidance_note',
+                                e.target.value,
+                            )
+                        }
+                        maxLength={1000}
+                    />
+                    <InputError message={guidanceForm.errors.guidance_note} />
+                </div>
+            </FormDialog>
+        </StaffLayout>
+    );
+}
+
+RemedialShow.layout = (page: ReactNode) => page;

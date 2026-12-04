@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AssignmentController;
 use App\Http\Controllers\Admin\ReportClassController;
 use App\Http\Controllers\Admin\ReportGradeController;
 use App\Http\Controllers\Admin\ReportMonitorController;
+use App\Http\Controllers\Admin\ReportRemedialController;
 use App\Http\Controllers\Admin\ReportSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -55,6 +56,20 @@ Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->va
         Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
         Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
         Route::get('{assignment}/ekspor-rdm', 'exportRdm')->whereNumber('assignment')->name('export-rdm');
+    });
+
+// Guru: Rapor › Remedial (ADR-051 / T-2103).
+Route::middleware(['permission:'.Permission::GradesInput->value.'|'.Permission::GradesManage->value, 'feature:'.Feature::ReportCards->value])
+    ->prefix('e-learning/remedial')
+    ->name('remedial.')
+    ->controller(ReportRemedialController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('{program}', 'show')->whereNumber('program')->name('show');
+        Route::post('{program}/nilai', 'saveScores')->whereNumber('program')->name('scores');
+        Route::post('peserta/{participant}/keluarkan', 'excludeParticipant')->whereNumber('participant')->name('participants.exclude');
+        Route::post('peserta/{participant}/bimbingan', 'recordGuidance')->whereNumber('participant')->name('participants.guidance');
     });
 
 // Wali kelas, operator, kepala: Kehadiran & Catatan, Status Nilai, Cetak Rapor.
