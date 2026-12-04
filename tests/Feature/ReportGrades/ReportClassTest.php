@@ -216,7 +216,7 @@ test('menu rapor per role mengikuti rapor-sts dan menu unggah PDF e-rapor sudah 
     $teacher->assignRole(RoleEnum::Teacher->value);
 
     $labels = function (User $user): array {
-        $group = collect(Navigation::forUser($user))->firstWhere('key', 'e-learning');
+        $group = collect(Navigation::forUser($user))->firstWhere('key', 'rapor');
 
         return collect($group['items'] ?? [])->pluck('label')->intersect([
             'Penilaian Rapor', 'Kehadiran & Catatan', 'Status Nilai', 'Cetak Rapor', 'Pemantauan Nilai',

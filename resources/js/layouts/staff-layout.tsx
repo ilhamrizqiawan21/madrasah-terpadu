@@ -352,7 +352,7 @@ function NavGroup({
                                 {item.section && (
                                     <li
                                         role="presentation"
-                                        className="px-2 pt-2.5 pb-0.5 text-xs font-medium text-sidebar-foreground/55 first:pt-1"
+                                        className="mt-2 border-t border-sidebar-border/60 px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-sidebar-foreground/65 uppercase first:mt-0 first:border-t-0 first:pt-1"
                                     >
                                         {item.section}
                                     </li>

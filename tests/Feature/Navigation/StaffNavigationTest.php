@@ -27,7 +27,7 @@ test('guru tidak menerima grup menu keuangan pada navigasi server', function ():
             $navigation = $page->toArray()['props']['navigation'];
             $keys = array_column($navigation, 'key');
 
-            expect($keys)->toContain('pengguna', 'absensi', 'kesiswaan', 'e-learning')
+            expect($keys)->toContain('pengguna', 'absensi', 'kesiswaan', 'keagamaan', 'e-learning', 'rapor')
                 ->not->toContain('keuangan', 'laporan', 'pengaturan');
         });
 });
