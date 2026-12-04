@@ -1,5 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
+    CalendarClock,
     Check,
     FileCheck2,
     KeyRound,
@@ -11,6 +12,8 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
+import type { StagedApplicantItem } from '@/components/ppdb/staged-applicant-dialog';
+import { StagedApplicantDialog } from '@/components/ppdb/staged-applicant-dialog';
 import { CameraCapture } from '@/components/app/camera-capture';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -49,14 +52,10 @@ import { formatNumber } from '@/lib/format';
 
 type Option = { value: string; label: string };
 
-type Applicant = {
-    id: number;
+type Applicant = StagedApplicantItem & {
     unit_id: number;
-    ppdb_wave_id: number;
-    registration_number: string;
     source: 'office' | 'online';
     nisn: string | null;
-    name: string;
     gender: string;
     birth_place: string | null;
     birth_date: string | null;
@@ -73,10 +72,8 @@ type Applicant = {
     guardian_relation: string | null;
     guardian_phone: string | null;
     sibling_student_ids: string[];
-    status: string;
     status_label: string;
     unit: string;
-    wave: string;
     photo_url: string | null;
     has_account: boolean;
     account_username: string | null;
@@ -108,6 +105,7 @@ type Props = {
     };
     units: Option[];
     waves: (Option & { unit_id: number; requirements: string | null })[];
+    sessionsByWave?: Record<number, Option[]>;
     statuses: Option[];
     relations: Option[];
     siblingOptions: Option[];
@@ -162,6 +160,7 @@ export default function PpdbApplicants({
     filters,
     units,
     waves,
+    sessionsByWave = {},
     statuses,
     relations,
     siblingOptions,
@@ -169,6 +168,9 @@ export default function PpdbApplicants({
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Applicant | null>(null);
     const [docApplicantId, setDocApplicantId] = useState<number | null>(null);
+    const [stagedApplicantId, setStagedApplicantId] = useState<number | null>(
+        null,
+    );
     const [revisionDocId, setRevisionDocId] = useState<number | null>(null);
     const [revisionNote, setRevisionNote] = useState('');
     const [siblingQuery, setSiblingQuery] = useState('');
@@ -387,6 +389,18 @@ export default function PpdbApplicants({
                         >
                             <FileCheck2 className="size-4" />
                         </Button>
+                        {a.flow === 'staged' ? (
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`Jadwal & persyaratan ${a.name}`}
+                                title="Jadwal sesi & persyaratan"
+                                onClick={() => setStagedApplicantId(a.id)}
+                            >
+                                <CalendarClock className="size-4" />
+                            </Button>
+                        ) : null}
                         {!a.has_account ? (
                             <Button
                                 type="button"
@@ -1147,6 +1161,26 @@ export default function PpdbApplicants({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <StagedApplicantDialog
+                applicant={
+                    stagedApplicantId !== null
+                        ? (applicants.data.find(
+                              (x) => x.id === stagedApplicantId,
+                          ) ?? null)
+                        : null
+                }
+                sessions={
+                    stagedApplicantId !== null
+                        ? (sessionsByWave[
+                              applicants.data.find(
+                                  (x) => x.id === stagedApplicantId,
+                              )?.ppdb_wave_id ?? 0
+                          ] ?? [])
+                        : []
+                }
+                onClose={() => setStagedApplicantId(null)}
+            />
         </StaffLayout>
     );
 }

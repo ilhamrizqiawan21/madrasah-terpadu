@@ -3,11 +3,13 @@ import { Receipt } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
+import PpdbEntrancePaymentController from '@/actions/App/Http/Controllers/Admin/PpdbEntrancePaymentController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
 import { StudentSearch } from '@/components/app/student-search';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -56,9 +58,25 @@ type Payment = {
     can_cancel: boolean;
 };
 
+type EntranceBillRow = {
+    id: number;
+    unit_id: number;
+    unit: string;
+    wave: string;
+    registration_number: string;
+    name: string;
+    amount: number;
+    due_at: string;
+    paid_at: string | null;
+    is_overdue: boolean;
+    late_approved_at: string | null;
+    late_approval_reason: string | null;
+};
+
 type Props = {
     unpaid: Unpaid[];
     payments: Payment[];
+    entranceBills?: EntranceBillRow[];
     filters: { unit_id: number | null; search: string };
     units: Option[];
     cashBoxesByUnit: Record<number, CashBoxOption[]>;
@@ -67,17 +85,27 @@ type Props = {
 export default function PpdbCashier({
     unpaid,
     payments,
+    entranceBills = [],
     filters,
     units,
     cashBoxesByUnit,
 }: Props) {
     const [payTarget, setPayTarget] = useState<Unpaid | null>(null);
     const [cancelTarget, setCancelTarget] = useState<Payment | null>(null);
+    const [entrancePayTarget, setEntrancePayTarget] =
+        useState<EntranceBillRow | null>(null);
+    const [lateApproveTarget, setLateApproveTarget] =
+        useState<EntranceBillRow | null>(null);
     const [cash, setCash] = useState('');
     const payForm = useForm({ cash_box_id: '' });
+    const entrancePayForm = useForm({ cash_box_id: '' });
+    const lateApproveForm = useForm({ reason: '' });
     const cancelForm = useForm({ reason: '' });
     const availableBoxes = payTarget
         ? (cashBoxesByUnit[payTarget.unit_id] ?? [])
+        : [];
+    const entranceBoxes = entrancePayTarget
+        ? (cashBoxesByUnit[entrancePayTarget.unit_id] ?? [])
         : [];
     const selectedBox = availableBoxes.find(
         (b) => String(b.id) === payForm.data.cash_box_id,
@@ -111,6 +139,131 @@ export default function PpdbCashier({
             onSuccess: () => setCancelTarget(null),
         });
     };
+
+    const payEntrance = (e: FormEvent): void => {
+        e.preventDefault();
+        if (!entrancePayTarget) {
+            return;
+        }
+        entrancePayForm.post(
+            PpdbEntrancePaymentController.pay.url(entrancePayTarget.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => setEntrancePayTarget(null),
+            },
+        );
+    };
+
+    const approveLate = (e: FormEvent): void => {
+        e.preventDefault();
+        if (!lateApproveTarget) {
+            return;
+        }
+        lateApproveForm.post(
+            PpdbEntrancePaymentController.approveLate.url(lateApproveTarget.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => setLateApproveTarget(null),
+            },
+        );
+    };
+
+    const entranceColumns: DataTableColumn<EntranceBillRow>[] = [
+        {
+            key: 'name',
+            label: 'Pendaftar lulus',
+            render: (r) => (
+                <div>
+                    <div className="font-medium">{r.name}</div>
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                        {r.registration_number} · {r.unit} · {r.wave}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'amount',
+            label: 'Uang pangkal',
+            align: 'right',
+            className: 'tabular-nums',
+            render: (r) => formatRupiah(r.amount),
+        },
+        {
+            key: 'due_at',
+            label: 'Tenggat & Status',
+            render: (r) => (
+                <div className="space-y-1">
+                    <div className="text-xs tabular-nums">
+                        {formatDateTime(r.due_at)}
+                    </div>
+                    <StatusBadge
+                        variant={
+                            r.paid_at
+                                ? 'success'
+                                : r.is_overdue
+                                  ? 'destructive'
+                                  : 'attention'
+                        }
+                    >
+                        {r.paid_at
+                            ? 'Lunas'
+                            : r.is_overdue
+                              ? r.late_approved_at
+                                  ? 'Terlambat (disetujui)'
+                                  : 'Lewat tenggat'
+                              : 'Belum bayar'}
+                    </StatusBadge>
+                </div>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Aksi',
+            align: 'center',
+            render: (r) =>
+                r.paid_at ? (
+                    <span className="text-xs text-muted-foreground">
+                        {formatDateTime(r.paid_at)}
+                    </span>
+                ) : (
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                        {r.is_overdue && !r.late_approved_at ? (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    lateApproveForm.reset();
+                                    lateApproveForm.clearErrors();
+                                    setLateApproveTarget(r);
+                                }}
+                            >
+                                Setujui terlambat
+                            </Button>
+                        ) : null}
+                        <Button
+                            size="sm"
+                            disabled={r.is_overdue && !r.late_approved_at}
+                            onClick={() => {
+                                const boxes = cashBoxesByUnit[r.unit_id] ?? [];
+                                const def =
+                                    boxes.find(
+                                        (b) =>
+                                            b.kind === 'cash' && b.is_default,
+                                    ) ?? boxes[0];
+                                entrancePayForm.clearErrors();
+                                entrancePayForm.setData(
+                                    'cash_box_id',
+                                    def ? String(def.id) : '',
+                                );
+                                setEntrancePayTarget(r);
+                            }}
+                        >
+                            Terima pangkal
+                        </Button>
+                    </div>
+                ),
+        },
+    ];
 
     const unpaidColumns: DataTableColumn<Unpaid>[] = [
         {
@@ -280,6 +433,22 @@ export default function PpdbCashier({
 
                 <section className="space-y-2">
                     <h2 className="text-sm font-semibold">
+                        Tagihan uang pangkal PPDB (alur bertahap)
+                    </h2>
+                    <DataTable
+                        columns={entranceColumns}
+                        data={entranceBills}
+                        rowKey={(r) => r.id}
+                        empty={{
+                            title: 'Belum ada tagihan uang pangkal',
+                            description:
+                                'Tagihan uang pangkal muncul setelah hasil gelombang bertahap diumumkan.',
+                        }}
+                    />
+                </section>
+
+                <section className="space-y-2">
+                    <h2 className="text-sm font-semibold">
                         Pembayaran terakhir
                     </h2>
                     <DataTable
@@ -381,6 +550,83 @@ export default function PpdbCashier({
                         maxLength={255}
                     />
                     <InputError message={cancelForm.errors.reason} />
+                </div>
+            </FormDialog>
+            <FormDialog
+                open={entrancePayTarget !== null}
+                onOpenChange={(o) => !o && setEntrancePayTarget(null)}
+                title={`Terima uang pangkal · ${entrancePayTarget?.name ?? ''}`}
+                description={
+                    entrancePayTarget
+                        ? `${entrancePayTarget.registration_number} · ${entrancePayTarget.wave}`
+                        : undefined
+                }
+                onSubmit={payEntrance}
+                processing={entrancePayForm.processing}
+                submitLabel="Catat uang pangkal lunas"
+            >
+                <div className="space-y-4">
+                    <p className="text-2xl font-semibold tabular-nums">
+                        {entrancePayTarget
+                            ? formatRupiah(entrancePayTarget.amount)
+                            : ''}
+                    </p>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="pe-box">Diterima ke</Label>
+                        <Select
+                            value={
+                                entrancePayForm.data.cash_box_id || undefined
+                            }
+                            onValueChange={(v) =>
+                                entrancePayForm.setData('cash_box_id', v)
+                            }
+                        >
+                            <SelectTrigger id="pe-box">
+                                <SelectValue placeholder="Pilih rekening" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {entranceBoxes.map((b) => (
+                                    <SelectItem key={b.id} value={String(b.id)}>
+                                        {b.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError
+                            message={
+                                entrancePayForm.errors.cash_box_id ??
+                                (
+                                    entrancePayForm.errors as Record<
+                                        string,
+                                        string
+                                    >
+                                ).bill
+                            }
+                        />
+                    </div>
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={lateApproveTarget !== null}
+                onOpenChange={(o) => !o && setLateApproveTarget(null)}
+                title={`Setujui pembayaran terlambat · ${lateApproveTarget?.name ?? ''}`}
+                description="Alasan persetujuan panitia wajib dicatat ke log audit sebelum menerima pembayaran setelah tenggat."
+                onSubmit={approveLate}
+                processing={lateApproveForm.processing}
+                submitLabel="Setujui pembayaran terlambat"
+            >
+                <div className="grid gap-1.5">
+                    <Label htmlFor="pe-late-reason">Alasan persetujuan</Label>
+                    <Textarea
+                        id="pe-late-reason"
+                        value={lateApproveForm.data.reason}
+                        onChange={(e) =>
+                            lateApproveForm.setData('reason', e.target.value)
+                        }
+                        maxLength={1000}
+                    />
+                    <InputError message={lateApproveForm.errors.reason} />
                 </div>
             </FormDialog>
         </StaffLayout>

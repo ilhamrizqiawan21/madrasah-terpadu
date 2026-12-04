@@ -47,6 +47,13 @@ type Row = {
     decision_label: string;
     decision_note: string | null;
     student_nis: string | null;
+    flow?: string;
+    disqualified_at?: string | null;
+    disqualification_reason?: string | null;
+    requirements_summary?: {
+        ready_for_conversion: boolean;
+        missing_reasons: string[];
+    } | null;
 };
 
 type Props = {
@@ -89,7 +96,11 @@ export default function PpdbSelection({
     });
 
     const ready = (r: Row): boolean =>
-        r.decision === 'passed' && r.status === 'paid';
+        r.decision === 'passed' &&
+        r.status === 'paid' &&
+        !r.disqualified_at &&
+        (r.flow !== 'staged' ||
+            (r.requirements_summary?.ready_for_conversion ?? false));
     const selectedRows = applicants.data.filter((r) => selected.includes(r.id));
     const selectedUnit = selectedRows[0]?.unit_id;
 
@@ -224,16 +235,38 @@ export default function PpdbSelection({
             key: 'decision',
             label: 'Keputusan',
             render: (r) =>
-                r.status === 'converted' ? (
+                r.disqualified_at ? (
+                    <div className="space-y-1">
+                        <StatusBadge variant="destructive">Gugur</StatusBadge>
+                        {r.disqualification_reason ? (
+                            <p className="max-w-44 text-[11px] text-muted-foreground">
+                                {r.disqualification_reason}
+                            </p>
+                        ) : null}
+                    </div>
+                ) : r.status === 'converted' ? (
                     <StatusBadge variant="default">
                         Siswa · NIS {r.student_nis}
                     </StatusBadge>
                 ) : (
-                    <StatusBadge
-                        variant={decisionVariant[r.decision] ?? 'muted'}
-                    >
-                        {r.decision_label}
-                    </StatusBadge>
+                    <div className="space-y-1">
+                        <StatusBadge
+                            variant={decisionVariant[r.decision] ?? 'muted'}
+                        >
+                            {r.decision_label}
+                        </StatusBadge>
+                        {r.flow === 'staged' &&
+                        r.decision === 'passed' &&
+                        r.requirements_summary &&
+                        !r.requirements_summary.ready_for_conversion ? (
+                            <p className="max-w-48 text-[11px] text-muted-foreground">
+                                Belum siap konversi:{' '}
+                                {r.requirements_summary.missing_reasons.join(
+                                    '; ',
+                                )}
+                            </p>
+                        ) : null}
+                    </div>
                 ),
         },
         {
@@ -241,7 +274,7 @@ export default function PpdbSelection({
             label: 'Aksi',
             align: 'center',
             render: (r) =>
-                r.status === 'converted' ? null : (
+                r.status === 'converted' || r.disqualified_at ? null : (
                     <Button
                         size="sm"
                         variant="outline"

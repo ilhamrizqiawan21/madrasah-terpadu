@@ -700,19 +700,19 @@
 
             <!-- P2 -->
             <section id="p2">
-                <h1>P2 · Beranda pendaftaran</h1>
+                <h1>P2 · Beranda pendaftaran (ADR-053 alur bertahap)</h1>
                 <p class="lead">
                     Pengganti beranda <code>/siswa</code> selama status belum
-                    <em>Sudah jadi siswa</em>. Satu kartu "Perlu tindakan" di
-                    atas (hanya langkah berikutnya), lalu linimasa enam tahap
-                    sampai penempatan rombel. Portal tetap tampil setelah
-                    konversi sampai tanggal mulai belajar. Navigasi bawah:
+                    <em>Sudah jadi siswa</em>. Pada gelombang <code>staged</code>,
+                    beranda menampilkan kartu <strong>Pilih / Ganti Sesi Seleksi</strong>
+                    berkuota sesudah biaya formulir lunas dan sebelum batas pilih sesi,
+                    status kehadiran, atau penanda gugur. Navigasi bawah tetap lima menu:
                     Beranda, Berkas, Tagihan, Pengumuman, Akun.
                 </p>
                 <div class="phones">
                     <div class="phone">
                         <div class="ph-top">
-                            PPDB MI 2026/2027 · Gelombang 1
+                            PPDB MI 2026/2027 · Gelombang 1 (Bertahap)
                         </div>
                         <div class="ph-body">
                             <div>
@@ -723,12 +723,29 @@
                             </div>
                             <div class="attn">
                                 <div>
-                                    <b>1 berkas perlu diunggah ulang</b>
+                                    <b>Pilih jadwal wawancara seleksi</b>
                                     <div class="note">
-                                        Kartu Keluarga: foto buram.
+                                        Batas pilih: Jumat, 12 Des 2026 · 23.59 WITA
                                     </div>
                                 </div>
-                                <button class="btn sm primary">Unggah</button>
+                                <button class="btn sm primary">Pilih</button>
+                            </div>
+                            <div class="gcard">
+                                <h4>Sesi Seleksi Tersedia</h4>
+                                <div class="slot">
+                                    <div>
+                                        <b>Sabtu, 13 Des · 08.00–10.00 WITA</b>
+                                        <div class="meta">Sisa 4 dari 15 kursi</div>
+                                    </div>
+                                    <button class="btn sm primary">Pilih</button>
+                                </div>
+                                <div class="slot">
+                                    <div>
+                                        <b>Sabtu, 13 Des · 10.30–12.30 WITA</b>
+                                        <div class="meta">Sisa 9 dari 15 kursi</div>
+                                    </div>
+                                    <button class="btn sm">Pilih</button>
+                                </div>
                             </div>
                             <div class="gcard">
                                 <h4>Tahapan</h4>
@@ -736,62 +753,31 @@
                                     <div class="step done">
                                         <span class="dot">✓</span>
                                         <div>
-                                            <b>Formulir terkirim</b>
-                                            <div class="meta">1 Des 2026</div>
-                                        </div>
-                                    </div>
-                                    <div class="step done">
-                                        <span class="dot">✓</span>
-                                        <div>
-                                            <b>Biaya formulir lunas</b>
-                                            <div class="meta">
-                                                Rp150.000 · 1 Des, QRIS
-                                            </div>
+                                            <b>Formulir &amp; bayar formulir</b>
+                                            <div class="meta">Rp150.000 · Lunas</div>
                                         </div>
                                     </div>
                                     <div class="step now">
+                                        <span class="dot">2</span>
+                                        <div>
+                                            <b>Pilih sesi &amp; wawancara</b>
+                                            <div class="meta">Pilih jadwal sebelum batas waktu</div>
+                                        </div>
+                                    </div>
+                                    <div class="step">
                                         <span class="dot">3</span>
                                         <div>
-                                            <b>Verifikasi berkas</b>
-                                            <div class="meta">
-                                                3 dari 4 diterima
-                                            </div>
+                                            <b>Pengumuman &amp; uang pangkal</b>
+                                            <div class="meta">Terkunci sampai hasil diumumkan</div>
                                         </div>
                                     </div>
                                     <div class="step">
                                         <span class="dot">4</span>
                                         <div>
-                                            <b>Tes &amp; wawancara</b>
-                                            <div class="meta">
-                                                Sabtu, 13 Des · 08.00 · Ruang MI
-                                                1
-                                            </div>
+                                            <b>Persyaratan (ketik &amp; unggah)</b>
+                                            <div class="meta">Terbuka setelah uang pangkal lunas</div>
                                         </div>
                                     </div>
-                                    <div class="step">
-                                        <span class="dot">5</span>
-                                        <div>
-                                            <b>Hasil seleksi</b>
-                                            <div class="meta">
-                                                Diumumkan Senin, 22 Des 2026
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="step">
-                                        <span class="dot">6</span>
-                                        <div>
-                                            <b>Penempatan rombel</b>
-                                            <div class="meta">
-                                                Setelah daftar ulang
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="gcard">
-                                <h4>Narahubung panitia</h4>
-                                <div class="meta">
-                                    Bu Nur · 0812-3456-7890 (WhatsApp)
                                 </div>
                             </div>
                         </div>
@@ -806,31 +792,56 @@
 
             <!-- P3 -->
             <section id="p3">
-                <h1>P3 · Berkas persyaratan</h1>
+                <h1>P3 · Berkas &amp; isian persyaratan (ADR-053)</h1>
                 <p class="lead">
-                    Satu baris per slot persyaratan gelombang (ADR-045). Status
-                    per berkas: <em>Belum diunggah</em>,
-                    <em>Menunggu diperiksa</em>, <em>Diterima</em>,
-                    <em>Perlu diperbaiki</em>
-                    (dengan alasan panitia). Unggah atau ganti hanya untuk slot
-                    yang belum diterima, dan hanya sampai batas verifikasi
-                    gelombang. PDF/JPG/PNG ≤ 5 MB, privat.
+                    Pada alur bertahap, halaman ini <strong>terkunci</strong> sampai
+                    dinyatakan lulus dan uang pangkal lunas. Setelah terbuka, tampilkan
+                    bagian <em>Isian ketik</em> dan <em>Unggah berkas</em> sesuai versi
+                    definisi gelombang (berkas lama tetap tampil). PDF/JPG/PNG ≤ 5 MB, privat.
                 </p>
                 <div class="phones">
                     <div class="phone">
-                        <div class="ph-top">Berkas persyaratan</div>
+                        <div class="ph-top">Persyaratan (Terkunci)</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Tahap persyaratan belum terbuka</h4>
+                                <div class="meta">
+                                    Lunasi uang pangkal terlebih dahulu di menu
+                                    Tagihan untuk mengisi data dan mengunggah berkas.
+                                </div>
+                                <button class="btn primary wide" style="margin-top: 12px">
+                                    Buka Tagihan
+                                </button>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span>Beranda</span><span class="on">Berkas</span
+                            ><span>Tagihan</span><span>Pengumuman</span
+                            ><span>Akun</span>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Persyaratan (Terbuka)</div>
                         <div class="ph-body">
                             <div class="note">
-                                Batas unggah: Rabu, 10 Des 2026 · 3 dari 4
-                                diterima
+                                Uang pangkal lunas · Batas lengkapi: 20 Feb 2027
                             </div>
                             <div class="gcard">
+                                <h4>Isian data persyaratan</h4>
+                                <div class="field">
+                                    <label>NIK Siswa *</label>
+                                    <div class="inp">7401010101180001</div>
+                                </div>
+                                <button class="btn sm primary" style="margin-top: 8px">
+                                    Simpan isian
+                                </button>
+                            </div>
+                            <div class="gcard">
+                                <h4>Unggah berkas</h4>
                                 <div class="slot">
                                     <div>
                                         <b>Akta kelahiran *</b>
-                                        <div class="meta">
-                                            akta.pdf · 410 KB
-                                        </div>
+                                        <div class="meta">akta.pdf · 410 KB</div>
                                     </div>
                                     <span class="badge b-ok">Diterima</span>
                                 </div>
@@ -838,40 +849,10 @@
                                     <div>
                                         <b>Kartu Keluarga *</b>
                                         <div class="why">
-                                            Perlu diperbaiki: foto buram, nomor
-                                            KK tidak terbaca.
+                                            Perlu diperbaiki: foto buram.
                                         </div>
                                     </div>
-                                    <button class="btn sm primary">
-                                        Ganti
-                                    </button>
-                                </div>
-                                <div class="slot">
-                                    <div>
-                                        <b>Pas foto 3×4 *</b>
-                                        <div class="meta">
-                                            foto.jpg · 220 KB
-                                        </div>
-                                    </div>
-                                    <span class="badge b-ok">Diterima</span>
-                                </div>
-                                <div class="slot">
-                                    <div>
-                                        <b>Ijazah / surat keterangan TK</b>
-                                        <div class="meta">Boleh menyusul</div>
-                                    </div>
-                                    <button class="btn sm">Unggah</button>
-                                </div>
-                                <div class="slot">
-                                    <div>
-                                        <b>KIP / KKS</b>
-                                        <div class="meta">
-                                            surat-kip.pdf · dikirim 2 Des
-                                        </div>
-                                    </div>
-                                    <span class="badge b-warn"
-                                        >Menunggu diperiksa</span
-                                    >
+                                    <button class="btn sm primary">Ganti</button>
                                 </div>
                             </div>
                         </div>
@@ -886,46 +867,43 @@
 
             <!-- P4 -->
             <section id="p4">
-                <h1>P4 · Tagihan</h1>
+                <h1>P4 · Tagihan (dua jenis bayar: Formulir &amp; Uang Pangkal)</h1>
                 <p class="lead">
-                    Biaya formulir dibayar dari akun (Midtrans, alur
-                    <code>PaymentOrder</code> yang sudah dipakai
-                    <code>/ppdb/cek</code>); tanpa perlu memasukkan nomor dan
-                    tanggal lahir lagi. Setelah dikonversi menjadi siswa,
-                    tagihan daftar ulang/seragam dari Keuangan Siswa ikut tampil
-                    di sini (tidak dibuat otomatis).
+                    Memisahkan secara jelas <strong>Biaya Formulir</strong> dan
+                    <strong>Uang Pangkal PPDB</strong> (terbit otomatis saat lulus diumumkan,
+                    tenggat 1 bulan kalender WITA, penanda terlambat + persetujuan panitia).
+                    Setelah konversi menjadi siswa, uang pangkal yang sudah lunas tidak ditagih dua kali.
                 </p>
                 <div class="phones">
                     <div class="phone">
                         <div class="ph-top">Tagihan</div>
                         <div class="ph-body">
                             <div class="gcard">
-                                <h4>Biaya formulir</h4>
-                                <div style="font-size: 24px; font-weight: 600">
+                                <h4>1. Biaya formulir</h4>
+                                <div style="font-size: 20px; font-weight: 600">
                                     Rp150.000
                                 </div>
-                                <div class="meta">Gelombang 1 · MI</div>
+                                <div class="meta">
+                                    <span class="badge b-ok">Lunas</span> · 1 Des 2026
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>2. Uang pangkal PPDB</h4>
+                                <div style="font-size: 24px; font-weight: 600">
+                                    Rp2.000.000
+                                </div>
+                                <div class="meta">
+                                    Tenggat: 22 Jan 2027 · 10.00 WITA
+                                </div>
                                 <button
                                     class="btn primary wide"
                                     style="margin-top: 12px"
                                 >
-                                    Bayar sekarang
+                                    Bayar uang pangkal
                                 </button>
                                 <div class="note" style="margin-top: 8px">
-                                    QRIS, transfer bank (VA), atau bayar tunai
-                                    di kasir panitia.
+                                    Bayar lewat Midtrans (QRIS/VA) atau tunai/transfer di Kasir PPDB.
                                 </div>
-                            </div>
-                            <div class="gcard">
-                                <h4>Tagihan lain</h4>
-                                <div class="meta">
-                                    Tagihan daftar ulang muncul di sini setelah
-                                    Rizki resmi menjadi siswa.
-                                </div>
-                            </div>
-                            <div class="gcard">
-                                <h4>Riwayat</h4>
-                                <div class="meta">Belum ada pembayaran.</div>
                             </div>
                         </div>
                         <div class="bottomnav">
@@ -1116,13 +1094,15 @@
 
             <!-- P7 -->
             <section id="p7">
-                <h1>P7 · Panitia — Penerimaan Siswa › Pendaftar › Berkas</h1>
+                <h1>P7 · Panitia — 4 Menu Tetap (Pengaturan, Pendaftar, Seleksi, Kasir)</h1>
                 <p class="lead">
-                    Panel di detail pendaftar. Setiap berkas: pratinjau,
-                    "Terima" atau "Minta perbaikan" (alasan wajib, dikirim ke
-                    pendaftar dan wali lewat push). Filter baru di daftar
-                    pendaftar: <em>Berkas perlu diperiksa</em>. Izin
-                    <code>ppdb.manage</code>, dibatasi unit.
+                    Pertahankan empat menu panitia sesuai ADR-053:
+                    <strong>Pengaturan PPDB</strong> (alur bertahap, sesi seleksi berkuota,
+                    nominal uang pangkal, definisi persyaratan ketik/unggah berversi),
+                    <strong>Data Pendaftar</strong> (jadwal sesi, catat hadir/tidak hadir,
+                    jadwalkan ulang beralasan, isian &amp; verifikasi berkas),
+                    <strong>Hasil Seleksi</strong> (nilai, umumkan, prasyarat konversi),
+                    dan <strong>Kasir PPDB</strong> (formulir &amp; uang pangkal + persetujuan terlambat).
                 </p>
                 <div class="frame">
                     <div class="side">

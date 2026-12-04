@@ -1,8 +1,16 @@
 import { router, useForm } from '@inertiajs/react';
-import { BellRing, Megaphone, Phone, Trash2 } from 'lucide-react';
+import {
+    BellRing,
+    Megaphone,
+    Phone,
+    SlidersHorizontal,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
 import { FormDialog } from '@/components/app/form-dialog';
+import type { StagedWaveItem } from '@/components/ppdb/staged-wave-dialog';
+import { StagedWaveDialog } from '@/components/ppdb/staged-wave-dialog';
 import type { MasterOption } from '@/components/app/master-crud-page';
 import {
     MasterCrudPage,
@@ -27,13 +35,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatRupiah } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
-type Wave = {
-    id: number;
+type Wave = StagedWaveItem & {
     unit_id: number;
-    unit: string;
     academic_year_id: number;
     academic_year: string;
-    name: string;
     quota: number;
     form_fee: number;
     requirements: string | null;
@@ -44,7 +49,6 @@ type Wave = {
     test_schedule: string | null;
     announcement_on: string | null;
     contact: string | null;
-    announced_at: string | null;
     show_scores: boolean;
     reregistration_deadline: string | null;
     public_status: PublicStatus;
@@ -183,6 +187,7 @@ export default function PpdbWaves({
 }: Props) {
     const [announcingWave, setAnnouncingWave] = useState<Wave | null>(null);
     const [boardWaveId, setBoardWaveId] = useState<number | null>(null);
+    const [stagedWaveId, setStagedWaveId] = useState<number | null>(null);
 
     const announceForm = useForm({
         show_scores: false,
@@ -196,6 +201,10 @@ export default function PpdbWaves({
     const boardWave =
         boardWaveId !== null
             ? (waves.data.find((w) => w.id === boardWaveId) ?? null)
+            : null;
+    const stagedWave =
+        stagedWaveId !== null
+            ? (waves.data.find((w) => w.id === stagedWaveId) ?? null)
             : null;
 
     const openAnnounce = (w: Wave): void => {
@@ -342,6 +351,17 @@ export default function PpdbWaves({
                                 >
                                     <Megaphone className="size-3.5" />
                                     Info ({w.announcements.length})
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setStagedWaveId(w.id)}
+                                >
+                                    <SlidersHorizontal className="size-3.5" />
+                                    {w.flow === 'staged'
+                                        ? 'Sesi & Syarat'
+                                        : 'Alur'}
                                 </Button>
                             </div>
                         ),
@@ -690,6 +710,11 @@ export default function PpdbWaves({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <StagedWaveDialog
+                wave={stagedWave}
+                onClose={() => setStagedWaveId(null)}
+            />
         </>
     );
 }

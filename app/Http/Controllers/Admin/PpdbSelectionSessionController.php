@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\PpdbFlow;
+use App\Enums\SelectionAttendance;
+use App\Http\Controllers\Controller;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbSelectionSession;
+use App\Models\PpdbWave;
+use App\Models\User;
+use App\Services\Ppdb\PpdbEntranceBillService;
+use App\Services\Ppdb\PpdbSelectionSessionService;
+use App\Support\AppTimezone;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+final class PpdbSelectionSessionController extends Controller
+{
+    public function __construct(
+        private readonly PpdbSelectionSessionService $sessions,
+        private readonly PpdbEntranceBillService $entranceBills,
+    ) {}
+
+    public function configureFlow(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'flow' => ['required', 'string', Rule::in(array_column(PpdbFlow::cases(), 'value'))],
+            'selection_booking_deadline' => ['nullable', 'date'],
+        ]);
+
+        $flow = PpdbFlow::from((string) $data['flow']);
+        $deadline = isset($data['selection_booking_deadline']) && $data['selection_booking_deadline'] !== ''
+            ? CarbonImmutable::parse((string) $data['selection_booking_deadline'], AppTimezone::name())
+            : null;
+
+        $this->sessions->configureFlow($wave, $flow, $deadline, $actor);
+
+        return back()->with('success', 'Alur gelombang PPDB berhasil diperbarui.');
+    }
+
+    public function configureEntranceFee(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'entrance_fee' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $this->entranceBills->configureFee($wave, (int) $data['entrance_fee'], $actor);
+
+        return back()->with('success', 'Nominal uang pangkal gelombang berhasil disimpan.');
+    }
+
+    public function storeSession(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+            'capacity' => ['required', 'integer', 'min:1', 'max:5000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $this->sessions->save(
+            wave: $wave,
+            session: null,
+            startsAt: CarbonImmutable::parse((string) $data['starts_at'], AppTimezone::name()),
+            endsAt: CarbonImmutable::parse((string) $data['ends_at'], AppTimezone::name()),
+            isActive: (bool) ($data['is_active'] ?? true),
+            actor: $actor,
+            capacity: (int) $data['capacity'],
+        );
+
+        return back()->with('success', 'Sesi seleksi berhasil ditambahkan.');
+    }
+
+    public function updateSession(Request $request, PpdbSelectionSession $session): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $session->loadMissing('wave');
+        $data = $request->validate([
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+            'capacity' => ['required', 'integer', 'min:1', 'max:5000'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $this->sessions->save(
+            wave: $session->wave,
+            session: $session,
+            startsAt: CarbonImmutable::parse((string) $data['starts_at'], AppTimezone::name()),
+            endsAt: CarbonImmutable::parse((string) $data['ends_at'], AppTimezone::name()),
+            isActive: (bool) $data['is_active'],
+            actor: $actor,
+            capacity: (int) $data['capacity'],
+        );
+
+        return back()->with('success', 'Sesi seleksi berhasil diperbarui.');
+    }
+
+    public function recordAttendance(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'attendance' => ['required', 'string', Rule::in([SelectionAttendance::Present->value, SelectionAttendance::Absent->value])],
+        ]);
+
+        $this->sessions->recordAttendance($applicant, SelectionAttendance::from((string) $data['attendance']), $actor);
+
+        return back()->with('success', 'Kehadiran seleksi berhasil dicatat.');
+    }
+
+    public function reschedule(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
+        $this->sessions->reschedule($applicant, $session, (string) $data['reason'], $actor);
+
+        return back()->with('success', 'Jadwal seleksi pendaftar berhasil dijadwalkan ulang.');
+    }
+}

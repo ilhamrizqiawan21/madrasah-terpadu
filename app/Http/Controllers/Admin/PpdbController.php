@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\GuardianRelation;
 use App\Enums\PpdbDocumentStatus;
+use App\Enums\PpdbFlow;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
@@ -13,12 +14,16 @@ use App\Models\Classroom;
 use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\PpdbEntranceBill;
+use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
+use App\Models\PpdbWaveRequirement;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -61,20 +66,33 @@ class PpdbController extends Controller
         $today = $this->service->today();
         $unitId = $request->integer('unit') ?: null;
         $search = trim($request->string('search')->toString());
-        $paginator = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name', 'announcements'])->withCount([
+        $paginator = PpdbWave::query()->with([
+            'unit:id,code',
+            'academicYear:id,name',
+            'announcements',
+            'selectionSessions' => fn ($q) => $q->withCount(['applicants as booked_count' => fn (Builder $aq) => $aq->whereNull('disqualified_at')]),
+            'requirementDefinitions',
+        ])->withCount([
             'applicants',
             'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
-            'applicants as pending_count' => fn (Builder $q) => $q->where('decision', 'pending'),
+            'applicants as pending_count' => fn (Builder $q) => $q->where('decision', 'pending')->whereNull('disqualified_at'),
         ])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
             ->orderByDesc('academic_year_id')->orderBy('unit_id')->orderBy('name')
             ->paginate(25)->withQueryString();
 
+        $tz = AppTimezone::name();
+
         return Inertia::render('admin/ppdb/waves', [
             'waves' => $this->page($paginator, fn (PpdbWave $w): array => [
                 'id' => $w->id, 'unit_id' => $w->unit_id, 'unit' => $w->unit->code, 'academic_year_id' => $w->academic_year_id,
                 'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
+                'flow' => $w->flow->value,
+                'selection_booking_deadline' => $w->selection_booking_deadline?->setTimezone($tz)->format('Y-m-d\TH:i'),
+                'entrance_fee' => $w->entrance_fee,
+                'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
+                'requirement_version' => (int) $w->requirement_version,
                 'requirements' => $w->requirements, 'is_active' => $w->is_active,
                 'opens_on' => $w->opens_on?->toDateString(), 'closes_on' => $w->closes_on?->toDateString(),
                 'verification_deadline' => $w->verification_deadline?->toDateString(),
@@ -87,6 +105,24 @@ class PpdbController extends Controller
                 'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
                 'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
                 'pending_count' => (int) $w->getAttribute('pending_count'),
+                'sessions' => $w->selectionSessions->map(static fn (PpdbSelectionSession $s): array => [
+                    'id' => $s->id,
+                    'starts_at' => $s->starts_at->setTimezone($tz)->format('Y-m-d\TH:i'),
+                    'ends_at' => $s->ends_at->setTimezone($tz)->format('Y-m-d\TH:i'),
+                    'capacity' => $s->capacity,
+                    'booked_count' => (int) $s->getAttribute('booked_count'),
+                    'is_active' => $s->is_active,
+                ])->values()->all(),
+                'requirement_definitions' => $w->requirementDefinitions
+                    ->where('version', max(1, (int) $w->requirement_version))
+                    ->map(static fn (PpdbWaveRequirement $r): array => [
+                        'id' => $r->id,
+                        'key' => $r->key,
+                        'label' => $r->label,
+                        'type' => $r->type->value,
+                        'is_required' => $r->is_required,
+                        'help_text' => $r->help_text,
+                    ])->values()->all(),
                 'announcements' => $w->announcements->map(static fn (PpdbAnnouncement $a): array => [
                     'id' => $a->id,
                     'title' => $a->title,
@@ -223,6 +259,18 @@ class PpdbController extends Controller
         $waves = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->where('is_active', true)
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
 
+        $sessionsByWave = PpdbSelectionSession::query()
+            ->whereIn('ppdb_wave_id', $waves->pluck('id'))
+            ->where('is_active', true)
+            ->orderBy('starts_at')
+            ->get()
+            ->groupBy('ppdb_wave_id')
+            ->map(static fn ($list): array => $list->map(static fn (PpdbSelectionSession $s): array => [
+                'value' => (string) $s->id,
+                'label' => $s->starts_at->setTimezone(AppTimezone::name())->format('d/m/Y H:i').'–'.$s->ends_at->setTimezone(AppTimezone::name())->format('H:i').' WITA',
+            ])->values()->all())
+            ->all();
+
         return Inertia::render('admin/ppdb/applicants', [
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
             'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview],
@@ -232,6 +280,7 @@ class PpdbController extends Controller
                 'label' => "{$w->unit->code} · {$w->name} · {$w->academicYear->name}".($w->form_fee > 0 ? ' · '.Money::format($w->form_fee) : ' · gratis'),
                 'requirements' => $w->requirements,
             ])->values()->all(),
+            'sessionsByWave' => $sessionsByWave,
             'statuses' => $this->options(PpdbApplicant::STATUSES),
             'relations' => array_map(fn (GuardianRelation $r): array => ['value' => $r->value, 'label' => $r->label()], GuardianRelation::cases()),
             'siblingOptions' => Student::query()->where('status', 'active')->when($unitId !== null, fn (Builder $q) => $q)
@@ -428,6 +477,33 @@ class PpdbController extends Controller
 
         $tz = AppTimezone::name();
 
+        $entranceBills = PpdbEntranceBill::query()
+            ->with(['applicant.unit:id,code', 'applicant.wave:id,name'])
+            ->whereHas('applicant', function (Builder $q) use ($unitId, $search): void {
+                $q->when($unitId !== null, fn (Builder $u) => $u->where('unit_id', $unitId))
+                    ->when($search !== '', fn (Builder $s) => $s->where(fn (Builder $w) => $w->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")));
+            })
+            ->orderByRaw('paid_at IS NOT NULL')
+            ->orderBy('due_at')
+            ->limit(40)
+            ->get()
+            ->map(static fn (PpdbEntranceBill $b): array => [
+                'id' => $b->id,
+                'unit_id' => $b->applicant->unit_id,
+                'unit' => $b->applicant->unit->code,
+                'wave' => $b->applicant->wave->name,
+                'registration_number' => $b->applicant->registration_number,
+                'name' => $b->applicant->name,
+                'amount' => $b->amount,
+                'due_at' => $b->due_at->setTimezone($tz)->toIso8601String(),
+                'paid_at' => $b->paid_at?->setTimezone($tz)->toIso8601String(),
+                'is_overdue' => $b->isOverdue(),
+                'late_approved_at' => $b->late_approved_at?->setTimezone($tz)->toIso8601String(),
+                'late_approval_reason' => $b->late_approval_reason,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('admin/ppdb/cashier', [
             'unpaid' => $unpaid->map(fn (PpdbApplicant $a): array => [
                 'id' => $a->id, 'unit_id' => $a->unit_id, 'registration_number' => $a->registration_number, 'name' => $a->name,
@@ -438,6 +514,7 @@ class PpdbController extends Controller
                 'amount' => $a->fee_amount, 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
                 'received_by' => $a->feeReceiver->name ?? ($a->fee_paid_at !== null ? 'Midtrans' : null), 'can_cancel' => $a->status === PpdbApplicant::PAID && $a->fee_received_by !== null,
             ])->values()->all(),
+            'entranceBills' => $entranceBills,
             'filters' => ['unit_id' => $unitId, 'search' => $search],
             'units' => $this->unitOptions(),
             'cashBoxesByUnit' => $this->cashBoxes->activeOptionsByUnit($unitId),
@@ -558,7 +635,16 @@ class PpdbController extends Controller
      */
     private function applicantQuery(?int $unitId, string $search): Builder
     {
-        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee,requirements', 'student:id,nis', 'user:id,username', 'documents'])
+        return PpdbApplicant::query()->with([
+            'unit:id,code',
+            'wave:id,name,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version',
+            'student:id,nis',
+            'user:id,username',
+            'documents',
+            'answers',
+            'selectionSession',
+            'entranceBill',
+        ])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
                 ->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")
@@ -570,11 +656,26 @@ class PpdbController extends Controller
      */
     private function applicantRow(PpdbApplicant $a): array
     {
+        $tz = AppTimezone::name();
+        $isStaged = $a->wave->flow === PpdbFlow::Staged;
+        $reqSummary = $isStaged ? app(PpdbRequirementService::class)->summaryForApplicant($a) : null;
+
         return [
             ...$a->only(['id', 'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'religion',
                 'family_card_number', 'address', 'father_name', 'father_occupation', 'mother_name', 'mother_occupation', 'parent_phone',
                 'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'status', 'academic_score', 'interview_score',
                 'decision', 'decision_note', 'fee_amount', 'source']),
+            'flow' => $a->wave->flow->value,
+            'selection_session_id' => $a->selection_session_id,
+            'selection_session_label' => $a->selectionSession !== null
+                ? $a->selectionSession->starts_at->setTimezone($tz)->format('d/m/Y H:i').'–'.$a->selectionSession->ends_at->setTimezone($tz)->format('H:i').' WITA'
+                : null,
+            'selection_attendance' => $a->selection_attendance->value,
+            'selection_attendance_label' => $a->selection_attendance->label(),
+            'disqualified_at' => $a->disqualified_at?->setTimezone($tz)->toIso8601String(),
+            'disqualification_reason' => $a->disqualification_reason,
+            'entrance_bill_paid' => $a->entranceBill?->isPaid() ?? false,
+            'requirements_summary' => $reqSummary,
             'birth_date' => $a->birth_date?->toDateString(),
             'sibling_student_ids' => array_map('strval', $a->sibling_student_ids ?? []),
             'unit' => $a->unit->code,

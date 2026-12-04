@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Admin\PpdbController;
 use App\Http\Controllers\Admin\PpdbEntrancePaymentController;
 use App\Http\Controllers\Admin\PpdbRequirementController;
+use App\Http\Controllers\Admin\PpdbSelectionSessionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,10 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::get('pengaturan', 'waves')->name('waves.index');
         Route::post('pengaturan', 'storeWave')->name('waves.store');
         Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
+        Route::put('pengaturan/{wave}/alur', [PpdbSelectionSessionController::class, 'configureFlow'])->whereNumber('wave')->name('waves.flow.update');
+        Route::put('pengaturan/{wave}/uang-pangkal', [PpdbSelectionSessionController::class, 'configureEntranceFee'])->whereNumber('wave')->name('waves.entrance-fee.update');
+        Route::post('pengaturan/{wave}/sesi', [PpdbSelectionSessionController::class, 'storeSession'])->whereNumber('wave')->name('waves.sessions.store');
+        Route::put('sesi/{session}', [PpdbSelectionSessionController::class, 'updateSession'])->whereNumber('session')->name('sessions.update');
         Route::put('pengaturan/{wave}/persyaratan', [PpdbRequirementController::class, 'updateDefinitions'])->whereNumber('wave')->name('waves.requirements.update');
         Route::put('pengaturan/kontak', 'updateContact')->name('contact.update');
         Route::post('pengaturan/{wave}/umumkan', 'announceWave')->whereNumber('wave')->name('waves.announce');
@@ -35,6 +40,8 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::get('pendaftar/{applicant}/berkas/{document}', 'document')->whereNumber(['applicant', 'document'])->scopeBindings()->name('applicants.document');
         Route::post('pendaftar/{applicant}/berkas', 'uploadApplicantDocument')->whereNumber('applicant')->name('applicants.documents.upload');
         Route::post('pendaftar/{applicant}/jawaban', [PpdbRequirementController::class, 'storeAnswers'])->whereNumber('applicant')->name('applicants.answers.store');
+        Route::post('pendaftar/{applicant}/kehadiran', [PpdbSelectionSessionController::class, 'recordAttendance'])->whereNumber('applicant')->name('applicants.attendance.record');
+        Route::post('pendaftar/{applicant}/jadwalkan-ulang', [PpdbSelectionSessionController::class, 'reschedule'])->whereNumber('applicant')->name('applicants.session.reschedule');
         Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
         Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');
 

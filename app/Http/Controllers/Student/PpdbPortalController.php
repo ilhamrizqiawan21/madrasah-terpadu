@@ -14,6 +14,7 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\PpdbSelectionSession;
 use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
@@ -21,6 +22,7 @@ use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbRequirementService;
+use App\Services\Ppdb\PpdbSelectionSessionService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -44,7 +46,20 @@ class PpdbPortalController extends Controller
         private readonly PpdbPortalService $portal,
     ) {}
 
-    public function documents(Request $request): Response|RedirectResponse
+    public function bookSession(Request $request, PpdbSelectionSessionService $sessions): RedirectResponse
+    {
+        $applicant = $this->requireApplicant($request);
+        $data = $request->validate([
+            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
+        ]);
+
+        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
+        $sessions->book($applicant, $session, $this->actor($request));
+
+        return back()->with('success', 'Jadwal sesi seleksi berhasil dipilih.');
+    }
+
+    public function documents(Request $request, PpdbRequirementService $requirements): Response|RedirectResponse
     {
         $applicant = $this->resolveApplicantOrRedirect($request);
         if ($applicant instanceof RedirectResponse) {
@@ -55,6 +70,7 @@ class PpdbPortalController extends Controller
             'applicant' => $this->portal->applicantHeader($applicant),
             'verificationDeadline' => $applicant->wave->verification_deadline?->toDateString(),
             'slots' => $this->portal->documentSlots($applicant),
+            'requirementsSummary' => $requirements->summaryForApplicant($applicant),
         ]);
     }
 

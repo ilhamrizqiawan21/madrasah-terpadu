@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -36,5 +37,11 @@ class PpdbSelectionSession extends Model
     public function wave(): BelongsTo
     {
         return $this->belongsTo(PpdbWave::class, 'ppdb_wave_id');
+    }
+
+    /** @return HasMany<PpdbApplicant, $this> */
+    public function applicants(): HasMany
+    {
+        return $this->hasMany(PpdbApplicant::class, 'selection_session_id');
     }
 }

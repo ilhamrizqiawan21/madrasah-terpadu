@@ -34,6 +34,15 @@ type StudentInvoiceRow = {
     due_date: string;
 };
 
+type EntranceBillRow = {
+    id: number;
+    amount: number;
+    issued_at: string;
+    due_at: string;
+    paid_at: string | null;
+    overdue: boolean;
+};
+
 type Props = {
     applicant: PortalApplicantHeader;
     formFee: {
@@ -45,6 +54,7 @@ type Props = {
     };
     orders: OrderRow[];
     studentInvoices: StudentInvoiceRow[];
+    entranceBill?: EntranceBillRow | null;
 };
 
 export default function StudentPortalBilling({
@@ -52,10 +62,12 @@ export default function StudentPortalBilling({
     formFee,
     orders,
     studentInvoices,
+    entranceBill = null,
 }: Props) {
     const [submitting, setSubmitting] = useState(false);
+    const [submittingEntrance, setSubmittingEntrance] = useState(false);
     const { errors } = usePage<{ errors?: Record<string, string> }>().props;
-    const paymentError = errors?.ppdb ?? errors?.payment;
+    const paymentError = errors?.ppdb ?? errors?.payment ?? errors?.bill;
 
     const startPayment = (): void => {
         setSubmitting(true);
@@ -64,6 +76,17 @@ export default function StudentPortalBilling({
             {},
             {
                 onFinish: () => setSubmitting(false),
+            },
+        );
+    };
+
+    const startEntrancePayment = (): void => {
+        setSubmittingEntrance(true);
+        router.post(
+            PpdbPortalController.payEntranceFee.url(),
+            {},
+            {
+                onFinish: () => setSubmittingEntrance(false),
             },
         );
     };
@@ -133,6 +156,87 @@ export default function StudentPortalBilling({
                         </p>
                     ) : null}
                 </section>
+
+                {entranceBill ? (
+                    <section
+                        aria-label="Uang pangkal PPDB"
+                        className="rounded-lg border border-border bg-card p-4 shadow-xs"
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-sm font-semibold">
+                                    Uang pangkal PPDB
+                                </h2>
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {formatRupiah(entranceBill.amount)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    Tenggat:{' '}
+                                    {new Intl.DateTimeFormat('id-ID', {
+                                        dateStyle: 'medium',
+                                        timeStyle: 'short',
+                                        timeZone: 'Asia/Makassar',
+                                    }).format(
+                                        new Date(entranceBill.due_at),
+                                    )}{' '}
+                                    WITA
+                                </p>
+                            </div>
+                            <StatusBadge
+                                variant={
+                                    entranceBill.paid_at
+                                        ? 'success'
+                                        : entranceBill.overdue
+                                          ? 'destructive'
+                                          : 'attention'
+                                }
+                            >
+                                {entranceBill.paid_at
+                                    ? 'Lunas'
+                                    : entranceBill.overdue
+                                      ? 'Lewat tenggat'
+                                      : 'Belum bayar'}
+                            </StatusBadge>
+                        </div>
+
+                        {entranceBill.overdue && !entranceBill.paid_at ? (
+                            <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                Tenggat pembayaran telah lewat. Pembayaran baru
+                                memerlukan persetujuan panitia PPDB terlebih
+                                dahulu.
+                            </p>
+                        ) : null}
+
+                        {!entranceBill.paid_at && formFee.gateway_enabled ? (
+                            <div className="mt-4 space-y-2">
+                                <Button
+                                    type="button"
+                                    className="w-full"
+                                    disabled={submittingEntrance}
+                                    onClick={startEntrancePayment}
+                                >
+                                    {submittingEntrance ? (
+                                        <Spinner />
+                                    ) : (
+                                        <CreditCard />
+                                    )}
+                                    Bayar uang pangkal
+                                </Button>
+                                <p className="text-xs text-muted-foreground">
+                                    Bayar lunas lewat Midtrans (QRIS/VA) atau di
+                                    Kasir PPDB.
+                                </p>
+                            </div>
+                        ) : null}
+
+                        {entranceBill.paid_at ? (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                                Lunas pada {formatDate(entranceBill.paid_at)}.
+                                Tahap persyaratan di menu Berkas sudah terbuka.
+                            </p>
+                        ) : null}
+                    </section>
+                ) : null}
 
                 <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     <h3 className="mb-2 text-sm font-semibold">Tagihan lain</h3>
