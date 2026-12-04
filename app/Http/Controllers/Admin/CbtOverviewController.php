@@ -34,11 +34,6 @@ class CbtOverviewController extends Controller
         return $this->render($request, 'monitor');
     }
 
-    public function results(Request $request): Response
-    {
-        return $this->render($request, 'results');
-    }
-
     private function render(Request $request, string $mode): Response
     {
         $actor = $request->user();

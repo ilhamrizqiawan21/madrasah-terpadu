@@ -30,7 +30,7 @@ test('admin dapat membuka bank soal, pantau ujian, dan hasil ujian lintas ujian'
     $unit = Unit::factory()->create(['code' => 'MI', 'is_active' => true]);
     $subject = Subject::query()->create(['unit_id' => $unit->id, 'code' => 'MTK', 'name' => 'Matematika', 'is_active' => true]);
 
-    Exam::factory()->create([
+    $exam = Exam::factory()->create([
         'subject_id' => $subject->id,
         'title' => 'PAS Matematika Ganjil',
         'status' => ExamStatus::Running,
@@ -57,10 +57,5 @@ test('admin dapat membuka bank soal, pantau ujian, dan hasil ujian lintas ujian'
 
     $this->actingAs($this->admin)
         ->get(route('admin.cbt.results-overview.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/cbt/overview')
-            ->where('mode', 'results')
-            ->where('exams.data.0.title', 'PAS Matematika Ganjil')
-        );
+        ->assertRedirect(route('admin.cbt.results.index', $exam));
 });

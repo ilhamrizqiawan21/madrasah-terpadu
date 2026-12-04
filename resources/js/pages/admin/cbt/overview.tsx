@@ -1,17 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Activity, ClipboardCheck, FileSpreadsheet } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import CbtEssayScoreController from '@/actions/App/Http/Controllers/Admin/CbtEssayScoreController';
 import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
 import CbtMonitorController from '@/actions/App/Http/Controllers/Admin/CbtMonitorController';
 import CbtOverviewController from '@/actions/App/Http/Controllers/Admin/CbtOverviewController';
 import CbtQuestionController from '@/actions/App/Http/Controllers/Admin/CbtQuestionController';
-import CbtResultController from '@/actions/App/Http/Controllers/Admin/CbtResultController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateText } from '@/components/app/date-text';
-import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
@@ -29,7 +26,7 @@ import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
 
-type Mode = 'questions' | 'monitor' | 'results';
+type Mode = 'questions' | 'monitor';
 
 type ExamRow = {
     id: number;
@@ -82,12 +79,6 @@ const metaByMode: Record<
             'Pilih ujian untuk memantau peserta aktif, sesi terkunci, tambah waktu, atau paksa selesai.',
         routeUrl: () => CbtOverviewController.monitor.url(),
     },
-    results: {
-        title: 'Hasil Ujian',
-        description:
-            'Rekap hasil ujian lintas ujian, input nilai essay, dan ekspor Excel.',
-        routeUrl: () => CbtOverviewController.results.url(),
-    },
 };
 
 const statusVariant: Record<string, StatusBadgeVariant> = {
@@ -116,9 +107,7 @@ export default function CbtOverviewPage({
         const baseUrl =
             mode === 'questions'
                 ? CbtOverviewController.questionBank.url
-                : mode === 'monitor'
-                  ? CbtOverviewController.monitor.url
-                  : CbtOverviewController.results.url;
+                : CbtOverviewController.monitor.url;
 
         const nextSubject =
             next.subject_id !== undefined
@@ -263,42 +252,13 @@ export default function CbtOverviewPage({
                     );
                 }
 
-                if (mode === 'monitor') {
-                    return (
-                        <Button asChild size="sm" variant="outline">
-                            <Link href={CbtMonitorController.index.url(row.id)}>
-                                <Activity className="size-4" />
-                                Buka monitor
-                            </Link>
-                        </Button>
-                    );
-                }
-
                 return (
-                    <div className="flex flex-wrap justify-end gap-2">
-                        {row.awaiting_essay_count > 0 && (
-                            <Button asChild size="sm" variant="outline">
-                                <Link
-                                    href={CbtEssayScoreController.index.url(
-                                        row.id,
-                                    )}
-                                >
-                                    <ClipboardCheck className="size-4" />
-                                    Nilai essay
-                                </Link>
-                            </Button>
-                        )}
-                        <Button asChild size="sm" variant="outline">
-                            <Link href={CbtResultController.index.url(row.id)}>
-                                <FileSpreadsheet className="size-4" />
-                                Lihat hasil
-                            </Link>
-                        </Button>
-                        <ExportButtons
-                            pdfHref={CbtResultController.exportPdf.url(row.id)}
-                            excelHref={CbtResultController.export.url(row.id)}
-                        />
-                    </div>
+                    <Button asChild size="sm" variant="outline">
+                        <Link href={CbtMonitorController.index.url(row.id)}>
+                            <Activity className="size-4" />
+                            Buka monitor
+                        </Link>
+                    </Button>
                 );
             },
         },

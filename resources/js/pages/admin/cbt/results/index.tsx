@@ -11,6 +11,7 @@ import CbtResultController from '@/actions/App/Http/Controllers/Admin/CbtResultC
 import AdminDashboardController from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { EmptyState } from '@/components/app/empty-state';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
 import { StatTile } from '@/components/app/stat-tile';
@@ -41,6 +42,7 @@ type ResultRow = {
 };
 
 type ClassroomOption = { id: number; name: string };
+type ExamOption = { id: number; title: string; subject: string };
 
 const COUNT_SERIES: Series[] = [
     { key: 'count', label: 'Peserta', accent: 'blue' },
@@ -50,8 +52,9 @@ const AVG_SERIES: Series[] = [
 ];
 
 type Props = {
-    exam: { id: number; title: string; subject: string };
+    exam: { id: number; title: string; subject: string } | null;
     filters: { classroom_id: number | null };
+    examOptions?: ExamOption[];
     classroomOptions: ClassroomOption[];
     results: ResultRow[];
 };
@@ -59,10 +62,18 @@ type Props = {
 export default function CbtResultsIndex({
     exam,
     filters,
+    examOptions = [],
     classroomOptions,
     results,
 }: Props) {
+    const changeExam = (value: string): void => {
+        router.visit(CbtResultController.index.url(Number(value)));
+    };
+
     const changeClassroom = (value: string): void => {
+        if (!exam) {
+            return;
+        }
         const params = value === 'all' ? {} : { classroom_id: Number(value) };
 
         router.get(CbtResultController.index.url(exam.id), params, {
@@ -112,18 +123,22 @@ export default function CbtResultsIndex({
             },
         }));
 
-    const exportHref = CbtResultController.export.url(exam.id, {
-        query:
-            filters.classroom_id !== null
-                ? { classroom_id: filters.classroom_id }
-                : undefined,
-    });
-    const exportPdfHref = CbtResultController.exportPdf.url(exam.id, {
-        query:
-            filters.classroom_id !== null
-                ? { classroom_id: filters.classroom_id }
-                : undefined,
-    });
+    const exportHref = exam
+        ? CbtResultController.export.url(exam.id, {
+              query:
+                  filters.classroom_id !== null
+                      ? { classroom_id: filters.classroom_id }
+                      : undefined,
+          })
+        : undefined;
+    const exportPdfHref = exam
+        ? CbtResultController.exportPdf.url(exam.id, {
+              query:
+                  filters.classroom_id !== null
+                      ? { classroom_id: filters.classroom_id }
+                      : undefined,
+          })
+        : undefined;
 
     const columns: DataTableColumn<ResultRow>[] = [
         {
@@ -186,6 +201,34 @@ export default function CbtResultsIndex({
             ),
         },
     ];
+
+    if (!exam) {
+        return (
+            <StaffLayout
+                breadcrumbs={[
+                    { title: 'Beranda', href: AdminDashboardController.url() },
+                    {
+                        title: 'Hasil ujian',
+                        href: CbtExamController.index.url(),
+                    },
+                ]}
+            >
+                <Head title="Hasil ujian" />
+                <div className="space-y-6">
+                    <PageHeader
+                        icon={ClipboardCheck}
+                        accent="magenta"
+                        title="Hasil ujian"
+                        description="Rekap nilai peserta ujian CBT."
+                    />
+                    <EmptyState
+                        title="Belum ada ujian"
+                        description="Buat jadwal ujian terlebih dahulu untuk melihat hasil ujian."
+                    />
+                </div>
+            </StaffLayout>
+        );
+    }
 
     return (
         <StaffLayout
@@ -283,7 +326,30 @@ export default function CbtResultsIndex({
                     </div>
                 )}
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    {examOptions.length > 0 && (
+                        <Select
+                            value={String(exam.id)}
+                            onValueChange={changeExam}
+                        >
+                            <SelectTrigger
+                                className="w-full sm:w-80"
+                                aria-label="Pilih ujian"
+                            >
+                                <SelectValue placeholder="Pilih ujian" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {examOptions.map((opt) => (
+                                    <SelectItem
+                                        key={opt.id}
+                                        value={String(opt.id)}
+                                    >
+                                        {opt.title} ({opt.subject})
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
                     <Select
                         value={
                             filters.classroom_id !== null

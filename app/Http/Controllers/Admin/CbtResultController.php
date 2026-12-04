@@ -9,11 +9,14 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Exam;
 use App\Models\ExamSession;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\Settings\SettingsRepository;
 use App\Support\ExcelCell;
+use App\Support\SchoolContext;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
@@ -25,6 +28,34 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CbtResultController extends Controller
 {
+    public function landing(Request $request): RedirectResponse|Response
+    {
+        $actor = $this->actor($request);
+        $context = SchoolContext::resolve($request->session());
+        $unitId = $context['unit'] !== null ? Unit::query()->where('code', $context['unit'])->value('id') : null;
+
+        $exam = Exam::query()
+            ->visibleTo($actor)
+            ->when(is_int($unitId), fn (Builder $q) => $q->whereHas('subject', fn (Builder $s) => $s->where('unit_id', $unitId)))
+            ->withCount('sessions')
+            ->orderByDesc('sessions_count')
+            ->orderByDesc('opens_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($exam instanceof Exam) {
+            return redirect()->route('admin.cbt.results.index', $exam);
+        }
+
+        return Inertia::render('admin/cbt/results/index', [
+            'exam' => null,
+            'filters' => ['classroom_id' => null],
+            'examOptions' => [],
+            'classroomOptions' => [],
+            'results' => [],
+        ]);
+    }
+
     public function index(Request $request, Exam $exam): Response
     {
         $actor = $this->actor($request);
@@ -39,6 +70,21 @@ class CbtResultController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $examOptions = Exam::query()
+            ->visibleTo($actor)
+            ->with('subject:id,name')
+            ->whereHas('subject', fn (Builder $q) => $q->where('unit_id', $exam->subject->unit_id))
+            ->orderByDesc('opens_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get(['id', 'subject_id', 'title'])
+            ->map(fn (Exam $item): array => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'subject' => $item->subject->name,
+            ])
+            ->values();
+
         $results = $this->buildRows($exam, $classroomId, $activeYearId);
 
         return Inertia::render('admin/cbt/results/index', [
@@ -50,6 +96,7 @@ class CbtResultController extends Controller
             'filters' => [
                 'classroom_id' => $classroomId,
             ],
+            'examOptions' => $examOptions,
             'classroomOptions' => $classrooms->map(fn (Classroom $c): array => [
                 'id' => $c->id,
                 'name' => $c->name,

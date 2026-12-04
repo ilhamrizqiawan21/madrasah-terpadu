@@ -30,7 +30,6 @@ test('daftar berhalaman dikirim dalam bentuk data + meta', function (string $rou
     ['admin.assignments.index', 'assignments'],
     ['admin.cbt.question-bank.index', 'exams'],
     ['admin.cbt.monitor-overview.index', 'exams'],
-    ['admin.cbt.results-overview.index', 'exams'],
     ['admin.guest-book.index', 'entries'],
     ['admin.biometric-logs.index', 'logs'],
     ['admin.exam-periods.index', 'periods'],
