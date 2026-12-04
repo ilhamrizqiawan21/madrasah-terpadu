@@ -16,6 +16,7 @@ use App\Models\PpdbApplicantDocument;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
+use App\Support\InitialPassword;
 use App\Support\PhoneNumber;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
@@ -541,6 +542,56 @@ final class PpdbPortalService
             );
 
             return $locked;
+        });
+    }
+
+    /**
+     * Buat akun portal calon siswa untuk pendaftar yang diinput panitia di kantor (ADR-052 butir 1, T-2204).
+     * Akun tidak dibuat dua kali; sandi awal dikembalikan sekali untuk diserahkan ke pendaftar.
+     *
+     * @return array{username: string, password: string}
+     *
+     * @throws AuthorizationException
+     */
+    public function createApplicantAccount(PpdbApplicant $applicant, User $actor): array
+    {
+        if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $applicant->unit_id)) {
+            throw new AuthorizationException('Anda tidak berhak membuat akun pendaftar di unit ini.');
+        }
+
+        return DB::transaction(function () use ($applicant, $actor): array {
+            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->user_id !== null) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar ini sudah memiliki akun portal.']);
+            }
+
+            $username = PpdbService::studentUsername($locked->registration_number);
+            if (User::withTrashed()->where('username', $username)->exists()) {
+                throw ValidationException::withMessages(['applicant' => "Username {$username} sudah digunakan akun lain."]);
+            }
+
+            $password = InitialPassword::STUDENT_DEFAULT;
+            $user = User::query()->create([
+                'name' => $locked->name,
+                'username' => $username,
+                'password' => $password,
+                'is_active' => true,
+            ]);
+            $user->assignRole(Role::Student->value);
+
+            $locked->forceFill(['user_id' => $user->id])->save();
+
+            if ($locked->student_id !== null) {
+                $locked->student?->whereNull('user_id')->whereKey($locked->student_id)->update(['user_id' => $user->id]);
+            }
+
+            $this->audit->record('ppdb.applicant_account_created', $locked, null, [
+                'user_id' => $user->id,
+                'username' => $username,
+            ], $actor->id);
+
+            return ['username' => $username, 'password' => $password];
         });
     }
 

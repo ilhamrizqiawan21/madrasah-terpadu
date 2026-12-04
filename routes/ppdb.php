@@ -23,6 +23,9 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::delete('pendaftar/{applicant}', 'destroyApplicant')->whereNumber('applicant')->name('applicants.destroy');
         Route::get('pendaftar/{applicant}/foto', 'photo')->whereNumber('applicant')->name('applicants.photo');
         Route::get('pendaftar/{applicant}/berkas/{document}', 'document')->whereNumber(['applicant', 'document'])->scopeBindings()->name('applicants.document');
+        Route::post('pendaftar/{applicant}/berkas', 'uploadApplicantDocument')->whereNumber('applicant')->name('applicants.documents.upload');
+        Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
+        Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');
 
         Route::get('seleksi', 'selection')->name('selection.index');
         Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');

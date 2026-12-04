@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\GuardianRelation;
+use App\Enums\PpdbDocumentStatus;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
@@ -16,6 +17,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
+use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -24,12 +26,14 @@ use App\Support\Money;
 use App\Support\SchoolContext;
 use App\Support\TableExport;
 use App\Support\Terbilang;
+use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -45,6 +49,7 @@ class PpdbController extends Controller
 {
     public function __construct(
         private readonly PpdbService $service,
+        private readonly PpdbPortalService $portal,
         private readonly CashBoxService $cashBoxes,
     ) {}
 
@@ -69,6 +74,13 @@ class PpdbController extends Controller
                 'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
                 'requirements' => $w->requirements, 'is_active' => $w->is_active,
                 'opens_on' => $w->opens_on?->toDateString(), 'closes_on' => $w->closes_on?->toDateString(),
+                'verification_deadline' => $w->verification_deadline?->toDateString(),
+                'test_schedule' => $w->test_schedule,
+                'announcement_on' => $w->announcement_on?->toDateString(),
+                'contact' => $w->contact,
+                'announced_at' => $w->announced_at?->toIso8601String(),
+                'show_scores' => $w->show_scores,
+                'reregistration_deadline' => $w->reregistration_deadline?->toDateString(),
                 'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
                 'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
             ]),
@@ -130,10 +142,15 @@ class PpdbController extends Controller
         [$unitId, $search] = $this->unitAndSearch($request);
         $status = $request->string('status')->toString();
         $gender = $request->string('gender')->toString();
+        $needsDocReview = $request->boolean('needs_doc_review');
 
         $base = $this->applicantQuery($unitId, $search)
             ->when(array_key_exists($status, PpdbApplicant::STATUSES), fn (Builder $q) => $q->where('status', $status))
-            ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender));
+            ->when(in_array($gender, ['L', 'P'], true), fn (Builder $q) => $q->where('gender', $gender))
+            ->when($needsDocReview, fn (Builder $q) => $q->whereHas('documents', fn (Builder $d) => $d->whereIn('status', [
+                PpdbDocumentStatus::Pending->value,
+                PpdbDocumentStatus::Revision->value,
+            ])));
 
         $export = TableExport::respond(
             $request,
@@ -156,7 +173,7 @@ class PpdbController extends Controller
 
         return Inertia::render('admin/ppdb/applicants', [
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
-            'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search],
+            'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview],
             'units' => $this->unitOptions(),
             'waves' => $waves->map(fn (PpdbWave $w): array => [
                 'value' => (string) $w->id, 'unit_id' => $w->unit_id,
@@ -210,6 +227,54 @@ class PpdbController extends Controller
             'Content-Type' => $document->mime_type,
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /** Panitia mengunggah berkas atas nama pendaftar (T-2204). */
+    public function uploadApplicantDocument(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless(UnitScope::allows($actor, $applicant->unit_id), 403);
+
+        $data = $request->validate([
+            'requirement' => ['required', 'string', 'max:100'],
+            'document' => ['required', 'file', 'mimes:'.implode(',', PpdbApplicantDocument::MIMES), 'max:'.PpdbApplicantDocument::MAX_KB],
+        ]);
+
+        $file = $request->file('document');
+        abort_unless($file instanceof UploadedFile, 422);
+
+        $this->portal->uploadDocument($applicant, (string) $data['requirement'], $file, $actor);
+
+        return $this->done('Berkas persyaratan pendaftar disimpan.');
+    }
+
+    /** Panitia menerima atau meminta perbaikan berkas persyaratan (T-2204). */
+    public function reviewDocument(Request $request, PpdbApplicantDocument $document): RedirectResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in([PpdbDocumentStatus::Accepted->value, PpdbDocumentStatus::Revision->value])],
+            'review_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $status = PpdbDocumentStatus::from((string) $data['status']);
+        $this->portal->reviewDocument($document, $status, isset($data['review_note']) ? (string) $data['review_note'] : null, $this->actor($request));
+
+        return $this->done($status === PpdbDocumentStatus::Accepted ? 'Berkas diterima.' : 'Permintaan perbaikan berkas dikirim.');
+    }
+
+    /** Panitia membuat akun portal untuk pendaftar yang diinput di kantor (T-2204). */
+    public function createAccount(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        $credentials = $this->portal->createApplicantAccount($applicant, $this->actor($request));
+
+        Inertia::flash('created_account', [
+            'name' => $applicant->name,
+            'registration_number' => $applicant->registration_number,
+            'username' => $credentials['username'],
+            'password' => $credentials['password'],
+        ]);
+
+        return $this->done('Akun portal pendaftar dibuat.');
     }
 
     // ---------------------------------------------------------------- Seleksi
@@ -441,7 +506,7 @@ class PpdbController extends Controller
      */
     private function applicantQuery(?int $unitId, string $search): Builder
     {
-        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee', 'student:id,nis', 'documents'])
+        return PpdbApplicant::query()->with(['unit:id,code', 'wave:id,name,form_fee,requirements', 'student:id,nis', 'user:id,username', 'documents'])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
                 ->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")
@@ -466,8 +531,13 @@ class PpdbController extends Controller
             'decision_label' => PpdbApplicant::DECISIONS[$a->decision] ?? $a->decision,
             'average' => $a->average(),
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
+            'has_account' => $a->user_id !== null,
+            'account_username' => $a->user?->username,
+            'wave_slots' => $a->wave->requirementSlots(),
+            'pending_docs_count' => $a->relationLoaded('documents') ? $a->documents->whereIn('status', [PpdbDocumentStatus::Pending, PpdbDocumentStatus::Revision])->count() : 0,
             'documents' => $a->relationLoaded('documents') ? $a->documents->map(fn (PpdbApplicantDocument $d): array => [
                 'id' => $d->id, 'requirement' => $d->requirement, 'name' => $d->original_name, 'size' => $d->size,
+                'status' => $d->status->value, 'status_label' => $d->status->label(), 'review_note' => $d->review_note,
                 'url' => route('admin.ppdb.applicants.document', [$a, $d]),
             ])->values()->all() : [],
             'student_nis' => $a->student?->nis,
@@ -481,7 +551,7 @@ class PpdbController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, is_active: bool}
+     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline: ?string, test_schedule: ?string, announcement_on: ?string, contact: ?string, reregistration_deadline: ?string, is_active: bool}
      */
     private function waveData(Request $request, ?PpdbWave $wave = null): array
     {
@@ -495,15 +565,27 @@ class PpdbController extends Controller
             'requirements' => ['nullable', 'string', 'max:1000'],
             'opens_on' => ['nullable', 'date_format:Y-m-d'],
             'closes_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:opens_on'],
+            'verification_deadline' => ['nullable', 'date_format:Y-m-d'],
+            'test_schedule' => ['nullable', 'string', 'max:255'],
+            'announcement_on' => ['nullable', 'date_format:Y-m-d'],
+            'contact' => ['nullable', 'string', 'max:150'],
+            'reregistration_deadline' => ['nullable', 'date_format:Y-m-d'],
             'is_active' => ['required', Rule::in(['1', '0', 1, 0, true, false])],
         ], [], ['unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas', 'opens_on' => 'tanggal buka', 'closes_on' => 'tanggal tutup']);
+
+        $clean = static fn (mixed $v): ?string => is_string($v) && trim($v) !== '' ? trim($v) : null;
 
         return [
             'unit_id' => (int) $data['unit_id'], 'academic_year_id' => (int) $data['academic_year_id'], 'name' => trim((string) $data['name']),
             'quota' => (int) $data['quota'], 'form_fee' => (int) $data['form_fee'],
-            'requirements' => isset($data['requirements']) && trim((string) $data['requirements']) !== '' ? trim((string) $data['requirements']) : null,
-            'opens_on' => isset($data['opens_on']) ? (string) $data['opens_on'] : null,
-            'closes_on' => isset($data['closes_on']) ? (string) $data['closes_on'] : null,
+            'requirements' => $clean($data['requirements'] ?? null),
+            'opens_on' => $clean($data['opens_on'] ?? null),
+            'closes_on' => $clean($data['closes_on'] ?? null),
+            'verification_deadline' => $clean($data['verification_deadline'] ?? null),
+            'test_schedule' => $clean($data['test_schedule'] ?? null),
+            'announcement_on' => $clean($data['announcement_on'] ?? null),
+            'contact' => $clean($data['contact'] ?? null),
+            'reregistration_deadline' => $clean($data['reregistration_deadline'] ?? null),
             'is_active' => in_array($data['is_active'], ['1', 1, true], true),
         ];
     }
@@ -561,9 +643,10 @@ class PpdbController extends Controller
      */
     private function unitAndSearch(Request $request): array
     {
-        $unitId = $request->has('unit_id')
+        $bound = UnitScope::boundUnitId($this->actor($request));
+        $unitId = $bound ?? ($request->has('unit_id')
             ? ($request->integer('unit_id') ?: null)
-            : Unit::query()->where('code', SchoolContext::resolve($request->session())['unit'])->value('id');
+            : Unit::query()->where('code', SchoolContext::resolve($request->session())['unit'])->value('id'));
 
         return [$unitId, trim($request->string('search')->toString())];
     }

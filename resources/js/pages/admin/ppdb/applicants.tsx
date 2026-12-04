@@ -1,5 +1,13 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { Printer, UserPlus, X } from 'lucide-react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import {
+    Check,
+    FileCheck2,
+    KeyRound,
+    Printer,
+    Upload,
+    UserPlus,
+    X,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
@@ -17,6 +25,14 @@ import { StatusBadge } from '@/components/app/status-badge';
 import { StudentSearch } from '@/components/app/student-search';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -62,11 +78,18 @@ type Applicant = {
     unit: string;
     wave: string;
     photo_url: string | null;
+    has_account: boolean;
+    account_username: string | null;
+    wave_slots: { key: number; label: string; required: boolean }[];
+    pending_docs_count: number;
     documents: {
         id: number;
         requirement: string | null;
         name: string;
         size: number;
+        status: 'pending' | 'accepted' | 'revision';
+        status_label: string;
+        review_note: string | null;
         url: string;
     }[];
     student_nis: string | null;
@@ -81,6 +104,7 @@ type Props = {
         status: string;
         gender: string;
         search: string;
+        needs_doc_review: boolean;
     };
     units: Option[];
     waves: (Option & { unit_id: number; requirements: string | null })[];
@@ -144,16 +168,67 @@ export default function PpdbApplicants({
 }: Props) {
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Applicant | null>(null);
+    const [docApplicantId, setDocApplicantId] = useState<number | null>(null);
+    const [revisionDocId, setRevisionDocId] = useState<number | null>(null);
+    const [revisionNote, setRevisionNote] = useState('');
     const [siblingQuery, setSiblingQuery] = useState('');
+    const [accountModalDismissed, setAccountModalDismissed] = useState<
+        string | null
+    >(null);
     const form = useForm(blank(waves[0]?.value ?? ''));
+    const docUploadForm = useForm<{
+        requirement: string;
+        document: File | null;
+    }>({
+        requirement: '',
+        document: null,
+    });
 
-    const visit = (changes: Partial<Props['filters']>): void => {
+    const pageProps = usePage<{
+        flash?: {
+            created_account?: {
+                name: string;
+                registration_number: string;
+                username: string;
+                password: string;
+            };
+        };
+    }>().props;
+    const createdAccount = pageProps.flash?.created_account;
+    const showCreatedAccount =
+        createdAccount !== undefined &&
+        createdAccount.username !== accountModalDismissed;
+
+    const docApplicant =
+        docApplicantId !== null
+            ? (applicants.data.find((a) => a.id === docApplicantId) ?? null)
+            : null;
+
+    const openDocPanel = (a: Applicant): void => {
+        setDocApplicantId(a.id);
+        setRevisionDocId(null);
+        setRevisionNote('');
+        docUploadForm.reset();
+        docUploadForm.setData('requirement', a.wave_slots[0]?.label ?? '');
+    };
+
+    const visit = (
+        changes: Partial<
+            Omit<Props['filters'], 'needs_doc_review'> & {
+                needs_doc_review?: number | boolean | null;
+            }
+        >,
+    ): void => {
         const query = { ...filters, ...changes };
         router.get(
             PpdbController.applicants.url(),
             Object.fromEntries(
                 Object.entries(query).filter(
-                    ([, v]) => v !== '' && v !== null && v !== undefined,
+                    ([, v]) =>
+                        v !== '' &&
+                        v !== null &&
+                        v !== undefined &&
+                        v !== false,
                 ),
             ),
             { preserveState: true, preserveScroll: true, replace: true },
@@ -303,6 +378,40 @@ export default function PpdbApplicants({
                 ) : (
                     <RowActions
                         itemName={a.name}
+                        extra={
+                            <>
+                                <Button
+                                    type="button"
+                                    size="icon-sm"
+                                    variant="ghost"
+                                    aria-label={`Verifikasi berkas ${a.name}`}
+                                    title="Verifikasi berkas"
+                                    onClick={() => openDocPanel(a)}
+                                >
+                                    <FileCheck2 className="size-4" />
+                                </Button>
+                                {!a.has_account ? (
+                                    <Button
+                                        type="button"
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        aria-label={`Buat akun pendaftar ${a.name}`}
+                                        title="Buat akun pendaftar"
+                                        onClick={() =>
+                                            router.post(
+                                                PpdbController.createAccount.url(
+                                                    a.id,
+                                                ),
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        <KeyRound className="size-4" />
+                                    </Button>
+                                ) : null}
+                            </>
+                        }
                         onEdit={() => openEdit(a)}
                         onDelete={
                             a.status === 'registered'
@@ -401,6 +510,17 @@ export default function PpdbApplicants({
                             { value: 'P', label: 'Perempuan' },
                         ]}
                         onChange={(v) => visit({ gender: v })}
+                    />
+                    <FilterSelect
+                        label="Saring berkas"
+                        all="Semua berkas"
+                        value={filters.needs_doc_review ? '1' : ''}
+                        options={[
+                            { value: '1', label: 'Berkas perlu diperiksa' },
+                        ]}
+                        onChange={(v) =>
+                            visit({ needs_doc_review: v === '1' ? 1 : null })
+                        }
                     />
                 </div>
 
@@ -715,6 +835,322 @@ export default function PpdbApplicants({
                     )}
                 </div>
             </FormDialog>
+
+            <Dialog
+                open={docApplicant !== null}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen) {
+                        setDocApplicantId(null);
+                        setRevisionDocId(null);
+                    }
+                }}
+            >
+                <DialogContent className="max-w-xl">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Verifikasi berkas · {docApplicant?.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {docApplicant?.registration_number} ·{' '}
+                            {docApplicant?.wave}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {docApplicant ? (
+                        <div className="space-y-4">
+                            {docApplicant.documents.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">
+                                    Belum ada berkas yang diunggah.
+                                </p>
+                            ) : (
+                                <ul className="divide-y rounded-md border">
+                                    {docApplicant.documents.map((d) => (
+                                        <li
+                                            key={d.id}
+                                            className="space-y-2 p-3 text-sm"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="font-medium">
+                                                        {d.requirement ??
+                                                            d.name}
+                                                    </p>
+                                                    <p className="truncate text-xs text-muted-foreground">
+                                                        {d.name} ·{' '}
+                                                        {formatFileSize(d.size)}
+                                                    </p>
+                                                    {d.review_note ? (
+                                                        <p className="mt-1 text-xs text-destructive">
+                                                            Catatan:{' '}
+                                                            {d.review_note}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-1.5">
+                                                    <StatusBadge
+                                                        variant={
+                                                            d.status ===
+                                                            'accepted'
+                                                                ? 'success'
+                                                                : d.status ===
+                                                                    'revision'
+                                                                  ? 'destructive'
+                                                                  : 'attention'
+                                                        }
+                                                    >
+                                                        {d.status_label}
+                                                    </StatusBadge>
+                                                    <a
+                                                        href={d.url}
+                                                        target="_blank"
+                                                        rel="noopener"
+                                                        className="text-xs font-medium text-primary hover:underline"
+                                                    >
+                                                        Buka
+                                                    </a>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {d.status !== 'accepted' ? (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            router.post(
+                                                                PpdbController.reviewDocument.url(
+                                                                    d.id,
+                                                                ),
+                                                                {
+                                                                    status: 'accepted',
+                                                                },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        <Check className="size-3.5" />
+                                                        Terima
+                                                    </Button>
+                                                ) : null}
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        setRevisionDocId(d.id);
+                                                        setRevisionNote(
+                                                            d.review_note ?? '',
+                                                        );
+                                                    }}
+                                                >
+                                                    <X className="size-3.5" />
+                                                    Minta perbaikan
+                                                </Button>
+                                            </div>
+
+                                            {revisionDocId === d.id ? (
+                                                <div className="flex items-center gap-2 pt-1">
+                                                    <Input
+                                                        placeholder="Tulis alasan perbaikan (wajib)"
+                                                        value={revisionNote}
+                                                        onChange={(e) =>
+                                                            setRevisionNote(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        disabled={
+                                                            revisionNote.trim() ===
+                                                            ''
+                                                        }
+                                                        onClick={() =>
+                                                            router.post(
+                                                                PpdbController.reviewDocument.url(
+                                                                    d.id,
+                                                                ),
+                                                                {
+                                                                    status: 'revision',
+                                                                    review_note:
+                                                                        revisionNote,
+                                                                },
+                                                                {
+                                                                    preserveScroll: true,
+                                                                    onSuccess:
+                                                                        () => {
+                                                                            setRevisionDocId(
+                                                                                null,
+                                                                            );
+                                                                            setRevisionNote(
+                                                                                '',
+                                                                            );
+                                                                        },
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        Kirim
+                                                    </Button>
+                                                </div>
+                                            ) : null}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+
+                            {docApplicant.wave_slots.length > 0 ? (
+                                <form
+                                    className="space-y-2 rounded-md border border-border p-3"
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        docUploadForm.post(
+                                            PpdbController.uploadApplicantDocument.url(
+                                                docApplicant.id,
+                                            ),
+                                            {
+                                                forceFormData: true,
+                                                preserveScroll: true,
+                                                onSuccess: () =>
+                                                    docUploadForm.setData(
+                                                        'document',
+                                                        null,
+                                                    ),
+                                            },
+                                        );
+                                    }}
+                                >
+                                    <p className="text-xs font-semibold">
+                                        Unggah berkas atas nama pendaftar
+                                    </p>
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                        <Select
+                                            value={
+                                                docUploadForm.data.requirement
+                                            }
+                                            onValueChange={(v) =>
+                                                docUploadForm.setData(
+                                                    'requirement',
+                                                    v,
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Pilih slot syarat" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {docApplicant.wave_slots.map(
+                                                    (slot) => (
+                                                        <SelectItem
+                                                            key={slot.key}
+                                                            value={slot.label}
+                                                        >
+                                                            {slot.label}
+                                                        </SelectItem>
+                                                    ),
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                        <Input
+                                            type="file"
+                                            accept=".pdf,.jpg,.jpeg,.png"
+                                            onChange={(e) =>
+                                                docUploadForm.setData(
+                                                    'document',
+                                                    e.target.files?.[0] ?? null,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <InputError
+                                        message={docUploadForm.errors.document}
+                                    />
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        disabled={
+                                            docUploadForm.processing ||
+                                            !docUploadForm.data.requirement ||
+                                            docUploadForm.data.document === null
+                                        }
+                                    >
+                                        <Upload className="size-3.5" />
+                                        Unggah berkas
+                                    </Button>
+                                </form>
+                            ) : null}
+                        </div>
+                    ) : null}
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDocApplicantId(null)}
+                        >
+                            Tutup
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={showCreatedAccount}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen && createdAccount) {
+                        setAccountModalDismissed(createdAccount.username);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Akun portal pendaftar dibuat</DialogTitle>
+                        <DialogDescription>
+                            Catat dan serahkan informasi login berikut kepada{' '}
+                            {createdAccount?.name}. Sandi hanya ditampilkan
+                            sekali.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {createdAccount ? (
+                        <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
+                            <div className="flex justify-between gap-2">
+                                <span className="text-muted-foreground">
+                                    Username
+                                </span>
+                                <span className="font-mono font-semibold">
+                                    {createdAccount.username}
+                                </span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                                <span className="text-muted-foreground">
+                                    Sandi awal
+                                </span>
+                                <span className="font-mono font-semibold">
+                                    {createdAccount.password}
+                                </span>
+                            </div>
+                        </div>
+                    ) : null}
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                if (createdAccount) {
+                                    setAccountModalDismissed(
+                                        createdAccount.username,
+                                    );
+                                }
+                            }}
+                        >
+                            Selesai
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </StaffLayout>
     );
 }

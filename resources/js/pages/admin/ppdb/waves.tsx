@@ -30,6 +30,13 @@ type Wave = {
     is_active: boolean;
     opens_on: string | null;
     closes_on: string | null;
+    verification_deadline: string | null;
+    test_schedule: string | null;
+    announcement_on: string | null;
+    contact: string | null;
+    announced_at: string | null;
+    show_scores: boolean;
+    reregistration_deadline: string | null;
     public_status: PublicStatus;
     applicants_count: number;
     passed_count: number;
@@ -305,6 +312,33 @@ export default function PpdbWaves({
                     type: 'date',
                 },
                 {
+                    key: 'verification_deadline',
+                    label: 'Batas unggah & verifikasi berkas',
+                    type: 'date',
+                },
+                {
+                    key: 'announcement_on',
+                    label: 'Rencana tanggal pengumuman',
+                    type: 'date',
+                },
+                {
+                    key: 'reregistration_deadline',
+                    label: 'Batas konfirmasi daftar ulang',
+                    type: 'date',
+                },
+                {
+                    key: 'test_schedule',
+                    label: 'Jadwal tes & wawancara (teks)',
+                    placeholder: 'Sabtu, 13 Des · 08.00 · Ruang MI 1',
+                    wide: true,
+                },
+                {
+                    key: 'contact',
+                    label: 'Narahubung panitia (tampil di portal)',
+                    placeholder: 'Bu Nur · 0812-3456-7890 (WhatsApp)',
+                    wide: true,
+                },
+                {
                     key: 'is_active',
                     label: 'Status pendaftaran',
                     type: 'select',
@@ -326,6 +360,11 @@ export default function PpdbWaves({
                 requirements: 'Kartu Keluarga, Akta Lahir, Ijazah/SKL',
                 opens_on: '',
                 closes_on: '',
+                verification_deadline: '',
+                announcement_on: '',
+                reregistration_deadline: '',
+                test_schedule: '',
+                contact: '',
                 is_active: '1',
             }}
             toForm={(w) => ({
@@ -337,6 +376,11 @@ export default function PpdbWaves({
                 requirements: w.requirements ?? '',
                 opens_on: w.opens_on ?? '',
                 closes_on: w.closes_on ?? '',
+                verification_deadline: w.verification_deadline ?? '',
+                announcement_on: w.announcement_on ?? '',
+                reregistration_deadline: w.reregistration_deadline ?? '',
+                test_schedule: w.test_schedule ?? '',
+                contact: w.contact ?? '',
                 is_active: w.is_active ? '1' : '0',
             })}
             emptyDescription="Buat gelombang pendaftaran agar calon siswa bisa didaftarkan."
