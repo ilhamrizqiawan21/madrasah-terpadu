@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\PpdbFlow;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
 use App\Models\CashEntry;
@@ -14,6 +15,9 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
+use App\Services\Ppdb\PpdbEntranceBillService;
+use App\Services\Ppdb\PpdbEntrancePaymentService;
+use App\Services\Ppdb\PpdbPortalService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -41,6 +45,7 @@ test('alur PPDB: gelombang, daftar, bayar formulir ke buku kas, seleksi dengan k
         'quota' => 1, 'form_fee' => 250000, 'requirements' => 'KK, Akta', 'is_active' => '1',
     ])->assertSessionHasNoErrors();
     $wave = PpdbWave::query()->sole();
+    expect($wave->flow)->toBe(PpdbFlow::Staged);
 
     $this->actingAs($this->admin)->post(route('admin.ppdb.applicants.store'), ppdbApplicantPayload($wave->id))->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->post(route('admin.ppdb.applicants.store'), ppdbApplicantPayload($wave->id, ['name' => 'Calon Dua', 'parent_phone' => '081234500002']))->assertSessionHasNoErrors();
@@ -68,6 +73,16 @@ test('alur PPDB: gelombang, daftar, bayar formulir ke buku kas, seleksi dengan k
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $one), ['academic_score' => 80, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $two), ['academic_score' => 85, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasErrors('decision');
     expect($one->fresh()->average())->toBe(85.0);
+    $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $two), ['academic_score' => 85, 'interview_score' => 90, 'decision' => 'failed'])->assertSessionHasNoErrors();
+
+    $portal = app(PpdbPortalService::class);
+    $portal->createApplicantAccount($one->fresh(), $this->admin);
+    expect($one->fresh()->user_id)->not->toBeNull();
+    app(PpdbEntranceBillService::class)->configureFee($wave, 2000000, $this->admin);
+    $portal->announceWave($wave->fresh(), false, null, $this->admin);
+    $this->actingAs($this->admin)->post(route('admin.ppdb.selection.convert'), ['applicant_ids' => [$one->id]])->assertSessionHasErrors('applicant_ids');
+    $bill = $one->entranceBill()->firstOrFail();
+    app(PpdbEntrancePaymentService::class)->payCash($bill, $cashBoxId, $this->admin);
 
     $classroom = Classroom::factory()->for($this->unit)->for($this->year)->create(['name' => '1-A']);
     $this->actingAs($this->admin)->post(route('admin.ppdb.selection.convert'), ['applicant_ids' => [$one->id], 'classroom_id' => $classroom->id])->assertSessionHasNoErrors();

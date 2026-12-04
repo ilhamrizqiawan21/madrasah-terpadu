@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\PpdbFlow;
 use App\Enums\Role as RoleEnum;
 use App\Enums\SettingKey;
 use App\Models\AcademicYear;
@@ -42,6 +43,19 @@ function onlinePayload(int $waveId, array $extra = []): array
         'guardian_type' => 'father', 'consent' => '1', ...$extra,
     ];
 }
+
+test('pendaftaran bertahap membuat akun tanpa meminta berkas yang baru terbuka setelah uang pangkal lunas', function (): void {
+    $wave = publicWave(['flow' => PpdbFlow::Staged, 'requirements' => 'Kartu Keluarga *']);
+    $this->get('/ppdb/daftar')->assertOk()->assertDontSee('name="documents[0]"', false);
+    $this->post('/ppdb/daftar', onlinePayload($wave->id))->assertSessionHasNoErrors();
+    $applicant = PpdbApplicant::query()->sole();
+    expect($applicant->user_id)->not->toBeNull()
+        ->and($applicant->documents()->count())->toBe(0);
+    $this->post('/ppdb/daftar', onlinePayload($wave->id, [
+        'name' => 'Calon Berikutnya',
+        'documents' => [UploadedFile::fake()->create('kk.pdf', 10, 'application/pdf')],
+    ]))->assertSessionHasErrors('documents');
+});
 
 test('status publik gelombang: ditutup, belum dibuka, lewat tanggal, kuota penuh, dibuka', function (): void {
     $today = CarbonImmutable::parse('2026-12-10');

@@ -191,6 +191,12 @@ kalender libur, konfigurasi Midtrans (mode sandbox/production dibaca dari `.env`
 - Modul **kerangka** (CRUD dasar, isi menyusul): presensi & izin pegawai, jadwal pelajaran, tugas & PR, e-rapor (unggah PDF), buku kas sederhana, asrama.
 - Kartu presensi lama (**RFID**) tetap dipakai; QR tetap didukung.
 
+### 4.16 PPDB bertahap (ADR-054, ketetapan pemilik 2026-12-04)
+
+Urutan calon siswa adalah pendaftaran dan akun, pelunasan formulir, pilih sesi, seleksi/wawancara, pengumuman, pelunasan uang pangkal, pengumpulan dan verifikasi persyaratan, lalu penempatan rombel dan konversi. Panitia membuat akun bagi pendaftar offline. Pendaftaran online membuat akun secara otomatis.
+
+Sekolah menentukan biaya formulir, jadwal, sesi, kapasitas, dan tenggat pilih sesi. Uang pangkal mendukung nominal berbeda per jenjang dan jenis kelamin, dibayar lunas sekali secara online atau kasir dalam satu bulan kalender sejak pengumuman. Isian dan unggahan persyaratan terbuka setelah diterima dan uang pangkal lunas. NISN/sekolah asal pada rancangan MI/RA dapat kosong sesuai kondisi anak. Sekolah dapat menyunting persyaratan wajib dan tambahan. Konversi memerlukan kelulusan, pembayaran selesai, kelengkapan persyaratan dan rombel pada unit serta tahun ajaran gelombang tujuan, termasuk tahun ajaran yang belum aktif.
+
 ## 5. Persyaratan fungsional (ringkas, ID dipakai di TODO)
 
 - **FR-AUTH**: login dengan username/NIS/no. HP + password, rate limit, reset password oleh admin, ganti password, 2FA opsional untuk admin/bendahara.

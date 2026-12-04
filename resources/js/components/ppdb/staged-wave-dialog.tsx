@@ -29,12 +29,21 @@ import {
 import { formatRupiah } from '@/lib/format';
 
 export type StagedWaveItem = {
+    requirement_preset?: {
+        key: string;
+        label: string;
+        type: 'text' | 'file';
+        is_required: boolean;
+        help_text: string | null;
+    }[];
     id: number;
     name: string;
     unit: string;
     flow?: string;
     selection_booking_deadline?: string | null;
     entrance_fee?: number | null;
+    entrance_fee_male?: number | null;
+    entrance_fee_female?: number | null;
     announced_at: string | null;
     requirement_version?: number;
     sessions?: {
@@ -75,6 +84,8 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
     });
     const feeForm = useForm({
         entrance_fee: '',
+        entrance_fee_male: '',
+        entrance_fee_female: '',
     });
     const sessionForm = useForm({
         starts_at: '',
@@ -95,6 +106,12 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
         });
         flowForm.clearErrors();
         feeForm.setData({
+            entrance_fee_male: wave.entrance_fee_male
+                ? String(wave.entrance_fee_male)
+                : '',
+            entrance_fee_female: wave.entrance_fee_female
+                ? String(wave.entrance_fee_female)
+                : '',
             entrance_fee:
                 wave.entrance_fee !== null && wave.entrance_fee !== undefined
                     ? String(wave.entrance_fee)
@@ -268,7 +285,7 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
                                 <div className="flex flex-wrap items-end gap-3">
                                     <div className="grid flex-1 gap-1.5">
                                         <Label htmlFor="sw-fee">
-                                            Nominal uang pangkal (Rp)
+                                            Nominal umum uang pangkal (Rp)
                                         </Label>
                                         <Input
                                             id="sw-fee"
@@ -302,6 +319,42 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
                                     >
                                         Simpan uang pangkal
                                     </Button>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {(
+                                        [
+                                            'entrance_fee_male',
+                                            'entrance_fee_female',
+                                        ] as const
+                                    ).map((key) => (
+                                        <div key={key} className="grid gap-1.5">
+                                            <Label htmlFor={key}>
+                                                {key === 'entrance_fee_male'
+                                                    ? 'Laki-laki (Rp)'
+                                                    : 'Perempuan (Rp)'}
+                                            </Label>
+                                            <Input
+                                                id={key}
+                                                type="number"
+                                                min={1}
+                                                inputMode="numeric"
+                                                placeholder="Mengikuti nominal umum"
+                                                value={feeForm.data[key]}
+                                                disabled={
+                                                    wave.announced_at !== null
+                                                }
+                                                onChange={(e) =>
+                                                    feeForm.setData(
+                                                        key,
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                            <InputError
+                                                message={feeForm.errors[key]}
+                                            />
+                                        </div>
+                                    ))}
                                 </div>
                                 {wave.entrance_fee ? (
                                     <p className="text-xs text-muted-foreground tabular-nums">
@@ -453,6 +506,31 @@ export function StagedWaveDialog({ wave, onClose }: Props) {
                                         Tambah butir
                                     </Button>
                                 </div>
+                                {reqItems.length === 0 &&
+                                    (wave.requirement_preset ?? []).length >
+                                        0 && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setReqItems(
+                                                    (
+                                                        wave.requirement_preset ??
+                                                        []
+                                                    ).map((item) => ({
+                                                        ...item,
+                                                        help_text:
+                                                            item.help_text ??
+                                                            '',
+                                                    })),
+                                                )
+                                            }
+                                        >
+                                            Gunakan rancangan persyaratan{' '}
+                                            {wave.unit}
+                                        </Button>
+                                    )}
                                 {reqItems.length === 0 ? (
                                     <p className="text-xs text-muted-foreground">
                                         Belum ada definisi persyaratan

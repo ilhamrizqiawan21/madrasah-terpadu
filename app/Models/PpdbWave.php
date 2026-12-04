@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property int $quota
  * @property int $form_fee
  * @property int|null $entrance_fee
+ * @property int|null $entrance_fee_male
+ * @property int|null $entrance_fee_female
  * @property CarbonImmutable|null $entrance_fee_due_at
  * @property string|null $requirements
  * @property int $requirement_version
@@ -79,6 +81,8 @@ class PpdbWave extends Model
             'quota' => 'integer',
             'form_fee' => 'integer',
             'entrance_fee' => 'integer',
+            'entrance_fee_male' => 'integer',
+            'entrance_fee_female' => 'integer',
             'entrance_fee_due_at' => 'immutable_datetime',
             'requirement_version' => 'integer',
             'is_active' => 'boolean',

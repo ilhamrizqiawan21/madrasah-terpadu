@@ -116,16 +116,16 @@ test('rute sesi seleksi, konfigurasi alur, dan halaman portal/panitia bertahap m
             ->component('student/portal/home')
             ->where('selection.flow', 'staged')
             ->where('selection.current_session.id', $session->id)
+            ->where('applicant.access.documents', false)
+            ->where('applicant.access.announcements', false)
+            ->has('summary.timeline', 8)
         );
 
     $this->actingAs($studentUser)
         ->get(route('student.portal.documents'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('student/portal/documents')
-            ->where('requirementsSummary.flow', 'staged')
-            ->where('requirementsSummary.unlocked', false)
-        );
+        ->assertForbidden();
+
+    $this->actingAs($studentUser)->get(route('student.portal.announcements'))->assertForbidden();
 
     // Umumkan hasil -> Tagihan menampilkan uang pangkal, Berkas terbuka setelah pangkal lunas
     $applicant->forceFill(['decision' => 'passed'])->save();
@@ -157,7 +157,8 @@ test('rute sesi seleksi, konfigurasi alur, dan halaman portal/panitia bertahap m
     // 4 halaman panitia tetap HTTP 200 dengan props flow baru
     $this->actingAs($admin)->get(route('admin.ppdb.waves.index'))->assertOk();
     $this->actingAs($admin)->get(route('admin.ppdb.applicants.index'))->assertOk();
-    $this->actingAs($admin)->get(route('admin.ppdb.selection.index'))->assertOk();
+    $this->actingAs($admin)->get(route('admin.ppdb.selection.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('readyCount', 0));
     $this->actingAs($admin)
         ->get(route('admin.ppdb.cashier.index', ['unit_id' => $unit->id]))
         ->assertOk()

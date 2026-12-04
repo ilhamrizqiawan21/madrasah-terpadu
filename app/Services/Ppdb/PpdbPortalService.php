@@ -11,6 +11,7 @@ use App\Enums\PpdbDocumentStatus;
 use App\Enums\PpdbFlow;
 use App\Enums\PpdbRequirementType;
 use App\Enums\Role;
+use App\Enums\SelectionAttendance;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\PaymentOrder;
@@ -77,6 +78,10 @@ final class PpdbPortalService
 
         if ($applicant->status !== PpdbApplicant::CONVERTED) {
             return true;
+        }
+
+        if ($applicant->wave->flow === PpdbFlow::Staged) {
+            return false;
         }
 
         $startsOn = $applicant->wave->academicYear->starts_on;
@@ -166,9 +171,14 @@ final class PpdbPortalService
             'registration_number' => $applicant->registration_number,
             'unit' => $applicant->unit->name,
             'wave' => $applicant->wave->name,
+            'flow' => $applicant->wave->flow->value,
             'academic_year' => $applicant->wave->academicYear->name,
             'status' => $applicant->status,
             'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+            'access' => [
+                'documents' => app(PpdbRequirementService::class)->isUnlocked($applicant),
+                'announcements' => $applicant->wave->flow === PpdbFlow::Legacy || $applicant->wave->isAnnounced(),
+            ],
         ];
     }
 
@@ -192,6 +202,9 @@ final class PpdbPortalService
      */
     public function homeSummary(PpdbApplicant $applicant, ?PaymentOrder $paidOrder = null): array
     {
+        if ($applicant->wave->flow === PpdbFlow::Staged) {
+            return $this->stagedHomeSummary($applicant);
+        }
         $applicant->loadMissing(['wave.academicYear', 'documents', 'student.enrollments.classroom']);
         $wave = $applicant->wave;
         $slots = $this->documentSlots($applicant);
@@ -312,6 +325,49 @@ final class PpdbPortalService
             'action_needed' => $actionNeeded,
             'timeline' => $timeline,
             'contact' => $wave->contact,
+        ];
+    }
+
+    /** @return array{action_needed: array{title: string, description: string, action_label: string, target: string}|null, timeline: list<array{step: int, title: string, meta: string, state: string}>, contact: string|null} */
+    private function stagedHomeSummary(PpdbApplicant $applicant): array
+    {
+        $applicant->loadMissing(['wave', 'selectionSession', 'entranceBill']);
+        $wave = $applicant->wave;
+        $formPaid = $applicant->isPaid() || $wave->form_fee === 0;
+        $announced = $wave->isAnnounced();
+        $passed = $announced && $applicant->decision === 'passed' && $applicant->disqualified_at === null;
+        $active = $applicant->disqualified_at === null && (! $announced || $passed);
+        $bill = $applicant->entranceBill;
+        $entrancePaid = $passed && $bill !== null && $bill->isPaid();
+        $requirements = app(PpdbRequirementService::class);
+        $complete = $entrancePaid && $requirements->missingConversionReasons($applicant) === [];
+        $converted = $applicant->status === PpdbApplicant::CONVERTED;
+        $attended = $applicant->selection_attendance === SelectionAttendance::Present;
+        $action = null;
+        if (! $formPaid) {
+            $action = ['title' => 'Bayar biaya formulir', 'description' => 'Lunasi formulir untuk memilih jadwal seleksi dan wawancara.', 'action_label' => 'Bayar formulir', 'target' => 'billing'];
+        } elseif ($passed && ! $entrancePaid) {
+            $action = ['title' => 'Lunasi uang pangkal', 'description' => 'Pembayaran lunas sekaligus, paling lambat satu bulan setelah pengumuman. Persyaratan terbuka setelah pelunasan.', 'action_label' => 'Lihat tagihan', 'target' => 'billing'];
+        } elseif ($entrancePaid && ! $complete) {
+            $action = ['title' => 'Lengkapi persyaratan', 'description' => 'Isi data dan unggah berkas untuk diverifikasi panitia.', 'action_label' => 'Lengkapi persyaratan', 'target' => 'documents'];
+        }
+        if ($applicant->disqualified_at !== null || $converted || ($announced && ! $passed)) {
+            $action = null;
+        }
+
+        return [
+            'action_needed' => $action,
+            'contact' => $wave->contact,
+            'timeline' => [
+                ['step' => 1, 'title' => 'Pendaftaran dan akun', 'meta' => $applicant->registration_number, 'state' => 'done'],
+                ['step' => 2, 'title' => 'Pembayaran formulir', 'meta' => $formPaid ? 'Lunas' : 'Belum lunas', 'state' => $formPaid ? 'done' : 'now'],
+                ['step' => 3, 'title' => 'Pilih sesi seleksi', 'meta' => $applicant->selectionSession?->starts_at->setTimezone(AppTimezone::name())->format('d M Y H:i') ?? 'Pilih dari sesi yang disediakan sekolah', 'state' => $applicant->selection_session_id !== null ? 'done' : ($formPaid && $active ? 'now' : 'upcoming')],
+                ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $attended ? 'Kehadiran telah dicatat' : 'Ikuti jadwal yang dipilih', 'state' => $attended ? 'done' : ($applicant->selection_session_id !== null && $active ? 'now' : 'upcoming')],
+                ['step' => 5, 'title' => 'Pengumuman penerimaan', 'meta' => $announced ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision) : 'Menunggu keputusan sekolah', 'state' => $announced ? 'done' : ($attended ? 'now' : 'upcoming')],
+                ['step' => 6, 'title' => 'Pembayaran uang pangkal', 'meta' => $entrancePaid ? 'Lunas' : ($passed ? 'Lunas sekaligus dalam satu bulan' : 'Terbuka setelah diterima'), 'state' => $entrancePaid ? 'done' : ($passed ? 'now' : 'upcoming')],
+                ['step' => 7, 'title' => 'Pengumpulan dan verifikasi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
+                ['step' => 8, 'title' => 'Penempatan rombel dan menjadi siswa', 'meta' => $converted ? ($this->activeClassroomName($applicant) ?? 'Sudah menjadi siswa') : 'Diproses panitia setelah persyaratan lengkap', 'state' => $converted ? 'done' : ($complete ? 'now' : 'upcoming')],
+            ],
         ];
     }
 

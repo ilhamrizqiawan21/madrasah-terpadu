@@ -117,10 +117,10 @@ final class PpdbRequirementService
      */
     public function definitionsForApplicant(PpdbApplicant $applicant): Collection
     {
-        $applicant->loadMissing('wave');
+        $applicant->loadMissing('wave.requirementDefinitions');
         $version = $applicant->requirement_version ?? max(1, (int) $applicant->wave->requirement_version);
 
-        return $this->definitionsForVersion($applicant->ppdb_wave_id, $version);
+        return $applicant->wave->requirementDefinitions->where('version', $version)->values();
     }
 
     /**

@@ -9,7 +9,7 @@
                 <p class="text-ink-soft">Nomor pendaftaran {{ $result['name'] }}</p>
                 <p class="mt-1 text-4xl font-extrabold tracking-tight tabular-nums text-primary">{{ $result['registration_number'] }}</p>
                 <p class="mt-3 text-ink-soft">{{ $result['unit'] }}, {{ $result['wave'] }}</p>
-                <p class="mt-3 text-sm text-ink-soft">{{ ($result['documents'] ?? 0) > 0 ? $result['documents'].' berkas persyaratan diterima. Bawa dokumen aslinya saat daftar ulang.' : 'Berkas persyaratan diserahkan saat daftar ulang.' }}</p>
+                <p class="mt-3 text-sm text-ink-soft">{{ ($result['flow'] ?? 'legacy') === 'staged' ? 'Persyaratan terbuka setelah diterima dan uang pangkal lunas.' : (($result['documents'] ?? 0) > 0 ? $result['documents'].' berkas persyaratan diterima. Bawa dokumen aslinya saat daftar ulang.' : 'Berkas persyaratan diserahkan saat daftar ulang.') }}</p>
                 <p class="mt-5 rounded-xl bg-primary-soft p-4 text-sm">Catat atau foto nomor ini. Nomor ini dipakai untuk membayar formulir dan mengecek hasil seleksi.</p>
             </div>
 
@@ -61,10 +61,15 @@
                         </div>
                     </li>
                 @else
-                    <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">1.</span><span>Gelombang ini tanpa biaya formulir. Administrasi Anda sudah lengkap.</span></li>
+                    <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">1.</span><span>Biaya formulir telah lunas.</span></li>
                 @endif
+                @if (($result['flow'] ?? 'legacy') === 'staged')
+                    <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">2.</span><span>Masuk ke <a href="{{ route('login') }}" class="font-semibold text-primary hover:underline">akun calon siswa</a> dan pilih sesi seleksi setelah formulir lunas.</span></li>
+                    <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">3.</span><span>Pantau pengumuman penerimaan di portal calon siswa. Setelah diterima, lanjutkan pembayaran uang pangkal.</span></li>
+                @else
                 <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">2.</span><span>Tunggu kabar panitia lewat nomor HP orang tua untuk jadwal seleksi.</span></li>
                 <li class="flex gap-3"><span aria-hidden="true" class="font-bold tabular-nums text-primary">3.</span><span>Cek hasil seleksi di halaman <a href="{{ route('site.ppdb.check') }}" class="font-semibold text-primary hover:underline">cek status pendaftaran</a>.</span></li>
+                @endif
             </ol>
         </div>
 

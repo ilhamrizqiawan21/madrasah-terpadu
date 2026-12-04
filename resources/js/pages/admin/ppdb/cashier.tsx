@@ -384,15 +384,15 @@ export default function PpdbCashier({
         <StaffLayout
             breadcrumbs={[
                 { title: 'Beranda', href: dashboard() },
-                { title: 'Kasir PPDB', href: PpdbController.cashier() },
+                { title: 'Pembayaran PPDB', href: PpdbController.cashier() },
             ]}
         >
-            <Head title="Kasir PPDB" />
+            <Head title="Pembayaran PPDB" />
 
             <div className="@container space-y-6">
                 <PageHeader
-                    title="Kasir PPDB"
-                    description="Terima biaya formulir pendaftaran. Setiap pembayaran tercatat otomatis di Buku Kas Umum unit dan punya kuitansi."
+                    title="Pembayaran PPDB"
+                    description="Pelunasan formulir dan uang pangkal sesuai tahap pendaftaran. Setiap pembayaran tercatat di Buku Kas unit dan memiliki kuitansi."
                 />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

@@ -51,6 +51,18 @@ beforeEach(function (): void {
     $this->bills->configureFee($this->wave, 2500000, $this->admin);
 });
 
+test('uang pangkal mengikuti jenis kelamin dalam gelombang unit dan dibekukan saat pengumuman', function (): void {
+    $this->bills->configureFee($this->wave, 2500000, $this->admin, 2000000, 2200000);
+    $female = PpdbApplicant::query()->forceCreate([
+        'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'PANGKAL-P', 'name' => 'Pendaftar Perempuan', 'gender' => 'P',
+        'status' => PpdbApplicant::PAID, 'decision' => 'passed',
+    ]);
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    expect($this->applicant->entranceBill()->firstOrFail()->amount)->toBe(2000000)
+        ->and($female->entranceBill()->firstOrFail()->amount)->toBe(2200000);
+});
+
 test('pengumuman pertama menerbitkan tagihan khusus pendaftar tanpa membuat siswa atau invoice', function (): void {
     $studentCount = Student::count();
     $invoiceCount = Invoice::count();

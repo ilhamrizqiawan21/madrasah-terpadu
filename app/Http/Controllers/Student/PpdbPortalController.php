@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Student;
 
 use App\Enums\PaymentOrderPurpose;
+use App\Enums\PpdbFlow;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
@@ -66,6 +67,8 @@ class PpdbPortalController extends Controller
             return $applicant;
         }
 
+        abort_unless($requirements->isUnlocked($applicant), 403, 'Persyaratan terbuka setelah diterima dan uang pangkal lunas.');
+
         return Inertia::render('student/portal/documents', [
             'applicant' => $this->portal->applicantHeader($applicant),
             'verificationDeadline' => $applicant->wave->verification_deadline?->toDateString(),
@@ -105,6 +108,7 @@ class PpdbPortalController extends Controller
     {
         $applicant = $this->requireApplicant($request);
         abort_unless($document->ppdb_applicant_id === $applicant->id, 404);
+        abort_unless(app(PpdbRequirementService::class)->isUnlocked($applicant), 403);
         abort_unless(Storage::disk('local')->exists($document->path), 404);
 
         return response()->file(Storage::disk('local')->path($document->path), [
@@ -221,6 +225,8 @@ class PpdbPortalController extends Controller
         if ($applicant instanceof RedirectResponse) {
             return $applicant;
         }
+
+        abort_unless($applicant->wave->flow === PpdbFlow::Legacy || $applicant->wave->isAnnounced(), 403, 'Hasil seleksi belum diumumkan.');
 
         return Inertia::render('student/portal/announcements', [
             'applicant' => $this->portal->applicantHeader($applicant),

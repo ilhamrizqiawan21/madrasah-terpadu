@@ -74,7 +74,7 @@ final class PpdbService
                 'test_schedule', 'announcement_on', 'contact', 'show_scores', 'reregistration_deadline', 'is_active',
             ];
             $before = $wave?->only($fields);
-            $wave ??= new PpdbWave;
+            $wave ??= new PpdbWave(['flow' => PpdbFlow::Staged]);
             $wave->fill($data)->save();
             $this->audit->record($before === null ? 'ppdb.wave_created' : 'ppdb.wave_updated', $wave, $before, $wave->only($fields), $actor->id);
 
@@ -473,7 +473,7 @@ final class PpdbService
      */
     public function convert(array $ids, ?int $classroomId, User $actor): array
     {
-        $applicants = PpdbApplicant::query()->whereIn('id', $ids)->orderBy('id')->get();
+        $applicants = PpdbApplicant::query()->with('wave.academicYear')->whereIn('id', $ids)->orderBy('id')->get();
         if ($applicants->count() !== count(array_unique($ids))) {
             throw ValidationException::withMessages(['applicant_ids' => 'Pilih pendaftar yang akan dikonversi.']);
         }
@@ -488,6 +488,9 @@ final class PpdbService
             if ($classroomId !== null && Classroom::query()->whereKey($classroomId)->value('unit_id') !== $a->unit_id) {
                 throw ValidationException::withMessages(['classroom_id' => 'Rombel harus dari unit yang sama dengan pendaftar.']);
             }
+            if ($classroomId !== null && $a->wave->flow === PpdbFlow::Staged && Classroom::query()->whereKey($classroomId)->value('academic_year_id') !== $a->wave->academic_year_id) {
+                throw ValidationException::withMessages(['classroom_id' => 'Rombel harus sesuai tahun ajaran gelombang PPDB.']);
+            }
             if (Student::query()->where('nis', $a->registration_number)->exists()) {
                 throw ValidationException::withMessages(['applicant_ids' => "NIS {$a->registration_number} sudah dipakai siswa lain. Ubah nomor pendaftaran {$a->name} dulu."]);
             }
@@ -495,13 +498,16 @@ final class PpdbService
 
         return DB::transaction(function () use ($applicants, $classroomId, $actor): array {
             PpdbWave::query()->whereIn('id', $applicants->pluck('ppdb_wave_id'))->orderBy('id')->lockForUpdate()->get();
-            $applicants = PpdbApplicant::query()->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
+            $applicants = PpdbApplicant::query()->with('wave.academicYear')->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
             $requirementService = app(PpdbRequirementService::class);
             $converted = 0;
             $newAccounts = 0;
             foreach ($applicants as $a) {
                 $a->assertNotDisqualified();
                 $requirementService->assertReadyForConversion($a);
+                if ($a->wave->flow === PpdbFlow::Staged && $classroomId === null) {
+                    throw ValidationException::withMessages(['classroom_id' => 'Pilih rombel tujuan sebelum mengonversi calon siswa.']);
+                }
                 $photo = $a->photo_path !== null && Storage::disk('local')->exists($a->photo_path)
                     ? new UploadedFile(Storage::disk('local')->path($a->photo_path), basename($a->photo_path), null, null, true)
                     : null;
@@ -513,7 +519,7 @@ final class PpdbService
                     'father_name' => $a->father_name, 'father_occupation' => $a->father_occupation,
                     'mother_name' => $a->mother_name, 'mother_occupation' => $a->mother_occupation,
                     'status' => StudentStatus::Active->value, 'classroom_id' => $classroomId,
-                ], $photo, $actor);
+                ], $photo, $actor, $a->wave->flow === PpdbFlow::Staged ? $a->wave->academicYear : null);
 
                 $guardian = $this->guardianOf($a);
                 if ($guardian !== null) {

@@ -22,17 +22,21 @@ final class PpdbEntranceBillService
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
-    public function configureFee(PpdbWave $wave, int $amount, User $actor): PpdbWave
+    public function configureFee(PpdbWave $wave, int $amount, User $actor, ?int $maleAmount = null, ?int $femaleAmount = null): PpdbWave
     {
-        return DB::transaction(function () use ($wave, $amount, $actor): PpdbWave {
+        return DB::transaction(function () use ($wave, $amount, $actor, $maleAmount, $femaleAmount): PpdbWave {
             $locked = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
             $this->authorize($locked, $actor);
             if ($locked->flow !== PpdbFlow::Staged || $locked->announced_at !== null || $amount <= 0) {
                 throw ValidationException::withMessages(['entrance_fee' => 'Nominal uang pangkal harus positif dan hanya dapat diatur sebelum pengumuman alur bertahap.']);
             }
-            $before = $locked->only(['entrance_fee']);
-            $locked->forceFill(['entrance_fee' => $amount])->save();
-            $this->audit->record('ppdb.entrance_fee_configured', $locked, $before, $locked->only(['entrance_fee']), $actor->id);
+            if (($maleAmount !== null && $maleAmount <= 0) || ($femaleAmount !== null && $femaleAmount <= 0)) {
+                throw ValidationException::withMessages(['entrance_fee' => 'Nominal uang pangkal harus positif.']);
+            }
+            $fields = ['entrance_fee', 'entrance_fee_male', 'entrance_fee_female'];
+            $before = $locked->only($fields);
+            $locked->forceFill(['entrance_fee' => $amount, 'entrance_fee_male' => $maleAmount, 'entrance_fee_female' => $femaleAmount])->save();
+            $this->audit->record('ppdb.entrance_fee_configured', $locked, $before, $locked->only($fields), $actor->id);
 
             return $locked;
         });
@@ -62,7 +66,7 @@ final class PpdbEntranceBillService
             $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, &$count): void {
                 foreach ($applicants as $applicant) {
                     $bill = PpdbEntranceBill::query()->create([
-                        'ppdb_applicant_id' => $applicant->id, 'amount' => $locked->entrance_fee,
+                        'ppdb_applicant_id' => $applicant->id, 'amount' => ($applicant->gender === 'L' ? $locked->entrance_fee_male : $locked->entrance_fee_female) ?? $locked->entrance_fee,
                         'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $locked->entrance_fee_due_at,
                     ]);
                     $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'issued_at', 'due_at']), $actor->id);

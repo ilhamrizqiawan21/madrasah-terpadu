@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, FileDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -170,7 +170,15 @@ export default function StudentPortalAnnouncements({
                                     ) : null}
 
                                     {!selection.converted ? (
-                                        selection.reregistered_at ? (
+                                        applicant.flow === 'staged' ? (
+                                            <Button asChild className="w-full">
+                                                <Link
+                                                    href={PpdbPortalController.billing.url()}
+                                                >
+                                                    Pembayaran uang pangkal
+                                                </Link>
+                                            </Button>
+                                        ) : selection.reregistered_at ? (
                                             <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                                                 <CheckCircle2 className="size-4" />
                                                 Daftar ulang terkonfirmasi pada{' '}

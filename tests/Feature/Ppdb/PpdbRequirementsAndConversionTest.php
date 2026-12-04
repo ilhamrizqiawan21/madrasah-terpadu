@@ -29,6 +29,7 @@ use App\Services\Billing\BillingRunService;
 use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbEntrancePaymentService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementPreset;
 use App\Services\Ppdb\PpdbRequirementService;
 use App\Services\Ppdb\PpdbService;
 use Carbon\CarbonImmutable;
@@ -37,12 +38,45 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     Notification::fake();
     Storage::fake('local');
     $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00:00', 'Asia/Makassar'));
+});
+
+test('konversi menempatkan siswa pada tahun ajaran gelombang meskipun tahun itu belum aktif', function (): void {
+    $fx = t2305Fixture();
+    payT2305Entrance($fx['bill'], $fx['unit'], $fx['admin']);
+    $fx['year']->update(['is_active' => false]);
+    AcademicYear::factory()->active()->create();
+    $this->actingAs($fx['admin'])->get(route('admin.ppdb.selection.index'))->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('classrooms.0.academic_year_id', $fx['year']->id)
+            ->where('classrooms.0.is_current_year', false));
+    app(PpdbService::class)->convert([$fx['applicant']->id], $fx['classroom']->id, $fx['admin']);
+    expect(app(PpdbPortalService::class)->shouldShowPpdbPortal($fx['applicant']->fresh()))->toBeFalse();
+    $this->actingAs($fx['studentUser'])->get(route('student.home'))->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('student/home'));
+    $this->assertDatabaseHas('enrollments', [
+        'student_id' => $fx['applicant']->fresh()->student_id,
+        'academic_year_id' => $fx['year']->id,
+        'classroom_id' => $fx['classroom']->id,
+    ]);
+});
+
+test('rancangan MI dan RA dapat diedit sekolah dan mendukung calon siswa tanpa NISN atau sekolah asal', function (): void {
+    $fx = t2305Fixture();
+    foreach (['MI', 'RA'] as $unit) {
+        $items = PpdbRequirementPreset::forUnit($unit);
+        expect(collect($items)->firstWhere('key', 'nisn')['is_required'])->toBeFalse()
+            ->and(collect($items)->firstWhere('key', 'sekolah_asal')['is_required'])->toBeFalse()
+            ->and(collect($items)->where('type', 'file')->count())->toBe(4);
+        $saved = app(PpdbRequirementService::class)->saveDefinitions($fx['wave']->fresh(), $items, $fx['admin']);
+        expect($saved)->toHaveCount(count($items));
+    }
 });
 
 function t2305Fixture(): array
@@ -282,6 +316,8 @@ test('konversi bertahap menegakkan prasyarat penuh, mempertahankan berkas lama, 
         ->and($summaryBefore['legacy_documents'])->toHaveCount(1)
         ->and($summaryBefore['legacy_documents'][0]['original_name'])->toBe('lama.pdf');
 
+    expect(fn () => $ppdbService->convert([$fx['applicant']->id], null, $fx['admin']))
+        ->toThrow(ValidationException::class, 'Pilih rombel tujuan');
     $converted = $ppdbService->convert([$fx['applicant']->id], $fx['classroom']->id, $fx['admin']);
     expect($converted['converted'])->toBe(1);
 

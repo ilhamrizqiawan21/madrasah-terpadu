@@ -36,6 +36,10 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 #### Rilis 1.1 — pelengkap
 
+**P-29 PPDB runtut per jenjang** (Codex atas permintaan pemilik, risiko T, tinjau Claude, ADR-054).
+
+- [x] **T-2401 Alur portal, tarif, dan persyaratan PPDB** — tarif gender per gelombang unit, menu dan linimasa sesuai tahap, larangan unggah awal, rancangan MI/RA dapat diedit, rombel wajib sesuai tahun ajaran gelombang saat konversi. Bukti 2026-12-04: composer check lulus (1247 tes, 11406 asersi), build lulus, browser 360/768/1280px pada database SQLite terpisah, tarif gender serta 45 butir rancangan terverifikasi. Migrasi 220001 sudah diterapkan setelah backup. Uji MySQL tambahan tertahan izin database testing dan tinjauan Claude tetap diperlukan.
+
 **P-22 Jadwal pelajaran lanjutan** (jalur B, risiko S, T-1701–T-1708, Fase 17; U-16 diterima 2026-11-30).
 
 **P-23 E-Rapor format RDM** (jalur A/Claude atas arahan pemilik 2026-12-01, risiko S, T-1801–T-1806, Fase 18; ADR-043).

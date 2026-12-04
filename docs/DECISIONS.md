@@ -3,6 +3,16 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-054 — PPDB runtut per jenjang dan akses portal bertahap (bisnis disetujui pemilik, 2026-12-04)
+
+Pemilik menetapkan alur pendaftaran online dengan akun otomatis atau offline dengan akun dibuat panitia, pelunasan formulir, pemilihan sesi yang disediakan sekolah, seleksi/wawancara, pengumuman, pelunasan uang pangkal sekali bayar dalam satu bulan kalender, pengisian data dan unggah berkas, verifikasi, lalu konversi dengan rombel tujuan. Akses calon siswa mengikuti tahapan tersebut pada navigasi dan server.
+
+Biaya formulir diatur sekolah. Uang pangkal dapat berbeda menurut unit MI/RA/TPQ dan jenis kelamin. Nominal khusus laki-laki/perempuan memakai nominal umum gelombang bila belum diisi. Nilai tagihan dan tenggat dibekukan saat pengumuman melalui layanan tagihan yang sudah tersedia.
+
+Rancangan persyaratan MI/RA dapat dimuat dan diedit sebelum disimpan sekolah. NISN dan sekolah asal mendukung kondisi belum ada. Rancangan ini membantu pendataan dan bukan sertifikasi daftar unggah wajib universal EMIS. Rujukan meliputi Kepdirjen Pendis 10041/2025 untuk PMB 2026/2027 dan penjelasan operator EMIS pada November 2026, tercatat dalam HANDOFF.
+
+Rincian implementasi untuk tinjauan Claude mencakup kolom tarif opsional di ppdb_waves, linimasa delapan tahap, pembacaan persyaratan secara batch, serta kewajiban rombel tujuan bagi konversi alur bertahap. Gelombang baru melalui menu memakai staged. Data historis tetap dibaca berdasarkan flow yang tersimpan, sehingga pengalihan gelombang lama memerlukan persiapan sesi dan tenggat oleh sekolah.
+
 ---
 
 ## ADR-001 — Laravel 13 + Inertia 3 + React 19 + shadcn/ui (Diterima, 2026-11-26)

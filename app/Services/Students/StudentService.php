@@ -27,9 +27,9 @@ use Throwable;
  * Satu-satunya penulis siswa dan enrollment (T-205).
  *
  * Siswa tidak dihapus dari aplikasi; statusnya diubah (nonaktif, lulus, pindah).
- * Rombel siswa hanya diatur untuk tahun ajaran aktif: enrollment tahun lain
- * tidak disentuh sehingga menjadi riwayat, dan pindah rombel di tahun yang sama
- * memperbarui satu baris enrollment itu dengan audit sebelum-sesudah.
+ * Perubahan rombel memakai tahun ajaran aktif. Pembuatan siswa dari PPDB dapat
+ * menentukan tahun ajaran tujuan secara eksplisit. Riwayat enrollment tetap
+ * tersimpan dan perpindahan di tahun yang sama dicatat dalam audit.
  *
  * @phpstan-type StudentData array{
  *     nis: string,
@@ -64,12 +64,12 @@ final class StudentService
     /**
      * @param  StudentData  $data
      */
-    public function create(int $unitId, array $data, ?UploadedFile $photo, User $actor): Student
+    public function create(int $unitId, array $data, ?UploadedFile $photo, User $actor, ?AcademicYear $enrollmentYear = null): Student
     {
         $photoPath = $photo === null ? null : $this->storePhoto($photo);
 
         try {
-            return DB::transaction(function () use ($unitId, $data, $photoPath, $actor): Student {
+            return DB::transaction(function () use ($unitId, $data, $photoPath, $actor, $enrollmentYear): Student {
                 $student = Student::query()->create([
                     ...$this->attributes($data),
                     'unit_id' => $unitId,
@@ -83,7 +83,7 @@ final class StudentService
                     userId: $actor->id,
                 );
 
-                $this->syncActiveEnrollment($student, $data['classroom_id'], $actor);
+                $this->syncEnrollment($student, $data['classroom_id'], $actor, $enrollmentYear);
 
                 return $student;
             });
@@ -127,7 +127,7 @@ final class StudentService
                     );
                 }
 
-                $this->syncActiveEnrollment($student, $data['classroom_id'], $actor);
+                $this->syncEnrollment($student, $data['classroom_id'], $actor);
             });
         } catch (Throwable $exception) {
             $this->deletePhoto($newPhoto);
@@ -195,13 +195,13 @@ final class StudentService
      * Rombel kosong berarti tidak mengubah apa pun: enrollment yang sudah ada
      * tidak dihapus dari sini (pengosongan ditolak di validasi).
      */
-    private function syncActiveEnrollment(Student $student, ?int $classroomId, User $actor): void
+    private function syncEnrollment(Student $student, ?int $classroomId, User $actor, ?AcademicYear $enrollmentYear = null): void
     {
         if ($classroomId === null) {
             return;
         }
 
-        $year = AcademicYear::query()->where('is_active', true)->first();
+        $year = $enrollmentYear ?? AcademicYear::query()->where('is_active', true)->first();
         $classroom = Classroom::query()->find($classroomId);
 
         // Validasi request sudah memeriksa ini; diulang karena service bisa dipanggil dari tempat lain (impor T-207).
@@ -211,7 +211,7 @@ final class StudentService
             || $classroom->academic_year_id !== $year->id
             || $classroom->unit_id !== $student->unit_id
         ) {
-            throw new RuntimeException('Rombel harus milik unit siswa pada tahun ajaran aktif.');
+            throw new RuntimeException($enrollmentYear === null ? 'Rombel harus milik unit siswa pada tahun ajaran aktif.' : 'Rombel harus milik unit siswa pada tahun ajaran tujuan.');
         }
 
         $enrollment = Enrollment::query()

@@ -32,6 +32,7 @@ import type { PaginatedResource } from '@/types';
 type Option = { value: string; label: string };
 
 type Row = {
+    academic_year_id: number;
     id: number;
     unit_id: number;
     registration_number: string;
@@ -62,7 +63,11 @@ type Props = {
     units: Option[];
     decisions: Option[];
     readyCount: number;
-    classrooms: (Option & { unit_id: number })[];
+    classrooms: (Option & {
+        unit_id: number;
+        academic_year_id: number;
+        is_current_year: boolean;
+    })[];
 };
 
 const decisionVariant: Record<string, StatusBadgeVariant> = {
@@ -105,6 +110,8 @@ export default function PpdbSelection({
             (r.requirements_summary?.ready_for_conversion ?? false));
     const selectedRows = applicants.data.filter((r) => selected.includes(r.id));
     const selectedUnit = selectedRows[0]?.unit_id;
+    const selectedYear = selectedRows[0]?.academic_year_id;
+    const requiresClassroom = selectedRows.some((r) => r.flow === 'staged');
 
     const visit = (changes: Partial<Props['filters']>): void => {
         router.get(
@@ -176,8 +183,10 @@ export default function PpdbSelection({
                         aria-label={`Pilih ${r.name}`}
                         checked={selected.includes(r.id)}
                         disabled={
-                            selectedUnit !== undefined &&
-                            selectedUnit !== r.unit_id
+                            (selectedUnit !== undefined &&
+                                selectedUnit !== r.unit_id) ||
+                            (selectedYear !== undefined &&
+                                selectedYear !== r.academic_year_id)
                         }
                         onCheckedChange={(c) =>
                             setSelected((s) =>
@@ -214,7 +223,7 @@ export default function PpdbSelection({
         },
         {
             key: 'academic_score',
-            label: 'Tes akademik',
+            label: 'Asesmen seleksi',
             align: 'right',
             className: 'tabular-nums',
             render: (r) => r.academic_score ?? '—',
@@ -289,22 +298,29 @@ export default function PpdbSelection({
     ];
 
     const unitClassrooms = classrooms.filter(
-        (c) => selectedUnit === undefined || c.unit_id === selectedUnit,
+        (c) =>
+            (selectedUnit === undefined || c.unit_id === selectedUnit) &&
+            (requiresClassroom
+                ? c.academic_year_id === selectedYear
+                : c.is_current_year),
     );
 
     return (
         <StaffLayout
             breadcrumbs={[
                 { title: 'Beranda', href: dashboard() },
-                { title: 'Hasil Seleksi', href: PpdbController.selection() },
+                {
+                    title: 'Seleksi & Penerimaan',
+                    href: PpdbController.selection(),
+                },
             ]}
         >
-            <Head title="Hasil Seleksi PPDB" />
+            <Head title="Seleksi & Penerimaan PPDB" />
 
             <div className="@container space-y-4">
                 <PageHeader
-                    title="Hasil Seleksi"
-                    description={`Nilai tes akademik dan wawancara, keputusan kelulusan, lalu konversi menjadi siswa. ${readyCount} pendaftar lulus dan lunas siap dikonversi.`}
+                    title="Seleksi & Penerimaan"
+                    description={`Asesmen sesuai jenjang, wawancara dan keputusan penerimaan. ${readyCount} pendaftar memenuhi seluruh persyaratan konversi.`}
                     actions={
                         <>
                             <ExportButtons current />
@@ -403,7 +419,7 @@ export default function PpdbSelection({
                                 <div key={k} className="grid gap-1.5">
                                     <Label htmlFor={`sel-${k}`}>
                                         {k === 'academic_score'
-                                            ? 'Tes akademik'
+                                            ? 'Asesmen seleksi'
                                             : 'Wawancara'}
                                     </Label>
                                     <Input
@@ -485,7 +501,9 @@ export default function PpdbSelection({
                     </ul>
                     <div className="grid gap-1.5">
                         <Label htmlFor="conv-class">
-                            Tempatkan ke rombel (tahun ajaran aktif, opsional)
+                            {requiresClassroom
+                                ? 'Rombel tujuan pada tahun ajaran gelombang'
+                                : 'Rombel tahun ajaran aktif (opsional)'}
                         </Label>
                         <Select
                             value={convertForm.data.classroom_id}
@@ -497,8 +515,13 @@ export default function PpdbSelection({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value={NONE}>
-                                    Belum ditempatkan
+                                <SelectItem
+                                    value={NONE}
+                                    disabled={requiresClassroom}
+                                >
+                                    {requiresClassroom
+                                        ? 'Pilih rombel tujuan'
+                                        : 'Belum ditempatkan'}
                                 </SelectItem>
                                 {unitClassrooms.map((c) => (
                                     <SelectItem key={c.value} value={c.value}>

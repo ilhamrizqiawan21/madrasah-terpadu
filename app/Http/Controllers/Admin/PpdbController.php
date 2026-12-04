@@ -23,6 +23,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementPreset;
 use App\Services\Ppdb\PpdbRequirementService;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Reports\ReportExportService;
@@ -91,6 +92,9 @@ class PpdbController extends Controller
                 'flow' => $w->flow->value,
                 'selection_booking_deadline' => $w->selection_booking_deadline?->setTimezone($tz)->format('Y-m-d\TH:i'),
                 'entrance_fee' => $w->entrance_fee,
+                'requirement_preset' => PpdbRequirementPreset::forUnit($w->unit->code),
+                'entrance_fee_male' => $w->entrance_fee_male,
+                'entrance_fee_female' => $w->entrance_fee_female,
                 'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
                 'requirement_version' => (int) $w->requirement_version,
                 'requirements' => $w->requirements, 'is_active' => $w->is_active,
@@ -414,10 +418,12 @@ class PpdbController extends Controller
             'units' => $this->unitOptions(),
             'decisions' => $this->options(PpdbApplicant::DECISIONS),
             'readyCount' => PpdbApplicant::query()->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
-                ->where('decision', 'passed')->where('status', PpdbApplicant::PAID)->count(),
-            'classrooms' => Classroom::query()->with('unit:id,code')->where('academic_year_id', $activeYear)->where('is_active', true)
+                ->with(['wave.requirementDefinitions', 'answers', 'documents', 'entranceBill'])
+                ->where('decision', 'passed')->where('status', PpdbApplicant::PAID)->whereNull('disqualified_at')->get()
+                ->filter(fn (PpdbApplicant $a): bool => app(PpdbRequirementService::class)->missingConversionReasons($a) === [])->count(),
+            'classrooms' => Classroom::query()->with(['unit:id,code', 'academicYear:id,name'])->where('is_active', true)
                 ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('grade')->orderBy('name')
-                ->get(['id', 'unit_id', 'name'])->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'unit_id' => $c->unit_id, 'label' => "{$c->unit->code} · {$c->name}"])->values()->all(),
+                ->get(['id', 'unit_id', 'academic_year_id', 'name'])->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'unit_id' => $c->unit_id, 'academic_year_id' => $c->academic_year_id, 'is_current_year' => $c->academic_year_id === $activeYear, 'label' => "{$c->unit->code} · {$c->name} · {$c->academicYear->name}"])->values()->all(),
         ]);
     }
 
@@ -637,7 +643,7 @@ class PpdbController extends Controller
     {
         return PpdbApplicant::query()->with([
             'unit:id,code',
-            'wave:id,name,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version',
+            'wave:id,name,academic_year_id,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version',
             'student:id,nis',
             'user:id,username',
             'documents',
@@ -666,6 +672,7 @@ class PpdbController extends Controller
                 'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'status', 'academic_score', 'interview_score',
                 'decision', 'decision_note', 'fee_amount', 'source']),
             'flow' => $a->wave->flow->value,
+            'academic_year_id' => $a->wave->academic_year_id,
             'selection_session_id' => $a->selection_session_id,
             'selection_session_label' => $a->selectionSession !== null
                 ? $a->selectionSession->starts_at->setTimezone($tz)->format('d/m/Y H:i').'–'.$a->selectionSession->ends_at->setTimezone($tz)->format('H:i').' WITA'

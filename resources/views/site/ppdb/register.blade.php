@@ -50,9 +50,9 @@
             <fieldset class="grid gap-3">
                 <legend class="mb-1 text-xl font-bold">Berkas persyaratan</legend>
                 @php $docErrors = collect($errors->get('documents.*'))->flatten()->merge($errors->get('documents'))->unique()->values(); @endphp
-                <p class="text-ink-soft">Unggah di kotak yang sesuai. Foto dokumen dengan jelas. PDF, JPG, atau PNG, masing-masing paling besar 5 MB. Yang bertanda <span class="font-semibold">wajib</span> harus diunggah; yang lain boleh diserahkan saat daftar ulang.</p>
+                <p class="text-ink-soft">Persyaratan mengikuti tahapan gelombang yang dipilih. Berkas unggahan dapat berupa PDF, JPG, atau PNG, masing-masing paling besar 5 MB.</p>
                 @foreach ($waves as $w)
-                    @php $slots = $w->requirementSlots(); @endphp
+                    @php $slots = $w->flow === \App\Enums\PpdbFlow::Staged ? [] : $w->requirementSlots(); @endphp
                     <div data-doc-wave="{{ $w->id }}" class="grid gap-4" @if ($slots === []) data-doc-empty @endif>
                         @forelse ($slots as $slot)
                             <div class="grid gap-1">
@@ -62,7 +62,7 @@
                                 @error('documents.'.$slot['key'])<p class="text-sm font-medium text-danger">{{ $message }}</p>@enderror
                             </div>
                         @empty
-                            <p class="text-sm text-ink-soft">Gelombang ini tidak meminta unggahan berkas. Serahkan persyaratan saat daftar ulang.</p>
+                            <p class="text-sm text-ink-soft">{{ $w->flow === \App\Enums\PpdbFlow::Staged ? 'Isian data dan unggah persyaratan akan terbuka di akun calon siswa setelah diterima dan uang pangkal lunas.' : 'Gelombang ini tidak meminta unggahan berkas. Serahkan persyaratan saat daftar ulang.' }}</p>
                         @endforelse
                     </div>
                 @endforeach

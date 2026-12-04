@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\GuardianRelation;
 use App\Enums\PaymentOrderPurpose;
+use App\Enums\PpdbFlow;
 use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
@@ -78,6 +79,7 @@ class SitePpdbController extends Controller
             'registration_number' => $applicant->registration_number,
             'name' => $applicant->name,
             'wave' => $applicant->wave->name,
+            'flow' => $applicant->wave->flow->value,
             'unit' => $applicant->wave->unit->name,
             'form_fee' => $applicant->wave->form_fee,
             'paid' => $applicant->status === PpdbApplicant::PAID,
@@ -226,6 +228,13 @@ class SitePpdbController extends Controller
     {
         $wave = PpdbWave::query()->findOrFail($waveId);
         $files = (array) $request->file('documents', []);
+        if ($wave->flow === PpdbFlow::Staged) {
+            if ($files !== []) {
+                throw ValidationException::withMessages(['documents' => 'Persyaratan baru dapat diunggah setelah diterima dan uang pangkal lunas.']);
+            }
+
+            return [];
+        }
         $result = [];
         $errors = [];
         foreach ($wave->requirementSlots() as $slot) {

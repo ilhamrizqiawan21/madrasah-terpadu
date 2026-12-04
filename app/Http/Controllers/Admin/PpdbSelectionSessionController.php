@@ -51,9 +51,13 @@ final class PpdbSelectionSessionController extends Controller
         $actor = $request->user();
         $data = $request->validate([
             'entrance_fee' => ['required', 'integer', 'min:1'],
+            'entrance_fee_male' => ['nullable', 'integer', 'min:1'],
+            'entrance_fee_female' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $this->entranceBills->configureFee($wave, (int) $data['entrance_fee'], $actor);
+        $this->entranceBills->configureFee($wave, (int) $data['entrance_fee'], $actor,
+            isset($data['entrance_fee_male']) ? (int) $data['entrance_fee_male'] : null,
+            isset($data['entrance_fee_female']) ? (int) $data['entrance_fee_female'] : null);
 
         return back()->with('success', 'Nominal uang pangkal gelombang berhasil disimpan.');
     }
