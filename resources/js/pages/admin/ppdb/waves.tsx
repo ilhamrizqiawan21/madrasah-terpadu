@@ -81,15 +81,9 @@ type Props = {
 };
 
 const WAVE_NAMES: MasterOption[] = [
-    {
-        value: 'Gelombang 1 - Inden / Dini',
-        label: 'Gelombang 1 - Inden / Dini',
-    },
-    { value: 'Gelombang 2 - Reguler', label: 'Gelombang 2 - Reguler' },
-    {
-        value: 'Gelombang 3 - Prestasi & Beasiswa',
-        label: 'Gelombang 3 - Prestasi & Beasiswa',
-    },
+    { value: 'Reguler', label: 'Reguler' },
+    { value: 'Zonasi', label: 'Zonasi' },
+    { value: 'Prestasi', label: 'Prestasi' },
 ];
 
 const STATUS_VARIANT: Record<PublicStatus, StatusBadgeVariant> = {
@@ -463,7 +457,7 @@ export default function PpdbWaves({
                         ? String(filters.unit)
                         : (unitOptions[0]?.value ?? ''),
                     academic_year_id: yearOptions[0]?.value ?? '',
-                    name: WAVE_NAMES[1].value,
+                    name: WAVE_NAMES[0].value,
                     quota: '100',
                     form_fee: '250000',
                     requirements: 'Kartu Keluarga, Akta Lahir, Ijazah/SKL',
