@@ -15,6 +15,7 @@ type Identity = {
     address: string | null;
     city: string | null;
     phone: string | null;
+    guardian_service_hours: string | null;
     email: string | null;
 };
 
@@ -24,6 +25,7 @@ type IdentityForm = {
     address: string;
     city: string;
     phone: string;
+    guardian_service_hours: string;
     email: string;
 };
 
@@ -34,6 +36,7 @@ function toForm(identity: Identity): IdentityForm {
         address: identity.address ?? '',
         city: identity.city ?? '',
         phone: identity.phone ?? '',
+        guardian_service_hours: identity.guardian_service_hours ?? '',
         email: identity.email ?? '',
     };
 }
@@ -164,6 +167,25 @@ export default function IdentitySettings({ identity }: { identity: Identity }) {
                             aria-invalid={Boolean(form.errors.phone)}
                         />
                         <InputError message={form.errors.phone} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="guardian-service-hours">
+                            Jam layanan wali
+                        </Label>
+                        <Input
+                            id="guardian-service-hours"
+                            maxLength={120}
+                            value={form.data.guardian_service_hours}
+                            onChange={(event) =>
+                                form.setData(
+                                    'guardian_service_hours',
+                                    event.target.value,
+                                )
+                            }
+                        />
+                        <InputError
+                            message={form.errors.guardian_service_hours}
+                        />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="identity-email">Email (opsional)</Label>

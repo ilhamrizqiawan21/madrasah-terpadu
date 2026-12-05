@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateIdentitySettingsRequest;
 use App\Models\User;
@@ -26,6 +27,7 @@ class IdentitySettingController extends Controller
                 'address' => $identity['address'],
                 'city' => $identity['city'],
                 'phone' => $identity['phone'],
+                'guardian_service_hours' => $settings->get(SettingKey::GuardianServiceHours),
                 'email' => $identity['email'],
             ],
         ]);

@@ -25,6 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property bool $guardian_whatsapp_allowed
  * @property string $name
  * @property string|null $username
  * @property string|null $email
@@ -42,7 +43,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $deleted_at
  * @property-read Guardian|null $guardian
  */
-#[Fillable(['name', 'username', 'email', 'phone', 'password', 'is_active', 'last_login_at'])]
+#[Fillable(['name', 'username', 'email', 'phone', 'password', 'guardian_whatsapp_allowed', 'is_active', 'last_login_at'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -60,6 +61,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'guardian_whatsapp_allowed' => 'boolean',
             'last_login_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];

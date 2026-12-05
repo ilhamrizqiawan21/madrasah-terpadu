@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Kegiatan ekstrakurikuler per unit dengan pembina guru internal atau pelatih luar.
  *
  * @property int $id
+ * @property string|null $schedule
  * @property int $unit_id
  * @property string $name
  * @property string $coach_type internal|external
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Unit $unit
  * @property-read User|null $coach
  */
-#[Fillable(['unit_id', 'name', 'coach_type', 'coach_user_id', 'coach_name'])]
+#[Fillable(['unit_id', 'name', 'coach_type', 'coach_user_id', 'coach_name', 'schedule'])]
 class Extracurricular extends Model
 {
     /**

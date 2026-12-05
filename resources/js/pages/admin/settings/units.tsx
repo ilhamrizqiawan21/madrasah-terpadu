@@ -33,10 +33,15 @@ type Unit = {
     code: string;
     name: string;
     is_active: boolean;
+    school_phone: string | null;
     attendance: AttendanceHours;
 };
 
-type UnitForm = { code: string; name: string } & AttendanceHours;
+type UnitForm = {
+    code: string;
+    name: string;
+    school_phone: string;
+} & AttendanceHours;
 
 type Props = {
     units: Unit[];
@@ -59,20 +64,31 @@ export default function UnitsSettings({ units, defaultAttendance }: Props) {
     const form = useForm<UnitForm>({
         code: '',
         name: '',
+        school_phone: '',
         ...defaultAttendance,
     });
 
     const openCreate = (): void => {
         setEditing(null);
         form.clearErrors();
-        form.setData({ code: '', name: '', ...defaultAttendance });
+        form.setData({
+            code: '',
+            name: '',
+            school_phone: '',
+            ...defaultAttendance,
+        });
         setFormOpen(true);
     };
 
     const openEdit = (unit: Unit): void => {
         setEditing(unit);
         form.clearErrors();
-        form.setData({ code: unit.code, name: unit.name, ...unit.attendance });
+        form.setData({
+            code: unit.code,
+            name: unit.name,
+            school_phone: unit.school_phone ?? '',
+            ...unit.attendance,
+        });
         setFormOpen(true);
     };
 
@@ -241,6 +257,20 @@ export default function UnitsSettings({ units, defaultAttendance }: Props) {
                         <InputError message={form.errors.code} />
                     </div>
                     <div className="grid content-start gap-2">
+                        <Label htmlFor="school-phone">
+                            Nomor WhatsApp sekolah (opsional)
+                        </Label>
+                        <Input
+                            id="school-phone"
+                            type="tel"
+                            value={form.data.school_phone}
+                            onChange={(event) =>
+                                form.setData('school_phone', event.target.value)
+                            }
+                        />
+                        <InputError message={form.errors.school_phone} />
+                    </div>
+                    <div className="grid gap-2">
                         <Label htmlFor="unit-name">Nama unit</Label>
                         <Input
                             id="unit-name"

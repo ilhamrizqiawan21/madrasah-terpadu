@@ -67,7 +67,7 @@ final class StudentCardPdfService
     /**
      * @param  Collection<int, Student>  $students
      */
-    public function renderForStudents(Collection $students, User $actor): string
+    public function renderForStudents(Collection $students, ?User $actor): string
     {
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
 
@@ -98,7 +98,7 @@ final class StudentCardPdfService
 
         foreach ($students as $student) {
             // ADR-038: cetak ulang memakai QR yang sama; kartu cetakan lama tetap berlaku.
-            $qrSvg = $writer->writeString($this->cards->qrTokenForPrint($student, $actor));
+            $qrSvg = $actor === null ? null : $writer->writeString($this->cards->qrTokenForPrint($student, $actor));
 
             $cards[] = [
                 'name' => $student->name,
@@ -107,7 +107,7 @@ final class StudentCardPdfService
                 'classroom' => $student->enrollments->first()?->classroom->name ?? '-',
                 'photo_data_uri' => $this->photoDataUri($student->photo_path),
                 'initials' => $this->initials($student->name),
-                'qr_data_uri' => 'data:image/svg+xml;base64,'.base64_encode($qrSvg),
+                'qr_data_uri' => $qrSvg === null ? null : 'data:image/svg+xml;base64,'.base64_encode($qrSvg),
             ];
         }
 

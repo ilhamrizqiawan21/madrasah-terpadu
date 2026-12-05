@@ -88,6 +88,7 @@ type StaffForm = {
     name: string;
     username: string;
     phone: string;
+    guardian_whatsapp_allowed: boolean;
     email: string;
     roles: string[];
     unit_id: number | null;
@@ -116,6 +117,7 @@ const emptyForm: StaffForm = {
     name: '',
     username: '',
     phone: '',
+    guardian_whatsapp_allowed: false,
     email: '',
     roles: [],
     unit_id: null,
@@ -245,6 +247,7 @@ export default function StaffUsersIndex({
             name: user.name,
             username: user.username ?? '',
             phone: user.phone ?? '',
+            guardian_whatsapp_allowed: user.guardian_whatsapp_allowed ?? false,
             email: user.email ?? '',
             roles: user.roles.map((role) => role.value),
             unit_id: user.profile?.unit_id ?? null,
@@ -1102,6 +1105,18 @@ export default function StaffUsersIndex({
                             type="email"
                         />
                     </div>
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                            checked={form.data.guardian_whatsapp_allowed}
+                            onCheckedChange={(checked) =>
+                                form.setData(
+                                    'guardian_whatsapp_allowed',
+                                    checked === true,
+                                )
+                            }
+                        />
+                        Izinkan wali menghubungi lewat WhatsApp
+                    </label>
                     <fieldset className="grid gap-2">
                         <legend className="mb-1 text-sm font-medium">
                             Peran (hak akses)

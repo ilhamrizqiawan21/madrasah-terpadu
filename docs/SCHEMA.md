@@ -48,6 +48,8 @@ erDiagram
 
 ## A. Inti dan data induk (Fase 1–2)
 
+T-2420 menambahkan `users.guardian_whatsapp_allowed` (boolean, bawaan `false`), `units.school_phone` (string 25, nullable), dan `extracurriculars.schedule` (string 160, nullable) melalui migrasi `2026_12_05_170001`. Pengaturan `identity.guardian_service_hours` menyimpan teks jam layanan (maks. 120 karakter).
+
 ### `users` (starter kit, diubah T-102)
 
 Tambah: `username string(50) unique nullable`, `phone string(20) unique nullable`, `is_active bool default true`, `last_login_at timestamp null`, `deleted_at`.

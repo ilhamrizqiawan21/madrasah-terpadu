@@ -18,7 +18,7 @@ final class UnitService
     public function __construct(private readonly AuditLogger $auditLogger) {}
 
     /**
-     * @param  array{code: string, name: string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}  $data
+     * @param  array{code: string, name: string, school_phone?: ?string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}  $data
      */
     public function create(array $data, User $actor): Unit
     {
@@ -37,7 +37,7 @@ final class UnitService
     }
 
     /**
-     * @param  array{code: string, name: string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}  $data
+     * @param  array{code: string, name: string, school_phone?: ?string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}  $data
      */
     public function update(Unit $unit, array $data, User $actor): Unit
     {
@@ -115,6 +115,7 @@ final class UnitService
         return [
             'code' => $unit->code,
             'name' => $unit->name,
+            'school_phone' => $unit->school_phone,
             'attendance_settings' => $unit->attendance_settings,
             'is_active' => $unit->is_active,
         ];

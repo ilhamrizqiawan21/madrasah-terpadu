@@ -223,6 +223,13 @@ final class GuardianHomeSummaryService
             }
         }
 
+        $information = app(ChildInformation::class);
+        foreach (ChildInformation::MENUS as $key => [$label, , $feature, $group]) {
+            if ($this->features->enabled($feature) && $information->hasData($student, $key)) {
+                $out[] = ['key' => $key, 'label' => $label, 'href' => route('guardian.students.'.$key, $param), 'group' => $group];
+            }
+        }
+
         if (ServicesController::hasAny($student)) {
             $out[] = ['key' => 'services', 'label' => 'Layanan', 'href' => route('guardian.students.services.index', $param), 'group' => 'sekolah'];
         }
@@ -233,6 +240,9 @@ final class GuardianHomeSummaryService
 
         $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda'), 'group' => 'sekolah'];
         $out[] = ['key' => 'complaints', 'label' => 'Pengaduan', 'href' => route('guardian.complaints.index'), 'group' => 'sekolah'];
+
+        $order = ['belajar' => 0, 'kehadiran_adab' => 1, 'sekolah' => 2];
+        usort($out, fn (array $a, array $b): int => $order[$a['group']] <=> $order[$b['group']]);
 
         return $out;
     }

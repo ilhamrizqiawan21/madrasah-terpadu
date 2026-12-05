@@ -160,6 +160,7 @@ test('kisi menu wali mengikuti urutan kelompok dan dompet tetap di kartu saldo',
                     ['habits', 'kehadiran_adab'],
                     ['behavior', 'kehadiran_adab'],
                     ['character', 'kehadiran_adab'],
+                    ['profile', 'sekolah'],
                     ['agenda', 'sekolah'],
                     ['complaints', 'sekolah'],
                 ] && ! in_array('wallet', array_column($shortcuts, 'key'), true);

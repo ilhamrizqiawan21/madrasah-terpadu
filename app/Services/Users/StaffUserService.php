@@ -48,7 +48,7 @@ final class StaffUserService
     }
 
     /**
-     * @param  array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id?: ?int, nip?: ?string, position?: ?string}  $data
+     * @param  array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id?: ?int, nip?: ?string, position?: ?string, guardian_whatsapp_allowed?: bool}  $data
      * @param  array<string, mixed>  $profile
      * @return array{user: User, password: string}
      */
@@ -63,6 +63,7 @@ final class StaffUserService
                 'name' => $data['name'],
                 'username' => $data['username'],
                 'phone' => $data['phone'],
+                'guardian_whatsapp_allowed' => $data['guardian_whatsapp_allowed'] ?? false,
                 'email' => $data['email'],
                 'password' => $password,
                 'is_active' => true,
@@ -85,7 +86,7 @@ final class StaffUserService
     }
 
     /**
-     * @param  array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id?: ?int, nip?: ?string, position?: ?string}  $data
+     * @param  array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id?: ?int, nip?: ?string, position?: ?string, guardian_whatsapp_allowed?: bool}  $data
      * @param  array<string, mixed>  $profile
      */
     public function update(User $user, array $data, User $actor, array $profile = [], ?string $password = null, ?UploadedFile $photo = null): User
@@ -110,6 +111,7 @@ final class StaffUserService
                 'name' => $data['name'],
                 'username' => $data['username'],
                 'phone' => $data['phone'],
+                'guardian_whatsapp_allowed' => $data['guardian_whatsapp_allowed'] ?? false,
                 'email' => $data['email'],
             ])->save();
 
@@ -211,7 +213,7 @@ final class StaffUserService
     }
 
     /**
-     * @param  array{unit_id?: ?int, nip?: ?string, position?: ?string}  $data
+     * @param  array{unit_id?: ?int, nip?: ?string, position?: ?string, guardian_whatsapp_allowed?: bool}  $data
      * @param  array<string, mixed>  $profile
      */
     private function syncProfile(User $user, array $data, array $profile = [], ?UploadedFile $photo = null): void
@@ -280,6 +282,7 @@ final class StaffUserService
             'name' => $user->name,
             'username' => $user->username,
             'phone' => $user->phone,
+            'guardian_whatsapp_allowed' => $user->guardian_whatsapp_allowed,
             'email' => $user->email,
             'roles' => $roles,
             'unit_id' => $profile?->unit_id,

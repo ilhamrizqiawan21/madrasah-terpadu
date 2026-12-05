@@ -23,6 +23,7 @@ class UnitResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'name' => $this->name,
+            'school_phone' => $this->school_phone,
             'is_active' => $this->is_active,
             'attendance' => [...AttendanceHours::defaults(), ...$this->attendance_settings],
         ];

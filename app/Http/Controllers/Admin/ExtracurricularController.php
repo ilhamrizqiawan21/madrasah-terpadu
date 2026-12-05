@@ -54,6 +54,7 @@ class ExtracurricularController extends Controller
                 'data' => array_values(array_map(fn (Extracurricular $e): array => [
                     'id' => $e->id, 'unit_id' => $e->unit_id, 'unit_name' => $e->unit->name, 'name' => $e->name,
                     'coach_type' => $e->coach_type, 'coach_user_id' => $e->coach_user_id, 'coach_name' => $e->coach_name,
+                    'schedule' => $e->schedule,
                     'coach_label' => $e->coachLabel(), 'members_count' => $e->members_count,
                 ], $paginator->items())),
                 'meta' => [
@@ -216,13 +217,14 @@ class ExtracurricularController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, name: string, coach_type: string, coach_user_id: int|null, coach_name: string|null}
+     * @return array{unit_id: int, name: string, coach_type: string, coach_user_id: int|null, coach_name: string|null, schedule: ?string}
      */
     private function data(Request $request, ?Extracurricular $ekskul): array
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
             'name' => ['required', 'string', 'max:100', Rule::unique('extracurriculars', 'name')->where('unit_id', $request->integer('unit_id'))->ignore($ekskul?->id)],
+            'schedule' => ['nullable', 'string', 'max:160'],
             'coach_type' => ['required', Rule::in(['internal', 'external'])],
             'coach_user_id' => ['nullable', 'required_if:coach_type,internal', 'integer', Rule::exists('users', 'id')],
             'coach_name' => ['nullable', 'required_if:coach_type,external', 'string', 'max:100'],
@@ -233,6 +235,7 @@ class ExtracurricularController extends Controller
         return [
             'unit_id' => (int) $data['unit_id'],
             'name' => trim((string) $data['name']),
+            'schedule' => $request->string('schedule')->trim()->toString() ?: null,
             'coach_type' => (string) $data['coach_type'],
             'coach_user_id' => $internal ? (int) $data['coach_user_id'] : null,
             'coach_name' => $internal ? null : trim((string) $data['coach_name']),

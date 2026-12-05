@@ -171,7 +171,9 @@
                                                 <div class="meta-value">{{ $card['classroom'] }} · <span class="unit-badge">{{ $card['unit'] }}</span></div>
                                             </td>
                                             <td class="qr-col">
-                                                <img class="qr-img" src="{{ $card['qr_data_uri'] }}" alt="QR">
+                                                @if ($card['qr_data_uri'])
+                                                    <img class="qr-img" src="{{ $card['qr_data_uri'] }}" alt="QR">
+                                                @endif
                                             </td>
                                         </tr>
                                     </table>

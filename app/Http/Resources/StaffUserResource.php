@@ -41,6 +41,7 @@ class StaffUserResource extends JsonResource
             'name' => $this->name,
             'username' => $this->username,
             'phone' => $this->phone,
+            'guardian_whatsapp_allowed' => $this->guardian_whatsapp_allowed,
             'email' => $this->email,
             'is_active' => $this->is_active,
             'roles' => $roles,

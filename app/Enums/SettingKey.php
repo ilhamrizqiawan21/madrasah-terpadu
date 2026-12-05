@@ -15,6 +15,7 @@ enum SettingKey: string
     case Address = 'identity.address';
     case City = 'identity.city';
     case Phone = 'identity.phone';
+    case GuardianServiceHours = 'identity.guardian_service_hours';
     case Email = 'identity.email';
     case LogoPath = 'identity.logo_path';
     case FaviconPath = 'identity.favicon_path';
@@ -52,6 +53,7 @@ enum SettingKey: string
             self::Address => 'Alamat',
             self::City => 'Kota/kabupaten',
             self::Phone => 'Telepon',
+            self::GuardianServiceHours => 'Jam layanan wali',
             self::Email => 'Email',
             self::LogoPath => 'Logo',
             self::FaviconPath => 'Favicon',

@@ -31,6 +31,7 @@ export type StaffUser = {
     name: string;
     username: string | null;
     phone: string | null;
+    guardian_whatsapp_allowed?: boolean;
     email: string | null;
     is_active: boolean;
     roles: RoleOption[];

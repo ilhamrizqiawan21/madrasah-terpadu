@@ -12,7 +12,9 @@ use App\Http\Controllers\Guardian\AttendanceController;
 use App\Http\Controllers\Guardian\BehaviorController;
 use App\Http\Controllers\Guardian\BillingController;
 use App\Http\Controllers\Guardian\CharacterController;
+use App\Http\Controllers\Guardian\ChildCardController;
 use App\Http\Controllers\Guardian\ChildContextController;
+use App\Http\Controllers\Guardian\ChildInformationController;
 use App\Http\Controllers\Guardian\ComplaintController;
 use App\Http\Controllers\Guardian\ExamResultController;
 use App\Http\Controllers\Guardian\HabitController;
@@ -30,6 +32,7 @@ use App\Http\Controllers\Guardian\ServicesController;
 use App\Http\Controllers\Guardian\SummonsController;
 use App\Http\Controllers\Guardian\TransferProofController;
 use App\Http\Controllers\Guardian\WalletController;
+use App\Services\Guardian\ChildInformation;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -82,6 +85,14 @@ Route::prefix('anak/{student}')
     ->middleware('guardian.owns-student')
     ->group(function (): void {
         Route::get('foto', [StudentController::class, 'photo'])->name('students.photo');
+
+        foreach (ChildInformation::MENUS as $key => [, $path, $feature]) {
+            Route::get($path, ChildInformationController::class)
+                ->middleware('feature:'.$feature->value)->name('students.'.$key);
+        }
+
+        Route::get('profil/kartu', ChildCardController::class)
+            ->middleware('feature:'.Feature::GuardianProfile->value)->name('students.profile.card');
 
         Route::middleware('feature:'.Feature::Attendance->value)->group(function (): void {
             Route::get('presensi', [AttendanceController::class, 'index'])->name('students.attendance.index');

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * Unit sekolah (MI/RA/TPQ). Ditulis hanya lewat App\Services\Units\UnitService atau UnitSeeder.
  *
  * @property int $id
+ * @property string|null $school_phone
  * @property string $code
  * @property string $name
  * @property int|null $head_user_id
@@ -26,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['code', 'name', 'head_user_id', 'attendance_settings', 'is_active', 'remedial_cap_mode'])]
+#[Fillable(['code', 'name', 'head_user_id', 'school_phone', 'attendance_settings', 'is_active', 'remedial_cap_mode'])]
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */

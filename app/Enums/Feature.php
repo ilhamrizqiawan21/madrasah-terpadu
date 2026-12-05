@@ -24,6 +24,10 @@ enum Feature: string
     case ReportCards = 'report_cards';
     case CashBook = 'cash_book';
     case Dormitory = 'dormitory';
+    case GuardianExtracurricular = 'guardian_ekstrakurikuler';
+    case GuardianLibrary = 'guardian_perpustakaan';
+    case GuardianProfile = 'guardian_profil';
+    case GuardianHomeroom = 'guardian_kontak';
 
     case Billing = 'billing';
     case Midtrans = 'midtrans';
@@ -46,6 +50,10 @@ enum Feature: string
             self::ReportCards => 'E-rapor',
             self::CashBook => 'Buku kas',
             self::Dormitory => 'Asrama',
+            self::GuardianExtracurricular => 'Ekstrakurikuler wali',
+            self::GuardianLibrary => 'Perpustakaan wali',
+            self::GuardianProfile => 'Profil anak',
+            self::GuardianHomeroom => 'Kontak wali kelas',
             self::Billing => 'Tagihan & kasir',
             self::Midtrans => 'Pembayaran online (Midtrans)',
             self::Wallet => 'Saldo kantin',
@@ -69,6 +77,10 @@ enum Feature: string
             self::ReportCards => 'Unggah rapor PDF per siswa per semester.',
             self::CashBook => 'Catatan kas masuk dan keluar per unit.',
             self::Dormitory => 'Kamar asrama dan penempatan siswa.',
+            self::GuardianExtracurricular => 'Ekstrakurikuler wali',
+            self::GuardianLibrary => 'Perpustakaan wali',
+            self::GuardianProfile => 'Profil anak',
+            self::GuardianHomeroom => 'Kontak wali kelas',
             self::Billing => 'Jenis tagihan, penerbitan, kasir, dan kuitansi.',
             self::Midtrans => 'Pembayaran tagihan dan isi saldo lewat Midtrans.',
             self::Wallet => 'Saldo jajan siswa, isi saldo, dan kasir kantin.',

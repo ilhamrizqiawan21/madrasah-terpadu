@@ -38,6 +38,7 @@ class UnitRequest extends FormRequest
                 Rule::unique('units', 'code')->ignore($unit instanceof Unit ? $unit->id : null),
             ],
             'name' => ['required', 'string', 'max:100'],
+            'school_phone' => ['nullable', 'string', 'max:25', 'regex:/^[0-9+\-\s().]+$/'],
             // Urutan jam (PRD §4.2): masuk < terlambat < alpa, dan pulang > terlambat.
             'check_in_opens_at' => ['required', 'date_format:H:i'],
             'late_after' => ['required', 'date_format:H:i', 'after:check_in_opens_at'],
@@ -76,7 +77,7 @@ class UnitRequest extends FormRequest
     }
 
     /**
-     * @return array{code: string, name: string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}
+     * @return array{code: string, name: string, school_phone: ?string, attendance_settings: array{check_in_opens_at: string, late_after: string, absent_after: string, check_out_opens_at: string}}
      */
     public function unitData(): array
     {
@@ -86,6 +87,7 @@ class UnitRequest extends FormRequest
         return [
             'code' => $validated['code'],
             'name' => trim($validated['name']),
+            'school_phone' => $this->string('school_phone')->trim()->toString() ?: null,
             'attendance_settings' => [
                 'check_in_opens_at' => $validated['check_in_opens_at'],
                 'late_after' => $validated['late_after'],

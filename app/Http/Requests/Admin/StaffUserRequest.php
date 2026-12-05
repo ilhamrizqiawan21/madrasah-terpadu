@@ -57,6 +57,7 @@ class StaffUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9._-]+$/', Rule::unique(User::class, 'username')->ignore($ignoreId)],
+            'guardian_whatsapp_allowed' => ['sometimes', 'boolean'],
             'phone' => ['nullable', 'string', 'max:20', Rule::unique(User::class, 'phone')->ignore($ignoreId)],
             'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($ignoreId)],
             'roles' => ['required', 'array', 'min:1'],
@@ -123,7 +124,7 @@ class StaffUserRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id: ?int, nip: ?string, position: ?string}
+     * @return array{name: string, username: string, phone: ?string, email: ?string, roles: list<string>, unit_id: ?int, nip: ?string, position: ?string, guardian_whatsapp_allowed: bool}
      */
     public function staffData(): array
     {
@@ -134,6 +135,7 @@ class StaffUserRequest extends FormRequest
             'name' => $validated['name'],
             'username' => $validated['username'],
             'phone' => $validated['phone'] ?? null,
+            'guardian_whatsapp_allowed' => $this->boolean('guardian_whatsapp_allowed'),
             'email' => $validated['email'] ?? null,
             'roles' => array_values($validated['roles']),
             'unit_id' => $validated['unit_id'] ?? null,

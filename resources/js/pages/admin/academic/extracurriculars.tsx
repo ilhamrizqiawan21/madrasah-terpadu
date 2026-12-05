@@ -14,6 +14,7 @@ type Row = {
     coach_type: 'internal' | 'external';
     coach_user_id: number | null;
     coach_name: string | null;
+    schedule: string | null;
     coach_label: string;
     members_count: number;
 };
@@ -95,6 +96,11 @@ export default function Extracurriculars({
                     placeholder: 'Mis. Pramuka',
                 },
                 {
+                    key: 'schedule',
+                    label: 'Jadwal (opsional)',
+                    placeholder: 'Mis. Sabtu 14.00–16.00',
+                },
+                {
                     key: 'coach_type',
                     label: 'Status pembina',
                     type: 'select',
@@ -121,6 +127,7 @@ export default function Extracurriculars({
                 coach_type: 'internal',
                 coach_user_id: '',
                 coach_name: '',
+                schedule: '',
             }}
             toForm={(r) => ({
                 unit_id: String(r.unit_id),
@@ -129,6 +136,7 @@ export default function Extracurriculars({
                 coach_user_id:
                     r.coach_user_id === null ? '' : String(r.coach_user_id),
                 coach_name: r.coach_name ?? '',
+                schedule: r.schedule ?? '',
             })}
             emptyDescription="Tambahkan kegiatan seperti Pramuka, Tahfidz, atau Futsal."
         />
