@@ -9,8 +9,10 @@ use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\CashEntry;
+use App\Models\FeeType;
 use App\Models\Guardian;
 use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
@@ -69,12 +71,12 @@ function entranceOrder(): PaymentOrder
 function entranceWebhook(PaymentOrder $order, array $overrides = []): void
 {
     $status = [...[
-        'transaction_status' => 'settlement', 'gross_amount' => '2500000.00', 'payment_type' => 'qris',
+        'transaction_status' => 'settlement', 'gross_amount' => $order->gross_amount.'.00', 'payment_type' => 'qris',
         'settlement_time' => CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d H:i:s'),
     ], ...$overrides];
     Http::fake(['https://api.sandbox.midtrans.com/v2/*/status' => Http::response($status)]);
-    $body = ['order_id' => $order->order_id, 'status_code' => '200', 'gross_amount' => '2500000.00'];
-    $body['signature_key'] = hash('sha512', $order->order_id.'2002500000.00SB-Mid-server-entrance-test');
+    $body = ['order_id' => $order->order_id, 'status_code' => '200', 'gross_amount' => $order->gross_amount.'.00'];
+    $body['signature_key'] = hash('sha512', $order->order_id.'200'.$body['gross_amount'].'SB-Mid-server-entrance-test');
     test()->postJson(route('webhooks.midtrans'), $body)->assertOk();
 }
 
@@ -271,3 +273,32 @@ test('pembayaran untuk pendaftar yang datanya berubah ditahan untuk tinjauan', f
         ->and($this->bill->fresh()->paid_at)->toBeNull()
         ->and(CashEntry::where('source_type', 'ppdb_entrance_fee')->count())->toBe(0);
 });
+
+test('kasir dan webhook memakai total daftar ulang dan mencatat dua pos kas sekali', function (bool $gateway): void {
+    $fee = FeeType::factory()->create(['unit_id' => $this->wave->unit_id, 'category' => FeeType::CATEGORY_SPP]);
+    $this->bill->update([
+        'amount' => 2850000, 'entrance_amount' => 2500000,
+        'spp_fee_type_id' => $fee->id, 'spp_amount' => 350000, 'spp_period' => '2030-07-01',
+    ]);
+    if ($gateway) {
+        $order = entranceOrder();
+        expect($order->gross_amount)->toBe(2850000)
+            ->and($order->items()->orderBy('id')->pluck('amount')->all())->toBe([2500000, 350000]);
+        $payload = app(PaymentOrderService::class)->snapPayload($order);
+        expect(array_unique(array_column($payload['item_details'], 'id')))->toHaveCount(2);
+        entranceWebhook($order);
+        entranceWebhook($order);
+    } else {
+        $this->payments->payCash($this->bill, $this->cash->id, $this->admin);
+        $this->payments->payCash($this->bill, $this->cash->id, $this->admin);
+    }
+
+    $entrance = CashEntry::query()->where('source_type', 'ppdb_entrance_fee')->sole();
+    $spp = CashEntry::query()->where('source_type', 'ppdb_first_month_spp')->sole();
+    expect($entrance->amount)->toBe(2500000)
+        ->and($spp->amount)->toBe(350000)
+        ->and($spp->cash_box_id)->toBe($entrance->cash_box_id)
+        ->and($spp->cash_account_id)->not->toBe($entrance->cash_account_id)
+        ->and(CashAccount::query()->findOrFail($spp->cash_account_id)->system_key)->toBe('fee_'.$fee->id)
+        ->and($this->bill->fresh()->paid_at)->not->toBeNull();
+})->with([false, true]);

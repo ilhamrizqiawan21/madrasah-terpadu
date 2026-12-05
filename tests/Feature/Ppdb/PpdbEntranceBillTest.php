@@ -7,6 +7,7 @@ use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\FeeType;
 use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\PpdbApplicant;
@@ -249,4 +250,24 @@ test('pendaftar dengan tagihan tidak dapat dipindahkan ke gelombang lain', funct
     $other->save();
     expect(fn () => app(PpdbService::class)->saveApplicant($this->applicant, ['ppdb_wave_id' => $other->id], null, $this->admin))->toThrow(ValidationException::class);
     expect($this->applicant->fresh()->ppdb_wave_id)->toBe($this->wave->id);
+});
+
+test('tagihan membekukan jenis nominal dan periode SPP bulan pertama bersama uang pangkal', function (): void {
+    $fee = FeeType::factory()->create([
+        'unit_id' => $this->wave->unit_id,
+        'category' => FeeType::CATEGORY_SPP,
+        'name' => 'SPP MI',
+        'default_amount' => 350000,
+    ]);
+    $this->bills->configureFee($this->wave, 2500000, $this->admin, sppFeeTypeId: $fee->id);
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    $fee->update(['default_amount' => 420000]);
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+
+    $bill = PpdbEntranceBill::query()->sole();
+    expect($bill->amount)->toBe(2850000)
+        ->and($bill->entrance_amount)->toBe(2500000)
+        ->and($bill->spp_fee_type_id)->toBe($fee->id)
+        ->and($bill->spp_amount)->toBe(350000)
+        ->and($bill->spp_period->toDateString())->toBe('2030-07-01');
 });

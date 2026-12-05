@@ -18,6 +18,7 @@ use App\Models\FeeType;
 use App\Models\Invoice;
 use App\Models\InvoiceAdjustment;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbEntranceBill;
 use App\Models\Student;
 use App\Models\StudentDiscount;
 use App\Models\User;
@@ -96,6 +97,7 @@ final class BillingRunService
         }
 
         $paidEntranceStudents = $this->paidPpdbEntranceStudentIds($feeType, $studentIds);
+        $paidPpdbSppPeriods = $this->paidPpdbSppPeriods($feeType, $studentIds);
 
         $items = [];
         $willCreate = 0;
@@ -126,6 +128,10 @@ final class BillingRunService
                 } elseif (isset($existingKeys[$key])) {
                     $state = 'already_exists';
                     $stateLabel = 'Sudah ada';
+                    $alreadyExists++;
+                } elseif (isset($paidPpdbSppPeriods[$student->id.':'.$period->format('Y-m')])) {
+                    $state = 'already_exists';
+                    $stateLabel = 'SPP sudah lunas lewat PPDB';
                     $alreadyExists++;
                 } elseif (isset($paidEntranceStudents[$student->id])) {
                     $state = 'already_exists';
@@ -265,10 +271,13 @@ final class BillingRunService
                     ->groupBy('student_id');
 
                 $paidEntranceMap = $this->paidPpdbEntranceStudentIds($feeType, $studentIds);
+                $paidPpdbSppPeriods = $this->paidPpdbSppPeriods($feeType, $studentIds);
 
                 foreach ($chunk as $item) {
                     $key = "{$item['student_id']}:{$item['period']}";
-                    if (isset($existingMap[$key]) || isset($paidEntranceMap[$item['student_id']])) {
+                    $periodDate = CarbonImmutable::parse($item['period']);
+                    if (isset($existingMap[$key]) || isset($paidEntranceMap[$item['student_id']])
+                        || isset($paidPpdbSppPeriods[$item['student_id'].':'.$periodDate->format('Y-m')])) {
                         continue;
                     }
 
@@ -285,7 +294,6 @@ final class BillingRunService
                         'status' => InvoiceStatus::Unpaid,
                     ]);
 
-                    $periodDate = CarbonImmutable::parse($item['period']);
                     $appliedDiscount = 0;
 
                     /** @var Collection<int, StudentDiscount> $studentDiscounts */
@@ -353,6 +361,34 @@ final class BillingRunService
         });
     }
 
+    public function recordPpdbFirstMonthSpp(Student $student, PpdbEntranceBill $bill, User $actor): void
+    {
+        if (! $bill->isPaid() || $bill->spp_fee_type_id === null || $bill->spp_period === null) {
+            return;
+        }
+
+        $period = $bill->spp_period->toDateString();
+        $invoice = Invoice::query()->whereDate('period', $period)->firstOrCreate([
+            'student_id' => $student->id,
+            'fee_type_id' => $bill->spp_fee_type_id,
+        ], [
+            'period' => $period,
+            'description' => 'SPP '.$bill->spp_period->settings(['locale' => 'id'])->translatedFormat('F Y').' · PPDB',
+            'amount' => $bill->spp_amount,
+            'adjustment_total' => 0,
+            'paid_total' => $bill->spp_amount,
+            'due_date' => $bill->due_at->toDateString(),
+            'status' => InvoiceStatus::Paid,
+        ]);
+
+        if ($invoice->wasRecentlyCreated) {
+            $this->audit->record('billing.ppdb_first_month_spp_recorded', $invoice, null, [
+                'ppdb_entrance_bill_id' => $bill->id,
+                'paid_total' => $bill->spp_amount,
+            ], $actor->id);
+        }
+    }
+
     /**
      * Siswa yang sudah melunasi uang pangkal lewat PPDB bertahap tidak boleh ditagih uang pangkal lagi (ADR-053 / T-2305).
      *
@@ -374,6 +410,32 @@ final class BillingRunService
             ->all();
 
         return array_fill_keys($ids, true);
+    }
+
+    /**
+     * @param  list<int>  $studentIds
+     * @return array<string, true>
+     */
+    private function paidPpdbSppPeriods(FeeType $feeType, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $applicants = PpdbApplicant::query()->whereIn('student_id', $studentIds)
+            ->whereHas('entranceBill', static fn ($query) => $query->where('spp_fee_type_id', $feeType->id)->whereNotNull('paid_at'))
+            ->with('entranceBill:id,ppdb_applicant_id,spp_period')
+            ->get(['id', 'student_id']);
+
+        $periods = [];
+        foreach ($applicants as $applicant) {
+            $month = $applicant->entranceBill?->spp_period?->format('Y-m');
+            if ($month !== null) {
+                $periods[$applicant->student_id.':'.$month] = true;
+            }
+        }
+
+        return $periods;
     }
 
     /**

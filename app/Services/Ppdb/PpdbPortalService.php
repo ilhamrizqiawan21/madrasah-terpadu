@@ -1098,7 +1098,7 @@ final class PpdbPortalService
      *
      * @return list<array{
      *     id: int, name: string, registration_number: string, unit: string, wave: string, expired: bool, disqualified: bool,
-     *     bills: list<array{key: string, label: string, amount: int, paid: bool, paid_at: string|null, due_at: string|null, overdue: bool, can_pay: bool}>,
+     *     bills: list<array{key: string, label: string, amount: int, paid: bool, paid_at: string|null, due_at: string|null, overdue: bool, can_pay: bool, lines?: list<array{label: string, amount: int}>}>,
      *     timeline: list<array<string, mixed>>
      * }>
      */
@@ -1125,7 +1125,8 @@ final class PpdbPortalService
                 $bill = $a->entranceBill;
                 if ($bill !== null) {
                     $bills[] = [
-                        'key' => 'entrance', 'label' => 'Uang pangkal', 'amount' => $bill->amount,
+                        'key' => 'entrance', 'label' => $bill->spp_amount > 0 ? 'Daftar ulang' : 'Uang pangkal',
+                        'amount' => $bill->amount, 'lines' => $bill->lines(),
                         'paid' => $bill->paid_at !== null, 'paid_at' => $bill->paid_at?->setTimezone($tz)->toIso8601String(),
                         'due_at' => $bill->due_at->setTimezone($tz)->toIso8601String(),
                         'overdue' => $bill->paid_at === null && $bill->due_at->lessThan($now),

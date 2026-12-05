@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Notifications\PpdbStatusNotification;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
+use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Support\AppTimezone;
 use App\Support\Money;
@@ -33,7 +34,7 @@ final class PpdbEntrancePaymentService
 {
     public const SOURCE = 'ppdb_entrance_fee';
 
-    public function __construct(private readonly AuditLogger $audit, private readonly CashLedgerService $ledger, private readonly CashBoxService $boxes) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly CashLedgerService $ledger, private readonly CashBoxService $boxes, private readonly CashPostingService $cashPosting) {}
 
     /**
      * @template T
@@ -172,18 +173,36 @@ final class PpdbEntrancePaymentService
     {
         $channel = $order !== null ? MidtransChannel::fromStatus($order->last_status_payload ?? []) : null;
         $method = $order !== null ? 'Midtrans'.($channel !== null ? ' · '.MidtransChannel::label($channel) : '') : ($box->kind === CashBox::KIND_CASH ? 'Tunai' : 'Transfer');
-        $entry = $this->ledger->record([
-            'unit_id' => $applicant->unit_id, 'entry_date' => $paidAt->toDateString(),
-            'cash_account_id' => $this->ledger->systemAccount($applicant->unit_id, self::SOURCE, 'Uang Pangkal PPDB', 'in')->id,
-            'cash_box_id' => $box->id, 'amount' => $bill->amount, 'reference_no' => $order->order_id ?? 'PANGKAL-'.$bill->id,
+        $cashData = [
+            'unit_id' => $applicant->unit_id,
+            'entry_date' => $paidAt->toDateString(),
+            'cash_box_id' => $box->id,
+            'reference_no' => $order->order_id ?? 'PANGKAL-'.$bill->id,
             'counterparty' => $applicant->name,
-            'description' => mb_substr("Uang pangkal PPDB {$applicant->wave->name} · {$applicant->name} ({$applicant->registration_number}) · {$method}", 0, 255),
-            'source_type' => self::SOURCE, 'source_id' => $bill->id,
+            'source_id' => $bill->id,
+        ];
+        $description = "{$applicant->wave->name} · {$applicant->name} ({$applicant->registration_number}) · {$method}";
+        $entry = $this->ledger->record([
+            ...$cashData,
+            'cash_account_id' => $this->ledger->systemAccount($applicant->unit_id, self::SOURCE, 'Uang Pangkal PPDB', 'in')->id,
+            'amount' => $bill->entranceAmount(),
+            'description' => mb_substr("Uang pangkal PPDB {$description}", 0, 255),
+            'source_type' => self::SOURCE,
         ], $actor);
+        if ($bill->sppFeeType !== null) {
+            $this->ledger->record([
+                ...$cashData,
+                'cash_account_id' => $this->cashPosting->feeAccount($applicant->unit_id, $bill->sppFeeType)->id,
+                'amount' => $bill->spp_amount,
+                'description' => mb_substr("SPP bulan pertama PPDB {$description}", 0, 255),
+                'source_type' => 'ppdb_first_month_spp',
+            ], $actor);
+        }
         $bill->forceFill(['paid_at' => $paidAt, 'cash_entry_id' => $entry->id, 'payment_order_id' => $order?->id, 'paid_by' => $actor?->id])->save();
         $this->audit->record('ppdb.entrance_paid', $bill, null, $bill->only(['amount', 'paid_at', 'cash_entry_id', 'payment_order_id', 'paid_by']), $actor?->id);
+        $title = $bill->spp_amount > 0 ? 'Daftar Ulang PPDB' : 'Uang Pangkal PPDB';
         app(PpdbPortalService::class)->notifyApplicantAndGuardian($applicant, new PpdbStatusNotification(
-            'Uang Pangkal PPDB Lunas', 'Uang pangkal sebesar '.Money::format($bill->amount).' telah lunas.',
+            "{$title} Lunas", $title.' sebesar '.Money::format($bill->amount).' telah lunas.',
             route('student.portal.billing'), 'ppdb-entrance-paid-'.$bill->id, NotificationCategory::Billing,
         ));
     }

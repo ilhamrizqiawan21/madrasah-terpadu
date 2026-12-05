@@ -5,6 +5,7 @@ import { useState } from 'react';
 import PpdbPortalController from '@/actions/App/Http/Controllers/Student/PpdbPortalController';
 import { MoneyText } from '@/components/app/money-text';
 import { StatusBadge } from '@/components/app/status-badge';
+import { PpdbBillLines, type PpdbBillLine } from '@/components/ppdb/bill-lines';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { PortalApplicantHeader } from '@/layouts/student-portal-layout';
@@ -38,6 +39,7 @@ type EntranceBillRow = {
     id: number;
     amount: number;
     issued_at: string;
+    lines: PpdbBillLine[];
     due_at: string;
     paid_at: string | null;
     overdue: boolean;
@@ -64,6 +66,10 @@ export default function StudentPortalBilling({
     studentInvoices,
     entranceBill = null,
 }: Props) {
+    const hasFirstMonthSpp = (entranceBill?.lines?.length ?? 0) > 1;
+    const entranceTitle = hasFirstMonthSpp
+        ? 'Daftar ulang PPDB'
+        : 'Uang pangkal PPDB';
     const [submitting, setSubmitting] = useState(false);
     const [submittingEntrance, setSubmittingEntrance] = useState(false);
     const { errors } = usePage<{ errors?: Record<string, string> }>().props;
@@ -159,13 +165,13 @@ export default function StudentPortalBilling({
 
                 {entranceBill ? (
                     <section
-                        aria-label="Uang pangkal PPDB"
+                        aria-label={entranceTitle}
                         className="rounded-lg border border-border bg-card p-4 shadow-xs"
                     >
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 <h2 className="text-sm font-semibold">
-                                    Uang pangkal PPDB
+                                    {entranceTitle}
                                 </h2>
                                 <p className="mt-1 text-2xl font-semibold tabular-nums">
                                     {formatRupiah(entranceBill.amount)}
@@ -199,6 +205,11 @@ export default function StudentPortalBilling({
                             </StatusBadge>
                         </div>
 
+                        <PpdbBillLines
+                            lines={entranceBill.lines}
+                            className="mt-3"
+                        />
+
                         {entranceBill.overdue && !entranceBill.paid_at ? (
                             <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                                 Tenggat pembayaran telah lewat. Pembayaran baru
@@ -220,7 +231,9 @@ export default function StudentPortalBilling({
                                     ) : (
                                         <CreditCard />
                                     )}
-                                    Bayar uang pangkal
+                                    {hasFirstMonthSpp
+                                        ? 'Bayar daftar ulang'
+                                        : 'Bayar uang pangkal'}
                                 </Button>
                                 <p className="text-xs text-muted-foreground">
                                     Bayar lunas lewat Midtrans (QRIS/VA) atau di
@@ -242,9 +255,8 @@ export default function StudentPortalBilling({
                     <h3 className="mb-2 text-sm font-semibold">Tagihan lain</h3>
                     {!applicant.converted ? (
                         <p className="text-xs text-muted-foreground">
-                            Tagihan daftar ulang atau seragam dari Keuangan
-                            Siswa muncul di sini setelah {applicant.name} resmi
-                            menjadi siswa.
+                            Tagihan dari Keuangan Siswa muncul di sini setelah{' '}
+                            {applicant.name} resmi menjadi siswa.
                         </p>
                     ) : studentInvoices.length === 0 ? (
                         <p className="text-xs text-muted-foreground">

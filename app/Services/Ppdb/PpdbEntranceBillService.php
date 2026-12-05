@@ -6,6 +6,7 @@ namespace App\Services\Ppdb;
 
 use App\Enums\Permission;
 use App\Enums\PpdbFlow;
+use App\Models\FeeType;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbEntranceBill;
 use App\Models\PpdbWave;
@@ -15,6 +16,7 @@ use App\Support\AppTimezone;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,9 +24,9 @@ final class PpdbEntranceBillService
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
-    public function configureFee(PpdbWave $wave, int $amount, User $actor, ?int $maleAmount = null, ?int $femaleAmount = null): PpdbWave
+    public function configureFee(PpdbWave $wave, int $amount, User $actor, ?int $maleAmount = null, ?int $femaleAmount = null, ?int $sppFeeTypeId = null): PpdbWave
     {
-        return DB::transaction(function () use ($wave, $amount, $actor, $maleAmount, $femaleAmount): PpdbWave {
+        return DB::transaction(function () use ($wave, $amount, $actor, $maleAmount, $femaleAmount, $sppFeeTypeId): PpdbWave {
             $locked = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
             $this->authorize($locked, $actor);
             if ($locked->flow !== PpdbFlow::Staged || $locked->announced_at !== null || $amount <= 0) {
@@ -33,9 +35,12 @@ final class PpdbEntranceBillService
             if (($maleAmount !== null && $maleAmount <= 0) || ($femaleAmount !== null && $femaleAmount <= 0)) {
                 throw ValidationException::withMessages(['entrance_fee' => 'Nominal uang pangkal harus positif.']);
             }
-            $fields = ['entrance_fee', 'entrance_fee_male', 'entrance_fee_female'];
+            if ($sppFeeTypeId !== null) {
+                $this->selectSpp($locked->unit_id, $sppFeeTypeId);
+            }
+            $fields = ['entrance_fee', 'entrance_fee_male', 'entrance_fee_female', 'spp_fee_type_id'];
             $before = $locked->only($fields);
-            $locked->forceFill(['entrance_fee' => $amount, 'entrance_fee_male' => $maleAmount, 'entrance_fee_female' => $femaleAmount])->save();
+            $locked->forceFill(['entrance_fee' => $amount, 'entrance_fee_male' => $maleAmount, 'entrance_fee_female' => $femaleAmount, 'spp_fee_type_id' => $sppFeeTypeId])->save();
             $this->audit->record('ppdb.entrance_fee_configured', $locked, $before, $locked->only($fields), $actor->id);
 
             return $locked;
@@ -60,24 +65,37 @@ final class PpdbEntranceBillService
             }
             $eligible = PpdbApplicant::query()->where('ppdb_wave_id', $locked->id)
                 ->where('decision', 'passed')->whereNull('disqualified_at')->whereDoesntHave('entranceBill');
-            if ($locked->entrance_fee === null && $eligible->exists()) {
+            $issuing = $eligible->exists();
+            if ($locked->entrance_fee === null && $issuing) {
                 throw ValidationException::withMessages(['entrance_fee' => 'Atur nominal uang pangkal sebelum mengumumkan pendaftar lulus.']);
             }
             if ($locked->entrance_fee_due_at === null) {
                 $locked->forceFill(['entrance_fee_due_at' => $locked->announced_at->setTimezone(AppTimezone::name())->addMonthNoOverflow()])->save();
             }
+            $spp = $issuing && $locked->spp_fee_type_id !== null
+                ? $this->selectSpp($locked->unit_id, $locked->spp_fee_type_id)
+                : null;
+            $sppPeriod = $spp !== null ? $locked->academicYear->starts_on->toImmutable()->startOfMonth()->toDateString() : null;
+            $sppAmount = $spp->default_amount ?? 0;
+
             $count = 0;
-            $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, &$count): void {
+            $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, $spp, $sppAmount, $sppPeriod, &$count): void {
                 foreach ($applicants as $applicant) {
+                    $entranceAmount = (match ($applicant->gender) {
+                        'L' => $locked->entrance_fee_male,
+                        'P' => $locked->entrance_fee_female,
+                        default => null,
+                    }) ?? $locked->entrance_fee;
                     $bill = PpdbEntranceBill::query()->create([
-                        'ppdb_applicant_id' => $applicant->id, 'amount' => (match ($applicant->gender) {
-                            'L' => $locked->entrance_fee_male,
-                            'P' => $locked->entrance_fee_female,
-                            default => null,
-                        }) ?? $locked->entrance_fee,
+                        'ppdb_applicant_id' => $applicant->id,
+                        'amount' => $entranceAmount + $sppAmount,
+                        'entrance_amount' => $entranceAmount,
+                        'spp_fee_type_id' => $spp?->id,
+                        'spp_amount' => $sppAmount,
+                        'spp_period' => $sppPeriod,
                         'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $locked->entrance_fee_due_at,
                     ]);
-                    $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'issued_at', 'due_at']), $actor->id);
+                    $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'entrance_amount', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at']), $actor->id);
                     $count++;
                 }
             });
@@ -97,15 +115,29 @@ final class PpdbEntranceBillService
         return $fresh->entranceBill()->first();
     }
 
-    /** @return array{id: int, amount: int, issued_at: string, due_at: string, paid_at: string|null, overdue: bool}|null */
+    /** @return array{id: int, amount: int, issued_at: string, due_at: string, paid_at: string|null, overdue: bool, lines: list<array{label: string, amount: int}>}|null */
     public function summaryForApplicant(PpdbApplicant $applicant, User $actor): ?array
     {
         $bill = $this->forApplicant($applicant, $actor);
 
         return $bill === null ? null : [
-            'id' => $bill->id, 'amount' => $bill->amount, 'issued_at' => $bill->issued_at->toIso8601String(),
+            'id' => $bill->id, 'amount' => $bill->amount, 'lines' => $bill->lines(), 'issued_at' => $bill->issued_at->toIso8601String(),
             'due_at' => $bill->due_at->toIso8601String(), 'paid_at' => $bill->paid_at?->toIso8601String(), 'overdue' => $bill->isOverdue(),
         ];
+    }
+
+    /** @return Builder<FeeType> */
+    public function selectableSppTypes(int $unitId): Builder
+    {
+        return FeeType::query()->where('unit_id', $unitId)->where('is_active', true)
+            ->whereRaw('LOWER(category) = ?', [FeeType::CATEGORY_SPP])
+            ->where('default_amount', '>', 0);
+    }
+
+    private function selectSpp(int $unitId, int $feeTypeId): FeeType
+    {
+        return $this->selectableSppTypes($unitId)->lockForUpdate()->find($feeTypeId)
+            ?? throw ValidationException::withMessages(['spp_fee_type_id' => 'Pilih jenis SPP aktif dengan tarif positif dari unit gelombang.']);
     }
 
     private function authorize(PpdbWave $wave, User $actor): void

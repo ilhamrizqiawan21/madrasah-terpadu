@@ -25,6 +25,7 @@ use Illuminate\Validation\ValidationException;
  * @property int $quota
  * @property int $form_fee
  * @property int|null $entrance_fee
+ * @property int|null $spp_fee_type_id
  * @property int|null $entrance_fee_male
  * @property int|null $entrance_fee_female
  * @property CarbonImmutable|null $entrance_fee_due_at
@@ -87,6 +88,7 @@ class PpdbWave extends Model
             'form_fee' => 'integer',
             'entrance_fee' => 'integer',
             'entrance_fee_male' => 'integer',
+            'spp_fee_type_id' => 'integer',
             'entrance_fee_female' => 'integer',
             'entrance_fee_due_at' => 'immutable_datetime',
             'requirement_version' => 'integer',

@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $ppdb_applicant_id
  * @property int $amount
+ * @property int|null $entrance_amount
+ * @property int|null $spp_fee_type_id
+ * @property int $spp_amount
+ * @property CarbonImmutable|null $spp_period
+ * @property-read FeeType|null $sppFeeType
  * @property CarbonImmutable $issued_at
  * @property CarbonImmutable $due_at
  * @property CarbonImmutable|null $paid_at
@@ -25,14 +30,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $late_approval_reason
  * @property-read PpdbApplicant $applicant
  */
-#[Fillable(['ppdb_applicant_id', 'amount', 'issued_at', 'due_at'])]
+#[Fillable(['ppdb_applicant_id', 'amount', 'entrance_amount', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at'])]
 class PpdbEntranceBill extends Model
 {
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
-            'amount' => 'integer', 'issued_at' => 'immutable_datetime',
+            'amount' => 'integer',
+            'entrance_amount' => 'integer',
+            'spp_fee_type_id' => 'integer',
+            'spp_amount' => 'integer',
+            'spp_period' => 'immutable_date', 'issued_at' => 'immutable_datetime',
             'due_at' => 'immutable_datetime', 'paid_at' => 'immutable_datetime',
             'late_approved_at' => 'immutable_datetime',
         ];
@@ -42,6 +51,31 @@ class PpdbEntranceBill extends Model
     public function applicant(): BelongsTo
     {
         return $this->belongsTo(PpdbApplicant::class, 'ppdb_applicant_id');
+    }
+
+    /** @return BelongsTo<FeeType, $this> */
+    public function sppFeeType(): BelongsTo
+    {
+        return $this->belongsTo(FeeType::class, 'spp_fee_type_id');
+    }
+
+    public function entranceAmount(): int
+    {
+        return $this->entrance_amount ?? $this->amount;
+    }
+
+    /** @return list<array{label: string, amount: int}> */
+    public function lines(): array
+    {
+        $lines = [['label' => 'Uang pangkal', 'amount' => $this->entranceAmount()]];
+        if ($this->spp_period !== null) {
+            $lines[] = [
+                'label' => 'SPP '.$this->spp_period->settings(['locale' => 'id'])->translatedFormat('F Y'),
+                'amount' => $this->spp_amount,
+            ];
+        }
+
+        return $lines;
     }
 
     public function isPaid(): bool

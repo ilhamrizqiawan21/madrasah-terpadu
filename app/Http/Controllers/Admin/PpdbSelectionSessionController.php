@@ -57,11 +57,13 @@ final class PpdbSelectionSessionController extends Controller
             'entrance_fee' => ['required', 'integer', 'min:1'],
             'entrance_fee_male' => ['nullable', 'integer', 'min:1'],
             'entrance_fee_female' => ['nullable', 'integer', 'min:1'],
+            'spp_fee_type_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $this->entranceBills->configureFee($wave, (int) $data['entrance_fee'], $actor,
             isset($data['entrance_fee_male']) ? (int) $data['entrance_fee_male'] : null,
-            isset($data['entrance_fee_female']) ? (int) $data['entrance_fee_female'] : null);
+            isset($data['entrance_fee_female']) ? (int) $data['entrance_fee_female'] : null,
+            isset($data['spp_fee_type_id']) ? (int) $data['spp_fee_type_id'] : null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Uang pangkal disimpan.']);
 

@@ -10,6 +10,7 @@ import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
+import { PpdbBillLines, type PpdbBillLine } from '@/components/ppdb/bill-lines';
 import { StudentSearch } from '@/components/app/student-search';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,7 @@ type EntranceBillRow = {
     registration_number: string;
     name: string;
     amount: number;
+    lines: PpdbBillLine[];
     due_at: string;
     paid_at: string | null;
     is_overdue: boolean;
@@ -180,16 +182,22 @@ export default function PpdbCashier({
                     </div>
                     <div className="mt-0.5 text-sm font-medium tabular-nums @2xl:hidden">
                         {formatRupiah(r.amount)}
+                        <PpdbBillLines lines={r.lines} className="mt-1" />
                     </div>
                 </div>
             ),
         },
         {
             key: 'amount',
-            label: 'Uang pangkal',
+            label: 'Total daftar ulang',
             align: 'right',
             className: 'hidden @2xl:table-cell tabular-nums',
-            render: (r) => formatRupiah(r.amount),
+            render: (r) => (
+                <div>
+                    {formatRupiah(r.amount)}
+                    <PpdbBillLines lines={r.lines} className="mt-1" />
+                </div>
+            ),
         },
         {
             key: 'due_at',
@@ -226,9 +234,14 @@ export default function PpdbCashier({
             align: 'center',
             render: (r) =>
                 r.paid_at ? (
-                    <span className="text-xs text-muted-foreground">
-                        {formatDateTime(r.paid_at)}
-                    </span>
+                    <div className="space-y-1">
+                        <div className="@3xl:hidden">
+                            <StatusBadge variant="success">Lunas</StatusBadge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            {formatDateTime(r.paid_at)}
+                        </p>
+                    </div>
                 ) : (
                     <div className="flex flex-wrap justify-center gap-1.5">
                         {r.is_overdue && !r.late_approved_at ? (
@@ -402,7 +415,7 @@ export default function PpdbCashier({
             <div className="@container space-y-6">
                 <PageHeader
                     title="Pembayaran PPDB"
-                    description="Terima biaya formulir dan uang pangkal. Setiap pembayaran otomatis tercatat di Buku Kas."
+                    description="Terima biaya formulir dan tagihan daftar ulang. Setiap pembayaran otomatis tercatat di Buku Kas."
                 />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -444,14 +457,14 @@ export default function PpdbCashier({
 
                 <section className="space-y-2">
                     <h2 className="text-base font-semibold">
-                        Uang pangkal calon siswa yang lulus
+                        Tagihan daftar ulang calon siswa yang lulus
                     </h2>
                     <DataTable
                         columns={entranceColumns}
                         data={entranceBills}
                         rowKey={(r) => r.id}
                         empty={{
-                            title: 'Belum ada tagihan uang pangkal',
+                            title: 'Belum ada tagihan daftar ulang',
                             description:
                                 'Tagihan muncul setelah hasil seleksi diumumkan.',
                         }}
@@ -566,7 +579,7 @@ export default function PpdbCashier({
             <FormDialog
                 open={entrancePayTarget !== null}
                 onOpenChange={(o) => !o && setEntrancePayTarget(null)}
-                title={`Terima uang pangkal · ${entrancePayTarget?.name ?? ''}`}
+                title={`Terima pembayaran daftar ulang · ${entrancePayTarget?.name ?? ''}`}
                 description={
                     entrancePayTarget
                         ? `${entrancePayTarget.registration_number} · ${entrancePayTarget.wave}`
@@ -582,6 +595,7 @@ export default function PpdbCashier({
                             ? formatRupiah(entrancePayTarget.amount)
                             : ''}
                     </p>
+                    <PpdbBillLines lines={entrancePayTarget?.lines} />
                     <div className="grid gap-1.5">
                         <Label htmlFor="pe-box">Diterima ke</Label>
                         <Select

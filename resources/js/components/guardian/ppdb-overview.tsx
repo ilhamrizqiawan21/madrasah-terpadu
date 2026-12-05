@@ -3,6 +3,7 @@ import { Check, CreditCard } from 'lucide-react';
 import { useState } from 'react';
 import GuardianPpdbController from '@/actions/App/Http/Controllers/Guardian/PpdbController';
 import { StatusBadge } from '@/components/app/status-badge';
+import { PpdbBillLines, type PpdbBillLine } from '@/components/ppdb/bill-lines';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate, formatRupiah } from '@/lib/format';
@@ -17,6 +18,7 @@ export type GuardianPpdbBill = {
     due_at: string | null;
     overdue: boolean;
     can_pay: boolean;
+    lines?: PpdbBillLine[];
 };
 
 export type GuardianPpdbOverviewItem = {
@@ -141,6 +143,10 @@ export function GuardianPpdbBills({
                                             </Button>
                                         ) : null}
                                     </div>
+                                    <PpdbBillLines
+                                        lines={bill.lines}
+                                        className="w-full"
+                                    />
                                 </li>
                             ))}
                         </ul>

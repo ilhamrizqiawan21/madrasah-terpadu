@@ -12,6 +12,7 @@ use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\FeeType;
 use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
@@ -23,6 +24,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Accounting\CashBoxService;
+use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbRequirementPreset;
 use App\Services\Ppdb\PpdbRequirementService;
@@ -92,7 +94,7 @@ class PpdbController extends Controller
     }
 
     /** Pengaturan satu gelombang, bertab sesuai urutan kerja panitia (ADR-055). */
-    public function showWave(Request $request, PpdbWave $wave): Response
+    public function showWave(Request $request, PpdbWave $wave, PpdbEntranceBillService $bills): Response
     {
         abort_unless(UnitScope::allows($this->actor($request), $wave->unit_id), 403);
 
@@ -101,6 +103,13 @@ class PpdbController extends Controller
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'tab' => $request->string('tab')->toString(),
             'interview' => Config::array('ppdb.interview'),
+            'sppTypes' => $bills->selectableSppTypes($wave->unit_id)->orderBy('name')
+                ->get(['id', 'name', 'default_amount'])
+                ->map(fn (FeeType $fee): array => ['id' => $fee->id, 'name' => $fee->name, 'amount' => $fee->default_amount])
+                ->all(),
+            'selectedSppName' => $wave->spp_fee_type_id !== null
+                ? FeeType::query()->find($wave->spp_fee_type_id)?->name
+                : null,
             'canViewSchoolCalendar' => $this->actor($request)->can(Permission::AttendanceView->value),
         ]);
     }
@@ -504,6 +513,7 @@ class PpdbController extends Controller
                 'registration_number' => $b->applicant->registration_number,
                 'name' => $b->applicant->name,
                 'amount' => $b->amount,
+                'lines' => $b->lines(),
                 'due_at' => $b->due_at->setTimezone($tz)->toIso8601String(),
                 'paid_at' => $b->paid_at?->setTimezone($tz)->toIso8601String(),
                 'is_overdue' => $b->isOverdue(),
@@ -674,6 +684,7 @@ class PpdbController extends Controller
             'min_age_months' => $w->min_age_months,
             'max_age_months' => $w->max_age_months,
             'entrance_fee_male' => $w->entrance_fee_male,
+            'spp_fee_type_id' => $w->spp_fee_type_id,
             'entrance_fee_female' => $w->entrance_fee_female,
             'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
             'requirement_version' => (int) $w->requirement_version,

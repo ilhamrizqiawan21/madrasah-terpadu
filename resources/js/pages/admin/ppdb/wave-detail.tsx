@@ -6,7 +6,7 @@ import PpdbSelectionSessionController from '@/actions/App/Http/Controllers/Admin
 import { DateTimeInput } from '@/components/app/date-time-input';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
-import { FeeTab } from '@/components/ppdb/wave/fee-tab';
+import { FeeTab, type SppOption } from '@/components/ppdb/wave/fee-tab';
 import { GeneralTab } from '@/components/ppdb/wave/general-tab';
 import { InfoTab } from '@/components/ppdb/wave/info-tab';
 import { Field, Panel } from '@/components/ppdb/wave/panel';
@@ -25,6 +25,8 @@ type Props = {
     publicStatuses: Record<PublicStatus, string>;
     tab: string;
     interview: InterviewSchedule;
+    sppTypes: SppOption[];
+    selectedSppName: string | null;
     canViewSchoolCalendar: boolean;
 };
 
@@ -81,6 +83,8 @@ export default function PpdbWaveDetail({
     tab,
     interview,
     canViewSchoolCalendar,
+    sppTypes,
+    selectedSppName,
 }: Props) {
     const staged = wave.flow === 'staged';
     const tabs: {
@@ -115,7 +119,13 @@ export default function PpdbWaveDetail({
                       key: 'uang-pangkal',
                       label: 'Uang pangkal',
                       ready: wave.entrance_fee !== null,
-                      content: <FeeTab wave={wave} />,
+                      content: (
+                          <FeeTab
+                              wave={wave}
+                              sppTypes={sppTypes}
+                              selectedSppName={selectedSppName}
+                          />
+                      ),
                   },
                   {
                       key: 'persyaratan',

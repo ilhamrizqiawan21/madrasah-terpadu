@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Enums\BillingTargetType;
 use App\Enums\FeeRecurrence;
+use App\Enums\InvoiceStatus;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\CashBox;
+use App\Models\CashEntry;
 use App\Models\Classroom;
 use App\Models\FeeType;
 use App\Models\Guardian;
@@ -79,7 +81,7 @@ test('rancangan MI dan RA dapat diedit sekolah dan mendukung calon siswa tanpa N
     }
 });
 
-function t2305Fixture(): array
+function t2305Fixture(bool $withSpp = false): array
 {
     $unit = Unit::factory()->create();
     $year = AcademicYear::factory()->create(['is_active' => true, 'starts_on' => '2027-07-01']);
@@ -124,7 +126,8 @@ function t2305Fixture(): array
         'user_id' => $studentUser->id,
     ])->save();
 
-    app(PpdbEntranceBillService::class)->configureFee($wave, 2000000, $admin);
+    $spp = $withSpp ? FeeType::factory()->create(['unit_id' => $unit->id, 'default_amount' => 250000]) : null;
+    app(PpdbEntranceBillService::class)->configureFee($wave, 2000000, $admin, sppFeeTypeId: $spp?->id);
     app(PpdbPortalService::class)->announceWave($wave, false, null, $admin);
     $bill = PpdbEntranceBill::query()->where('ppdb_applicant_id', $applicant->id)->firstOrFail();
 
@@ -437,4 +440,36 @@ test('wali melengkapi persyaratan bertahap dari halaman persyaratan portal wali 
     Guardian::factory()->create(['user_id' => $stranger->id, 'phone' => '081200001111']);
     $this->actingAs($stranger)->get($page)->assertNotFound();
     $this->actingAs($stranger)->get(route('guardian.ppdb.documents.download', $doc))->assertNotFound();
+});
+
+test('konversi mencatat SPP lunas dan penagihan massal hanya membuat bulan berikutnya', function (): void {
+    $fx = t2305Fixture(withSpp: true);
+    payT2305Entrance($fx['bill'], $fx['unit'], $fx['admin']);
+    $before = CashEntry::query()->count();
+    app(PpdbService::class)->convert([$fx['applicant']->id], $fx['classroom']->id, $fx['admin']);
+
+    $studentId = $fx['applicant']->fresh()->student_id;
+    $first = Invoice::query()->where('student_id', $studentId)->sole();
+    expect($first->status)->toBe(InvoiceStatus::Paid)
+        ->and($first->period->toDateString())->toBe('2027-07-01')
+        ->and($first->amount)->toBe(250000)
+        ->and($first->paid_total)->toBe(250000)
+        ->and(CashEntry::query()->count())->toBe($before);
+
+    $billing = app(BillingRunService::class);
+    $data = [
+        'fee_type_id' => $fx['bill']->spp_fee_type_id,
+        'target_type' => BillingTargetType::Classroom->value,
+        'classroom_id' => $fx['classroom']->id,
+        'period_from' => '2027-07-01',
+        'period_to' => '2027-08-01',
+        'due_day' => 10,
+        'amount' => 300000,
+    ];
+    $preview = $billing->preview($data);
+    expect(array_column($preview['items'], 'state'))->toBe(['already_exists', 'will_create']);
+    $run = $billing->execute($fx['admin'], $data);
+    expect($run->invoice_count)->toBe(1)
+        ->and(Invoice::query()->where('student_id', $studentId)->count())->toBe(2)
+        ->and(Invoice::query()->where('student_id', $studentId)->whereDate('period', '2027-08-01')->sole()->paid_total)->toBe(0);
 });

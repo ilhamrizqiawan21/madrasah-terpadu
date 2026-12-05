@@ -259,7 +259,14 @@ final class PaymentOrderService
             }
             $order = $this->newOrder(PaymentOrderPurpose::PpdbEntranceFee, $locked->amount, ppdbApplicant: $applicant);
             $order->forceFill(['ppdb_entrance_bill_id' => $locked->id])->save();
-            PaymentOrderItem::query()->create(['payment_order_id' => $order->id, 'invoice_id' => null, 'description' => Str::limit('Uang pangkal PPDB '.$applicant->wave->name, 100, ''), 'amount' => $locked->amount]);
+            foreach ($locked->lines() as $line) {
+                PaymentOrderItem::query()->create([
+                    'payment_order_id' => $order->id,
+                    'invoice_id' => null,
+                    'description' => Str::limit($line['label'].' PPDB '.$applicant->wave->name, 100, ''),
+                    'amount' => $line['amount'],
+                ]);
+            }
             $this->audit->record('payment_order.created', $order, null, ['order_id' => $order->order_id, 'purpose' => $order->purpose->value, 'ppdb_entrance_bill_id' => $locked->id, 'gross_amount' => $locked->amount], $actor->id);
 
             return [$order, true];
@@ -285,7 +292,7 @@ final class PaymentOrderService
                 'id' => match (true) {
                     $item->invoice_id !== null => "invoice-{$item->invoice_id}",
                     $order->purpose === PaymentOrderPurpose::PpdbFee => "ppdb-{$order->ppdb_applicant_id}",
-                    $order->purpose === PaymentOrderPurpose::PpdbEntranceFee => "ppdb-entrance-{$order->ppdb_entrance_bill_id}",
+                    $order->purpose === PaymentOrderPurpose::PpdbEntranceFee => "ppdb-entrance-{$order->ppdb_entrance_bill_id}-{$item->id}",
                     default => 'wallet-topup',
                 },
                 'price' => $item->amount,

@@ -85,7 +85,9 @@ final class FeeTypeService
 
     public function delete(User $actor, FeeType $feeType): void
     {
-        if (Schema::hasTable('invoices') && DB::table('invoices')->where('fee_type_id', $feeType->id)->exists()) {
+        if ((Schema::hasTable('invoices') && DB::table('invoices')->where('fee_type_id', $feeType->id)->exists())
+            || DB::table('ppdb_waves')->where('spp_fee_type_id', $feeType->id)->exists()
+            || DB::table('ppdb_entrance_bills')->where('spp_fee_type_id', $feeType->id)->exists()) {
             throw ValidationException::withMessages([
                 'fee_type' => 'Jenis tagihan sudah dipakai pada tagihan. Nonaktifkan saja.',
             ]);

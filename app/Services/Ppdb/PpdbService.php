@@ -26,6 +26,7 @@ use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashEntryDescriber;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Audit\AuditLogger;
+use App\Services\Billing\BillingRunService;
 use App\Services\Guardians\GuardianService;
 use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
@@ -582,7 +583,7 @@ final class PpdbService
 
         return DB::transaction(function () use ($applicants, $classroomId, $actor): array {
             PpdbWave::query()->whereIn('id', $applicants->pluck('ppdb_wave_id'))->orderBy('id')->lockForUpdate()->get();
-            $applicants = PpdbApplicant::query()->with('wave.academicYear')->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
+            $applicants = PpdbApplicant::query()->with(['wave.academicYear', 'entranceBill'])->whereKey($applicants->modelKeys())->orderBy('id')->lockForUpdate()->get();
             $requirementService = app(PpdbRequirementService::class);
             $converted = 0;
             $newAccounts = 0;
@@ -622,6 +623,10 @@ final class PpdbService
                 // ADR-047: akun siswa dari pendaftaran ikut menjadi akun siswa (username `siswa.<NIS>`).
                 if ($a->user_id !== null) {
                     $student->forceFill(['user_id' => $a->user_id])->save();
+                }
+
+                if ($a->entranceBill !== null) {
+                    app(BillingRunService::class)->recordPpdbFirstMonthSpp($student, $a->entranceBill, $actor);
                 }
 
                 $a->forceFill(['status' => PpdbApplicant::CONVERTED, 'student_id' => $student->id, 'converted_at' => CarbonImmutable::now()])->save();

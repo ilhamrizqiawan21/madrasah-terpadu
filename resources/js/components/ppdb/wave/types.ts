@@ -30,6 +30,7 @@ export type WaveDetail = {
     selection_booking_deadline: string | null;
     entrance_fee: number | null;
     entrance_fee_male: number | null;
+    spp_fee_type_id: number | null;
     entrance_fee_female: number | null;
     requirement_preset: WaveRequirement[];
     requirement_definitions: WaveRequirement[];
