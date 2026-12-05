@@ -26,7 +26,7 @@ beforeEach(function (): void {
     $this->admin = User::factory()->create();
     $this->admin->assignRole(RoleEnum::Admin->value);
     $this->unit = Unit::factory()->create(['code' => 'MI']);
-    $this->year = AcademicYear::factory()->active()->create();
+    $this->year = AcademicYear::factory()->active()->create(['starts_on' => '2099-07-13']);
 });
 
 function ppdbApplicantPayload(int $waveId, array $extra = []): array

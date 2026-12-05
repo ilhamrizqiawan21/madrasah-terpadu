@@ -61,7 +61,7 @@ final class PpdbService
     ) {}
 
     /**
-     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline?: ?string, test_schedule?: ?string, announcement_on?: ?string, contact?: ?string, show_scores?: bool, reregistration_deadline?: ?string, is_active: bool}  $data
+     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline?: ?string, test_schedule?: ?string, announcement_on?: ?string, contact?: ?string, show_scores?: bool, reregistration_deadline?: ?string, is_active: bool, min_age_months?: ?int, max_age_months?: ?int}  $data
      */
     public function saveWave(?PpdbWave $wave, array $data, User $actor): PpdbWave
     {
@@ -72,8 +72,12 @@ final class PpdbService
             $fields = [
                 'name', 'quota', 'form_fee', 'opens_on', 'closes_on', 'verification_deadline',
                 'test_schedule', 'announcement_on', 'contact', 'show_scores', 'reregistration_deadline', 'is_active',
+                'min_age_months', 'max_age_months',
             ];
             $before = $wave?->only($fields);
+            if (($data['min_age_months'] ?? null) !== null && ($data['max_age_months'] ?? null) !== null && $data['max_age_months'] < $data['min_age_months']) {
+                throw ValidationException::withMessages(['max_age_years' => 'Usia maksimal tidak boleh lebih kecil dari usia minimal.']);
+            }
             $wave ??= new PpdbWave(['flow' => PpdbFlow::Staged]);
             $wave->fill($data)->save();
             $this->audit->record($before === null ? 'ppdb.wave_created' : 'ppdb.wave_updated', $wave, $before, $wave->only($fields), $actor->id);
@@ -138,6 +142,10 @@ final class PpdbService
         }
         if ($applicant !== null && $applicant->ppdb_wave_id !== $wave->id && $applicant->unit_id !== $wave->unit_id) {
             throw ValidationException::withMessages(['ppdb_wave_id' => 'Gelombang pengganti harus di unit yang sama.']);
+        }
+        $birthDate = isset($data['birth_date']) && $data['birth_date'] !== '' ? CarbonImmutable::parse((string) $data['birth_date'], AppTimezone::name()) : null;
+        if ($applicant === null || $applicant->ppdb_wave_id !== $wave->id || $applicant->birth_date?->toDateString() !== $birthDate?->toDateString()) {
+            $wave->assertEligibleAge($birthDate);
         }
 
         $path = $photo !== null ? Storage::disk('local')->putFile(self::PHOTO_DIR, $photo) : false;
@@ -221,6 +229,7 @@ final class PpdbService
                 if ($wave->hasAcademicYearStarted()) {
                     throw ValidationException::withMessages(['ppdb_wave_id' => 'Tahun ajaran sudah dimulai. Silakan mendaftar pada tahun ajaran berikutnya.']);
                 }
+                $wave->assertEligibleAge(isset($data['birth_date']) ? CarbonImmutable::parse((string) $data['birth_date'], AppTimezone::name()) : null);
                 if ($wave->flow === PpdbFlow::Staged && $stored !== []) {
                     throw ValidationException::withMessages(['documents' => 'Persyaratan berkas pada gelombang bertahap hanya dapat diunggah setelah uang pangkal lunas.']);
                 }

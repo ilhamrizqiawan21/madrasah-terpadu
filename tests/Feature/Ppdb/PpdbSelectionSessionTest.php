@@ -22,7 +22,7 @@ beforeEach(function (): void {
     $this->unit = Unit::factory()->create();
     $this->wave = PpdbWave::query()->create([
         'unit_id' => $this->unit->id,
-        'academic_year_id' => AcademicYear::factory()->create()->id,
+        'academic_year_id' => AcademicYear::factory()->create(['starts_on' => '2099-07-13'])->id,
         'name' => 'Gelombang sesi', 'quota' => 20, 'form_fee' => 100000, 'is_active' => true,
     ]);
     $this->admin = User::factory()->create();

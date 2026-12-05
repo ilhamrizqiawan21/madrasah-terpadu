@@ -174,7 +174,7 @@ test('unggah gambar bernama .html disimpan dengan ekstensi MIME aman dan disajik
     Storage::fake(ExamQuestionService::DISK);
 
     $unit = Unit::factory()->create();
-    $year = AcademicYear::factory()->active()->create();
+    $year = AcademicYear::factory()->active()->create(['starts_on' => '2099-07-13']);
     $student = Student::factory()->for($unit)->create();
     $guardianUser = User::factory()->create();
     $guardianUser->assignRole(Role::Guardian->value);

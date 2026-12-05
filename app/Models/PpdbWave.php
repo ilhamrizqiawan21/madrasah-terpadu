@@ -7,11 +7,13 @@ namespace App\Models;
 use App\Enums\PpdbFlow;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Gelombang PPDB per unit dan tahun ajaran (kuota, biaya formulir, syarat berkas).
@@ -40,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property PpdbFlow $flow
  * @property CarbonImmutable|null $selection_booking_deadline
+ * @property int|null $min_age_months
+ * @property int|null $max_age_months
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Unit $unit
@@ -49,7 +53,7 @@ use Illuminate\Support\Carbon;
     'unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements',
     'opens_on', 'closes_on', 'verification_deadline', 'test_schedule', 'announcement_on', 'contact',
     'announced_at', 'show_scores', 'reregistration_deadline', 'is_active',
-    'flow', 'selection_booking_deadline',
+    'flow', 'selection_booking_deadline', 'min_age_months', 'max_age_months',
 ])]
 class PpdbWave extends Model
 {
@@ -86,6 +90,8 @@ class PpdbWave extends Model
             'entrance_fee_female' => 'integer',
             'entrance_fee_due_at' => 'immutable_datetime',
             'requirement_version' => 'integer',
+            'min_age_months' => 'integer',
+            'max_age_months' => 'integer',
             'is_active' => 'boolean',
             'opens_on' => 'immutable_date',
             'closes_on' => 'immutable_date',
@@ -116,6 +122,42 @@ class PpdbWave extends Model
     public function hasAcademicYearStarted(): bool
     {
         return $this->hasAcademicYearStartedAt(CarbonImmutable::now(AppTimezone::name()));
+    }
+
+    /**
+     * Batas usia diatur bebas oleh panitia per gelombang (keputusan pemilik 2026-12-05, tanpa angka
+     * bawaan di kode). Tolak tanggal lahir di luar batas usia gelombang. Usia dihitung per tanggal mulai
+     * tahun ajaran gelombang (umumnya 1 Juli), sesuai kebiasaan juknis PMB madrasah.
+     */
+    public function assertEligibleAge(?CarbonInterface $birthDate): void
+    {
+        if ($this->min_age_months === null && $this->max_age_months === null) {
+            return;
+        }
+        $this->loadMissing('academicYear');
+        $reference = CarbonImmutable::parse($this->academicYear->starts_on->toDateString(), AppTimezone::name());
+        if ($birthDate === null) {
+            throw ValidationException::withMessages(['birth_date' => 'Tanggal lahir wajib diisi untuk memeriksa batas usia.']);
+        }
+        $birth = CarbonImmutable::parse($birthDate->toDateString(), AppTimezone::name());
+        $months = $birth->greaterThan($reference) ? -1 : (int) $birth->diffInMonths($reference);
+        $on = $reference->translatedFormat('j F Y');
+        $age = $months < 0 ? 'belum lahir' : self::formatAge($months);
+
+        if ($this->min_age_months !== null && $months < $this->min_age_months) {
+            throw ValidationException::withMessages(['birth_date' => "Usia calon siswa per {$on} adalah {$age}, sedangkan gelombang ini mensyaratkan usia minimal ".self::formatAge($this->min_age_months).'.']);
+        }
+        if ($this->max_age_months !== null && $months > $this->max_age_months) {
+            throw ValidationException::withMessages(['birth_date' => "Usia calon siswa per {$on} adalah {$age}, melebihi batas usia maksimal ".intdiv($this->max_age_months, 12).' tahun untuk gelombang ini.']);
+        }
+    }
+
+    public static function formatAge(int $months): string
+    {
+        $years = intdiv($months, 12);
+        $rest = $months % 12;
+
+        return $rest === 0 ? "{$years} tahun" : "{$years} tahun {$rest} bulan";
     }
 
     public function hasAcademicYearStartedAt(CarbonImmutable $at): bool

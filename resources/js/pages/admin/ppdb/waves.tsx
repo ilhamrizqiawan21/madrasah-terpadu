@@ -41,6 +41,8 @@ type Wave = StagedWaveItem & {
     academic_year: string;
     quota: number;
     form_fee: number;
+    min_age_months: number | null;
+    max_age_months: number | null;
     requirements: string | null;
     is_active: boolean;
     opens_on: string | null;
@@ -397,6 +399,24 @@ export default function PpdbWaves({
                         required: true,
                     },
                     {
+                        key: 'min_age_years',
+                        label: 'Usia minimal (tahun) per tanggal mulai tahun ajaran',
+                        type: 'number',
+                        placeholder: 'Kosongkan bila tanpa batas',
+                    },
+                    {
+                        key: 'min_age_extra_months',
+                        label: 'Tambahan bulan usia minimal (0–11)',
+                        type: 'number',
+                        placeholder: '0',
+                    },
+                    {
+                        key: 'max_age_years',
+                        label: 'Usia maksimal (tahun, sampai sebelum ulang tahun berikutnya)',
+                        type: 'number',
+                        placeholder: 'Kosongkan bila tanpa batas',
+                    },
+                    {
                         key: 'requirements',
                         label: 'Syarat: satu baris satu syarat, akhiri * bila wajib unggah, awali # bila info saja',
                         type: 'textarea',
@@ -460,6 +480,9 @@ export default function PpdbWaves({
                     name: WAVE_NAMES[0].value,
                     quota: '100',
                     form_fee: '250000',
+                    min_age_years: '',
+                    min_age_extra_months: '',
+                    max_age_years: '',
                     requirements: 'Kartu Keluarga, Akta Lahir, Ijazah/SKL',
                     opens_on: '',
                     closes_on: '',
@@ -476,6 +499,18 @@ export default function PpdbWaves({
                     name: w.name,
                     quota: String(w.quota),
                     form_fee: String(w.form_fee),
+                    min_age_years:
+                        w.min_age_months === null
+                            ? ''
+                            : String(Math.floor(w.min_age_months / 12)),
+                    min_age_extra_months:
+                        w.min_age_months === null
+                            ? ''
+                            : String(w.min_age_months % 12),
+                    max_age_years:
+                        w.max_age_months === null
+                            ? ''
+                            : String(Math.floor(w.max_age_months / 12)),
                     requirements: w.requirements ?? '',
                     opens_on: w.opens_on ?? '',
                     closes_on: w.closes_on ?? '',

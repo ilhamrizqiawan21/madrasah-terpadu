@@ -93,6 +93,8 @@ class PpdbController extends Controller
                 'selection_booking_deadline' => $w->selection_booking_deadline?->setTimezone($tz)->format('Y-m-d\TH:i'),
                 'entrance_fee' => $w->entrance_fee,
                 'requirement_preset' => PpdbRequirementPreset::forUnit($w->unit->code),
+                'min_age_months' => $w->min_age_months,
+                'max_age_months' => $w->max_age_months,
                 'entrance_fee_male' => $w->entrance_fee_male,
                 'entrance_fee_female' => $w->entrance_fee_female,
                 'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
@@ -738,7 +740,10 @@ class PpdbController extends Controller
             'contact' => ['nullable', 'string', 'max:150'],
             'reregistration_deadline' => ['nullable', 'date_format:Y-m-d'],
             'is_active' => ['required', Rule::in(['1', '0', 1, 0, true, false])],
-        ], [], ['unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas', 'opens_on' => 'tanggal buka', 'closes_on' => 'tanggal tutup']);
+            'min_age_years' => ['nullable', 'integer', 'min:0', 'max:25'],
+            'min_age_extra_months' => ['nullable', 'integer', 'min:0', 'max:11'],
+            'max_age_years' => ['nullable', 'integer', 'min:1', 'max:25'],
+        ], [], ['min_age_years' => 'usia minimal', 'min_age_extra_months' => 'bulan usia minimal', 'max_age_years' => 'usia maksimal', 'unit_id' => 'unit', 'academic_year_id' => 'tahun ajaran', 'name' => 'nama gelombang', 'quota' => 'kuota', 'form_fee' => 'biaya formulir', 'requirements' => 'syarat berkas', 'opens_on' => 'tanggal buka', 'closes_on' => 'tanggal tutup']);
 
         $clean = static fn (mixed $v): ?string => is_string($v) && trim($v) !== '' ? trim($v) : null;
 
@@ -754,6 +759,8 @@ class PpdbController extends Controller
             'contact' => $clean($data['contact'] ?? null),
             'reregistration_deadline' => $clean($data['reregistration_deadline'] ?? null),
             'is_active' => in_array($data['is_active'], ['1', 1, true], true),
+            'min_age_months' => isset($data['min_age_years']) ? (int) $data['min_age_years'] * 12 + (int) ($data['min_age_extra_months'] ?? 0) : null,
+            'max_age_months' => isset($data['max_age_years']) ? (int) $data['max_age_years'] * 12 + 11 : null,
         ];
     }
 

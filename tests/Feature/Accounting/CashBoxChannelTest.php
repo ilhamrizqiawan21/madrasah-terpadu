@@ -333,7 +333,7 @@ it('mengarahkan top-up dompet dan biaya PPDB online berdasarkan aturan kanal Mid
     // Biaya PPDB
     $wave = PpdbWave::query()->create([
         'unit_id' => $this->mi->id,
-        'academic_year_id' => AcademicYear::factory()->create()->id,
+        'academic_year_id' => AcademicYear::factory()->create(['starts_on' => '2099-07-13'])->id,
         'name' => 'Gelombang 1',
         'form_fee' => 200_000,
         'quota' => 20,

@@ -3,7 +3,15 @@
 @section('content')
     @php
         $rupiah = fn (int $n) => $n === 0 ? 'gratis' : 'Rp '.number_format($n, 0, ',', '.');
-        $waveOptions = $waves->mapWithKeys(fn ($w) => [$w->id => $w->unit->name.', '.$w->name.' ('.$w->academicYear->name.'), formulir '.$rupiah($w->form_fee)])->all();
+        $ageNote = function ($w): string {
+            $parts = array_filter([
+                $w->min_age_months !== null ? 'minimal '.\App\Models\PpdbWave::formatAge($w->min_age_months) : null,
+                $w->max_age_months !== null ? 'maksimal '.\App\Models\PpdbWave::formatAge(intdiv($w->max_age_months, 12) * 12) : null,
+            ]);
+
+            return $parts === [] ? '' : ', usia '.implode(' dan ', $parts).' per '.$w->academicYear->starts_on->translatedFormat('j F Y');
+        };
+        $waveOptions = $waves->mapWithKeys(fn ($w) => [$w->id => $w->unit->name.', '.$w->name.' ('.$w->academicYear->name.'), formulir '.$rupiah($w->form_fee).$ageNote($w)])->all();
         $defaultWave = $selected ?? ($waves->count() === 1 ? $waves->first()->id : null);
         $phonePattern = '[0-9+ \-]{8,20}';
     @endphp

@@ -156,4 +156,3 @@ DB_USERNAME=madrasah_test DB_PASSWORD='…' composer check:mysql
 ```bash
 sudo mysql -e "DROP DATABASE madrasah_terpadu_testing; DROP USER 'madrasah_test'@'localhost';"
 ```
-
