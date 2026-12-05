@@ -1,9 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { FileImage, Plus, Trash2, Trophy } from 'lucide-react';
+import { Archive, FileImage, Plus, Trophy } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import AchievementController from '@/actions/App/Http/Controllers/Admin/AchievementController';
-import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -23,6 +22,9 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { ArchiveDialog } from '@/components/behavior/archive-dialog';
+import type { YearOption } from '@/components/behavior/year-filter';
+import { ArchiveToggle, YearSelect } from '@/components/behavior/year-filter';
 import StaffLayout from '@/layouts/staff-layout';
 
 type Achievement = {
@@ -36,6 +38,9 @@ type Achievement = {
     achieved_on: string;
     points: number | null;
     certificate_url: string | null;
+    archived_at: string | null;
+    archived_by: string | null;
+    archive_reason: string | null;
 };
 
 type Option = { value: string; label: string };
@@ -55,7 +60,13 @@ type Props = {
     levels: Option[];
     ranks: Option[];
     pointMatrix: Record<string, number>;
-    filters: { search: string; level: string };
+    filters: {
+        search: string;
+        level: string;
+        year: number | null;
+        arsip: boolean;
+    };
+    years: YearOption[];
     canManage: boolean;
 };
 
@@ -69,6 +80,7 @@ export default function Achievements({
     ranks,
     pointMatrix,
     filters,
+    years,
     canManage,
 }: Props) {
     const [open, setOpen] = useState(false);
@@ -103,13 +115,15 @@ export default function Achievements({
     const previewPoints =
         pointMatrix[`PRS-${form.data.level}-${form.data.rank}`] ?? null;
 
-    function visit(next: Partial<{ search: string; level: string }>, page = 1) {
+    function visit(next: Partial<Props['filters']>, page = 1) {
         const merged = { ...filters, ...next };
         router.get(
             AchievementController.index.url({
                 query: {
                     search: merged.search || undefined,
                     level: merged.level || undefined,
+                    year: merged.year ?? undefined,
+                    arsip: merged.arsip ? 1 : undefined,
                     page: page > 1 ? page : undefined,
                 },
             }),
@@ -153,6 +167,13 @@ export default function Achievements({
                     {r.organizer && (
                         <p className="text-xs text-muted-foreground">
                             {r.organizer}
+                        </p>
+                    )}
+                    {r.archived_at && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Diarsipkan{' '}
+                            {r.archived_by ? `oleh ${r.archived_by} ` : ''}·{' '}
+                            {r.archive_reason}
                         </p>
                     )}
                 </div>
@@ -203,14 +224,15 @@ export default function Achievements({
                             </a>
                         </Button>
                     )}
-                    {canManage && (
+                    {canManage && !r.archived_at && (
                         <Button
                             variant="ghost"
                             size="sm"
-                            aria-label="Hapus prestasi"
+                            aria-label={`Arsipkan prestasi ${r.title}`}
+                            title="Arsipkan"
                             onClick={() => setDeleting(r)}
                         >
-                            <Trash2 className="size-4 text-destructive" />
+                            <Archive className="size-4 text-muted-foreground" />
                         </Button>
                     )}
                 </div>
@@ -272,6 +294,15 @@ export default function Achievements({
                             ))}
                         </SelectContent>
                     </Select>
+                    <YearSelect
+                        years={years}
+                        value={filters.year}
+                        onChange={(year) => visit({ year })}
+                    />
+                    <ArchiveToggle
+                        archived={filters.arsip}
+                        onChange={(arsip) => visit({ arsip })}
+                    />
                 </div>
 
                 <DataTable
@@ -287,11 +318,19 @@ export default function Achievements({
                         to: null,
                     }}
                     onPageChange={(page) => visit({}, page)}
-                    empty={{
-                        title: 'Belum ada prestasi',
-                        description:
-                            'Catat prestasi lomba atau kejuaraan siswa agar poinnya masuk ke buku saku.',
-                    }}
+                    empty={
+                        filters.arsip
+                            ? {
+                                  title: 'Arsip kosong',
+                                  description:
+                                      'Belum ada prestasi yang diarsipkan pada tahun ajaran ini.',
+                              }
+                            : {
+                                  title: 'Belum ada prestasi',
+                                  description:
+                                      'Catat prestasi lomba atau kejuaraan siswa agar poinnya masuk ke buku saku.',
+                              }
+                    }
                 />
             </div>
 
@@ -477,24 +516,15 @@ export default function Achievements({
                 </div>
             </FormDialog>
 
-            <ConfirmDialog
-                open={deleting !== null}
-                onOpenChange={(o) => !o && setDeleting(null)}
-                title="Hapus prestasi?"
-                description={`Prestasi "${deleting?.title ?? ''}" dihapus dan poinnya dibatalkan dari buku saku siswa.`}
-                confirmLabel="Hapus"
-                variant="destructive"
-                onConfirm={() => {
-                    if (deleting) {
-                        router.delete(
-                            AchievementController.destroy.url(deleting.id),
-                            {
-                                preserveScroll: true,
-                                onFinish: () => setDeleting(null),
-                            },
-                        );
-                    }
-                }}
+            <ArchiveDialog
+                url={
+                    deleting
+                        ? AchievementController.destroy.url(deleting.id)
+                        : null
+                }
+                title="Arsipkan prestasi?"
+                description={`Poin prestasi "${deleting?.title ?? ''}" dibatalkan dari buku saku siswa. Datanya tetap tersimpan dan bisa dilihat di Arsip.`}
+                onClose={() => setDeleting(null)}
             />
         </>
     );

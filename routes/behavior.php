@@ -146,6 +146,7 @@ Route::prefix('kesiswaan/konseling')
             Route::post('/', 'store')->name('store');
             Route::put('{session}', 'update')->whereNumber('session')->name('update');
             Route::delete('{session}', 'destroy')->whereNumber('session')->name('destroy');
+            Route::post('{session}/pulihkan', 'restore')->whereNumber('session')->name('restore');
             Route::post('surat', 'storeSummons')->name('summons.store');
         });
     });

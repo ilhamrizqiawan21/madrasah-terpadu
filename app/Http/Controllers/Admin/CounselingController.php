@@ -15,9 +15,11 @@ use App\Models\GuardianSummons;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Behavior\CounselingArchiveService;
 use App\Services\Counseling\GuardianSummonsService;
 use App\Services\Documents\Letterhead;
 use App\Services\Documents\PdfRenderer;
+use App\Support\AcademicYearFilter;
 use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,11 +39,13 @@ class CounselingController extends Controller
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly GuardianSummonsService $summonses,
+        private readonly CounselingArchiveService $archives,
     ) {}
 
     public function index(Request $request): Response|SymfonyResponse
     {
-        $year = AcademicYear::query()->where('is_active', true)->first();
+        [$year, $yearOptions] = AcademicYearFilter::resolve($request);
+        $archived = $request->boolean('arsip');
         $scope = $this->studentScope($this->actor($request), $year);
         $search = trim($request->string('search')->toString());
         $classroomId = $request->integer('classroom') ?: null;
@@ -50,7 +54,8 @@ class CounselingController extends Controller
         $tab = $request->string('tab')->toString() === 'surat' ? 'surat' : 'konseling';
 
         $query = CounselingSession::query()
-            ->with(['student:id,nis,name', 'counselor:id,name'])
+            ->with(['student:id,nis,name', 'counselor:id,name', 'archiver:id,name'])
+            ->when($archived, fn (Builder $q) => $q->onlyTrashed())
             ->when($scope !== null, fn (Builder $q) => $q->whereIn('student_id', $scope))
             ->when($year !== null, fn (Builder $q) => $q->where('academic_year_id', $year->id))
             ->when($search !== '', fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->whereLike('name', "%{$search}%")->orWhereLike('nis', "%{$search}%")))
@@ -123,6 +128,9 @@ class CounselingController extends Controller
                     'follow_up_on' => $c->follow_up_on?->toDateString(),
                     'status' => $c->status,
                     'counselor' => $c->counselor->name,
+                    'archived_at' => $c->archived_at?->toIso8601String(),
+                    'archived_by' => $c->archiver?->name,
+                    'archive_reason' => $c->archive_reason,
                 ])->values()->all(),
                 'meta' => [
                     'current_page' => $sessions->currentPage(), 'last_page' => $sessions->lastPage(), 'per_page' => $sessions->perPage(),
@@ -150,7 +158,8 @@ class CounselingController extends Controller
                 ->orderBy('grade')->orderBy('name')->get(['id', 'name'])->map(fn (Classroom $c): array => ['value' => (string) $c->id, 'label' => $c->name])->all(),
             'kinds' => $this->options(CounselingSession::KINDS),
             'categories' => $this->options(CounselingSession::CATEGORIES),
-            'filters' => ['search' => $search, 'classroom' => $classroomId, 'category' => $category ?: null, 'status' => $status ?: null],
+            'filters' => ['search' => $search, 'classroom' => $classroomId, 'category' => $category ?: null, 'status' => $status ?: null, 'year' => $request->integer('year') ?: null, 'arsip' => $archived],
+            'years' => $yearOptions,
             'summary' => [
                 'total' => (clone $query)->count(),
                 'open' => (clone $query)->where('status', 'open')->count(),
@@ -180,10 +189,22 @@ class CounselingController extends Controller
 
     public function destroy(Request $request, CounselingSession $session): RedirectResponse
     {
-        $this->audit->record('counseling.deleted', $session, ['student_id' => $session->student_id], null, $this->actor($request)->id);
-        $session->delete();
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => 'alasan']);
+        $this->archives->archive($this->actor($request), $session, (string) $data['reason']);
 
-        return $this->done('Catatan konseling dihapus.');
+        return $this->done('Catatan konseling diarsipkan. Data tetap tersimpan di arsip.');
+    }
+
+    /** Kembalikan catatan konseling dari arsip (ADR-062). */
+    public function restore(Request $request, int $session): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $model = CounselingSession::onlyTrashed()->findOrFail($session);
+        $scope = $this->studentScope($actor, AcademicYear::query()->where('is_active', true)->first());
+        abort_if($scope !== null && ! in_array($model->student_id, $scope, true), 403);
+        $this->archives->restore($actor, $model);
+
+        return $this->done('Catatan konseling dikembalikan dari arsip.');
     }
 
     /** Terbitkan surat panggilan; nomor urut per tahun: 001/BK/<UNIT>/<tahun>. */

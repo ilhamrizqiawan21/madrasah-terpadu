@@ -37,6 +37,8 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import type { YearOption } from '@/components/behavior/year-filter';
+import { YearSelect } from '@/components/behavior/year-filter';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
 
@@ -83,6 +85,7 @@ type Filters = {
     category: string;
     status: string;
     date: string;
+    year: number | null;
 };
 
 type Props = {
@@ -96,6 +99,8 @@ type Props = {
     today: string;
     canRecord: boolean;
     canVoid: boolean;
+    years: YearOption[];
+    viewingArchive: boolean;
 };
 
 type RecordForm = {
@@ -130,6 +135,8 @@ export default function BehaviorRecordsIndex({
     today,
     canRecord,
     canVoid,
+    years,
+    viewingArchive,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
@@ -183,6 +190,7 @@ export default function BehaviorRecordsIndex({
             category: filters.category,
             status: filters.status,
             date: filters.date,
+            year: filters.year,
             ...next,
         };
 
@@ -193,6 +201,7 @@ export default function BehaviorRecordsIndex({
                     category: merged.category || undefined,
                     status: merged.status || undefined,
                     date: merged.date || undefined,
+                    year: merged.year ?? undefined,
                     page: page && page > 1 ? page : undefined,
                 },
             }),
@@ -433,6 +442,13 @@ export default function BehaviorRecordsIndex({
                     }
                 />
 
+                {viewingArchive && (
+                    <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+                        Anda sedang melihat arsip tahun ajaran lalu. Catatan
+                        baru tetap masuk ke tahun ajaran aktif.
+                    </p>
+                )}
+
                 <div className="flex flex-wrap items-center gap-3">
                     <form
                         className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-xs"
@@ -448,6 +464,12 @@ export default function BehaviorRecordsIndex({
                             aria-label="Cari nama atau NIS siswa"
                         />
                     </form>
+
+                    <YearSelect
+                        years={years}
+                        value={filters.year}
+                        onChange={(year) => visitFilters({ year })}
+                    />
 
                     <Select
                         value={filters.category || 'semua'}

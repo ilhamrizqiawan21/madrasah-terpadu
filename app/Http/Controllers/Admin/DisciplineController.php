@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\DisciplineFollowup;
 use App\Models\DisciplineThreshold;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Behavior\DisciplineFollowupService;
 use App\Services\Behavior\DisciplineThresholdService;
+use App\Support\AcademicYearFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,7 +31,7 @@ class DisciplineController extends Controller
 
         $status = $request->string('status')->toString() ?: 'open';
         $search = trim($request->string('search')->toString());
-        $activeYear = AcademicYear::query()->where('is_active', true)->first();
+        [$viewYear, $yearOptions] = AcademicYearFilter::resolve($request);
 
         $followups = DisciplineFollowup::query()
             ->with([
@@ -39,7 +39,7 @@ class DisciplineController extends Controller
                 'threshold:id,points,action_name,notify_guardian',
                 'doneByUser:id,name',
             ])
-            ->when($activeYear !== null, fn ($q) => $q->where('academic_year_id', $activeYear->id))
+            ->when($viewYear !== null, fn ($q) => $q->where('academic_year_id', $viewYear->id))
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($search !== '', fn ($q) => $q->whereHas('student', fn ($s) => $s->where(fn ($w) => $w->whereLike('name', "%{$search}%")->orWhereLike('nis', "%{$search}%"))))
             ->orderByRaw("case when status = 'open' then 0 else 1 end")
@@ -59,6 +59,7 @@ class DisciplineController extends Controller
                 'status' => $f->status,
                 'note' => $f->note,
                 'done_by_name' => $f->doneByUser->name ?? null,
+                'done_at' => $f->done_at?->toDateTimeString(),
             ])
             ->values()
             ->all();
@@ -98,7 +99,9 @@ class DisciplineController extends Controller
             'filters' => [
                 'status' => $status,
                 'search' => $search,
+                'year' => $request->integer('year') ?: null,
             ],
+            'years' => $yearOptions,
             'canManageThresholds' => $user instanceof User && $user->can('create', DisciplineThreshold::class),
             'canCompleteFollowups' => $user instanceof User && $user->can('complete', new DisciplineFollowup),
         ]);

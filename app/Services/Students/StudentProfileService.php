@@ -16,16 +16,19 @@ use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\BehaviorRecord;
 use App\Models\CharacterReview;
+use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
 use App\Models\ExamResult;
 use App\Models\Guardian;
 use App\Models\HabitLog;
 use App\Models\Invoice;
 use App\Models\Student;
+use App\Models\StudentAchievement;
 use App\Services\Character\CharacterReportService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Quran\MemorizationProgressService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Profil siswa terpadu untuk staf (mockup 03). Hanya-baca; bagian modul yang dimatikan bernilai null.
@@ -82,6 +85,7 @@ final class StudentProfileService
                 ])->all()),
             'attendance' => $this->features->enabled(Feature::Attendance) ? $this->attendance($student, $now) : null,
             'behavior' => $this->features->enabled(Feature::Behavior) && $year !== null ? $this->behavior($student, $year) : null,
+            'behavior_history' => $this->features->enabled(Feature::Behavior) ? $this->behaviorHistory($student) : [],
             'habits' => $this->features->enabled(Feature::Habits) ? $this->habits($student, $now) : null,
             'quran' => $this->features->enabled(Feature::Quran) ? $this->memorization->progressForStudent($student, $year) : null,
             'character' => $this->features->enabled(Feature::Attitude) ? $this->characterSection($student) : null,
@@ -222,6 +226,48 @@ final class StudentProfileService
                 'voided' => $r->status === BehaviorRecordStatus::Voided,
             ])->all()),
         ];
+    }
+
+    /**
+     * Arsip perilaku dari tahun ke tahun (ADR-062): satu baris per tahun ajaran yang punya catatan,
+     * prestasi, atau tindak lanjut. Catatan yang dibatalkan tidak dihitung ke poin.
+     *
+     * @return list<array{year_id: int, year: string, is_active: bool, merit: int, violation: int, records: int, voided: int, achievements: int, followups: list<array{action: string, points: int, status: string, note: string|null, done_at: string|null}>}>
+     */
+    private function behaviorHistory(Student $student): array
+    {
+        $records = BehaviorRecord::query()->where('student_id', $student->id)->get(['academic_year_id', 'category', 'points', 'status'])->groupBy('academic_year_id');
+        $followups = DisciplineFollowup::query()->with('threshold:id,action_name,points')
+            ->where('student_id', $student->id)->orderBy('triggered_at')->get()->groupBy('academic_year_id');
+        $achievements = StudentAchievement::query()->withTrashed()->where('student_id', $student->id)
+            ->whereNotNull('academic_year_id')->get(['academic_year_id'])->countBy('academic_year_id');
+        $yearIds = $records->keys()->merge($followups->keys())->merge($achievements->keys())->unique()->all();
+
+        return array_values(AcademicYear::query()->whereIn('id', $yearIds)->orderByDesc('starts_on')->orderByDesc('id')->get()
+            ->map(function (AcademicYear $year) use ($records, $followups, $achievements): array {
+                /** @var Collection<int, BehaviorRecord> $rows */
+                $rows = $records->get($year->id, new Collection);
+                $active = $rows->where('status', BehaviorRecordStatus::Active);
+
+                return [
+                    'year_id' => $year->id,
+                    'year' => $year->label(),
+                    'is_active' => $year->is_active,
+                    'merit' => (int) $active->filter(fn (BehaviorRecord $r): bool => $r->category !== PointCategory::Violation)->sum('points'),
+                    'violation' => (int) $active->filter(fn (BehaviorRecord $r): bool => $r->category === PointCategory::Violation)->sum('points'),
+                    'records' => $active->count(),
+                    'voided' => $rows->count() - $active->count(),
+                    'achievements' => (int) $achievements->get($year->id, 0),
+                    'followups' => array_values($followups->get($year->id, new Collection)
+                        ->map(fn (DisciplineFollowup $f): array => [
+                            'action' => $f->threshold->action_name,
+                            'points' => $f->threshold->points,
+                            'status' => $f->status,
+                            'note' => $f->note,
+                            'done_at' => $f->done_at?->toDateString(),
+                        ])->all()),
+                ];
+            })->all());
     }
 
     /**

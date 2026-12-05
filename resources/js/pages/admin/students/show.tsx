@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
+import BehaviorRecordController from '@/actions/App/Http/Controllers/Admin/BehaviorRecordController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import StudentController from '@/actions/App/Http/Controllers/Admin/StudentController';
 import StudentProfileController from '@/actions/App/Http/Controllers/Admin/StudentProfileController';
@@ -122,6 +123,23 @@ type Props = {
             voided: boolean;
         }[];
     } | null;
+    behavior_history: {
+        year_id: number;
+        year: string;
+        is_active: boolean;
+        merit: number;
+        violation: number;
+        records: number;
+        voided: number;
+        achievements: number;
+        followups: {
+            action: string;
+            points: number;
+            status: 'open' | 'done';
+            note: string | null;
+            done_at: string | null;
+        }[];
+    }[];
     habits: {
         verified: number;
         pending: number;
@@ -176,6 +194,7 @@ export default function StudentShow(props: Props) {
         guardians,
         attendance,
         behavior,
+        behavior_history: behaviorHistory,
         habits,
         quran,
         character,
@@ -426,6 +445,108 @@ export default function StudentShow(props: Props) {
                                     }))}
                                 />
                             </Panel>
+                        )}
+
+                        {tab === 'behavior' && behaviorHistory.length > 0 && (
+                            <div className="mt-4">
+                                <Panel title="Riwayat dari tahun ke tahun">
+                                    <ul className="divide-y divide-border">
+                                        {behaviorHistory.map((h) => (
+                                            <li
+                                                key={h.year_id}
+                                                className="space-y-2 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <p className="text-sm font-semibold">
+                                                        {h.year}
+                                                        {h.is_active && (
+                                                            <StatusBadge
+                                                                variant="default"
+                                                                className="ml-2"
+                                                            >
+                                                                Berjalan
+                                                            </StatusBadge>
+                                                        )}
+                                                    </p>
+                                                    <Link
+                                                        href={BehaviorRecordController.index.url(
+                                                            {
+                                                                query: {
+                                                                    year: h.year_id,
+                                                                    search: student.nis,
+                                                                },
+                                                            },
+                                                        )}
+                                                        className="text-sm text-primary underline-offset-2 hover:underline"
+                                                    >
+                                                        Lihat semua catatan
+                                                    </Link>
+                                                </div>
+                                                <p className="text-sm text-muted-foreground">
+                                                    <span className="font-medium text-primary tabular-nums">
+                                                        +{h.merit}
+                                                    </span>{' '}
+                                                    kebaikan & prestasi ·{' '}
+                                                    <span className="font-medium text-destructive tabular-nums">
+                                                        {h.violation}
+                                                    </span>{' '}
+                                                    pelanggaran · {h.records}{' '}
+                                                    catatan
+                                                    {h.voided > 0 &&
+                                                        ` (${h.voided} dibatalkan)`}
+                                                    {h.achievements > 0 &&
+                                                        ` · ${h.achievements} prestasi lomba`}
+                                                </p>
+                                                {h.followups.length > 0 && (
+                                                    <ul className="space-y-1 text-sm">
+                                                        {h.followups.map(
+                                                            (f, i) => (
+                                                                <li
+                                                                    key={i}
+                                                                    className="flex flex-wrap items-start gap-2"
+                                                                >
+                                                                    <StatusBadge
+                                                                        variant={
+                                                                            f.status ===
+                                                                            'done'
+                                                                                ? 'success'
+                                                                                : 'warning'
+                                                                        }
+                                                                    >
+                                                                        {f.status ===
+                                                                        'done'
+                                                                            ? 'Selesai'
+                                                                            : 'Terbuka'}
+                                                                    </StatusBadge>
+                                                                    <span>
+                                                                        {
+                                                                            f.action
+                                                                        }{' '}
+                                                                        (
+                                                                        {
+                                                                            f.points
+                                                                        }{' '}
+                                                                        poin)
+                                                                        {f.note && (
+                                                                            <span className="text-muted-foreground">
+                                                                                {' '}
+                                                                                —{' '}
+                                                                                {
+                                                                                    f.note
+                                                                                }
+                                                                            </span>
+                                                                        )}
+                                                                    </span>
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Panel>
+                            </div>
                         )}
 
                         {tab === 'habits' && habits && (

@@ -13,6 +13,7 @@ use App\Models\PointRule;
 use App\Models\StudentAchievement;
 use App\Models\User;
 use App\Services\Behavior\AchievementService;
+use App\Support\AcademicYearFilter;
 use App\Support\ClassroomScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,14 +32,17 @@ class AchievementController extends Controller
         Gate::authorize('viewAny', BehaviorRecord::class);
         $user = $this->actor($request);
         $year = AcademicYear::query()->where('is_active', true)->first();
+        [$viewYear, $yearOptions] = AcademicYearFilter::resolve($request);
+        $archived = $request->boolean('arsip');
         $scopeClassrooms = ClassroomScope::classroomIds($user, $year?->id);
-        $scopeStudents = ClassroomScope::studentIds($user, $year?->id);
+        $scopeStudents = ClassroomScope::studentIds($user, $viewYear?->id);
         $search = trim((string) $request->query('search', ''));
         $level = (string) $request->query('level', '');
 
         $items = StudentAchievement::query()
-            ->with(['student:id,nis,name', 'behaviorRecord:id,points,status,evidence_path'])
-            ->when($year !== null, fn ($q) => $q->where('academic_year_id', $year->id))
+            ->with(['student:id,nis,name', 'behaviorRecord:id,points,status,evidence_path', 'archiver:id,name'])
+            ->when($archived, fn ($q) => $q->onlyTrashed())
+            ->when($viewYear !== null, fn ($q) => $q->where('academic_year_id', $viewYear->id))
             ->when($scopeStudents !== null, fn ($q) => $q->whereIn('student_id', $scopeStudents))
             ->when(array_key_exists($level, StudentAchievement::LEVELS), fn ($q) => $q->where('level', $level))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$search}%")
@@ -65,6 +69,9 @@ class AchievementController extends Controller
                     'certificate_url' => $a->behaviorRecord?->evidence_path !== null
                         ? route('admin.behavior.evidence', ['behaviorRecord' => $a->behavior_record_id])
                         : null,
+                    'archived_at' => $a->archived_at?->toIso8601String(),
+                    'archived_by' => $a->archiver?->name,
+                    'archive_reason' => $a->archive_reason,
                 ])->all(),
                 'meta' => [
                     'current_page' => $items->currentPage(),
@@ -90,7 +97,8 @@ class AchievementController extends Controller
             'levels' => collect(StudentAchievement::LEVELS)->map(fn ($label, $value) => ['value' => (string) $value, 'label' => $label])->values()->all(),
             'ranks' => collect(StudentAchievement::RANKS)->map(fn ($label, $value) => ['value' => (string) $value, 'label' => $label])->values()->all(),
             'pointMatrix' => $points->all(),
-            'filters' => ['search' => $search, 'level' => $level],
+            'filters' => ['search' => $search, 'level' => $level, 'year' => $request->integer('year') ?: null, 'arsip' => $archived],
+            'years' => $yearOptions,
             'canManage' => $user->can('create', BehaviorRecord::class),
         ]);
     }
@@ -133,14 +141,15 @@ class AchievementController extends Controller
 
     public function destroy(Request $request, StudentAchievement $achievement): RedirectResponse
     {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => 'alasan']);
         Gate::authorize('create', BehaviorRecord::class);
         $user = $this->actor($request);
         $allowed = ClassroomScope::studentIds($user);
         abort_if($allowed !== null && ! in_array($achievement->student_id, $allowed, true), 403);
 
-        $this->service->delete($user, $achievement);
+        $this->service->archive($user, $achievement, (string) $data['reason']);
 
-        return back()->with('success', 'Prestasi dihapus dan poinnya dibatalkan.');
+        return back()->with('success', 'Prestasi diarsipkan dan poinnya dibatalkan. Data tetap tersimpan di arsip.');
     }
 
     private function actor(Request $request): User

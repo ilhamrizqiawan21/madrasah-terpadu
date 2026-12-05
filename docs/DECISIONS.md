@@ -3,6 +3,18 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-062 — Arsip perilaku: pilihan tahun ajaran, riwayat per siswa, dan "arsipkan" pengganti "hapus" (Diterima pemilik 2026-12-05)
+
+**Konteks.** Klien bertanya bagaimana kasus kedisiplinan dan prestasi tetap tersimpan sebagai arsip. Catatan perilaku sudah tidak pernah dihapus (dibatalkan saja, ADR-006), tetapi layar BK hanya menampilkan tahun ajaran aktif, profil siswa hanya tahun ini, dan Prestasi Siswa serta Catatan Konseling masih bisa dihapus permanen.
+
+**Keputusan.**
+
+1. Buku Saku BK, Tindak Lanjut BK, Prestasi Siswa, dan Catatan Konseling punya pilihan **Tahun ajaran** (`?year=`, `App\Support\AcademicYearFilter`; kosong = tahun aktif; id tak dikenal 404). Melihat tahun lalu tidak mengubah tempat catatan baru: tetap masuk tahun aktif, dan Buku Saku menampilkan keterangan itu.
+2. Profil siswa (tab Perilaku) menampilkan **Riwayat dari tahun ke tahun**: poin kebaikan/pelanggaran, jumlah catatan dan yang dibatalkan, prestasi lomba, serta tindak lanjut BK beserta status dan catatannya, dengan tautan ke Buku Saku tahun itu.
+3. Prestasi Siswa dan Catatan Konseling **diarsipkan, tidak dihapus**: soft delete dengan kolom `archived_at`, `archived_by`, `archive_reason` (alasan wajib). Mengarsipkan prestasi membatalkan catatan perilakunya (poin dikembalikan lewat buku besar). Saringan **Arsip** menampilkan data yang diarsipkan beserta alasan dan pengarsip. Catatan konseling bisa dikembalikan dari arsip; prestasi tidak (poinnya sudah dibatalkan, catat ulang bila keliru). Semua tindakan tercatat di audit.
+
+**Akibat.** Migrasi `2026_12_05_140001`. Tidak ada lagi jalan menghapus permanen data BK dari aplikasi.
+
 ## ADR-061 — Poin terlihat oleh siswa, perkembangan bulanan, dan kelayakan kantin yang konsisten (Diterima pemilik 2026-12-05)
 
 **Konteks:** tinjauan fitur reward & punishment menemukan siswa belum bisa melihat poinnya sendiri, wali hanya melihat saldo tanpa perkembangan, dan portal wali menampilkan penawaran kantin dengan tombol "Ajukan tukar" (lewat BK) serta kelayakan yang tidak menghitung minimal saldo kantin (ADR-031).

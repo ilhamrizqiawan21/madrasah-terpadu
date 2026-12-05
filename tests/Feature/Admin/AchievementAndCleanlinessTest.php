@@ -13,6 +13,7 @@ use App\Models\Enrollment;
 use App\Models\PointEntry;
 use App\Models\PointRule;
 use App\Models\Student;
+use App\Models\StudentAchievement;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Behavior\AchievementService;
@@ -28,7 +29,7 @@ beforeEach(function (): void {
     ], User::factory()->create());
 });
 
-test('prestasi berpoin PRS-* mencatat poin dan menghapus prestasi membatalkan poinnya', function (): void {
+test('prestasi berpoin PRS-* mencatat poin dan mengarsipkan prestasi membatalkan poinnya tanpa menghapus data', function (): void {
     $unit = Unit::factory()->create(['code' => 'MI']);
     AcademicYear::factory()->active()->create();
     $student = Student::factory()->for($unit)->create();
@@ -53,9 +54,12 @@ test('prestasi berpoin PRS-* mencatat poin dan menghapus prestasi membatalkan po
     expect(BehaviorRecord::query()->find($achievement->behavior_record_id)?->point_rule_id)->toBe($rule->id);
     expect((int) PointEntry::query()->where('student_id', $student->id)->sum('delta'))->toBe(25);
 
-    $service->delete($actor, $achievement);
+    $service->archive($actor, $achievement, 'Salah input juara');
 
-    expect($achievement->fresh())->toBeNull();
+    // Diarsipkan, bukan dihapus: data tetap ada beserta alasan dan pengarsip (ADR-062).
+    expect(StudentAchievement::query()->find($achievement->id))->toBeNull();
+    $archived = StudentAchievement::onlyTrashed()->findOrFail($achievement->id);
+    expect($archived->archive_reason)->toBe('Salah input juara')->and($archived->archived_by)->toBe($actor->id);
     expect(BehaviorRecord::query()->find($achievement->behavior_record_id)?->status)->toBe(BehaviorRecordStatus::Voided);
     expect((int) PointEntry::query()->where('student_id', $student->id)->sum('delta'))->toBe(0);
 });

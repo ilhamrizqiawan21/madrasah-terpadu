@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Prestasi siswa (ADR-036). Poinnya tercatat sebagai BehaviorRecord kategori prestasi.
@@ -28,11 +29,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Student $student
  * @property-read BehaviorRecord|null $behaviorRecord
  * @property-read User $recorder
+ * @property CarbonImmutable|null $archived_at
+ * @property int|null $archived_by
+ * @property string|null $archive_reason
+ * @property-read User|null $archiver
  */
 #[Fillable(['student_id', 'academic_year_id', 'title', 'level', 'rank', 'organizer', 'achieved_on', 'certificate_path', 'note', 'behavior_record_id', 'recorded_by'])]
 class StudentAchievement extends Model
 {
     use BelongsToStudent;
+    use SoftDeletes;
+
+    /** Diarsipkan, bukan dihapus (ADR-062). Query biasa tidak menampilkan yang diarsipkan. */
+    public const DELETED_AT = 'archived_at';
 
     /** @var array<string, string> */
     public const LEVELS = ['SKL' => 'Sekolah', 'KEC' => 'Kecamatan', 'KAB' => 'Kabupaten/Kota', 'PROV' => 'Provinsi', 'NAS' => 'Nasional'];
@@ -45,7 +54,7 @@ class StudentAchievement extends Model
      */
     protected function casts(): array
     {
-        return ['achieved_on' => 'immutable_date'];
+        return ['achieved_on' => 'immutable_date', 'archived_at' => 'immutable_datetime'];
     }
 
     public function ruleCode(): string
@@ -63,5 +72,11 @@ class StudentAchievement extends Model
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function archiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archived_by');
     }
 }
