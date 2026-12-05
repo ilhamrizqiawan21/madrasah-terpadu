@@ -14,6 +14,10 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 > **LARANGAN untuk agen di server (pemilik, 2026-12-05):** paket P-31 (T-2411 sampai T-2414) **hanya dikerjakan Codex di mesin lokal pemilik**. Claude, Gemini, atau agen lain yang berjalan di folder server **tidak boleh mengambil, mengubah, meng-commit, atau mem-push** tugas P-31. Bila sesi server membaca HANDOFF ini tanpa perintah lain dari pemilik, jangan mulai tugas P-31; tanyakan pemilik.
 
+**T-2413, SPP bulan pertama daftar ulang (Codex, 2026-12-05).** Implementasi `632c126` di `wip/T-2413`, berbasis `wip/T-2412`. Rincian uang pangkal dan SPP dibekukan saat tagihan terbit. Kasir dan Midtrans mencatat masing-masing komponen ke pos pendapatan yang sesuai. Konversi mencatat invoice SPP sudah lunas, lalu penerbitan massal melewati periode itu. Migrasi hanya diuji pada SQLite. Aturan tercatat di PAYMENTS §10 dan SCHEMA.
+
+**Verifikasi:** `composer check` lulus (1.316 tes, 12.136 asersi, PHPStan 0), build lulus. Playwright SQLite pada 360/768/1280 px, terang dan gelap, memeriksa opsi jenis SPP serta rincian siswa, wali, dan kasir. Simpan tarif dan pelunasan via kasir diverifikasi pada DB uji, serta status Lunas tampak di 360 px. Tangkapan layar di `/tmp/t2413-browser/.playwright-cli/`. Tinjauan Claude menunggu. Berikutnya T-2414 dari branch ini bila belum masuk main.
+
 **T-2412, penempatan wawancara panitia (Codex, 2026-12-05).** Implementasi `bba848f` di `wip/T-2412`, berbasis `wip/T-2411`. Jadwal Seleksi mengelompokkan sesi per tanggal dan memuat pendaftar lunas tanpa jadwal. Tempatkan dan Pindah jadwal memakai dialog tanggal, jam, dan alasan. Tab gelombang bertahap menampilkan jam tetap dan tautan Kalender Sekolah sesuai izin pengguna.
 
 **Verifikasi:** 9 tes Jadwal Seleksi (84 asersi). `composer check` lulus (1.312 tes, 12.105 asersi, PHPStan 0), build lulus. Playwright SQLite 360/768/1280 px, terang dan gelap, mencakup penempatan, pindah jadwal, hari libur ditolak, daftar kosong, dan 0 error konsol. Tangkapan layar di `/tmp/t2412-browser/.playwright-cli/`. Tinjauan Claude menunggu. Berikutnya T-2413 dari branch ini bila belum masuk main, lalu T-2414.
