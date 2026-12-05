@@ -641,7 +641,8 @@
                 <h2>Wali murid</h2>
                 <a href="#p6"><span>P6</span>Kartu PPDB di portal wali</a>
                 <h2>Panitia</h2>
-                <a href="#p7"><span>P7</span>Verifikasi berkas</a>
+                <a href="#p7"><span>P7</span>Menu &amp; verifikasi berkas</a>
+                <a href="#p7b"><span>P7b</span>Jadwal Seleksi</a>
                 <a href="#p8"><span>P8</span>Umumkan hasil</a>
                 <h2>Wajib</h2>
                 <a href="#p9"><span>P9</span>Empat keadaan</a>
@@ -1133,31 +1134,29 @@
 
             <!-- P7 -->
             <section id="p7">
-                <h1>
-                    P7 · Panitia — 4 Menu Tetap (Pengaturan, Pendaftar, Seleksi,
-                    Kasir)
-                </h1>
+                <h1>P7 · Panitia — 5 Menu Urut Kerja (ADR-055)</h1>
                 <p class="lead">
-                    Pertahankan empat menu panitia sesuai ADR-053:
-                    <strong>Pengaturan PPDB</strong> (alur bertahap, sesi
-                    seleksi berkuota, nominal uang pangkal, definisi persyaratan
-                    ketik/unggah berversi),
-                    <strong>Data Pendaftar</strong> (jadwal sesi, catat
-                    hadir/tidak hadir, jadwalkan ulang beralasan, isian &amp;
-                    verifikasi berkas), <strong>Hasil Seleksi</strong> (nilai,
-                    umumkan, prasyarat konversi), dan
-                    <strong>Kasir PPDB</strong> (formulir &amp; uang pangkal +
-                    persetujuan terlambat).
+                    Sidebar mengikuti urutan kerja panitia (ADR-055, mengganti
+                    "empat menu" ADR-053): <strong>Pengaturan PPDB</strong>
+                    (daftar gelombang; detail gelombang bertab Umum, Alur &amp;
+                    Batas, Uang Pangkal, Sesi Seleksi, Persyaratan),
+                    <strong>Data Pendaftar</strong> (data, isian &amp;
+                    verifikasi berkas), <strong>Pembayaran PPDB</strong>
+                    (formulir &amp; uang pangkal + persetujuan terlambat),
+                    <strong>Jadwal Seleksi</strong> (peserta per sesi, catat
+                    hadir massal, pindah sesi, lihat P7b), dan
+                    <strong>Seleksi &amp; Penerimaan</strong> (nilai, umumkan
+                    hasil, konversi).
                 </p>
                 <div class="frame">
                     <div class="side">
                         <div class="brand">Madrasah Terpadu</div>
                         <div class="grp">Penerimaan Siswa</div>
-                        <div class="it">Gelombang</div>
-                        <div class="it on">Pendaftar</div>
-                        <div class="it">Seleksi</div>
-                        <div class="it">Kasir Formulir</div>
-                        <div class="it">Laporan</div>
+                        <div class="it">Pengaturan PPDB</div>
+                        <div class="it on">Data Pendaftar</div>
+                        <div class="it">Pembayaran PPDB</div>
+                        <div class="it">Jadwal Seleksi</div>
+                        <div class="it">Seleksi &amp; Penerimaan</div>
                     </div>
                     <div class="content">
                         <div class="topbar">
@@ -1274,12 +1273,173 @@
                 </div>
             </section>
 
+            <!-- P7b -->
+            <section id="p7b">
+                <h1>P7b · Panitia — Jadwal Seleksi</h1>
+                <p class="lead">
+                    Pilih gelombang bertahap, lalu pilih sesi. Peserta sesi yang
+                    sudah dimulai bisa dicentang lalu dicatat Hadir / Tidak
+                    hadir sekaligus (satu transaksi: gagal satu, batal semua).
+                    Sesi yang belum dimulai menampilkan centang nonaktif dengan
+                    alasan. "Pindah sesi" wajib beralasan dan tercatat di audit.
+                </p>
+                <div class="frame">
+                    <div class="side">
+                        <div class="brand">Madrasah Terpadu</div>
+                        <div class="grp">Penerimaan Siswa</div>
+                        <div class="it">Pengaturan PPDB</div>
+                        <div class="it">Data Pendaftar</div>
+                        <div class="it">Pembayaran PPDB</div>
+                        <div class="it on">Jadwal Seleksi</div>
+                        <div class="it">Seleksi &amp; Penerimaan</div>
+                    </div>
+                    <div class="content">
+                        <div class="topbar">
+                            <span>☰ Penerimaan Siswa / Jadwal Seleksi</span
+                            ><span>MI · Gelombang 1</span>
+                        </div>
+                        <div class="page">
+                            <div
+                                class="stats"
+                                style="grid-template-columns: repeat(3, 1fr)"
+                            >
+                                <div class="stat" style="--c: var(--success)">
+                                    <div class="n">12/15</div>
+                                    <div class="t">
+                                        Sab, 10 Apr · 08.00–11.00
+                                    </div>
+                                </div>
+                                <div class="stat" style="--c: var(--border)">
+                                    <div class="n">9/15</div>
+                                    <div class="t">
+                                        Sab, 17 Apr · 08.00–11.00
+                                    </div>
+                                </div>
+                                <div class="stat" style="--c: var(--border)">
+                                    <div class="n">4/15</div>
+                                    <div class="t">
+                                        Sab, 24 Apr · 08.00–11.00
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="ph">
+                                <div>
+                                    <h2>Sesi Sab, 10 Apr · 08.00–11.00</h2>
+                                    <p>
+                                        12 peserta · 8 hadir · 1 tidak hadir · 3
+                                        belum dicatat
+                                    </p>
+                                </div>
+                                <div class="actions">
+                                    <button class="btn">Tidak hadir (2)</button
+                                    ><button class="btn primary">
+                                        Hadir (2)
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="tbl">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>☐</th>
+                                            <th class="l">Peserta</th>
+                                            <th>Kehadiran</th>
+                                            <th>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>☑</td>
+                                            <td class="l">
+                                                Ahmad Fadhil<span class="sub"
+                                                    >MI-0006</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Belum dicatat</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Pindah sesi
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>☑</td>
+                                            <td class="l">
+                                                Nur Aisyah<span class="sub"
+                                                    >MI-0007</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-mute"
+                                                    >Belum dicatat</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Pindah sesi
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>☐</td>
+                                            <td class="l">
+                                                Rizki Ramadhan<span class="sub"
+                                                    >MI-0008</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-ok"
+                                                    >Hadir</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Pindah sesi
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>☐</td>
+                                            <td class="l">
+                                                Siti Rahma<span class="sub"
+                                                    >MI-0011</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <span class="badge b-bad"
+                                                    >Tidak hadir</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button class="btn sm">
+                                                    Pindah sesi
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="note">
+                                Sesi 17 &amp; 24 Apr: centang nonaktif —
+                                "Kehadiran dicatat setelah sesi dimulai."
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- P8 -->
             <section id="p8">
                 <h1>P8 · Panitia — Seleksi › Umumkan hasil</h1>
                 <p class="lead">
-                    Tombol di halaman Seleksi per gelombang. Dialog meringkas
-                    jumlah lulus/tidak lulus/belum dinilai; tidak bisa
+                    Tombol di header halaman Seleksi &amp; Penerimaan untuk
+                    gelombang yang dipilih di filter (ADR-055); baris gelombang
+                    di Pengaturan PPDB hanya menampilkan status. Dialog
+                    meringkas jumlah lulus/tidak lulus/belum dinilai; tidak bisa
                     mengumumkan bila masih ada yang belum dinilai. Setelah
                     diumumkan, keputusan hanya bisa diubah dengan alasan
                     (tercatat di audit) dan pendaftar diberi tahu ulang.

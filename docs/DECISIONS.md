@@ -3,6 +3,20 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-055 — Susunan menu panitia PPDB mengikuti urutan kerja (disetujui pemilik, 2026-12-05)
+
+**Konteks:** ADR-053 menetapkan empat menu panitia. Hasil audit ujung ke ujung 2026-12-05 menemukan dua pekerjaan harian panitia yang letaknya salah. Pertama, kehadiran seleksi dan jadwal ulang hanya bisa dicatat lewat dialog per pendaftar di Data Pendaftar, padahal satu sesi bisa berisi 15 peserta. Kedua, tombol "Umumkan hasil" ada di baris gelombang di Pengaturan PPDB, padahal mockup P8 menaruhnya di halaman Seleksi. Pengaturan bertahap (alur, uang pangkal, sesi, persyaratan) juga tersembunyi di satu dialog panjang di balik tombol "Alur". Pemilik menyetujui penyesuaian ("oke silahkan sesuaikan").
+
+**Keputusan:** susunan sidebar Penerimaan Siswa menjadi lima menu, urut sesuai kerja panitia. Ini mengubah butir "empat menu" ADR-053.
+
+1. **Pengaturan PPDB**: daftar gelombang. Pengaturan alur bertahap pindah ke **halaman detail gelombang** (`/admin/ppdb/pengaturan/{wave}`) dengan tab Umum, Alur & Batas, Uang Pangkal, Sesi Seleksi, dan Persyaratan. Dialog `StagedWaveDialog` dihapus setelah halaman detail siap.
+2. **Data Pendaftar**: tetap. Dialog pendaftar tetap memuat kehadiran dan jadwal ulang sebagai jalan pintas.
+3. **Pembayaran PPDB**: tetap (formulir, uang pangkal, persetujuan terlambat).
+4. **Jadwal Seleksi** (baru, `/admin/ppdb/jadwal-seleksi`, izin `students.manage`, cakupan `UnitScope`): pilih gelombang bertahap, lalu daftar sesi (tanggal, jam, terisi/kuota, hadir/tidak hadir/belum dicatat). Daftar peserta per sesi bisa dicentang untuk **catat Hadir / Tidak hadir massal**, dan tersedia **Pindah sesi** beralasan. Semua aksi lewat service yang sudah ada: `recordAttendance` dipanggil per peserta dalam satu transaksi, dan `reschedule` dipakai untuk pindah sesi. Aturannya tidak berubah: kehadiran baru bisa dicatat setelah sesi dimulai, dan pengumuman menolak gelombang yang sudah diumumkan.
+5. **Seleksi & Penerimaan**: tombol **Umumkan hasil** pindah ke sini, per gelombang yang dipilih di filter. Dialog P8 menampilkan ringkasan lulus/tidak lulus/belum dinilai, dan tombol nonaktif bila masih ada yang belum dinilai atau belum hadir. Setelah diumumkan, tombolnya menjadi "Atur hasil". Baris gelombang di Pengaturan hanya menampilkan status "Sudah diumumkan" tanpa tombol aksi.
+
+**Akibat:** rute lama tetap (`admin.ppdb.waves.announce` dan seterusnya) supaya tes dan audit tidak berubah. Yang berubah hanya letak UI dan satu halaman baru. Mockup: `docs/mockup/ppdb-portal.html` P7 (sidebar lima menu), P7b (Jadwal Seleksi), dan P8 (letak tombol).
+
 ## ADR-054 — PPDB runtut per jenjang dan akses portal bertahap (bisnis disetujui pemilik, 2026-12-04)
 
 Pemilik menetapkan alur pendaftaran online dengan akun otomatis atau offline dengan akun dibuat panitia, pelunasan formulir, pemilihan sesi yang disediakan sekolah, seleksi/wawancara, pengumuman, pelunasan uang pangkal sekali bayar dalam satu bulan kalender, pengisian data dan unggah berkas, verifikasi, lalu konversi dengan rombel tujuan. Akses calon siswa mengikuti tahapan tersebut pada navigasi dan server.
