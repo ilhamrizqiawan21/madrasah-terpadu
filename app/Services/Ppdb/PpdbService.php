@@ -332,6 +332,7 @@ final class PpdbService
                 ], $actor);
             }
             $this->audit->record('ppdb.fee_paid', $locked, null, ['amount' => $fee, 'cash_box_id' => $cashBoxId], $actor->id);
+            $this->cancelPendingFeeOrders($locked, $actor);
 
             app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
                 titleText: 'Biaya Formulir PPDB Lunas',
@@ -343,6 +344,29 @@ final class PpdbService
 
             return $locked;
         });
+    }
+
+    /**
+     * Formulir lunas di kasir: order Midtrans formulir yang masih menunggu dibatalkan
+     * agar tombol bayar online hilang dan tidak ada pembayaran kedua. Bila Midtrans
+     * tetap melaporkan lunas, pemroses webhook menandainya overpaid untuk ditinjau.
+     * Dipanggil di dalam transaksi setelah baris pendaftar dikunci (urutan kunci applicant → order).
+     */
+    private function cancelPendingFeeOrders(PpdbApplicant $applicant, User $actor): void
+    {
+        PaymentOrder::query()
+            ->where('ppdb_applicant_id', $applicant->id)
+            ->where('purpose', PaymentOrderPurpose::PpdbFee->value)
+            ->where('status', PaymentOrderStatus::Pending->value)
+            ->lockForUpdate()
+            ->get()
+            ->each(function (PaymentOrder $order) use ($actor): void {
+                $order->forceFill(['status' => PaymentOrderStatus::Cancelled])->save();
+                $this->audit->record('payment_order.cancelled', $order, ['status' => PaymentOrderStatus::Pending->value], [
+                    'status' => PaymentOrderStatus::Cancelled->value,
+                    'reason' => 'ppdb_fee_paid_cash',
+                ], $actor->id);
+            });
     }
 
     /**

@@ -187,7 +187,10 @@ final class MidtransNotificationProcessor
         }
 
         // Pembayaran yang tiba setelah order kedaluwarsa tetap sah (PAYMENTS §4 langkah 5).
-        if (! in_array($order->status, [PaymentOrderStatus::Pending, PaymentOrderStatus::Expired], true)) {
+        // Order formulir PPDB yang dibatalkan karena lunas di kasir juga diteruskan, agar dana
+        // yang terlanjur masuk tercatat sebagai overpaid untuk ditinjau, bukan diabaikan.
+        $cancelledPpdbFee = $order->status === PaymentOrderStatus::Cancelled && $order->purpose === PaymentOrderPurpose::PpdbFee;
+        if (! $cancelledPpdbFee && ! in_array($order->status, [PaymentOrderStatus::Pending, PaymentOrderStatus::Expired], true)) {
             $order->save();
             $this->flagForReview($order, PaymentReviewReason::NeedsReview, "Midtrans melaporkan lunas untuk order berstatus {$order->status->label()}. Periksa dasbor Midtrans.");
 

@@ -8,6 +8,7 @@ use App\Enums\PaymentOrderStatus;
 use App\Enums\PaymentReviewReason;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
+use App\Models\AuditLog;
 use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\PaymentOrder;
@@ -457,6 +458,11 @@ test('webhook paid saat pendaftar sudah dibayar tunai di kasir ditandai overpaid
     // Kasir menerima pembayaran tunai lebih dulu.
     $cashBox = app(CashBoxService::class)->defaultFor($applicant->unit_id, CashBox::KIND_CASH);
     app(PpdbService::class)->pay($applicant, $cashBox->id, $this->cashier);
+
+    // Order online yang masih menunggu ikut dibatalkan agar tombol Bayar hilang.
+    expect($order->fresh()->status)->toBe(PaymentOrderStatus::Cancelled)
+        ->and($order->fresh()->isAwaitingPayment())->toBeFalse()
+        ->and(AuditLog::query()->where('action', 'payment_order.cancelled')->where('subject_id', $order->id)->exists())->toBeTrue();
 
     Http::fake([
         'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
