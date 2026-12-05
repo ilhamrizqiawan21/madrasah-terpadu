@@ -280,9 +280,6 @@ export default function PpdbSelectionSchedule({
             render: (participant) => (
                 <div>
                     <div className="font-medium">{participant.name}</div>
-                    <div className="hidden text-xs text-muted-foreground @3xl:block">
-                        {participant.registration_number}
-                    </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @3xl:hidden">
                         <span>{participant.registration_number}</span>
                         <span>{participant.gender}</span>
@@ -455,6 +452,7 @@ export default function PpdbSelectionSchedule({
                     />
                     <div className="col-span-2 flex min-w-0 flex-1 flex-col gap-2 @sm:flex-row @lg:flex-none">
                         <DateInput
+                            placeholder="Dari hh/bb/tttt"
                             value={filters.date_from ?? ''}
                             onChange={(event) => {
                                 const value = event.target.value;
@@ -469,6 +467,7 @@ export default function PpdbSelectionSchedule({
                             className="w-full @sm:w-40"
                         />
                         <DateInput
+                            placeholder="Sampai hh/bb/tttt"
                             value={filters.date_to ?? ''}
                             onChange={(event) => {
                                 const value = event.target.value;
