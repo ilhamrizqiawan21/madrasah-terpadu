@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\BehaviorRecordStatus;
 use App\Enums\Feature;
 use App\Enums\PointAccount;
+use App\Enums\PointCategory;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
+use App\Models\BehaviorRecord;
 use App\Models\CanteenVoucher;
+use App\Models\Guardian;
 use App\Models\RewardOffer;
 use App\Models\RewardRedemption;
 use App\Models\Student;
@@ -16,8 +20,10 @@ use App\Services\Attendance\StudentCardService;
 use App\Services\Behavior\PointLedgerService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Wallet\CanteenPosService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     Notification::fake();
@@ -82,4 +88,54 @@ test('admin dan BK mengatur penawaran tukar di kantin beserta batas poin layak',
     ])->assertSessionHasNoErrors();
 
     expect($this->bkOnly->fresh())->redeem_at_canteen->toBeTrue()->min_balance->toBe(15);
+});
+
+test('siswa melihat poin perkembangan bulanan dan kelayakan kantin yang sama dengan kasir', function (): void {
+    app(FeatureFlags::class)->update([Feature::Behavior->value => true], $this->admin);
+    $this->travelTo(CarbonImmutable::parse('2027-03-20 10:00', 'Asia/Makassar'));
+    $this->year->update(['starts_on' => '2027-01-01', 'ends_on' => '2027-06-30']);
+    $user = User::factory()->create();
+    $user->assignRole(RoleEnum::Student->value);
+    $this->student->forceFill(['user_id' => $user->id])->save();
+    BehaviorRecord::factory()->create(['student_id' => $this->student->id, 'academic_year_id' => $this->year->id, 'category' => PointCategory::GoodDeed, 'points' => 10, 'occurred_on' => '2027-02-03']);
+    BehaviorRecord::factory()->create(['student_id' => $this->student->id, 'academic_year_id' => $this->year->id, 'category' => PointCategory::Violation, 'points' => 5, 'occurred_on' => '2027-03-02']);
+    BehaviorRecord::factory()->create(['student_id' => $this->student->id, 'academic_year_id' => $this->year->id, 'category' => PointCategory::Achievement, 'points' => 7, 'occurred_on' => '2027-03-05', 'status' => BehaviorRecordStatus::Voided]);
+
+    $this->actingAs($user)->get(route('student.points'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('student/points')
+            ->where('summary.merit', 40)
+            ->where('monthly', [
+                ['month' => '2027-01', 'merit' => 0, 'violation' => 0],
+                ['month' => '2027-02', 'merit' => 10, 'violation' => 0],
+                ['month' => '2027-03', 'merit' => 0, 'violation' => 5],
+            ])
+            ->has('records', 2)
+            // Kantin butuh minimal saldo 30 (bukan hanya biaya 20): 40 poin layak.
+            ->where('offers.0.id', $this->bkOnly->id)->where('offers.1.at_canteen', true)
+            ->where('offers.1.needed', 30)->where('offers.1.eligible', true));
+    $this->actingAs($user)->get(route('student.home'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('points.merit', 40));
+});
+
+test('wali melihat kekurangan poin kantin sesuai minimal saldo dan tidak bisa mengajukan penawaran kantin ke BK', function (): void {
+    app(FeatureFlags::class)->update([Feature::Behavior->value => true], $this->admin);
+    $this->offer->update(['min_balance' => 50]);
+    $guardianUser = User::factory()->create();
+    $guardianUser->assignRole(RoleEnum::Guardian->value);
+    $guardian = Guardian::factory()->create(['user_id' => $guardianUser->id]);
+    $this->student->guardians()->attach($guardian->id, ['relation' => 'ayah', 'is_primary' => true]);
+
+    $this->actingAs($guardianUser)->get(route('guardian.students.behavior.index', $this->student))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('offers.1.eligible', false)->where('offers.1.shortfall', 10)->has('monthly'));
+    $this->actingAs($guardianUser)->post(route('guardian.students.behavior.redeem', $this->student), ['reward_offer_id' => $this->offer->id])
+        ->assertSessionHasErrors('reward_offer_id');
+    expect(RewardRedemption::query()->count())->toBe(0);
+});
+
+test('siswa lain dan akun tanpa data siswa tidak bisa membuka poin', function (): void {
+    app(FeatureFlags::class)->update([Feature::Behavior->value => true], $this->admin);
+    $user = User::factory()->create();
+    $user->assignRole(RoleEnum::Student->value);
+    $this->actingAs($user)->get(route('student.points'))->assertNotFound();
+    $this->actingAs($this->cashier)->get(route('student.points'))->assertForbidden();
 });

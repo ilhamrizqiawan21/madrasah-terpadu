@@ -13,6 +13,14 @@ import { EmptyState } from '@/components/app/empty-state';
 import { MoneyText } from '@/components/app/money-text';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
+import type {
+    MonthlyPoints,
+    PointOffer,
+} from '@/components/behavior/point-progress';
+import {
+    PointOfferRow,
+    PointProgressChart,
+} from '@/components/behavior/point-progress';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -43,15 +51,6 @@ type FollowupItem = {
     triggered_at: string;
 };
 
-type OfferItem = {
-    id: number;
-    name: string;
-    cost_points: number;
-    voucher_amount: number;
-    voucher_valid_days: number;
-    eligible: boolean;
-};
-
 type VoucherItem = {
     id: number;
     offer_name: string;
@@ -77,7 +76,8 @@ type Props = {
     };
     records: RecordItem[];
     followups: FollowupItem[];
-    offers: OfferItem[];
+    offers: PointOffer[];
+    monthly: MonthlyPoints[];
     vouchers: VoucherItem[];
     redemptions: RedemptionItem[];
 };
@@ -127,6 +127,7 @@ export default function GuardianBehavior({
     records,
     followups,
     offers,
+    monthly,
     vouchers,
     redemptions,
 }: Props) {
@@ -188,6 +189,8 @@ export default function GuardianBehavior({
                         </p>
                     </div>
                 </div>
+
+                <PointProgressChart monthly={monthly} subject={student.name} />
 
                 {followups.length > 0 ? (
                     <section className="space-y-3">
@@ -273,38 +276,26 @@ export default function GuardianBehavior({
                         </div>
                         <div className="space-y-2">
                             {offers.map((offer) => (
-                                <div
+                                <PointOfferRow
                                     key={offer.id}
-                                    className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="font-medium text-foreground">
-                                            {offer.name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {offer.cost_points} poin →{' '}
-                                            <MoneyText
-                                                amount={offer.voucher_amount}
-                                            />{' '}
-                                            · berlaku {offer.voucher_valid_days}{' '}
-                                            hari
-                                        </p>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        size="lg"
-                                        className="min-h-11"
-                                        disabled={
-                                            !offer.eligible ||
-                                            submittingOfferId === offer.id
-                                        }
-                                        onClick={() => redeem(offer.id)}
-                                    >
-                                        {offer.eligible
-                                            ? 'Ajukan tukar'
-                                            : 'Poin belum cukup'}
-                                    </Button>
-                                </div>
+                                    offer={offer}
+                                    action={
+                                        <Button
+                                            type="button"
+                                            size="lg"
+                                            className="min-h-11"
+                                            disabled={
+                                                !offer.eligible ||
+                                                submittingOfferId === offer.id
+                                            }
+                                            onClick={() => redeem(offer.id)}
+                                        >
+                                            {offer.eligible
+                                                ? 'Ajukan tukar ke BK'
+                                                : `Kurang ${offer.shortfall} poin`}
+                                        </Button>
+                                    }
+                                />
                             ))}
                         </div>
                     </section>

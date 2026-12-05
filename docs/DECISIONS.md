@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-060 — Poin terlihat oleh siswa, perkembangan bulanan, dan kelayakan kantin yang konsisten (Diterima pemilik 2026-12-05)
+
+**Konteks:** tinjauan fitur reward & punishment menemukan siswa belum bisa melihat poinnya sendiri, wali hanya melihat saldo tanpa perkembangan, dan portal wali menampilkan penawaran kantin dengan tombol "Ajukan tukar" (lewat BK) serta kelayakan yang tidak menghitung minimal saldo kantin (ADR-031).
+
+**Keputusan:**
+
+1. `StudentPointSummaryService` menjadi satu sumber ringkasan poin untuk portal siswa dan wali: saldo, poin per bulan sejak awal tahun ajaran sampai bulan ini (dari catatan perilaku aktif menurut tanggal kejadian; penukaran tidak dihitung), penawaran, dan voucher aktif.
+2. Portal siswa mendapat halaman **Poin saya** (`/siswa/poin`, fitur `behavior`, baca-saja) dan kartu poin di beranda. Siswa tidak mengajukan penukaran; penawaran kantin ditukar di kasir dengan kartu siswa.
+3. Kelayakan penawaran kantin = `max(biaya, minimal saldo)`, sama dengan `redeemAtCanteen`. Siswa dan wali melihat sisa poin yang kurang.
+4. Penawaran bertanda kantin tidak bisa diajukan wali ke BK (server menolak); penawaran lain tetap lewat persetujuan BK.
+
 ## ADR-059 — Rincian komponen uang pangkal per kelamin dan nominal SPP daftar ulang yang diketik panitia (Diterima pemilik 2026-12-05, permintaan klien)
 
 **Konteks:** klien meminta tab uang pangkal berbentuk daftar komponen (Uang Pembangunan, Seragam, Bangku, …) yang bisa ditambah, diubah, dan dihapus, dengan pilihan putra/putri dan total termasuk SPP bulan pertama (gambar WhatsApp 2026-12-05 12.11.50). Sebelumnya hanya satu nominal (opsional per kelamin) dan SPP mengikuti tarif jenis SPP.

@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\Feature;
 use App\Http\Controllers\Student\AssignmentController;
 use App\Http\Controllers\Student\HomeController;
+use App\Http\Controllers\Student\PointController;
 use App\Http\Controllers\Student\PpdbPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('poin', PointController::class)->middleware('feature:'.Feature::Behavior->value)->name('points');
 
 Route::controller(AssignmentController::class)->group(function (): void {
     Route::get('tugas', 'index')->name('assignments.index');
