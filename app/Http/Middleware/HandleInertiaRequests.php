@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Enums\Feature;
 use App\Enums\Role;
+use App\Services\Features\FeatureFlags;
 use App\Services\Settings\SettingsRepository;
 use App\Support\Branding;
 use App\Support\GuardianContext;
@@ -69,6 +71,12 @@ class HandleInertiaRequests extends Middleware
             'guardianContext' => fn (): ?array => $request->user('web')?->hasRole(Role::Guardian->value)
                 ? GuardianContext::resolve($request->user('web'), $request->session())
                 : null,
+            'studentFeatures' => fn (): array => [
+                Feature::LessonSchedule->value => app(FeatureFlags::class)->enabled(Feature::LessonSchedule),
+                Feature::Behavior->value => app(FeatureFlags::class)->enabled(Feature::Behavior),
+                Feature::Quran->value => app(FeatureFlags::class)->enabled(Feature::Quran),
+                Feature::Attendance->value => app(FeatureFlags::class)->enabled(Feature::Attendance),
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

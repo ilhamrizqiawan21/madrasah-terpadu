@@ -29,6 +29,10 @@ class PointController extends Controller
         abort_if($student === null, 404);
 
         $year = AcademicYear::query()->where('is_active', true)->first();
+        $classroom = $year === null ? null : $student->enrollments()
+            ->where('academic_year_id', $year->id)
+            ->with('classroom:id,name')
+            ->first()?->classroom;
         $balances = $points->balances($student, $year);
 
         $records = $year === null ? [] : BehaviorRecord::query()
@@ -53,7 +57,7 @@ class PointController extends Controller
                 'nis' => $student->nis,
                 'nisn' => $student->nisn,
                 'unit' => $student->unit->name,
-                'classroom' => null,
+                'classroom' => $classroom?->name,
             ],
             'summary' => $balances,
             'monthly' => $points->monthly($student, $year),

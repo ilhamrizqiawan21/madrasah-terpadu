@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Feature;
 use App\Enums\Role as RoleEnum;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
@@ -13,6 +14,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Features\FeatureFlags;
 use Carbon\Carbon;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -159,4 +161,45 @@ test('akun siswa tanpa tautan data siswa tidak dapat membaca data akun lain', fu
             ->where('todaySchedule', []));
 
     $this->actingAs($user)->get(route('student.portal.account'))->assertRedirect(route('student.home'));
+});
+
+test('menu dan data siswa mengikuti fitur yang aktif', function (): void {
+    $unit = Unit::factory()->create(['code' => 'MI']);
+    $year = AcademicYear::factory()->active()->create();
+    $classroom = Classroom::factory()->create([
+        'unit_id' => $unit->id,
+        'academic_year_id' => $year->id,
+    ]);
+    $user = User::factory()->create();
+    $user->assignRole(RoleEnum::Student->value);
+    $student = Student::factory()->for($unit)->create(['user_id' => $user->id]);
+    Enrollment::query()->create([
+        'student_id' => $student->id,
+        'classroom_id' => $classroom->id,
+        'academic_year_id' => $year->id,
+    ]);
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+
+    app(FeatureFlags::class)->update([
+        Feature::LessonSchedule->value => false,
+        Feature::Behavior->value => false,
+        Feature::Quran->value => false,
+        Feature::Attendance->value => false,
+    ], $admin);
+
+    $this->actingAs($user)
+        ->get(route('student.home'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('studentFeatures.lesson_schedule', false)
+            ->where('studentFeatures.behavior', false)
+            ->where('studentFeatures.quran', false)
+            ->where('studentFeatures.attendance', false)
+            ->where('todaySchedule', [])
+            ->where('points', null));
+
+    $this->actingAs($user)->get(route('student.schedule'))->assertNotFound();
+    $this->actingAs($user)->get(route('student.points'))->assertNotFound();
+    $this->actingAs($user)->get(route('student.memorization'))->assertNotFound();
+    $this->actingAs($user)->get(route('student.attendance'))->assertNotFound();
 });

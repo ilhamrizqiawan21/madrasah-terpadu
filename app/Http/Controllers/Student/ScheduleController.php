@@ -9,6 +9,7 @@ use App\Models\AcademicYear;
 use App\Models\LessonSchedule;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\AppTimezone;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -56,7 +57,7 @@ class ScheduleController extends Controller
         return Inertia::render('student/schedule', [
             'student' => $this->studentPayload($student, $enrollment?->classroom->name),
             'classroom' => $enrollment?->classroom->name,
-            'today' => now('Asia/Makassar')->dayOfWeekIso,
+            'today' => now(AppTimezone::name())->dayOfWeekIso,
             'days' => $days,
         ]);
     }

@@ -131,6 +131,7 @@ class HomeController extends Controller
         $openExams = ($student !== null && $classroom !== null && $features->enabled(Feature::Cbt))
             ? Exam::query()
                 ->with('subject:id,name')
+                ->whereHas('subject', fn ($q) => $q->where('unit_id', $student->unit_id))
                 ->whereIn('status', [ExamStatus::Scheduled, ExamStatus::Running])
                 ->where('opens_at', '<=', $today)
                 ->where('closes_at', '>=', $today)

@@ -27,6 +27,10 @@ class MemorizationController extends Controller
 
         $student = Student::query()->with('unit')->where('user_id', $user->id)->firstOrFail();
         $year = AcademicYear::query()->where('is_active', true)->first();
+        $classroom = $year === null ? null : $student->enrollments()
+            ->where('academic_year_id', $year->id)
+            ->with('classroom:id,name')
+            ->first()?->classroom;
         $surahNames = Surah::query()->pluck('name_latin', 'number')->all();
 
         $records = MemorizationRecord::query()
@@ -65,7 +69,7 @@ class MemorizationController extends Controller
                 'nis' => $student->nis,
                 'nisn' => $student->nisn,
                 'unit' => $student->unit->name,
-                'classroom' => null,
+                'classroom' => $classroom?->name,
             ],
             'progress' => $this->progress->progressForStudent($student, $year),
             'records' => $records,

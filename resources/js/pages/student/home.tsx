@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Award,
     BookOpen,
@@ -22,6 +22,7 @@ import { RemedialCard } from '@/components/app/remedial-card';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import StudentLayout, {
+    type StudentFeatureFlags,
     type StudentLayoutStudent,
 } from '@/layouts/student-layout';
 import { formatDate, formatTime } from '@/lib/format';
@@ -78,6 +79,13 @@ type Props = {
     welcome: { classroom: string | null; converted_at: string | null } | null;
 };
 
+const defaultStudentFeatures: StudentFeatureFlags = {
+    lesson_schedule: true,
+    behavior: true,
+    quran: true,
+    attendance: true,
+};
+
 export default function StudentHome({
     student,
     todaySchedule,
@@ -90,6 +98,20 @@ export default function StudentHome({
     welcome,
 }: Props) {
     const [dismissingWelcome, setDismissingWelcome] = useState(false);
+    const studentFeatures =
+        usePage<{ studentFeatures?: StudentFeatureFlags }>().props
+            .studentFeatures ?? defaultStudentFeatures;
+    const showMemorization = studentFeatures.quran;
+    const showAttendance = studentFeatures.attendance;
+    const hasDailyContent =
+        openExams.length > 0 ||
+        todaySchedule.length > 0 ||
+        assignments.length > 0;
+    const hasShortcuts = showMemorization || showAttendance;
+    const hasAdditionalContent =
+        examResults.length > 0 ||
+        remedials.length > 0 ||
+        reportCards.length > 0;
 
     if (!student) {
         return (
@@ -117,13 +139,6 @@ export default function StudentHome({
             <Head title="Beranda siswa" />
 
             <div className="space-y-4">
-                <div>
-                    <p className="text-sm text-muted-foreground">
-                        Selamat datang,
-                    </p>
-                    <h2 className="text-lg font-semibold">{student.name}</h2>
-                </div>
-
                 {welcome ? (
                     <section className="rounded-xl border border-primary/40 bg-primary/5 p-4">
                         <div className="flex items-start justify-between gap-3">
@@ -133,7 +148,9 @@ export default function StudentHome({
                                 </h2>
                                 <p className="mt-1 text-sm text-muted-foreground">
                                     {welcome.classroom
-                                        ? `Kamu terdaftar di kelas ${welcome.classroom}. Jadwal dan tugas akan muncul di sini.`
+                                        ? 'Kamu terdaftar di kelas ' +
+                                          welcome.classroom +
+                                          '. Jadwal dan tugas akan muncul di sini.'
                                         : 'Jadwal dan tugas akan muncul di sini setelah kelas ditetapkan.'}
                                 </p>
                             </div>
@@ -151,183 +168,235 @@ export default function StudentHome({
                     </section>
                 ) : null}
 
-                <section className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-                    <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
-                        {student.name
-                            .split(' ')
-                            .slice(0, 2)
-                            .map((part) => part[0])
-                            .join('')}
-                    </div>
-                    <div className="min-w-0">
-                        <h2 className="truncate text-base font-semibold">
-                            {student.name}
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                            NIS {student.nis}
-                            {student.classroom
-                                ? ` · Kelas ${student.classroom}`
-                                : ''}
-                        </p>
-                    </div>
-                </section>
-
                 <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="space-y-4">
-                        {openExams.length > 0 ? (
-                            <Section
-                                icon={GraduationCap}
-                                title="Ujian online dibuka"
-                            >
-                                <ul className="divide-y divide-border text-sm">
-                                    {openExams.map((exam) => (
-                                        <li
-                                            key={exam.id}
-                                            className="flex items-center justify-between gap-3 py-2"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">
-                                                    {exam.title}
-                                                </p>
-                                                <p className="truncate text-xs text-muted-foreground">
-                                                    {exam.subject} · sampai{' '}
-                                                    {formatTime(exam.closes_at)}
-                                                </p>
-                                            </div>
-                                            <Button size="sm" asChild>
-                                                <a
-                                                    href={ExamDashboardController.url()}
-                                                >
-                                                    Mulai
-                                                </a>
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </Section>
+                    <div className="contents lg:block lg:space-y-4">
+                        <section
+                            data-test="student-identity-card"
+                            className="order-1 flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+                        >
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+                                {student.name
+                                    .split(' ')
+                                    .slice(0, 2)
+                                    .map((part) => part[0])
+                                    .join('')}
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="truncate text-base font-semibold">
+                                    {student.name}
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    NIS {student.nis}
+                                    {student.classroom
+                                        ? ' · Kelas ' + student.classroom
+                                        : ''}
+                                </p>
+                            </div>
+                        </section>
+
+                        {points ? (
+                            <div className="order-5">
+                                <Section icon={Star} title="Poin saya">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Metric
+                                            label="Poin kebaikan"
+                                            value={points.merit}
+                                            tone="text-primary"
+                                        />
+                                        <Metric
+                                            label="Poin pelanggaran"
+                                            value={points.violation}
+                                            tone="text-destructive"
+                                        />
+                                    </div>
+                                    <MoreLink
+                                        href={StudentPointController.url()}
+                                        label="Lihat perkembangan poin"
+                                    />
+                                </Section>
+                            </div>
                         ) : null}
 
-                        {todaySchedule.length > 0 ? (
-                            <Section
-                                icon={CalendarClock}
-                                title="Jadwal hari ini"
-                            >
-                                <ul className="divide-y divide-border text-sm">
-                                    {todaySchedule.map((item) => (
-                                        <li
-                                            key={item.id}
-                                            className="flex items-start justify-between gap-3 py-2"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">
-                                                    {item.subject}
-                                                </p>
-                                                <p className="truncate text-xs text-muted-foreground">
-                                                    {item.teacher}
-                                                    {item.room
-                                                        ? ` · ${item.room}`
-                                                        : ''}
-                                                </p>
-                                            </div>
-                                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                                {item.starts_at.replace(
-                                                    ':',
-                                                    '.',
-                                                )}
-                                                –
-                                                {item.ends_at.replace(':', '.')}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                                <MoreLink
-                                    href={StudentScheduleController.url()}
-                                    label="Lihat jadwal mingguan"
-                                />
-                            </Section>
-                        ) : null}
-
-                        {assignments.length > 0 ? (
-                            <Section
-                                icon={BookOpen}
-                                title="Tugas mendekati tenggat"
-                            >
-                                <ul className="divide-y divide-border text-sm">
-                                    {assignments.map((item) => (
-                                        <li
-                                            key={item.id}
-                                            className="flex items-start justify-between gap-3 py-2"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">
-                                                    {item.title}
-                                                </p>
-                                                <p className="truncate text-xs text-muted-foreground">
-                                                    {item.subject} ·{' '}
-                                                    {formatDate(item.due_at)}
-                                                </p>
-                                            </div>
-                                            {item.score !== null ? (
-                                                <StatusBadge variant="success">
-                                                    Nilai {item.score}
-                                                </StatusBadge>
-                                            ) : item.submitted ? (
-                                                <StatusBadge variant="default">
-                                                    Terkumpul
-                                                </StatusBadge>
-                                            ) : (
-                                                <StatusBadge variant="attention">
-                                                    Belum
-                                                </StatusBadge>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-                                <MoreLink
-                                    href={StudentAssignmentController.index.url()}
-                                    label="Lihat semua tugas"
-                                />
-                            </Section>
+                        {hasShortcuts ? (
+                            <div className="order-6 grid grid-cols-2 gap-4">
+                                {showMemorization ? (
+                                    <Shortcut
+                                        href={StudentMemorizationController.url()}
+                                        icon={BookOpen}
+                                        title="Hafalan"
+                                        description="Baca progres setoran"
+                                    />
+                                ) : null}
+                                {showAttendance ? (
+                                    <Shortcut
+                                        href={StudentAttendanceController.url()}
+                                        icon={CalendarCheck}
+                                        title="Presensi"
+                                        description="Lihat catatan masuk"
+                                    />
+                                ) : null}
+                            </div>
                         ) : null}
                     </div>
 
-                    <div className="space-y-4">
-                        {points ? (
-                            <Section icon={Star} title="Poin saya">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <Metric
-                                        label="Poin kebaikan"
-                                        value={points.merit}
-                                        tone="text-primary"
-                                    />
-                                    <Metric
-                                        label="Poin pelanggaran"
-                                        value={points.violation}
-                                        tone="text-destructive"
-                                    />
-                                </div>
-                                <MoreLink
-                                    href={StudentPointController.url()}
-                                    label="Lihat perkembangan poin"
-                                />
-                            </Section>
-                        ) : null}
+                    <div className="contents lg:block lg:space-y-4">
+                        {!hasDailyContent ? (
+                            <section
+                                data-test="student-daily-empty"
+                                className="order-2 rounded-xl border border-border bg-card p-4 shadow-xs"
+                            >
+                                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                    <CalendarClock className="size-4 text-primary" />
+                                    Hari ini
+                                </h3>
+                                <p className="text-sm text-muted-foreground">
+                                    Belum ada jadwal pelajaran. Jadwal tampil
+                                    setelah sekolah menyusunnya.
+                                </p>
+                            </section>
+                        ) : (
+                            <>
+                                {openExams.length > 0 ? (
+                                    <div className="order-2">
+                                        <Section
+                                            icon={GraduationCap}
+                                            title="Ujian online dibuka"
+                                        >
+                                            <ul className="divide-y divide-border text-sm">
+                                                {openExams.map((exam) => (
+                                                    <li
+                                                        key={exam.id}
+                                                        className="flex items-center justify-between gap-3 py-2"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-medium">
+                                                                {exam.title}
+                                                            </p>
+                                                            <p className="truncate text-xs text-muted-foreground">
+                                                                {exam.subject} ·
+                                                                sampai{' '}
+                                                                {formatTime(
+                                                                    exam.closes_at,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <Button
+                                                            size="sm"
+                                                            asChild
+                                                        >
+                                                            <a
+                                                                href={ExamDashboardController.url()}
+                                                            >
+                                                                Mulai
+                                                            </a>
+                                                        </Button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </Section>
+                                    </div>
+                                ) : null}
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <Shortcut
-                                href={StudentMemorizationController.url()}
-                                icon={BookOpen}
-                                title="Hafalan"
-                                description="Baca progres setoran"
-                            />
-                            <Shortcut
-                                href={StudentAttendanceController.url()}
-                                icon={CalendarCheck}
-                                title="Presensi"
-                                description="Lihat catatan masuk"
-                            />
-                        </div>
+                                {todaySchedule.length > 0 ? (
+                                    <div className="order-3">
+                                        <Section
+                                            icon={CalendarClock}
+                                            title="Jadwal hari ini"
+                                        >
+                                            <ul className="divide-y divide-border text-sm">
+                                                {todaySchedule.map((item) => (
+                                                    <li
+                                                        key={item.id}
+                                                        className="flex items-start justify-between gap-3 py-2"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-medium">
+                                                                {item.subject}
+                                                            </p>
+                                                            <p className="truncate text-xs text-muted-foreground">
+                                                                {item.teacher}
+                                                                {item.room
+                                                                    ? ' · ' +
+                                                                      item.room
+                                                                    : ''}
+                                                            </p>
+                                                        </div>
+                                                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                                            {item.starts_at.replace(
+                                                                ':',
+                                                                '.',
+                                                            )}
+                                                            –
+                                                            {item.ends_at.replace(
+                                                                ':',
+                                                                '.',
+                                                            )}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            <MoreLink
+                                                href={StudentScheduleController.url()}
+                                                label="Lihat jadwal mingguan"
+                                            />
+                                        </Section>
+                                    </div>
+                                ) : null}
 
+                                {assignments.length > 0 ? (
+                                    <div className="order-4">
+                                        <Section
+                                            icon={BookOpen}
+                                            title="Tugas mendekati tenggat"
+                                        >
+                                            <ul className="divide-y divide-border text-sm">
+                                                {assignments.map((item) => (
+                                                    <li
+                                                        key={item.id}
+                                                        className="flex items-start justify-between gap-3 py-2"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-medium">
+                                                                {item.title}
+                                                            </p>
+                                                            <p className="truncate text-xs text-muted-foreground">
+                                                                {item.subject} ·{' '}
+                                                                {formatDate(
+                                                                    item.due_at,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        {item.score !== null ? (
+                                                            <StatusBadge variant="success">
+                                                                Nilai{' '}
+                                                                {item.score}
+                                                            </StatusBadge>
+                                                        ) : item.submitted ? (
+                                                            <StatusBadge variant="default">
+                                                                Terkumpul
+                                                            </StatusBadge>
+                                                        ) : (
+                                                            <StatusBadge variant="attention">
+                                                                Belum
+                                                            </StatusBadge>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            <MoreLink
+                                                href={StudentAssignmentController.index.url()}
+                                                label="Lihat semua tugas"
+                                            />
+                                        </Section>
+                                    </div>
+                                ) : null}
+                            </>
+                        )}
+                    </div>
+                </div>
+
+                {hasAdditionalContent ? (
+                    <div className="grid gap-4 lg:grid-cols-2">
                         {examResults.length > 0 ? (
                             <Section icon={Award} title="Nilai ujian CBT">
                                 <ul className="divide-y divide-border text-sm">
@@ -376,7 +445,7 @@ export default function StudentHome({
                             </Section>
                         ) : null}
                     </div>
-                </div>
+                ) : null}
             </div>
         </>
     );
@@ -427,7 +496,7 @@ function Metric({
     return (
         <div>
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>
+            <p className={'mt-1 text-2xl font-semibold tabular-nums ' + tone}>
                 {value}
             </p>
         </div>

@@ -18,6 +18,13 @@ export type StudentLayoutStudent = {
     homeroom_teacher?: string | null;
 };
 
+export type StudentFeatureFlags = {
+    lesson_schedule: boolean;
+    behavior: boolean;
+    quran: boolean;
+    attendance: boolean;
+};
+
 type SharedProps = {
     name: string;
     branding?: {
@@ -26,6 +33,7 @@ type SharedProps = {
         logoUrl: string | null;
     };
     student?: StudentLayoutStudent | null;
+    studentFeatures?: StudentFeatureFlags;
 };
 
 type StudentLayoutProps = {
@@ -36,6 +44,12 @@ type StudentLayoutProps = {
 export default function StudentLayout({ title, children }: StudentLayoutProps) {
     const page = usePage<SharedProps>();
     const { name, branding, student } = page.props;
+    const studentFeatures = page.props.studentFeatures ?? {
+        lesson_schedule: true,
+        behavior: true,
+        quran: true,
+        attendance: true,
+    };
     const currentPath = page.url.split('?')[0];
     const appName = branding?.appName || name;
     const navItems = [
@@ -53,20 +67,28 @@ export default function StudentLayout({ title, children }: StudentLayoutProps) {
             icon: BookOpen,
             active: currentPath.startsWith('/siswa/tugas'),
         },
-        {
-            key: 'schedule',
-            label: 'Jadwal',
-            href: StudentScheduleController.url(),
-            icon: CalendarDays,
-            active: currentPath.startsWith('/siswa/jadwal'),
-        },
-        {
-            key: 'points',
-            label: 'Poin',
-            href: StudentPointController.url(),
-            icon: Star,
-            active: currentPath.startsWith('/siswa/poin'),
-        },
+        ...(studentFeatures.lesson_schedule
+            ? [
+                  {
+                      key: 'schedule',
+                      label: 'Jadwal',
+                      href: StudentScheduleController.url(),
+                      icon: CalendarDays,
+                      active: currentPath.startsWith('/siswa/jadwal'),
+                  },
+              ]
+            : []),
+        ...(studentFeatures.behavior
+            ? [
+                  {
+                      key: 'points',
+                      label: 'Poin',
+                      href: StudentPointController.url(),
+                      icon: Star,
+                      active: currentPath.startsWith('/siswa/poin'),
+                  },
+              ]
+            : []),
         {
             key: 'account',
             label: 'Akun',

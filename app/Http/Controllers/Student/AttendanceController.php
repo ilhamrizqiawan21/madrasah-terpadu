@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Domain\Attendance\AttendanceClassifier;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\AttendanceDay;
 use App\Models\Student;
 use App\Models\User;
@@ -26,6 +27,11 @@ class AttendanceController extends Controller
         abort_unless($user instanceof User, 403);
 
         $student = Student::query()->with('unit')->where('user_id', $user->id)->firstOrFail();
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $classroom = $activeYearId === null ? null : $student->enrollments()
+            ->where('academic_year_id', $activeYearId)
+            ->with('classroom:id,name')
+            ->first()?->classroom;
         $now = CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE);
         $today = AttendanceDay::query()
             ->where('student_id', $student->id)
@@ -39,7 +45,7 @@ class AttendanceController extends Controller
                 'nis' => $student->nis,
                 'nisn' => $student->nisn,
                 'unit' => $student->unit->name,
-                'classroom' => null,
+                'classroom' => $classroom?->name,
             ],
             'today' => [
                 'date' => $now->toDateString(),
