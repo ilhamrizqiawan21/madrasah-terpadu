@@ -3,6 +3,33 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-063 — Merapikan akun siswa dan wali di setiap tahap, tanpa mengubah alur (Usulan Claude 2026-12-05, menunggu keputusan pemilik; pemilik meminta semua usulan dicatat dulu)
+
+**Konteks.** Pemilik menilai akun siswa dan wali "masih mentah". Claude meninjau 16 layar di HP 390 px dan desktop 1280 px memakai salinan data contoh (calon siswa belum bayar, terjadwal, lulus, daftar ulang lunas, siswa resmi, wali). Tidak ada galat, overflow, atau error konsol. **Pemilik menegaskan alur PPDB tidak boleh diubah** karena sudah sesuai keinginan klien; usulan ini hanya menyangkut tampilan dan menu.
+
+**Temuan.**
+
+1. Portal calon siswa sudah layak (menu bawah dengan gembok, 8 tahapan, aksi utama menonjol). Masalahnya, setelah hasil diumumkan **ada dua tahap yang sama-sama berstatus "sekarang"**: tahap 3 "Pilih jadwal seleksi" tetap aktif bila pendaftar diluluskan tanpa memilih jadwal (ADR-060), dan kartu jadwal masih bertuliskan "Belum dipilih".
+2. Beranda wali untuk calon siswa memakai tahap aktif pertama, sehingga anak yang sudah lulus tertulis **"Tahap sekarang: Pilih jadwal seleksi"** dan tombol bayar daftar ulang tidak ada di beranda.
+3. Judul atas wali calon siswa dobel ("Madrasah Terpadu / Madrasah Terpadu"); judul gelombang di portal calon siswa terpotong.
+4. **Akun siswa resmi paling mentah**: halaman `student/home` memakai kartu tata letak login ("Kembali ke situs sekolah"), tanpa navigasi. Isinya hanya NIS, unit, kelas, poin, dan Keluar, padahal deskripsinya menjanjikan jadwal, tugas, dan nilai. `/siswa/tugas` dan `/ujian` (CBT) ada tetapi tidak ditautkan. `/siswa/tagihan` dan `/siswa/akun` adalah halaman portal pendaftar. Peralihan dari pendaftar ke siswa resmi tidak disertai sapaan.
+5. Akun wali siswa resmi sudah baik (kartu identitas, ringkasan tagihan dan dompet, 13 menu, hari ini, presensi minggu ini). Kekurangannya: desktop hanya kolom sempit, dan "Agenda" muncul di kisi menu sekaligus di menu bawah.
+
+**Usulan keputusan.**
+
+1. **Tahapan (tampilan saja):** bila hasil sudah diumumkan, tahap 3–4 yang belum selesai tampil "dilewati" (abu-abu, keterangan "Diputuskan panitia tanpa jadwal"), sehingga hanya ada satu tahap "sekarang". Kartu jadwal disembunyikan setelah hasil diumumkan. Satu sumber, `PpdbPortalService` timeline, dipakai oleh portal calon siswa dan wali.
+2. **Beranda wali calon siswa:** "Tahap sekarang" memakai tahap aktif yang sama dengan butir 1. Bila ada tagihan daftar ulang terbuka, kartu menampilkan nominal, tenggat, dan tombol **Bayar** (bayar online bila tersedia, bila tidak keterangan kasir). Judul atas memakai nama anak atau "Pendaftaran PPDB", bukan nama sekolah dua kali.
+3. **Akun siswa resmi dibangun ulang** dengan cangkang yang sama seperti akun wali (tata letak aplikasi, kartu identitas, menu bawah **Beranda · Tugas · Jadwal · Poin · Akun**). Beranda berisi jadwal pelajaran hari ini, tugas mendekati tenggat, ujian online yang sedang dibuka, poin, dan pintasan ke Hafalan serta Presensi (baca-saja, data yang sama dengan wali). Halaman Akun siswa sendiri (ubah sandi, foto/biodata baca-saja). Sapaan satu kali "Selamat, kamu resmi menjadi siswa" setelah konversi. Siswa **tidak** melihat tagihan; tagihan tetap urusan wali.
+4. **Akun wali:** desktop memakai kisi dua kolom (ringkasan di kiri, menu di kanan) tanpa mengubah HP. Kisi menu tidak mengulang menu bawah. Menu baru, masing-masing hanya tampil bila datanya ada untuk anak itu dan semuanya baca-saja:
+    - **Ekstrakurikuler**: kegiatan yang diikuti dan jadwalnya (`admin/extracurriculars`).
+    - **Asrama**: izin pulang dan kunjungan, khusus siswa berasrama (`admin/dormitory`, `admin/boarding-passes`).
+    - **Perpustakaan**: buku yang sedang dipinjam dan tenggat kembali (`admin/book-loans`).
+    - **Profil anak**: biodata dan kartu pelajar (`admin/students`, `admin/student-cards`).
+    - **Kontak wali kelas**: nama dan tombol WhatsApp ke nomor sekolah atau wali kelas yang diizinkan admin.
+5. Semua pekerjaan mengikuti `docs/DESIGN.md`, dan mockup diperbarui Claude lebih dulu (`docs/mockup/menu.html`, bagian siswa dan wali).
+
+**Akibat.** Tidak ada perubahan alur, kebijakan uang, atau migrasi untuk butir 1–3. Butir 4 bisa butuh pengaturan admin untuk nomor kontak wali kelas (diputuskan saat tugasnya dikerjakan). Tugas: P-33 di `docs/TODO.md`.
+
 ## ADR-062 — Arsip perilaku: pilihan tahun ajaran, riwayat per siswa, dan "arsipkan" pengganti "hapus" (Diterima pemilik 2026-12-05)
 
 **Konteks.** Klien bertanya bagaimana kasus kedisiplinan dan prestasi tetap tersimpan sebagai arsip. Catatan perilaku sudah tidak pernah dihapus (dibatalkan saja, ADR-006), tetapi layar BK hanya menampilkan tahun ajaran aktif, profil siswa hanya tahun ini, dan Prestasi Siswa serta Catatan Konseling masih bisa dihapus permanen.
