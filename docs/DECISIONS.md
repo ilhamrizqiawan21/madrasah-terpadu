@@ -3,6 +3,19 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-058 — Dashboard PPDB dan pengaturan wawancara per gelombang (Diterima pemilik 2026-12-05, permintaan klien; mengubah ADR-057 butir 3)
+
+**Konteks:** Klien meminta satu layar ringkasan PPDB (gambar WhatsApp 12.17.57): angka pendaftar, kalender jadwal wawancara per minggu dengan kuota per jam, daftar peserta hari terpilih, dan menu cepat. Klien juga ingin jam, kuota, dan lama waktu memilih wawancara bisa diatur panitia, tidak terpaku pada angka di `config/ppdb.php` (ADR-057 butir 3). Dikerjakan pemilik bersama Claude di mesin lokal (`ce282b4`), ditinjau dan dipasang Claude di server.
+
+**Keputusan:**
+
+1. **Menu Dashboard PPDB** (`admin.ppdb.dashboard`, izin `students.manage`) menjadi menu pertama grup Penerimaan Siswa. Cakupan: **satu tahun ajaran**, semua gelombang dan unit dalam cakupan pengguna (`UnitScope`); unit dan gelombang hanya saringan opsional. Tahun bawaan: tahun gelombang yang masih berjalan, selain itu yang terbaru.
+2. **Isi:** lima kartu angka (pendaftar, lulus, sudah terjadwal, belum memilih jadwal, sudah diwawancarai), strip minggu Senin–Jumat dengan kuota per jam, daftar peserta hari terpilih (No. daftar, Nama, L/P, Jam, Status, Aksi pindah jadwal), menu cepat, dan pengaturan wawancara. Ekspor jadwal wawancara memakai `TableExport`. "Belum memilih" hanya dihitung pada alur bertahap (formulir lunas, keputusan pending, tanpa jadwal, tidak gugur).
+3. **Tanpa gelombang/jadwal (arahan pemilik):** halaman tidak diganti ajakan "Buka Pengaturan PPDB". Tata letak tetap tampil dengan angka 0 dan jam/kuota bawaan konfigurasi; tanggal awal hari kerja terdekat.
+4. **Pengaturan wawancara per gelombang** (`ppdb_waves.interview_hours` JSON, `interview_capacity`, `interview_window_days`; null = bawaan `config/ppdb.php`, dibaca lewat `PpdbWave::interviewSettings()`). Jam bulat 06.00–16.00 per hari Senin–Jumat (minimal satu jam), kuota 1–50 per jam, jendela 1–15 hari kerja. Durasi tetap dari konfigurasi. Hanya untuk gelombang bertahap yang **belum diumumkan**; disimpan di bawah kunci gelombang, audit `ppdb.interview_configured`. Diubah dari tab jadwal detail gelombang dan dari Dashboard.
+5. **Berlaku untuk pilihan berikutnya.** Peserta yang sudah terjadwal tidak dipindah. Kuota sesi **mendatang** pada jam tetap ikut disamakan saat pengaturan disimpan, agar layar panitia dan portal sama. Gelombang tanpa jam sama sekali tidak menawarkan jendela pilih.
+6. **Kuota saat menempatkan** (tinjauan Claude): pemesanan lewat tanggal+jam memakai kuota gelombang (slot jam tetap disamakan oleh `findOrCreateSlot`, seperti ADR-057). Penempatan panitia lewat ID sesi jam tetap dibatasi `min(kuota sesi, kuota gelombang)`, sehingga kuota sesi yang diturunkan panitia tetap dihormati.
+
 ## ADR-057 — Jadwal wawancara otomatis dan aturan daftar ulang PPDB (Diterima pemilik 2026-12-05, permintaan klien; revisi 1 menggantikan versi pagi)
 
 **Konteks:** Klien merinci alur PPDB bertahap: jadwal wawancara muncul otomatis setelah formulir lunas, berupa 5 hari kerja efektif dengan jam tetap dan kuota 2 per slot; daftar ulang (uang pangkal + SPP bulan pertama) terbit saat pengumuman, dengan tenggat 1 bulan, batas akhir mutlak, dan aturan kuota bagi yang terlambat. Pemilik memilih jawaban untuk empat hal yang tidak dirinci klien (butir 5, 9, 10, 11). Pelaksana ditunjuk pemilik: Codex (5.6 Luna high). Claude meninjau tiap tugas; tugas uang (risiko T) wajib memperbarui `docs/PAYMENTS.md`.

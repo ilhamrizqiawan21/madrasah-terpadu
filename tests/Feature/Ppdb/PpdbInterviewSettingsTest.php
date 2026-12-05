@@ -205,3 +205,12 @@ test('dashboard ppdb tanpa gelombang tetap tampil dengan angka nol dan pengatura
             ->where('defaultInterview.capacity', config('ppdb.interview.capacity'))
             ->has('defaultInterview.hours.1'));
 });
+
+test('panitia menempatkan lewat ID sesi jam tetap tetap dibatasi kuota sesi yang lebih kecil', function (): void {
+    $this->service->book(settingsApplicant($this->wave, 'K-1'), '2027-01-04', '08:00', $this->admin);
+    $slot = PpdbSelectionSession::query()->sole();
+    $slot->forceFill(['capacity' => 1])->save();
+
+    expect(fn () => $this->service->place(settingsApplicant($this->wave, 'K-2'), $slot->fresh(), 'Ditempatkan panitia', $this->admin))
+        ->toThrow(ValidationException::class, 'Kuota sesi sudah penuh. Pilih sesi lain.');
+});

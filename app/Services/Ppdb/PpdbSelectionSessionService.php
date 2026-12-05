@@ -304,7 +304,8 @@ final class PpdbSelectionSessionService
             $capacity = $target->capacity;
             $booked = PpdbApplicant::query()->whereNull('disqualified_at');
             if ($fixedHour) {
-                $capacity = $wave->interviewSettings()['capacity'];
+                // Kuota sesi yang diturunkan panitia tetap dihormati (mis. pewawancara berkurang).
+                $capacity = min($capacity, $wave->interviewSettings()['capacity']);
                 $booked->whereIn('selection_session_id', PpdbSelectionSession::query()
                     ->select('id')->where('ppdb_wave_id', $wave->id)->where('starts_at', $target->starts_at));
                 $booked->whereKeyNot($locked->id);
