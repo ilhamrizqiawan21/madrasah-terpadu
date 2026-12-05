@@ -14,6 +14,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 3. SPP bulan pertama tetap wajib terhubung ke jenis SPP unit (diperlukan untuk invoice SPP lunas saat konversi), tetapi nominalnya boleh diketik (`ppdb_waves.spp_amount`; kosong = tarif jenis SPP).
 4. Rincian komponen dibekukan ke `ppdb_entrance_bills.entrance_lines` saat tagihan terbit dan tampil per baris di tagihan siswa/wali. Tagihan lama tanpa rincian tampil sebagai satu baris "Uang pangkal".
 5. Pengaturan terkunci setelah pengumuman (sama seperti sebelumnya). `configureFee` nominal tunggal tetap ada dan menghapus rincian.
+
 ## ADR-058 — Dashboard PPDB dan pengaturan wawancara per gelombang (Diterima pemilik 2026-12-05, permintaan klien; mengubah ADR-057 butir 3)
 
 **Konteks:** Klien meminta satu layar ringkasan PPDB (gambar WhatsApp 12.17.57): angka pendaftar, kalender jadwal wawancara per minggu dengan kuota per jam, daftar peserta hari terpilih, dan menu cepat. Klien juga ingin jam, kuota, dan lama waktu memilih wawancara bisa diatur panitia, tidak terpaku pada angka di `config/ppdb.php` (ADR-057 butir 3). Dikerjakan pemilik bersama Claude di mesin lokal (`ce282b4`), ditinjau dan dipasang Claude di server.
