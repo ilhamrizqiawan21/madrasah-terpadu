@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Guardian;
 
 use App\Enums\Feature;
+use App\Enums\PpdbFlow;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GuardianHomeResource;
 use App\Models\PpdbApplicant;
@@ -13,6 +14,7 @@ use App\Services\Features\FeatureFlags;
 use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Ppdb\PpdbPortalService;
+use App\Services\Ppdb\PpdbRequirementService;
 use App\Services\ReportGrades\RemedialReportService;
 use App\Support\GuardianContext;
 use Illuminate\Http\Request;
@@ -25,6 +27,7 @@ class HomeController extends Controller
         private readonly GuardianHomeSummaryService $summary,
         private readonly PpdbPortalService $ppdbPortal,
         private readonly GatewayHealthService $gateway,
+        private readonly PpdbRequirementService $requirements,
     ) {}
 
     public function __invoke(Request $request, FeatureFlags $features, RemedialReportService $remedialReports): Response
@@ -38,6 +41,7 @@ class HomeController extends Controller
         $ppdbApplicants = $this->ppdbPortal->applicantsForGuardian($user)
             ->map(function (PpdbApplicant $applicant) use ($gatewayEnabled): array {
                 $selection = $this->ppdbPortal->selectionSummary($applicant);
+                $staged = $applicant->wave->flow === PpdbFlow::Staged;
 
                 return [
                     'id' => $applicant->id,
@@ -53,8 +57,13 @@ class HomeController extends Controller
                     'decision' => $selection['decision'],
                     'decision_label' => $selection['decision_label'],
                     'placement' => $selection['placement'],
-                    'slots' => $this->ppdbPortal->documentSlots($applicant),
+                    // Alur bertahap: persyaratan memakai definisi gelombang dan baru terbuka setelah lulus
+                    // + uang pangkal lunas, jadi slot berkas model lama tidak ditampilkan (unggahannya pasti ditolak).
+                    'staged' => $staged,
+                    'requirements_unlocked' => $staged && $this->requirements->isUnlocked($applicant),
+                    'slots' => $staged ? [] : $this->ppdbPortal->documentSlots($applicant),
                     'current_step' => collect($this->ppdbPortal->homeSummary($applicant)['timeline'])->firstWhere('state', 'now'),
+                    'selection' => $this->ppdbPortal->selectionBooking($applicant),
                 ];
             })
             ->values()

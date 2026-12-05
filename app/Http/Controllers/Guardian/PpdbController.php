@@ -11,6 +11,7 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\PpdbSelectionSession;
 use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
@@ -18,6 +19,7 @@ use App\Services\Payments\PaymentOrderService;
 use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbRequirementService;
+use App\Services\Ppdb\PpdbSelectionSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +28,7 @@ use Inertia\Response;
 
 /**
  * Aksi PPDB dari portal wali atas nama anak pendaftar (ADR-052 butir 7, T-2206):
- * unggah/ganti berkas dan bayar biaya formulir lewat Midtrans.
+ * unggah/ganti berkas, pilih jadwal seleksi, dan bayar biaya formulir lewat Midtrans.
  */
 class PpdbController extends Controller
 {
@@ -55,6 +57,19 @@ class PpdbController extends Controller
         $doc = $this->portal->uploadDocument($applicant, (string) $data['requirement'], $file, $actor);
 
         return back()->with('success', "{$doc->requirement} untuk {$applicant->name} terkirim.");
+    }
+
+    /** Wali memilih atau mengganti jadwal seleksi anak; aturan sama dengan portal pendaftar. */
+    public function bookSession(Request $request, PpdbApplicant $applicant, PpdbSelectionSessionService $sessions): RedirectResponse
+    {
+        $data = $request->validate([
+            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
+        ]);
+
+        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
+        $sessions->book($applicant, $session, $this->actor($request));
+
+        return back()->with('success', "Jadwal seleksi {$applicant->name} tersimpan.");
     }
 
     public function storeAnswers(

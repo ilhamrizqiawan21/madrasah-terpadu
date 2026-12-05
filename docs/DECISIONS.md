@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-056 — Wali boleh memilih jadwal seleksi anak dari portal wali (Diterima pemilik 2026-12-05)
+
+**Konteks:** ADR-053 menempatkan pemilihan sesi seleksi di akun pendaftar saja. Saat uji MI-0009, wali hanya melihat "Lihat tagihan" di beranda dan tidak tahu jadwal dipilih dari akun anak; slot berkas model lama juga tampil pada gelombang bertahap sehingga unggahan wali ditolak tanpa pesan.
+
+**Keputusan pemilik:**
+
+1. Wali yang terhubung ke pendaftar (nomor HP wali, atau relasi siswa setelah konversi) memilih/mengganti jadwal dari kartu PPDB beranda wali. Aturan dan audit sama dengan portal pendaftar (`PpdbSelectionSessionService::book`: formulir lunas, sebelum batas pilih sesi, sesi aktif berkuota yang belum dimulai). Rute `guardian.ppdb.session.book`.
+2. Payload jadwal satu sumber: `PpdbPortalService::selectionBooking`, dipakai beranda pendaftar dan beranda wali; tampilan bersama `components/ppdb/selection-schedule.tsx`.
+3. Persyaratan tetap bertahap: pada gelombang bertahap kartu wali tidak menampilkan slot berkas lama; setelah tahap persyaratan terbuka, kartu memberi tahu bahwa isian dan unggah dilakukan dari akun pendaftar (menu Berkas). Formulir persyaratan bertahap di portal wali belum dibuat (usulan lanjutan bila diminta).
+4. Notifikasi PPDB yang menautkan halaman pendaftar (`/siswa...`) diarahkan ke halaman wali setara untuk akun wali (`/siswa/tagihan` → `/wali/tagihan`, lainnya → `/wali`).
+
 ## ADR-055 — Susunan menu panitia PPDB mengikuti urutan kerja (disetujui pemilik, 2026-12-05)
 
 **Konteks:** ADR-053 menetapkan empat menu panitia. Hasil audit ujung ke ujung 2026-12-05 menemukan dua pekerjaan harian panitia yang letaknya salah. Pertama, kehadiran seleksi dan jadwal ulang hanya bisa dicatat lewat dialog per pendaftar di Data Pendaftar, padahal satu sesi bisa berisi 15 peserta. Kedua, tombol "Umumkan hasil" ada di baris gelombang di Pengaturan PPDB, padahal mockup P8 menaruhnya di halaman Seleksi. Pengaturan bertahap (alur, uang pangkal, sesi, persyaratan) juga tersembunyi di satu dialog panjang di balik tombol "Alur". Pemilik menyetujui penyesuaian ("oke silahkan sesuaikan").

@@ -1,10 +1,12 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { CreditCard, Upload } from 'lucide-react';
+import { ChevronRight, CreditCard, FileCheck2, Upload } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import GuardianPpdbController from '@/actions/App/Http/Controllers/Guardian/PpdbController';
 import { StatusBadge } from '@/components/app/status-badge';
+import { SelectionSchedule } from '@/components/ppdb/selection-schedule';
+import type { SelectionPayload } from '@/components/ppdb/selection-schedule';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -51,8 +53,11 @@ export type GuardianPpdbApplicant = {
         homeroom_teacher: string | null;
         starts_on: string | null;
     } | null;
+    staged: boolean;
+    requirements_unlocked: boolean;
     slots: GuardianPpdbSlot[];
     current_step: { step: number; title: string; meta: string } | null;
+    selection: SelectionPayload | null;
 };
 
 export function GuardianPpdbCards({
@@ -70,6 +75,15 @@ export function GuardianPpdbCards({
         requirement: '',
         document: null,
     });
+
+    // Server bisa menolak dengan kunci selain `document` (requirement/requirements/applicant);
+    // tampilkan semuanya agar unggahan tidak gagal tanpa pesan.
+    const uploadErrors = form.errors as Record<string, string | undefined>;
+    const uploadError =
+        uploadErrors.document ??
+        uploadErrors.requirement ??
+        uploadErrors.requirements ??
+        uploadErrors.applicant;
 
     if (applicants.length === 0) {
         return null;
@@ -194,16 +208,6 @@ export function GuardianPpdbCards({
                                 <p className="text-xs text-muted-foreground">
                                     {applicant.current_step.meta}
                                 </p>
-                                <Button
-                                    asChild
-                                    size="sm"
-                                    variant="outline"
-                                    className="mt-3 w-full"
-                                >
-                                    <Link href="/wali/tagihan">
-                                        Lihat tagihan
-                                    </Link>
-                                </Button>
                             </div>
                         ) : null}
 
@@ -236,6 +240,33 @@ export function GuardianPpdbCards({
                                 Bayar biaya formulir (
                                 {formatRupiah(applicant.form_fee)})
                             </Button>
+                        ) : null}
+
+                        {applicant.selection && !applicant.converted ? (
+                            <div className="border-t border-border pt-3">
+                                <SelectionSchedule
+                                    variant="inset"
+                                    selection={applicant.selection}
+                                    bookUrl={GuardianPpdbController.bookSession.url(
+                                        applicant.id,
+                                    )}
+                                    billingHref="/wali/tagihan"
+                                />
+                            </div>
+                        ) : null}
+
+                        {applicant.staged &&
+                        applicant.requirements_unlocked &&
+                        !applicant.converted ? (
+                            <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                                <FileCheck2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                                <p className="text-muted-foreground">
+                                    Tahap persyaratan sudah terbuka. Isian data
+                                    dan unggah berkas dilakukan dari akun
+                                    pendaftar ({applicant.registration_number}),
+                                    menu Berkas.
+                                </p>
+                            </div>
                         ) : null}
 
                         {actionSlots.length > 0 ? (
@@ -288,6 +319,21 @@ export function GuardianPpdbCards({
                                 </ul>
                             </div>
                         ) : null}
+
+                        {!applicant.converted ? (
+                            <div className="-mx-4 -mb-4 border-t border-border">
+                                <Link
+                                    href="/wali/tagihan"
+                                    className="flex items-center justify-between rounded-b-xl px-4 py-3 text-sm font-medium text-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                                >
+                                    Lihat tagihan pendaftaran
+                                    <ChevronRight
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                </Link>
+                            </div>
+                        ) : null}
                     </section>
                 );
             })}
@@ -327,9 +373,12 @@ export function GuardianPpdbCards({
                                     )
                                 }
                             />
-                            {form.errors.document ? (
-                                <p className="text-xs text-destructive">
-                                    {form.errors.document}
+                            {uploadError ? (
+                                <p
+                                    role="alert"
+                                    className="text-xs text-destructive"
+                                >
+                                    {uploadError}
                                 </p>
                             ) : null}
                         </div>

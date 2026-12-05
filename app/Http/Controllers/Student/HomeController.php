@@ -6,15 +6,12 @@ namespace App\Http\Controllers\Student;
 
 use App\Enums\ExamResultStatus;
 use App\Enums\Feature;
-use App\Enums\PpdbFlow;
-use App\Enums\SelectionAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\ExamSession;
 use App\Models\LessonSchedule;
 use App\Models\PpdbApplicant;
-use App\Models\PpdbSelectionSession;
 use App\Models\ReportCard;
 use App\Models\Student;
 use App\Models\User;
@@ -45,7 +42,7 @@ class HomeController extends Controller
             return Inertia::render('student/portal/home', [
                 'applicant' => $portal->applicantHeader($applicant),
                 'summary' => $portal->homeSummary($applicant, $portal->paidFormOrder($applicant)),
-                'selection' => $this->selectionPayload($applicant),
+                'selection' => $portal->selectionBooking($applicant),
             ]);
         }
 
@@ -165,69 +162,5 @@ class HomeController extends Controller
                 ? $remedialReports->forStudent($student)
                 : [],
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function selectionPayload(PpdbApplicant $applicant): ?array
-    {
-        $applicant->loadMissing(['wave', 'selectionSession']);
-        $wave = $applicant->wave;
-        if ($wave->flow !== PpdbFlow::Staged) {
-            return null;
-        }
-
-        $now = CarbonImmutable::now(AppTimezone::name());
-        $deadline = $wave->selection_booking_deadline?->setTimezone(AppTimezone::name());
-        $bookingOpen = $applicant->isPaid()
-            && $applicant->disqualified_at === null
-            && $applicant->status !== PpdbApplicant::CONVERTED
-            && $applicant->decision === 'pending'
-            && $applicant->selection_attendance === SelectionAttendance::Scheduled
-            && ! $wave->isAnnounced()
-            && $deadline !== null && $now->lt($deadline);
-
-        $sessions = $wave->selectionSessions()
-            ->withCount(['applicants as booked_count' => fn ($q) => $q->whereNull('disqualified_at')])
-            ->where('is_active', true)
-            ->get()
-            ->map(static function (PpdbSelectionSession $s): array {
-                $booked = (int) $s->getAttribute('booked_count');
-                $cap = $s->capacity;
-
-                return [
-                    'id' => $s->id,
-                    'starts_at' => $s->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
-                    'ends_at' => $s->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
-                    'capacity' => $cap,
-                    'booked_count' => $booked,
-                    'remaining' => $cap !== null ? max(0, $cap - $booked) : 0,
-                    'bookable' => $cap !== null && $booked < $cap && $s->starts_at->isFuture(),
-                ];
-            })
-            ->values()
-            ->all();
-
-        $current = $applicant->selectionSession;
-
-        return [
-            'flow' => $wave->flow->value,
-            'booking_deadline' => $deadline?->toIso8601String(),
-            'booking_open' => $bookingOpen,
-            // Jadwal ditampilkan sampai hasil diumumkan; sesudahnya yang penting tahap berikutnya.
-            'finished' => $wave->isAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
-            'form_paid' => $applicant->isPaid(),
-            'disqualified_at' => $applicant->disqualified_at?->setTimezone(AppTimezone::name())->toIso8601String(),
-            'disqualification_reason' => $applicant->disqualification_reason,
-            'attendance' => $applicant->selection_attendance->value,
-            'attendance_label' => $applicant->selection_attendance->label(),
-            'current_session' => $current !== null ? [
-                'id' => $current->id,
-                'starts_at' => $current->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
-                'ends_at' => $current->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
-            ] : null,
-            'available_sessions' => $sessions,
-        ];
     }
 }

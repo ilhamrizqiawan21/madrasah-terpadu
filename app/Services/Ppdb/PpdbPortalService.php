@@ -18,6 +18,7 @@ use App\Models\PaymentOrder;
 use App\Models\PpdbAnnouncement;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
 use App\Models\User;
 use App\Notifications\PpdbStatusNotification;
@@ -408,6 +409,74 @@ final class PpdbPortalService
                 ['step' => 7, 'title' => 'Lengkapi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
                 ['step' => 8, 'title' => 'Resmi menjadi siswa', 'meta' => $converted ? ($this->activeClassroomName($applicant) ?? 'Sudah menjadi siswa') : 'Diproses panitia setelah persyaratan lengkap', 'state' => $converted ? 'done' : ($complete ? 'now' : 'upcoming')],
             ],
+        ];
+    }
+
+    /**
+     * Jadwal seleksi gelombang bertahap untuk portal pendaftar dan portal wali: sesi yang
+     * tersedia, sesi terpilih, dan apakah pemilihan masih terbuka. Aturan pemesanan tetap
+     * dijaga PpdbSelectionSessionService::book; payload ini hanya untuk tampilan.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function selectionBooking(PpdbApplicant $applicant): ?array
+    {
+        $applicant->loadMissing(['wave', 'selectionSession']);
+        $wave = $applicant->wave;
+        if ($wave->flow !== PpdbFlow::Staged) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now(AppTimezone::name());
+        $deadline = $wave->selection_booking_deadline?->setTimezone(AppTimezone::name());
+        $bookingOpen = $applicant->isPaid()
+            && $applicant->disqualified_at === null
+            && $applicant->status !== PpdbApplicant::CONVERTED
+            && $applicant->decision === 'pending'
+            && $applicant->selection_attendance === SelectionAttendance::Scheduled
+            && ! $wave->isAnnounced()
+            && $deadline !== null && $now->lt($deadline);
+
+        $sessions = $wave->selectionSessions()
+            ->withCount(['applicants as booked_count' => fn ($q) => $q->whereNull('disqualified_at')])
+            ->where('is_active', true)
+            ->get()
+            ->map(static function (PpdbSelectionSession $s): array {
+                $booked = (int) $s->getAttribute('booked_count');
+                $cap = $s->capacity;
+
+                return [
+                    'id' => $s->id,
+                    'starts_at' => $s->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                    'ends_at' => $s->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                    'capacity' => $cap,
+                    'booked_count' => $booked,
+                    'remaining' => $cap !== null ? max(0, $cap - $booked) : 0,
+                    'bookable' => $cap !== null && $booked < $cap && $s->starts_at->isFuture(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $current = $applicant->selectionSession;
+
+        return [
+            'flow' => $wave->flow->value,
+            'booking_deadline' => $deadline?->toIso8601String(),
+            'booking_open' => $bookingOpen,
+            // Jadwal ditampilkan sampai hasil diumumkan; sesudahnya yang penting tahap berikutnya.
+            'finished' => $wave->isAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
+            'form_paid' => $applicant->isPaid(),
+            'disqualified_at' => $applicant->disqualified_at?->setTimezone(AppTimezone::name())->toIso8601String(),
+            'disqualification_reason' => $applicant->disqualification_reason,
+            'attendance' => $applicant->selection_attendance->value,
+            'attendance_label' => $applicant->selection_attendance->label(),
+            'current_session' => $current !== null ? [
+                'id' => $current->id,
+                'starts_at' => $current->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                'ends_at' => $current->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
+            ] : null,
+            'available_sessions' => $sessions,
         ];
     }
 
