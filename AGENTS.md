@@ -14,3 +14,9 @@ Instruksi untuk semua agen AI di repo ini (Gemini, Claude, Codex, Cursor, dan la
     - **Gemini:** Implementator Code.
 7. **Duplikasi alur aplikasi lama (sejak 2026-11-28): ikuti `docs/LEGACY_DUPLICATION.md`.** Pembagian: Claude = Keuangan Siswa, Pembayaran online, Akuntansi & Kas, Kantin; Gemini = grup menu lainnya. Aplikasi lama hanya-baca.
 8. **Efisiensi & Pengujian:** Semua agen dilarang bekerja berputar-putar (maksimal 2 percobaan gagal pada masalah yang sama lalu laporkan ke Claude/User); efisiensi tidak boleh mengorbankan hasil dan kualitas. Jalankan hanya test yang benar-benar diperlukan; untuk suite besar (mis. `pest` penuh), jalankan secara **paralel** (`./vendor/bin/pest --parallel`) bila aman dengan setup DB uji. Gunakan skill `antislop` / `antislop-ui` dan `playwright-cli` untuk pekerjaan UI mengacu pada `~/Projects/standar-ui-project`.
+
+## Pekerjaan UI
+
+Ikuti aturan UI global agen (Codex: `~/.codex/AGENTS.md` §3, Gemini: `~/.gemini/config/GEMINI.md` §2): antislop mode `during`, jangan mengarang arah desain, laporan wajib berisi `## Design Gate`. Sumber arah desain project ini:
+
+- `docs/DESIGN.md`, mockup `docs/mockup/menu.html`, dan `/home/ilhamzp/Projects/standar-ui-project/projects/madrasah-terpadu/` (`theme.md`). Komponen di `resources/js/components/` (shadcn/ui).
