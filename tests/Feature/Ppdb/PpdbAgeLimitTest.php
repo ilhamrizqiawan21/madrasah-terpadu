@@ -81,3 +81,22 @@ test('input panitia ikut dicek; data lama yang tanggal lahirnya tidak diubah tet
     $this->actingAs($this->admin)->put(route('admin.ppdb.applicants.update', $applicant), agePayload($wave->id, '2025-02-01'))
         ->assertSessionHasErrors('birth_date');
 });
+
+test('formulir pendaftaran situs menampilkan batas usia gelombang', function (): void {
+    ageWave(['min_age_months' => 72, 'max_age_months' => 95]);
+
+    $this->get(route('site.ppdb.create'))->assertOk()->assertSee('usia minimal 6 tahun dan maksimal 7 tahun per 1 Juli 2027');
+});
+
+test('situs tidak menawarkan gelombang yang sudah diumumkan atau tahun ajarannya sudah mulai', function (): void {
+    ageWave(['name' => 'Gelombang Terbuka']);
+    ageWave(['name' => 'Gelombang Selesai'])->forceFill(['flow' => 'staged', 'announced_at' => now()])->save();
+    $started = AcademicYear::factory()->create(['name' => '2026/2027', 'starts_on' => '2026-07-01']);
+    ageWave(['name' => 'Gelombang Lampau', 'academic_year_id' => $started->id]);
+
+    $this->get(route('site.ppdb.create'))->assertOk()
+        ->assertSee('Gelombang Terbuka')->assertDontSee('Gelombang Selesai')->assertDontSee('Gelombang Lampau');
+
+    $done = PpdbWave::query()->where('name', 'Gelombang Selesai')->sole();
+    $this->post(route('site.ppdb.store'), agePayload($done->id, '2020-01-01'))->assertSessionHasErrors('ppdb_wave_id');
+});

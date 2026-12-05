@@ -192,7 +192,8 @@ class PpdbWave extends Model
 
     /**
      * Status pendaftaran untuk publik (ADR-039). $passed = jumlah keputusan lulus di gelombang ini.
-     * Kuota penuh menutup pendaftaran otomatis, meski gelombang masih aktif.
+     * Kuota penuh menutup pendaftaran otomatis, meski gelombang masih aktif. Gelombang yang tahun ajarannya
+     * sudah mulai, atau gelombang bertahap yang hasilnya sudah diumumkan, tidak lagi menerima pendaftar baru.
      */
     public function publicStatus(int $passed, CarbonImmutable $today): string
     {
@@ -200,6 +201,8 @@ class PpdbWave extends Model
             ! $this->is_active => self::STATUS_CLOSED,
             $this->opens_on !== null && $today->lt($this->opens_on) => self::STATUS_UPCOMING,
             $this->closes_on !== null && $today->gt($this->closes_on) => self::STATUS_ENDED,
+            $this->flow === PpdbFlow::Staged && $this->isAnnounced() => self::STATUS_ENDED,
+            $this->hasAcademicYearStartedAt($today) => self::STATUS_ENDED,
             $passed >= $this->quota => self::STATUS_FULL,
             default => self::STATUS_OPEN,
         };

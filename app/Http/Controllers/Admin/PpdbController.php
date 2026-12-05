@@ -69,7 +69,7 @@ class PpdbController extends Controller
         $search = trim($request->string('search')->toString());
         $paginator = PpdbWave::query()->with([
             'unit:id,code',
-            'academicYear:id,name',
+            'academicYear:id,name,starts_on',
             'announcements',
             'selectionSessions' => fn ($q) => $q->withCount(['applicants as booked_count' => fn (Builder $aq) => $aq->whereNull('disqualified_at')]),
             'requirementDefinitions',

@@ -911,7 +911,7 @@ final class PpdbPortalService
     private function nextOpenWave(PpdbWave $currentWave): ?array
     {
         $today = $this->today();
-        $candidates = PpdbWave::query()
+        $candidates = PpdbWave::query()->with('academicYear:id,starts_on')
             ->where('unit_id', $currentWave->unit_id)
             ->where('is_active', true)
             ->whereKeyNot($currentWave->id)
