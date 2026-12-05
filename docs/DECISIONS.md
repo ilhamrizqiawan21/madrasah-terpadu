@@ -3,6 +3,19 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-057 — Jadwal seleksi: pilih hari lalu jam, terkunci setelah dipilih, hari kerja saja (Diterima pemilik 2026-12-05, permintaan klien)
+
+**Konteks:** Setelah ADR-056 klien menguji jadwal di portal: hari sudah tampil, tetapi klien meminta (1) setelah memilih hari muncul pilihan jam, (2) jadwal yang sudah dipilih tidak boleh diganti sendiri, penggantian lewat admin, (3) wawancara hanya hari kerja, Sabtu dan Ahad tidak ada. Pelaksana ditunjuk pemilik: Codex (5.6 Luna high); Claude meninjau tiap tugas.
+
+**Keputusan:**
+
+1. **Model data tetap.** Satu `ppdb_selection_sessions` = satu slot jam berkuota. Tidak ada tabel baru. "Hari" adalah pengelompokan sesi menurut tanggal WITA `starts_at`.
+2. **Hari kerja saja (Senin–Jumat WITA).** `PpdbSelectionSessionService::save` menolak sesi yang mulai pada Sabtu/Ahad atau yang `ends_at`-nya jatuh di tanggal lain (pesan galat jelas). `book` dan `reschedule` menolak sesi akhir pekan (menjaga data lama). Payload portal tidak menampilkan sesi akhir pekan. Libur nasional di luar cakupan.
+3. **Terkunci setelah memilih.** `book` oleh pendaftar atau wali ditolak bila `selection_session_id` sudah terisi: "Jadwal sudah dipilih. Hubungi panitia untuk mengganti." Panitia mengganti lewat `reschedule` (alasan wajib, sudah ada di menu Jadwal Seleksi). `selectionBooking` menambah `locked` (bool) dan `contact` (kontak gelombang).
+4. **Portal (pendaftar dan wali, satu komponen `components/ppdb/selection-schedule.tsx`).** Langkah 1: daftar hari kerja yang punya slot tersedia (tanggal lengkap + sisa kursi total hari itu; hari penuh tampil nonaktif). Langkah 2: setelah hari dipilih, muncul daftar jam (rentang WITA + sisa kursi). Langkah 3: dialog konfirmasi "Jadwal tidak dapat diganti sendiri setelah disimpan." Setelah tersimpan, tampil kartu jadwal terpilih + pesan hubungi panitia (dengan kontak bila ada), tanpa daftar pilihan.
+5. **Panitia membuat slot sekaligus.** Di tab Jadwal seleksi, "Tambah jadwal" menerima: tanggal (hari kerja), jam mulai, jam selesai, durasi per slot (menit), kuota per slot, lalu membuat N sesi dalam satu transaksi (batas wajar, mis. maks 24 slot). Slot yang tumpang tindih dengan sesi lain di gelombang dan hari yang sama ditolak. Ubah per slot tetap tersedia. Sesi lama akhir pekan diberi lencana "Akhir pekan, tidak bisa dipilih".
+6. **Data yang sudah ada tidak diubah otomatis.** Di produksi, Gelombang 1 MI saat ini hanya punya sesi akhir pekan (10/17/24 Apr 2027 dari data contoh, 6 Des 2026 dari uji pemilik). MI-0009 (uji) sudah memesan 24 Apr. Setelah P-31 terpasang, panitia membuat slot hari kerja lalu menjadwalkan ulang/menonaktifkan sesi lama. Tindakan atas data produksi hanya atas izin pemilik.
+
 ## ADR-056 — Wali boleh memilih jadwal seleksi anak dari portal wali (Diterima pemilik 2026-12-05)
 
 **Konteks:** ADR-053 menempatkan pemilihan sesi seleksi di akun pendaftar saja. Saat uji MI-0009, wali hanya melihat "Lihat tagihan" di beranda dan tidak tahu jadwal dipilih dari akun anak; slot berkas model lama juga tampil pada gelombang bertahap sehingga unggahan wali ditolak tanpa pesan.
