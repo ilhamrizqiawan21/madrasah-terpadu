@@ -226,11 +226,10 @@ export function GuardianPpdbCards({
                                             Daftar ulang
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            Batas bayar{' '}
-                                            {formatDate(
-                                                applicant.reregistration_bill
-                                                    .due_at,
-                                            )}
+                                            {applicant.reregistration_bill
+                                                .overdue
+                                                ? 'Lewat tenggat'
+                                                : `Batas bayar ${formatDate(applicant.reregistration_bill.due_at)}`}
                                         </p>
                                     </div>
                                     <span className="shrink-0 text-sm font-semibold tabular-nums">

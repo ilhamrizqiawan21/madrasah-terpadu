@@ -5,11 +5,13 @@ declare(strict_types=1);
 use App\Enums\GuardianRelation;
 use App\Enums\PpdbFlow;
 use App\Enums\Role;
+use App\Enums\SelectionAttendance;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\Guardian;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbEntranceBill;
+use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
 use App\Models\Unit;
 use App\Models\User;
@@ -116,6 +118,34 @@ test('beranda wali memakai tahap aktif yang sama dan menampilkan tagihan daftar 
         ->where('ppdbApplicants.0.reregistration_bill.amount', 2500000)
         ->where('ppdbApplicants.0.reregistration_bill.can_pay', false)
         ->where('ppdbApplicants.0.reregistration_bill.due_at', '2027-01-05T23:59:59+08:00'));
+});
+
+test('pendaftar dengan sesi tidak hadir yang diluluskan tetap menandai seleksi selesai', function (): void {
+    $session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+        'capacity' => 10,
+    ]);
+    $applicant = ($this->make)('MI-0011', [
+        'selection_session_id' => $session->id,
+        'selection_attendance' => SelectionAttendance::Absent,
+    ]);
+
+    $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $applicant), ['decision' => 'passed'])->assertSessionHasNoErrors();
+
+    $this->actingAs($applicant->fresh()->user)->get(route('student.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('summary.timeline.2.state', 'done')
+        ->where('summary.timeline.3.state', 'done')
+        ->where('summary.timeline.3.meta', 'Sudah dinilai panitia')
+        ->where('summary.timeline', static function (Collection|array $timeline): bool {
+            $timeline = $timeline instanceof Collection ? $timeline->all() : $timeline;
+
+            return count(array_filter(
+                $timeline,
+                static fn (array $step): bool => $step['state'] === 'now',
+            )) === 1;
+        }));
 });
 
 test('panitia meluluskan beberapa pendaftar sekaligus dan semuanya langsung diumumkan', function (): void {

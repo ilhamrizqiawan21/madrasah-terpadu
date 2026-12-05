@@ -386,6 +386,9 @@ final class PpdbPortalService
         $converted = $applicant->status === PpdbApplicant::CONVERTED;
         $attended = $applicant->selection_attendance === SelectionAttendance::Present;
         $skipMeta = 'Diputuskan panitia tanpa jadwal';
+        $hasSelectionSession = $applicant->selection_session_id !== null;
+        $stage4Done = $attended || ($announced && $hasSelectionSession);
+        $stage4Meta = $attended ? 'Kehadiran telah dicatat' : ($stage4Done ? 'Sudah dinilai panitia' : ($announced ? $skipMeta : 'Ikuti jadwal yang dipilih'));
         $action = null;
         if (! $formPaid) {
             $action = ['title' => 'Bayar biaya formulir', 'description' => 'Lunasi formulir untuk memilih jadwal seleksi dan wawancara.', 'action_label' => 'Bayar formulir', 'target' => 'billing'];
@@ -405,7 +408,7 @@ final class PpdbPortalService
                 ['step' => 1, 'title' => 'Pendaftaran dan akun', 'meta' => $applicant->registration_number, 'state' => 'done'],
                 ['step' => 2, 'title' => 'Pembayaran formulir', 'meta' => $formPaid ? 'Lunas' : 'Belum lunas', 'state' => $formPaid ? 'done' : 'now'],
                 ['step' => 3, 'title' => 'Pilih jadwal seleksi', 'meta' => $applicant->selectionSession !== null ? $applicant->selectionSession->starts_at->setTimezone(AppTimezone::name())->translatedFormat('l, j F Y, H.i').' WITA' : ($announced ? $skipMeta : 'Pilih dari jadwal yang disediakan sekolah'), 'state' => $applicant->selection_session_id !== null ? 'done' : ($announced ? 'skip' : ($formPaid && $active ? 'now' : 'upcoming'))],
-                ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $attended ? 'Kehadiran telah dicatat' : ($announced ? $skipMeta : 'Ikuti jadwal yang dipilih'), 'state' => $attended ? 'done' : ($announced ? 'skip' : ($applicant->selection_session_id !== null && $active ? 'now' : 'upcoming'))],
+                ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $stage4Meta, 'state' => $stage4Done ? 'done' : ($announced ? 'skip' : ($hasSelectionSession && $active ? 'now' : 'upcoming'))],
                 ['step' => 5, 'title' => 'Pengumuman penerimaan', 'meta' => $announced ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision) : 'Menunggu keputusan sekolah', 'state' => $announced ? 'done' : ($attended ? 'now' : 'upcoming')],
                 ['step' => 6, 'title' => 'Pembayaran uang pangkal', 'meta' => $entrancePaid ? 'Lunas' : ($passed ? 'Bayar lunas paling lambat '.($bill?->due_at->setTimezone(AppTimezone::name())->translatedFormat('j F Y') ?? 'satu bulan setelah pengumuman') : 'Terbuka setelah diterima'), 'state' => $entrancePaid ? 'done' : ($passed ? 'now' : 'upcoming')],
                 ['step' => 7, 'title' => 'Lengkapi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
