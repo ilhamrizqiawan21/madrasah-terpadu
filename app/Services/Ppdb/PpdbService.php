@@ -96,7 +96,7 @@ final class PpdbService
     {
         $today = $this->today();
 
-        return PpdbWave::query()->with(['unit:id,code,name', 'academicYear:id,name'])->where('is_active', true)
+        return PpdbWave::query()->with(['unit:id,code,name', 'academicYear:id,name,starts_on'])->where('is_active', true)
             ->withCount(['applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed')])
             ->orderBy('unit_id')->orderBy('name')->get()
             ->filter(fn (PpdbWave $w): bool => in_array(
