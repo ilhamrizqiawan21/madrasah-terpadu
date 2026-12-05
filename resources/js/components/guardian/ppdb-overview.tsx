@@ -38,7 +38,7 @@ export type GuardianPpdbOverviewItem = {
         step: number;
         title: string;
         meta: string;
-        state: 'done' | 'now' | 'upcoming';
+        state: 'done' | 'now' | 'upcoming' | 'skip';
     }[];
 };
 
@@ -221,6 +221,7 @@ export function GuardianPpdbTimeline({
                                 >
                                     <span
                                         aria-hidden="true"
+                                        data-timeline-state={step.state}
                                         className={cn(
                                             'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
                                             step.state === 'done' &&
@@ -229,10 +230,14 @@ export function GuardianPpdbTimeline({
                                                 'bg-primary text-primary-foreground',
                                             step.state === 'upcoming' &&
                                                 'bg-muted text-muted-foreground',
+                                            step.state === 'skip' &&
+                                                'border border-dashed border-border bg-muted/60 text-muted-foreground',
                                         )}
                                     >
                                         {step.state === 'done' ? (
                                             <Check className="size-3.5" />
+                                        ) : step.state === 'skip' ? (
+                                            '–'
                                         ) : (
                                             step.step
                                         )}
@@ -242,6 +247,8 @@ export function GuardianPpdbTimeline({
                                             className={cn(
                                                 'text-sm font-medium',
                                                 step.state === 'upcoming' &&
+                                                    'text-muted-foreground',
+                                                step.state === 'skip' &&
                                                     'text-muted-foreground',
                                             )}
                                         >

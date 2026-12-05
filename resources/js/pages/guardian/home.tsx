@@ -288,8 +288,19 @@ export default function GuardianHome({
 
     if (!home) {
         return (
-            <GuardianLayout requireChild={ppdbApplicants.length === 0}>
-                <Head title="Beranda" />
+            <GuardianLayout
+                title={
+                    ppdbApplicants.length > 0 ? 'Pendaftaran PPDB' : 'Beranda'
+                }
+                requireChild={ppdbApplicants.length === 0}
+            >
+                <Head
+                    title={
+                        ppdbApplicants.length > 0
+                            ? 'Pendaftaran PPDB'
+                            : 'Beranda'
+                    }
+                />
                 {ppdbApplicants.length > 0 ? (
                     <GuardianPpdbCards applicants={ppdbApplicants} />
                 ) : null}

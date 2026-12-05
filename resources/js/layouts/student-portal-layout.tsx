@@ -97,7 +97,7 @@ export default function StudentPortalLayout({
                             <div className="truncate text-xs text-muted-foreground">
                                 {subtitle}
                             </div>
-                            <h1 className="truncate text-base font-semibold">
+                            <h1 className="text-base font-semibold break-words">
                                 {title ??
                                     `PPDB ${applicant.academic_year} · ${applicant.wave}`}
                             </h1>

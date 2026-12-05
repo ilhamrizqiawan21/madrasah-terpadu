@@ -15,8 +15,11 @@ use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbRequirementService;
+use App\Services\Ppdb\PpdbReregistrationPolicy;
 use App\Services\ReportGrades\RemedialReportService;
+use App\Support\AppTimezone;
 use App\Support\GuardianContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +31,7 @@ class HomeController extends Controller
         private readonly PpdbPortalService $ppdbPortal,
         private readonly GatewayHealthService $gateway,
         private readonly PpdbRequirementService $requirements,
+        private readonly PpdbReregistrationPolicy $reregistration,
     ) {}
 
     public function __invoke(Request $request, FeatureFlags $features, RemedialReportService $remedialReports): Response
@@ -42,6 +46,21 @@ class HomeController extends Controller
             ->map(function (PpdbApplicant $applicant) use ($gatewayEnabled): array {
                 $selection = $this->ppdbPortal->selectionSummary($applicant);
                 $staged = $applicant->wave->flow === PpdbFlow::Staged;
+                $bill = $applicant->entranceBill;
+                $now = CarbonImmutable::now(AppTimezone::name());
+                $pastFinalDate = $bill !== null && $this->reregistration->pastFinalDate($applicant->wave, $now);
+                $reregistrationBill = $bill !== null && ! $bill->isPaid()
+                    ? [
+                        'amount' => $bill->amount,
+                        'due_at' => $bill->due_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                        'overdue' => $bill->due_at->lessThan($now),
+                        'can_pay' => $gatewayEnabled
+                            && $applicant->disqualified_at === null
+                            && ! $applicant->isExpired()
+                            && ! $pastFinalDate,
+                        'final_deadline_passed' => $pastFinalDate,
+                    ]
+                    : null;
 
                 return [
                     'id' => $applicant->id,
@@ -63,6 +82,7 @@ class HomeController extends Controller
                     'requirements_unlocked' => $staged && $this->requirements->isUnlocked($applicant),
                     'slots' => $staged ? [] : $this->ppdbPortal->documentSlots($applicant),
                     'current_step' => collect($this->ppdbPortal->homeSummary($applicant)['timeline'])->firstWhere('state', 'now'),
+                    'reregistration_bill' => $reregistrationBill,
                     'selection' => $this->ppdbPortal->selectionBooking($applicant),
                 ];
             })

@@ -20,7 +20,7 @@ type TimelineStep = {
     step: number;
     title: string;
     meta: string;
-    state: 'done' | 'now' | 'upcoming';
+    state: 'done' | 'now' | 'upcoming' | 'skip';
 };
 
 type Props = {
@@ -87,7 +87,7 @@ export default function StudentPortalHome({
                     </section>
                 ) : null}
 
-                {selection ? (
+                {selection && !selection.finished ? (
                     <SelectionSchedule
                         selection={selection}
                         bookUrl={PpdbPortalController.bookSession.url()}
@@ -105,6 +105,7 @@ export default function StudentPortalHome({
                             >
                                 <span
                                     aria-hidden="true"
+                                    data-timeline-state={item.state}
                                     className={cn(
                                         'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
                                         item.state === 'done' &&
@@ -113,10 +114,14 @@ export default function StudentPortalHome({
                                             'bg-primary text-primary-foreground',
                                         item.state === 'upcoming' &&
                                             'bg-muted text-muted-foreground',
+                                        item.state === 'skip' &&
+                                            'border border-dashed border-border bg-muted/60 text-muted-foreground',
                                     )}
                                 >
                                     {item.state === 'done' ? (
                                         <Check className="size-3.5" />
+                                    ) : item.state === 'skip' ? (
+                                        '–'
                                     ) : (
                                         item.step
                                     )}
@@ -126,6 +131,8 @@ export default function StudentPortalHome({
                                         className={cn(
                                             'text-sm font-medium',
                                             item.state === 'upcoming' &&
+                                                'text-muted-foreground',
+                                            item.state === 'skip' &&
                                                 'text-muted-foreground',
                                         )}
                                     >

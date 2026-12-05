@@ -57,6 +57,13 @@ export type GuardianPpdbApplicant = {
     requirements_unlocked: boolean;
     slots: GuardianPpdbSlot[];
     current_step: { step: number; title: string; meta: string } | null;
+    reregistration_bill: {
+        amount: number;
+        due_at: string;
+        overdue: boolean;
+        can_pay: boolean;
+        final_deadline_passed: boolean;
+    } | null;
     selection: SelectionPayload | null;
 };
 
@@ -211,6 +218,66 @@ export function GuardianPpdbCards({
                             </div>
                         ) : null}
 
+                        {applicant.reregistration_bill ? (
+                            <div className="space-y-2 rounded-lg border border-accent-attention/60 bg-accent-attention/10 p-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold">
+                                            Daftar ulang
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            Batas bayar{' '}
+                                            {formatDate(
+                                                applicant.reregistration_bill
+                                                    .due_at,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                                        {formatRupiah(
+                                            applicant.reregistration_bill
+                                                .amount,
+                                        )}
+                                    </span>
+                                </div>
+                                {applicant.reregistration_bill.can_pay ? (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="w-full"
+                                        disabled={payingId === applicant.id}
+                                        onClick={() => {
+                                            setPayingId(applicant.id);
+                                            router.post(
+                                                GuardianPpdbController.payEntranceFee.url(
+                                                    applicant.id,
+                                                ),
+                                                {},
+                                                {
+                                                    onFinish: () =>
+                                                        setPayingId(null),
+                                                },
+                                            );
+                                        }}
+                                    >
+                                        {payingId === applicant.id ? (
+                                            <Spinner />
+                                        ) : (
+                                            <CreditCard className="size-4" />
+                                        )}
+                                        Bayar daftar ulang
+                                    </Button>
+                                ) : (
+                                    <p className="text-xs text-muted-foreground">
+                                        {applicant.reregistration_bill
+                                            .final_deadline_passed
+                                            ? 'Batas akhir daftar ulang telah lewat.'
+                                            : 'Bayar di kasir sekolah dengan menyebut nomor pendaftaran.'}
+                                    </p>
+                                )}
+                            </div>
+                        ) : null}
+
                         {!applicant.paid &&
                         applicant.form_fee > 0 &&
                         applicant.gateway_enabled ? (
@@ -243,12 +310,8 @@ export function GuardianPpdbCards({
                         ) : null}
 
                         {applicant.selection &&
-                        !applicant.converted &&
-                        // Setelah pengumuman tanpa sesi terpilih, blok jadwal tidak punya isi.
-                        !(
-                            applicant.selection.finished &&
-                            !applicant.selection.current_session
-                        ) ? (
+                        !applicant.selection.finished &&
+                        !applicant.converted ? (
                             <div className="border-t border-border pt-3">
                                 <SelectionSchedule
                                     variant="inset"

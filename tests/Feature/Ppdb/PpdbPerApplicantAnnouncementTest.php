@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\GuardianRelation;
 use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\Guardian;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbEntranceBill;
 use App\Models\PpdbWave;
@@ -17,6 +19,7 @@ use App\Services\Ppdb\PpdbReregistrationPolicy;
 use App\Services\Ppdb\PpdbService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -71,9 +74,19 @@ test('lulus sebelum tanggal wawancara langsung tampil di portal dengan tagihan d
 
     $this->actingAs($fresh->user)->get(route('student.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('applicant.access.announcements', true)
-        ->where('summary.timeline.3.state', 'done')
-        ->where('summary.timeline.4.state', 'done')
+        ->where('summary.timeline.2.state', 'skip')
+        ->where('summary.timeline.3.state', 'skip')
         ->where('summary.timeline.5.state', 'now'));
+
+    $this->actingAs($fresh->user)->get(route('student.home'))->assertInertia(fn (Assert $page) => $page
+        ->where('summary.timeline', static function (Collection|array $timeline): bool {
+            $timeline = $timeline instanceof Collection ? $timeline->all() : $timeline;
+
+            return count(array_filter(
+                $timeline,
+                static fn (array $step): bool => $step['state'] === 'now',
+            )) === 1;
+        }));
     $this->actingAs($fresh->user)->get(route('student.portal.announcements'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('selection.decision', 'passed'));
 
@@ -81,6 +94,28 @@ test('lulus sebelum tanggal wawancara langsung tampil di portal dengan tagihan d
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $applicant), ['decision' => 'passed', 'interview_score' => 90])->assertSessionHasNoErrors();
     expect(PpdbEntranceBill::query()->count())->toBe(1);
     Notification::assertSentToTimes($fresh->user, PpdbStatusNotification::class, 1);
+});
+
+test('beranda wali memakai tahap aktif yang sama dan menampilkan tagihan daftar ulang terbuka', function (): void {
+    config()->set('services.midtrans.server_key', '');
+    config()->set('services.midtrans.client_key', '');
+    $guardianUser = User::factory()->create(['username' => '081255550123']);
+    $guardianUser->assignRole(Role::Guardian->value);
+    Guardian::query()->create([
+        'user_id' => $guardianUser->id,
+        'name' => 'Wali Pendaftar',
+        'phone' => '081255550123',
+        'relation' => GuardianRelation::Father,
+    ]);
+    $applicant = ($this->make)('WALI-1', ['parent_phone' => '081255550123']);
+
+    app(PpdbService::class)->score($applicant, null, null, 'passed', null, $this->admin);
+
+    $this->actingAs($guardianUser)->get(route('guardian.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('ppdbApplicants.0.current_step.title', 'Pembayaran uang pangkal')
+        ->where('ppdbApplicants.0.reregistration_bill.amount', 2500000)
+        ->where('ppdbApplicants.0.reregistration_bill.can_pay', false)
+        ->where('ppdbApplicants.0.reregistration_bill.due_at', '2027-01-05T23:59:59+08:00'));
 });
 
 test('panitia meluluskan beberapa pendaftar sekaligus dan semuanya langsung diumumkan', function (): void {
