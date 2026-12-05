@@ -16,6 +16,8 @@ type Props = {
     room?: string | null;
     cardUrl?: string | null;
     whatsappUrl?: string | null;
+    recipientName?: string | null;
+    recipientRole?: string | null;
     hours?: string | null;
 };
 
@@ -26,6 +28,8 @@ export default function ChildInformation({
     room,
     cardUrl,
     whatsappUrl,
+    recipientName,
+    recipientRole,
     hours,
 }: Props) {
     return (
@@ -64,6 +68,14 @@ export default function ChildInformation({
                 )}
                 {whatsappUrl && (
                     <section className="space-y-3 rounded-xl border bg-card p-4">
+                        <div>
+                            <h3 className="font-semibold">{recipientName}</h3>
+                            {recipientRole && (
+                                <p className="text-sm text-muted-foreground">
+                                    {recipientRole}
+                                </p>
+                            )}
+                        </div>
                         {hours && (
                             <p className="text-sm text-muted-foreground">
                                 Jam layanan · {hours}

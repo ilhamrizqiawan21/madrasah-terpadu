@@ -88,7 +88,7 @@ test('kontak wali memilih nomor yang diizinkan dan tidak membocorkan nomor guru'
     Enrollment::factory()->for($child)->for($year)->for($classroom)->create();
     $url = route('guardian.students.homeroom', $child);
     $this->actingAs($user)->get($url)->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('whatsappUrl', 'https://wa.me/6281299900042'));
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('whatsappUrl', 'https://wa.me/6281299900042')->where('recipientName', $teacher->name)->where('recipientRole', 'Wali kelas '.$classroom->name));
 
     $this->get(route('guardian.home'))->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('home.shortcuts',
@@ -97,7 +97,7 @@ test('kontak wali memilih nomor yang diizinkan dan tidak membocorkan nomor guru'
 
     $teacher->update(['guardian_whatsapp_allowed' => false]);
     $this->get($url)->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('whatsappUrl', 'https://wa.me/6281299900001'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('whatsappUrl', 'https://wa.me/6281299900001')->where('recipientName', 'Nomor sekolah '.$unit->name)->where('recipientRole', null))
         ->assertDontSee('812 9990 0042')->assertDontSee('6281299900042');
 
     $unit->update(['school_phone' => null]);

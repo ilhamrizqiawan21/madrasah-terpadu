@@ -53,13 +53,20 @@ final class ChildInformation
         return DormitoryPlacement::query()->with('room')->where('student_id', $student->id)->whereNull('left_on')->latest('placed_on')->first();
     }
 
-    private function contact(Student $student): ?string
+    /** @return array{whatsappUrl: ?string, recipientName: ?string, recipientRole: ?string} */
+    private function contact(Student $student): array
     {
-        $teacher = $student->enrollments()->where('academic_year_id', $this->year())->with('classroom.homeroomTeacher')->first()?->classroom->homeroomTeacher;
+        $classroom = $student->enrollments()->where('academic_year_id', $this->year())->with('classroom.homeroomTeacher')->first()?->classroom;
+        $teacher = $classroom?->homeroomTeacher;
 
-        return ($teacher?->guardian_whatsapp_allowed ? $this->whatsapp($teacher->phone) : null)
-            ?? $this->whatsapp($student->unit->school_phone)
-            ?? $this->whatsapp($this->settings->identity()['phone']);
+        if ($classroom !== null && $teacher?->guardian_whatsapp_allowed && ($url = $this->whatsapp($teacher->phone)) !== null) {
+            return ['whatsappUrl' => $url, 'recipientName' => $teacher->name, 'recipientRole' => 'Wali kelas '.$classroom->name];
+        }
+
+        $url = $this->whatsapp($student->unit->school_phone) ?? $this->whatsapp($this->settings->identity()['phone']);
+
+        return ['whatsappUrl' => $url, 'recipientName' => $url === null ? null : 'Nomor sekolah '.$student->unit->name, 'recipientRole' => null];
+
     }
 
     private function whatsapp(?string $phone): ?string
@@ -78,7 +85,7 @@ final class ChildInformation
             'library' => $this->loans($student)->exists(),
             'dormitory' => $this->placement($student) !== null,
             'profile' => true,
-            'homeroom' => $this->contact($student) !== null,
+            'homeroom' => $this->contact($student)['whatsappUrl'] !== null,
             default => false,
         };
     }
@@ -112,7 +119,7 @@ final class ChildInformation
                 ['label' => 'Tempat, tanggal lahir', 'detail' => implode(', ', array_filter([$student->birth_place, $student->birth_date?->translatedFormat('j M Y')])) ?: '—'],
                 ['label' => 'Alamat', 'detail' => $student->address ?? '—'],
             ], 'cardUrl' => $this->hasCard($student) ? route('guardian.students.profile.card', $student) : null],
-            'homeroom' => ['whatsappUrl' => $this->contact($student), 'hours' => $this->settings->get(SettingKey::GuardianServiceHours)],
+            'homeroom' => [...$this->contact($student), 'hours' => $this->settings->get(SettingKey::GuardianServiceHours)],
             default => [],
         };
     }
@@ -136,7 +143,8 @@ final class ChildInformation
                     'status' => match ($pass->status) {
                         'returned' => 'Sudah kembali',
                         'cancelled' => 'Dibatalkan',
-                        default => 'Diizinkan',
+                        'out' => 'Sedang pulang',
+                        default => $pass->status,
                     },
                 ],
             ) : [],
