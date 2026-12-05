@@ -1,11 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import {
-    BellRing,
-    Megaphone,
-    Phone,
-    SlidersHorizontal,
-    Trash2,
-} from 'lucide-react';
+import { Megaphone, Phone, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
 import { FormDialog } from '@/components/app/form-dialog';
@@ -20,7 +14,6 @@ import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -181,14 +174,9 @@ export default function PpdbWaves({
     unitOptions,
     yearOptions,
 }: Props) {
-    const [announcingWave, setAnnouncingWave] = useState<Wave | null>(null);
     const [boardWaveId, setBoardWaveId] = useState<number | null>(null);
     const [stagedWaveId, setStagedWaveId] = useState<number | null>(null);
 
-    const announceForm = useForm({
-        show_scores: false,
-        reregistration_deadline: '',
-    });
     const boardForm = useForm({
         title: '',
         body: '',
@@ -202,15 +190,6 @@ export default function PpdbWaves({
         stagedWaveId !== null
             ? (waves.data.find((w) => w.id === stagedWaveId) ?? null)
             : null;
-
-    const openAnnounce = (w: Wave): void => {
-        setAnnouncingWave(w);
-        announceForm.clearErrors();
-        announceForm.setData({
-            show_scores: w.show_scores,
-            reregistration_deadline: w.reregistration_deadline ?? '',
-        });
-    };
 
     const openBoard = (w: Wave): void => {
         setBoardWaveId(w.id);
@@ -328,17 +307,15 @@ export default function PpdbWaves({
                         label: 'Pengumuman',
                         render: (w) => (
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <Button
-                                    type="button"
-                                    size="sm"
+                                <StatusBadge
                                     variant={
-                                        w.announced_at ? 'outline' : 'default'
+                                        w.announced_at ? 'success' : 'muted'
                                     }
-                                    onClick={() => openAnnounce(w)}
                                 >
-                                    <BellRing className="size-3.5" />
-                                    {w.announced_at ? 'Atur hasil' : 'Umumkan'}
-                                </Button>
+                                    {w.announced_at
+                                        ? 'Sudah diumumkan'
+                                        : 'Belum diumumkan'}
+                                </StatusBadge>
                                 <Button
                                     type="button"
                                     size="sm"
@@ -523,79 +500,6 @@ export default function PpdbWaves({
                 })}
                 emptyDescription="Buat gelombang pendaftaran agar calon siswa bisa didaftarkan."
             />
-
-            <FormDialog
-                open={announcingWave !== null}
-                onOpenChange={(isOpen) => {
-                    if (!isOpen) {
-                        setAnnouncingWave(null);
-                    }
-                }}
-                title={`Umumkan hasil · ${announcingWave?.name ?? ''}`}
-                description={
-                    announcingWave && announcingWave.pending_count > 0
-                        ? `Masih ada ${announcingWave.pending_count} pendaftar yang belum dinilai. Selesaikan penilaian di menu Hasil Seleksi terlebih dahulu.`
-                        : 'Hasil seleksi akan langsung tampil di portal pendaftar dan notifikasi dikirim ke pendaftar serta wali.'
-                }
-                processing={announceForm.processing}
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!announcingWave) {
-                        return;
-                    }
-                    announceForm.post(
-                        PpdbController.announceWave.url(announcingWave.id),
-                        {
-                            preserveScroll: true,
-                            onSuccess: () => setAnnouncingWave(null),
-                        },
-                    );
-                }}
-            >
-                <div className="space-y-4">
-                    <InputError
-                        message={
-                            (announceForm.errors as Record<string, string>).wave
-                        }
-                    />
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id="wave-show-scores"
-                            checked={announceForm.data.show_scores}
-                            onCheckedChange={(checked) =>
-                                announceForm.setData(
-                                    'show_scores',
-                                    checked === true,
-                                )
-                            }
-                        />
-                        <Label htmlFor="wave-show-scores">
-                            Perlihatkan nilai tes &amp; wawancara ke pendaftar
-                        </Label>
-                    </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="wave-rereg-deadline">
-                            Batas konfirmasi daftar ulang (opsional)
-                        </Label>
-                        <Input
-                            id="wave-rereg-deadline"
-                            type="date"
-                            value={announceForm.data.reregistration_deadline}
-                            onChange={(e) =>
-                                announceForm.setData(
-                                    'reregistration_deadline',
-                                    e.target.value,
-                                )
-                            }
-                        />
-                        <InputError
-                            message={
-                                announceForm.errors.reregistration_deadline
-                            }
-                        />
-                    </div>
-                </div>
-            </FormDialog>
 
             <Dialog
                 open={boardWave !== null}

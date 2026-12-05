@@ -20,6 +20,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { DateInput } from '@/components/app/date-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -63,9 +64,29 @@ type Row = {
     } | null;
 };
 
+type Announcement = {
+    id: number;
+    name: string;
+    announced: boolean;
+    show_scores: boolean;
+    reregistration_deadline: string | null;
+    passed: number;
+    failed: number;
+    pending: number;
+    not_present: number;
+    disabled_reason: string | null;
+};
+
 type Props = {
+    waves: Option[];
+    announcement: Announcement | null;
     applicants: PaginatedResource<Row>;
-    filters: { unit_id: number | null; decision: string; search: string };
+    filters: {
+        unit_id: number | null;
+        decision: string;
+        search: string;
+        wave: number | null;
+    };
     units: Option[];
     decisions: Option[];
     readyCount: number;
@@ -88,12 +109,19 @@ const NONE = 'none';
 
 export default function PpdbSelection({
     applicants,
+    waves,
+    announcement,
     filters,
     units,
     decisions,
     readyCount,
     classrooms,
 }: Props) {
+    const [announceOpen, setAnnounceOpen] = useState(false);
+    const announceForm = useForm({
+        show_scores: false,
+        reregistration_deadline: '',
+    });
     const [target, setTarget] = useState<Row | null>(null);
     const [selected, setSelected] = useState<number[]>([]);
     const [convertOpen, setConvertOpen] = useState(false);
@@ -374,6 +402,42 @@ export default function PpdbSelection({
                     actions={
                         <>
                             <ExportButtons current />
+                            {announcement ? (
+                                <div className="space-y-1">
+                                    <Button
+                                        type="button"
+                                        disabled={
+                                            announcement.disabled_reason !==
+                                            null
+                                        }
+                                        onClick={() => {
+                                            announceForm.clearErrors();
+                                            announceForm.setData({
+                                                show_scores:
+                                                    announcement.show_scores,
+                                                reregistration_deadline:
+                                                    announcement.reregistration_deadline ??
+                                                    '',
+                                            });
+                                            setAnnounceOpen(true);
+                                        }}
+                                    >
+                                        {announcement.announced
+                                            ? 'Atur hasil'
+                                            : 'Umumkan hasil'}
+                                    </Button>
+                                    {announcement.disabled_reason && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {announcement.disabled_reason}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    Pilih gelombang
+                                </p>
+                            )}
+
                             {
                                 <Button
                                     type="button"
@@ -409,8 +473,15 @@ export default function PpdbSelection({
                         value={filters.unit_id ? String(filters.unit_id) : ''}
                         options={units}
                         onChange={(v) =>
-                            visit({ unit_id: v ? Number(v) : null })
+                            visit({ unit_id: v ? Number(v) : null, wave: null })
                         }
+                    />
+                    <FilterSelect
+                        label="Saring gelombang"
+                        all="Pilih gelombang"
+                        value={filters.wave ? String(filters.wave) : ''}
+                        options={waves}
+                        onChange={(v) => visit({ wave: v ? Number(v) : null })}
                     />
                     <FilterSelect
                         label="Saring keputusan"
@@ -583,6 +654,81 @@ export default function PpdbSelection({
                         <InputError message={convertForm.errors.classroom_id} />
                     </div>
                     <InputError message={convertForm.errors.applicant_ids} />
+                </div>
+            </FormDialog>
+            <FormDialog
+                open={announceOpen}
+                onOpenChange={setAnnounceOpen}
+                title={`Umumkan hasil · ${announcement?.name ?? ''}`}
+                submitLabel={
+                    announcement?.announced
+                        ? 'Simpan pengaturan'
+                        : 'Umumkan hasil'
+                }
+                processing={announceForm.processing}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (announcement && !announcement.disabled_reason)
+                        announceForm.post(
+                            PpdbController.announceWave.url(announcement.id),
+                            {
+                                preserveScroll: true,
+                                onSuccess: () => setAnnounceOpen(false),
+                            },
+                        );
+                }}
+            >
+                <dl className="grid grid-cols-2 gap-4 text-sm">
+                    {(
+                        [
+                            ['Lulus', announcement?.passed],
+                            ['Tidak lulus', announcement?.failed],
+                            ['Belum dinilai', announcement?.pending],
+                            ['Belum hadir', announcement?.not_present],
+                        ] as const
+                    ).map(([label, count]) => (
+                        <div key={label}>
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="text-lg font-semibold tabular-nums">
+                                {count ?? 0}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <InputError
+                    message={
+                        (announceForm.errors as Record<string, string>).wave
+                    }
+                />
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="selection-show-scores"
+                        checked={announceForm.data.show_scores}
+                        onCheckedChange={(value) =>
+                            announceForm.setData('show_scores', value === true)
+                        }
+                    />
+                    <Label htmlFor="selection-show-scores">
+                        Tampilkan nilai ke pendaftar
+                    </Label>
+                </div>
+                <div className="space-y-1.5">
+                    <Label htmlFor="selection-deadline">
+                        Batas daftar ulang
+                    </Label>
+                    <DateInput
+                        id="selection-deadline"
+                        value={announceForm.data.reregistration_deadline}
+                        onChange={(value) =>
+                            announceForm.setData(
+                                'reregistration_deadline',
+                                value.target.value,
+                            )
+                        }
+                    />
+                    <InputError
+                        message={announceForm.errors.reregistration_deadline}
+                    />
                 </div>
             </FormDialog>
         </StaffLayout>

@@ -395,8 +395,37 @@ class PpdbController extends Controller
     {
         [$unitId, $search] = $this->unitAndSearch($request);
         $decision = $request->string('decision')->toString();
+        $waveId = $request->integer('wave') ?: null;
+        $waves = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->orderBy('name')->get();
+        $selectedWave = null;
+        if ($waveId !== null) {
+            $selectedWave = PpdbWave::query()->findOrFail($waveId);
+            abort_unless(UnitScope::allows($this->actor($request), $selectedWave->unit_id), 403);
+            abort_unless($selectedWave->flow === PpdbFlow::Staged, 404);
+        }
+        $announcement = null;
+        if ($selectedWave !== null) {
+            $participants = $selectedWave->applicants()->whereNull('disqualified_at');
+            $passed = (clone $participants)->where('decision', 'passed')->count();
+            $failed = (clone $participants)->where('decision', 'failed')->count();
+            $pending = (clone $participants)->where('decision', 'pending')->count();
+            $notPresent = (clone $participants)->where('selection_attendance', '!=', 'present')->count();
+            $reason = $pending > 0 ? "Masih ada {$pending} pendaftar belum dinilai."
+                : ($notPresent > 0 ? "Masih ada {$notPresent} pendaftar belum hadir." : null);
+            $announcement = [
+                'id' => $selectedWave->id, 'name' => $selectedWave->name,
+                'announced' => $selectedWave->announced_at !== null,
+                'show_scores' => $selectedWave->show_scores,
+                'reregistration_deadline' => $selectedWave->reregistration_deadline?->toDateString(),
+                'passed' => $passed, 'failed' => $failed, 'pending' => $pending,
+                'not_present' => $notPresent, 'disabled_reason' => $reason,
+            ];
+        }
 
         $base = $this->applicantQuery($unitId, $search)
+            ->when($waveId !== null, fn (Builder $q) => $q->where('ppdb_wave_id', $waveId))
             ->when(array_key_exists($decision, PpdbApplicant::DECISIONS), fn (Builder $q) => $q->where('decision', $decision))
             ->orderBy('registration_number');
 
@@ -421,7 +450,9 @@ class PpdbController extends Controller
 
         return Inertia::render('admin/ppdb/selection', [
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
-            'filters' => ['unit_id' => $unitId, 'decision' => $decision, 'search' => $search],
+            'filters' => ['unit_id' => $unitId, 'decision' => $decision, 'search' => $search, 'wave' => $waveId],
+            'waves' => $waves->map(fn (PpdbWave $wave): array => ['value' => (string) $wave->id, 'label' => $wave->name])->all(),
+            'announcement' => $announcement,
             'units' => $this->unitOptions(),
             'decisions' => $this->options(PpdbApplicant::DECISIONS),
             'readyCount' => PpdbApplicant::query()->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
