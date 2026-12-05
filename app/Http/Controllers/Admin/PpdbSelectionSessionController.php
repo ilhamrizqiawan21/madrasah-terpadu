@@ -18,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 final class PpdbSelectionSessionController extends Controller
 {
@@ -42,7 +43,9 @@ final class PpdbSelectionSessionController extends Controller
 
         $this->sessions->configureFlow($wave, $flow, $deadline, $actor);
 
-        return back()->with('success', 'Alur gelombang PPDB berhasil diperbarui.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengaturan jadwal seleksi disimpan.']);
+
+        return back();
     }
 
     public function configureEntranceFee(Request $request, PpdbWave $wave): RedirectResponse
@@ -59,7 +62,9 @@ final class PpdbSelectionSessionController extends Controller
             isset($data['entrance_fee_male']) ? (int) $data['entrance_fee_male'] : null,
             isset($data['entrance_fee_female']) ? (int) $data['entrance_fee_female'] : null);
 
-        return back()->with('success', 'Nominal uang pangkal gelombang berhasil disimpan.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Uang pangkal disimpan.']);
+
+        return back();
     }
 
     public function storeSession(Request $request, PpdbWave $wave): RedirectResponse
@@ -83,7 +88,9 @@ final class PpdbSelectionSessionController extends Controller
             capacity: (int) $data['capacity'],
         );
 
-        return back()->with('success', 'Sesi seleksi berhasil ditambahkan.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Jadwal ditambahkan.']);
+
+        return back();
     }
 
     public function updateSession(Request $request, PpdbSelectionSession $session): RedirectResponse
@@ -108,7 +115,9 @@ final class PpdbSelectionSessionController extends Controller
             capacity: (int) $data['capacity'],
         );
 
-        return back()->with('success', 'Sesi seleksi berhasil diperbarui.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Jadwal diperbarui.']);
+
+        return back();
     }
 
     public function recordAttendance(Request $request, PpdbApplicant $applicant): RedirectResponse
@@ -121,7 +130,9 @@ final class PpdbSelectionSessionController extends Controller
 
         $this->sessions->recordAttendance($applicant, SelectionAttendance::from((string) $data['attendance']), $actor);
 
-        return back()->with('success', 'Kehadiran seleksi berhasil dicatat.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kehadiran dicatat.']);
+
+        return back();
     }
 
     public function reschedule(Request $request, PpdbApplicant $applicant): RedirectResponse
@@ -136,6 +147,8 @@ final class PpdbSelectionSessionController extends Controller
         $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
         $this->sessions->reschedule($applicant, $session, (string) $data['reason'], $actor);
 
-        return back()->with('success', 'Jadwal seleksi pendaftar berhasil dijadwalkan ulang.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pendaftar dipindah ke jadwal baru.']);
+
+        return back();
     }
 }

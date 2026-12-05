@@ -21,6 +21,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
     Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
         Route::get('pengaturan', 'waves')->name('waves.index');
         Route::post('pengaturan', 'storeWave')->name('waves.store');
+        Route::get('pengaturan/{wave}', 'showWave')->whereNumber('wave')->name('waves.show');
         Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
         Route::put('pengaturan/{wave}/alur', [PpdbSelectionSessionController::class, 'configureFlow'])->whereNumber('wave')->name('waves.flow.update');
         Route::put('pengaturan/{wave}/uang-pangkal', [PpdbSelectionSessionController::class, 'configureEntranceFee'])->whereNumber('wave')->name('waves.entrance-fee.update');

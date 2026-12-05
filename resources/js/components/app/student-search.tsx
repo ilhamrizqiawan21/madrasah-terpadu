@@ -11,9 +11,11 @@ import { cn } from '@/lib/utils';
 export function StudentSearch({
     value,
     className,
+    placeholder = 'Cari nama atau NIS',
 }: {
     value: string;
     className?: string;
+    placeholder?: string;
 }) {
     const [text, setText] = useState(value);
     const first = useRef(true);
@@ -55,8 +57,8 @@ export function StudentSearch({
                 type="search"
                 value={text}
                 onChange={(event) => setText(event.target.value)}
-                placeholder="Cari nama atau NIS"
-                aria-label="Cari nama atau NIS siswa"
+                placeholder={placeholder}
+                aria-label={placeholder}
                 className="pl-8"
             />
         </div>

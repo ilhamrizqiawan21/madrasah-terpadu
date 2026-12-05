@@ -54,6 +54,7 @@ class HomeController extends Controller
                     'decision_label' => $selection['decision_label'],
                     'placement' => $selection['placement'],
                     'slots' => $this->ppdbPortal->documentSlots($applicant),
+                    'current_step' => collect($this->ppdbPortal->homeSummary($applicant)['timeline'])->firstWhere('state', 'now'),
                 ];
             })
             ->values()

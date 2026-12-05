@@ -342,6 +342,55 @@ final class PpdbRequirementService
     }
 
     /**
+     * Data yang sudah diisi saat mendaftar, sebagai isian awal agar wali tidak mengetik ulang.
+     * Baru tersimpan sebagai jawaban setelah tombol simpan ditekan.
+     */
+    private function suggestedAnswer(PpdbApplicant $applicant, string $key): ?string
+    {
+        $value = match ($key) {
+            'nisn' => $applicant->nisn,
+            'nama_lengkap' => $applicant->name,
+            'tempat_lahir' => $applicant->birth_place,
+            'tanggal_lahir' => $applicant->birth_date?->translatedFormat('j F Y'),
+            'jenis_kelamin' => $applicant->gender === 'L' ? 'Laki-laki' : 'Perempuan',
+            'agama' => $applicant->religion,
+            'nomor_kk' => $applicant->family_card_number,
+            'alamat' => $applicant->address,
+            'nama_ayah' => $applicant->father_name,
+            'pekerjaan_ayah' => $applicant->father_occupation,
+            'nama_ibu' => $applicant->mother_name,
+            'pekerjaan_ibu' => $applicant->mother_occupation,
+            'kontak' => $applicant->parent_phone ?? $applicant->guardian_phone,
+            default => null,
+        };
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Kekurangan persyaratan dalam satu kalimat untuk tabel panitia.
+     *
+     * @param  array{text_items: list<array{required: bool, value: string|null}>, file_items: list<array{required: bool, document: array{status: string}|null}>}  $summary
+     */
+    public static function shortMissing(array $summary, bool $entrancePaid): ?string
+    {
+        if (! $entrancePaid) {
+            return 'Uang pangkal belum lunas';
+        }
+        $texts = count(array_filter($summary['text_items'], static fn (array $t): bool => $t['required'] && trim((string) $t['value']) === ''));
+        $required = array_filter($summary['file_items'], static fn (array $f): bool => $f['required']);
+        $absent = count(array_filter($required, static fn (array $f): bool => $f['document'] === null));
+        $review = count(array_filter($required, static fn (array $f): bool => $f['document'] !== null && $f['document']['status'] !== PpdbDocumentStatus::Accepted->value));
+        $parts = array_filter([
+            $texts > 0 ? "{$texts} isian belum diisi" : null,
+            $absent > 0 ? "{$absent} berkas belum diunggah" : null,
+            $review > 0 ? "{$review} berkas belum diterima" : null,
+        ]);
+
+        return $parts === [] ? null : implode(', ', $parts);
+    }
+
+    /**
      * Ringkasan persyaratan terstruktur + dokumen lama untuk tampilan portal & panitia (T-2305 / T-2306).
      *
      * @return array{
@@ -351,7 +400,7 @@ final class PpdbRequirementService
      *   version: int,
      *   deadline: string|null,
      *   deadline_passed: bool,
-     *   text_items: list<array{key: string, label: string, required: bool, help_text: string|null, value: string|null, updated_at: string|null}>,
+     *   text_items: list<array{key: string, label: string, required: bool, help_text: string|null, value: string|null, suggested: string|null, updated_at: string|null}>,
      *   file_items: list<array{key: string, label: string, required: bool, help_text: string|null, document: array{id: int, original_name: string, size: int, status: string, status_label: string, review_note: string|null, reviewed_at: string|null}|null}>,
      *   legacy_documents: list<array{id: int, requirement: string|null, original_name: string, size: int, status: string, status_label: string, review_note: string|null, reviewed_at: string|null}>,
      *   ready_for_conversion: bool,
@@ -392,6 +441,7 @@ final class PpdbRequirementService
                     'required' => $def->is_required,
                     'help_text' => $def->help_text,
                     'value' => $ans?->value,
+                    'suggested' => $this->suggestedAnswer($applicant, $def->key),
                     'updated_at' => $ans?->updated_at?->toIso8601String(),
                 ];
             } else {

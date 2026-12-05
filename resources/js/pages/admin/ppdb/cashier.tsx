@@ -171,12 +171,15 @@ export default function PpdbCashier({
     const entranceColumns: DataTableColumn<EntranceBillRow>[] = [
         {
             key: 'name',
-            label: 'Pendaftar lulus',
+            label: 'Calon siswa',
             render: (r) => (
                 <div>
                     <div className="font-medium">{r.name}</div>
                     <div className="text-xs text-muted-foreground tabular-nums">
-                        {r.registration_number} · {r.unit} · {r.wave}
+                        {r.registration_number} · {r.wave}
+                    </div>
+                    <div className="mt-0.5 text-sm font-medium tabular-nums @2xl:hidden">
+                        {formatRupiah(r.amount)}
                     </div>
                 </div>
             ),
@@ -185,12 +188,13 @@ export default function PpdbCashier({
             key: 'amount',
             label: 'Uang pangkal',
             align: 'right',
-            className: 'tabular-nums',
+            className: 'hidden @2xl:table-cell tabular-nums',
             render: (r) => formatRupiah(r.amount),
         },
         {
             key: 'due_at',
-            label: 'Tenggat & Status',
+            label: 'Batas bayar',
+            className: 'hidden @3xl:table-cell',
             render: (r) => (
                 <div className="space-y-1">
                     <div className="text-xs tabular-nums">
@@ -237,7 +241,7 @@ export default function PpdbCashier({
                                     setLateApproveTarget(r);
                                 }}
                             >
-                                Setujui terlambat
+                                Izinkan bayar terlambat
                             </Button>
                         ) : null}
                         <Button
@@ -258,7 +262,7 @@ export default function PpdbCashier({
                                 setEntrancePayTarget(r);
                             }}
                         >
-                            Terima pangkal
+                            Terima pembayaran
                         </Button>
                     </div>
                 ),
@@ -273,7 +277,10 @@ export default function PpdbCashier({
                 <div>
                     <div className="font-medium">{r.name}</div>
                     <div className="text-xs text-muted-foreground tabular-nums">
-                        {r.registration_number} · {r.unit} · {r.wave}
+                        {r.registration_number} · {r.wave}
+                    </div>
+                    <div className="mt-0.5 text-sm font-medium tabular-nums @2xl:hidden">
+                        {formatRupiah(r.fee)}
                     </div>
                 </div>
             ),
@@ -282,7 +289,7 @@ export default function PpdbCashier({
             key: 'fee',
             label: 'Biaya formulir',
             align: 'right',
-            className: 'tabular-nums',
+            className: 'hidden @2xl:table-cell tabular-nums',
             render: (r) => formatRupiah(r.fee),
         },
         {
@@ -317,7 +324,7 @@ export default function PpdbCashier({
         {
             key: 'paid_at',
             label: 'Waktu',
-            className: 'tabular-nums whitespace-nowrap',
+            className: 'hidden @2xl:table-cell tabular-nums whitespace-nowrap',
             render: (p) => (p.paid_at ? formatDateTime(p.paid_at) : '—'),
         },
         {
@@ -329,6 +336,9 @@ export default function PpdbCashier({
                     <div className="text-xs text-muted-foreground tabular-nums">
                         {p.registration_number} · {p.wave}
                     </div>
+                    <div className="mt-0.5 text-sm font-medium tabular-nums @2xl:hidden">
+                        {`${formatRupiah(p.amount)}${p.paid_at ? `, ${formatDateTime(p.paid_at)}` : ''}`}
+                    </div>
                 </div>
             ),
         },
@@ -336,7 +346,7 @@ export default function PpdbCashier({
             key: 'amount',
             label: 'Nominal',
             align: 'right',
-            className: 'tabular-nums',
+            className: 'hidden @2xl:table-cell tabular-nums',
             render: (p) => formatRupiah(p.amount),
         },
         {
@@ -350,7 +360,7 @@ export default function PpdbCashier({
             label: 'Aksi',
             align: 'right',
             render: (p) => (
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-col items-center justify-center gap-1 @2xl:flex-row">
                     <Button size="sm" variant="ghost" asChild>
                         <a
                             href={PpdbController.receipt.url(p.id)}
@@ -392,11 +402,12 @@ export default function PpdbCashier({
             <div className="@container space-y-6">
                 <PageHeader
                     title="Pembayaran PPDB"
-                    description="Pelunasan formulir dan uang pangkal sesuai tahap pendaftaran. Setiap pembayaran tercatat di Buku Kas unit dan memiliki kuitansi."
+                    description="Terima biaya formulir dan uang pangkal. Setiap pembayaran otomatis tercatat di Buku Kas."
                 />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <StudentSearch
+                        placeholder="Cari nama atau nomor"
                         value={filters.search}
                         className="w-full sm:max-w-xs"
                     />
@@ -416,8 +427,8 @@ export default function PpdbCashier({
                 </div>
 
                 <section className="space-y-2">
-                    <h2 className="text-sm font-semibold">
-                        Belum bayar formulir
+                    <h2 className="text-base font-semibold">
+                        Biaya formulir yang belum dibayar
                     </h2>
                     <DataTable
                         columns={unpaidColumns}
@@ -432,8 +443,8 @@ export default function PpdbCashier({
                 </section>
 
                 <section className="space-y-2">
-                    <h2 className="text-sm font-semibold">
-                        Tagihan uang pangkal PPDB (alur bertahap)
+                    <h2 className="text-base font-semibold">
+                        Uang pangkal calon siswa yang lulus
                     </h2>
                     <DataTable
                         columns={entranceColumns}
@@ -442,14 +453,14 @@ export default function PpdbCashier({
                         empty={{
                             title: 'Belum ada tagihan uang pangkal',
                             description:
-                                'Tagihan uang pangkal muncul setelah hasil gelombang bertahap diumumkan.',
+                                'Tagihan muncul setelah hasil seleksi diumumkan.',
                         }}
                     />
                 </section>
 
                 <section className="space-y-2">
-                    <h2 className="text-sm font-semibold">
-                        Pembayaran terakhir
+                    <h2 className="text-base font-semibold">
+                        Riwayat pembayaran formulir
                     </h2>
                     <DataTable
                         columns={paymentColumns}
@@ -475,7 +486,7 @@ export default function PpdbCashier({
                 }
                 onSubmit={pay}
                 processing={payForm.processing}
-                submitLabel="Proses lunas & cetak kuitansi"
+                submitLabel="Terima dan cetak kuitansi"
             >
                 <div className="space-y-4">
                     <p className="text-2xl font-semibold tabular-nums">
@@ -534,7 +545,7 @@ export default function PpdbCashier({
                 open={cancelTarget !== null}
                 onOpenChange={(o) => !o && setCancelTarget(null)}
                 title={`Batalkan pembayaran · ${cancelTarget?.name ?? ''}`}
-                description="Uang yang dicatat dibalik dengan entri koreksi di Buku Kas. Pendaftar kembali berstatus belum bayar."
+                description="Catatan di Buku Kas dikoreksi dan pendaftar kembali berstatus belum bayar."
                 onSubmit={cancel}
                 processing={cancelForm.processing}
                 submitLabel="Batalkan pembayaran"
@@ -563,7 +574,7 @@ export default function PpdbCashier({
                 }
                 onSubmit={payEntrance}
                 processing={entrancePayForm.processing}
-                submitLabel="Catat uang pangkal lunas"
+                submitLabel="Terima pembayaran"
             >
                 <div className="space-y-4">
                     <p className="text-2xl font-semibold tabular-nums">
@@ -610,14 +621,14 @@ export default function PpdbCashier({
             <FormDialog
                 open={lateApproveTarget !== null}
                 onOpenChange={(o) => !o && setLateApproveTarget(null)}
-                title={`Setujui pembayaran terlambat · ${lateApproveTarget?.name ?? ''}`}
-                description="Alasan persetujuan panitia wajib dicatat ke log audit sebelum menerima pembayaran setelah tenggat."
+                title={`Izinkan bayar terlambat · ${lateApproveTarget?.name ?? ''}`}
+                description="Batas bayar sudah lewat. Tulis alasan panitia mengizinkan pembayaran."
                 onSubmit={approveLate}
                 processing={lateApproveForm.processing}
-                submitLabel="Setujui pembayaran terlambat"
+                submitLabel="Izinkan"
             >
                 <div className="grid gap-1.5">
-                    <Label htmlFor="pe-late-reason">Alasan persetujuan</Label>
+                    <Label htmlFor="pe-late-reason">Alasan</Label>
                     <Textarea
                         id="pe-late-reason"
                         value={lateApproveForm.data.reason}

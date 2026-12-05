@@ -2,8 +2,10 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     CalendarClock,
     Check,
+    ChevronDown,
     FileCheck2,
     KeyRound,
+    Pencil,
     Printer,
     Upload,
     UserPlus,
@@ -36,6 +38,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -73,6 +81,7 @@ type Applicant = StagedApplicantItem & {
     guardian_phone: string | null;
     sibling_student_ids: string[];
     status_label: string;
+    stage: { label: string; tone: StatusBadgeVariant };
     expired: boolean;
     unit: string;
     photo_url: string | null;
@@ -111,12 +120,6 @@ type Props = {
     statuses: Option[];
     relations: Option[];
     siblingOptions: Option[];
-};
-
-const statusVariant: Record<string, StatusBadgeVariant> = {
-    registered: 'warning',
-    paid: 'success',
-    converted: 'default',
 };
 
 const RELIGIONS = [
@@ -320,34 +323,33 @@ export default function PpdbApplicants({
                         <img
                             src={a.photo_url}
                             alt={`Foto ${a.name}`}
-                            className="size-10 rounded-md object-cover"
+                            className="hidden size-10 shrink-0 rounded-md object-cover @2xl:block"
                             loading="lazy"
                         />
                     ) : (
-                        <div className="size-10 rounded-md bg-muted" />
+                        <div className="hidden size-10 shrink-0 rounded-md bg-muted @2xl:block" />
                     )}
                     <div>
                         <div className="font-medium">{a.name}</div>
                         <div className="text-xs text-muted-foreground tabular-nums">
-                            {a.registration_number} · {a.unit} · {a.wave}
-                            {a.source === 'online' ? ' · daftar online' : ''}
+                            {a.registration_number} · {a.wave}
                             {a.documents.length > 0
                                 ? ` · ${a.documents.length} berkas`
                                 : ''}
+                        </div>
+                        <div className="mt-1 @2xl:hidden">
+                            <StatusBadge variant={a.stage.tone}>
+                                {a.stage.label}
+                            </StatusBadge>
                         </div>
                     </div>
                 </div>
             ),
         },
         {
-            key: 'family_card_number',
-            label: 'No. KK',
-            className: 'hidden @3xl:table-cell tabular-nums',
-            render: (a) => a.family_card_number ?? '—',
-        },
-        {
             key: 'guardian',
             label: 'Wali & WhatsApp',
+            className: 'hidden @3xl:table-cell',
             render: (a) => (
                 <div className="text-sm">
                     <div>{a.guardian_display ?? '—'}</div>
@@ -359,20 +361,18 @@ export default function PpdbApplicants({
         },
         {
             key: 'status',
-            label: 'Status administrasi',
+            label: 'Tahap',
+            className: 'hidden @2xl:table-cell',
             render: (a) => (
                 <div className="space-y-0.5">
-                    <StatusBadge variant={statusVariant[a.status] ?? 'muted'}>
-                        {a.status_label}
+                    <StatusBadge variant={a.stage.tone}>
+                        {a.stage.label}
                     </StatusBadge>
-                    {a.expired && (
-                        <StatusBadge variant="warning">Kedaluwarsa</StatusBadge>
-                    )}
-                    {a.student_nis && (
+                    {a.student_nis ? (
                         <div className="text-xs text-muted-foreground">
                             NIS {a.student_nis}
                         </div>
-                    )}
+                    ) : null}
                 </div>
             ),
         },
@@ -385,49 +385,59 @@ export default function PpdbApplicants({
                     <span className="text-xs text-muted-foreground">—</span>
                 ) : (
                     <div className="flex items-center justify-center gap-1">
-                        <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Verifikasi berkas ${a.name}`}
-                            title="Verifikasi berkas"
-                            onClick={() => openDocPanel(a)}
-                        >
-                            <FileCheck2 className="size-4" />
-                        </Button>
-                        {a.flow === 'staged' ? (
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Jadwal & persyaratan ${a.name}`}
-                                title="Jadwal sesi & persyaratan"
-                                onClick={() => setStagedApplicantId(a.id)}
-                            >
-                                <CalendarClock className="size-4" />
-                            </Button>
-                        ) : null}
-                        {!a.has_account ? (
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Buat akun pendaftar ${a.name}`}
-                                title="Buat akun pendaftar"
-                                onClick={() =>
-                                    router.post(
-                                        PpdbController.createAccount.url(a.id),
-                                        {},
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                <KeyRound className="size-4" />
-                            </Button>
-                        ) : null}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={`Kelola ${a.name}`}
+                                >
+                                    Kelola
+                                    <ChevronDown className="size-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => openEdit(a)}>
+                                    <Pencil />
+                                    Ubah data pendaftar
+                                </DropdownMenuItem>
+                                {a.flow === 'staged' ? (
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            setStagedApplicantId(a.id)
+                                        }
+                                    >
+                                        <CalendarClock />
+                                        Jadwal tes dan isian data
+                                    </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem
+                                    onSelect={() => openDocPanel(a)}
+                                >
+                                    <FileCheck2 />
+                                    Periksa berkas
+                                </DropdownMenuItem>
+                                {!a.has_account ? (
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            router.post(
+                                                PpdbController.createAccount.url(
+                                                    a.id,
+                                                ),
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        <KeyRound />
+                                        Buat akun pendaftar
+                                    </DropdownMenuItem>
+                                ) : null}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         <RowActions
                             itemName={a.name}
-                            onEdit={() => openEdit(a)}
                             onDelete={
                                 a.status === 'registered'
                                     ? () =>
@@ -462,7 +472,7 @@ export default function PpdbApplicants({
             <div className="@container space-y-4">
                 <PageHeader
                     title="Data Pendaftar"
-                    description="Calon siswa baru per gelombang, lengkap dengan data keluarga dan status administrasi."
+                    description="Semua calon siswa dan tahap pendaftarannya saat ini."
                     actions={
                         <>
                             <ExportButtons current />
@@ -496,10 +506,11 @@ export default function PpdbApplicants({
                     }
                 />
 
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                     <StudentSearch
+                        placeholder="Cari nama atau nomor"
                         value={filters.search}
-                        className="w-full sm:max-w-xs"
+                        className="col-span-2 w-full sm:max-w-xs"
                     />
                     <FilterSelect
                         label="Saring unit"
@@ -511,8 +522,8 @@ export default function PpdbApplicants({
                         }
                     />
                     <FilterSelect
-                        label="Saring status administrasi"
-                        all="Semua status"
+                        label="Saring status formulir"
+                        all="Semua status formulir"
                         value={filters.status}
                         options={statuses}
                         onChange={(v) => visit({ status: v })}

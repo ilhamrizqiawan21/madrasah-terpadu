@@ -134,7 +134,7 @@ test('cek status memakai nomor pendaftaran dan tanggal lahir; data salah tidak m
 
     $this->post('/ppdb/cek', ['registration_number' => 'mi-0001', 'birth_date' => '2020-03-15'])
         ->assertSessionHasNoErrors()->assertRedirect(route('site.ppdb.check'));
-    $this->get(route('site.ppdb.check'))->assertSee('Ahmad Fauzan')->assertSee('Lunas administrasi')->assertSee('Belum diumumkan');
+    $this->get(route('site.ppdb.check'))->assertSee('Ahmad Fauzan')->assertSee('Formulir lunas')->assertSee('Belum diumumkan');
 
     $this->post('/ppdb/cek', ['registration_number' => 'MI-0001', 'birth_date' => '2020-03-16'])->assertSessionHasErrors('registration_number');
     $this->post('/ppdb/cek', ['registration_number' => 'MI-0099', 'birth_date' => '2020-03-15'])->assertSessionHasErrors('registration_number');

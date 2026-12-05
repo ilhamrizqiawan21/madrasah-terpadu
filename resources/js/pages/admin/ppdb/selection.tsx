@@ -54,6 +54,7 @@ type Row = {
     decision_label: string;
     decision_note: string | null;
     student_nis: string | null;
+    missing_summary: string | null;
     flow?: string;
     disqualified_at?: string | null;
     expired?: boolean;
@@ -156,10 +157,9 @@ export default function PpdbSelection({
             r.flow === 'staged' &&
             !(r.requirements_summary?.ready_for_conversion ?? false)
         ) {
-            const reasons = r.requirements_summary?.missing_reasons ?? [];
-            return reasons.length > 0
-                ? `Persyaratan belum lengkap: ${reasons.join('; ')}.`
-                : 'Persyaratan konversi belum lengkap.';
+            return r.missing_summary
+                ? `${r.missing_summary}.`
+                : 'Persyaratan belum lengkap.';
         }
         return null;
     };
@@ -228,6 +228,33 @@ export default function PpdbSelection({
               2
             : null;
 
+    const renderDecision = (r: Row): ReactNode =>
+        r.disqualified_at ? (
+            <div className="space-y-1">
+                <StatusBadge variant="destructive">Gugur</StatusBadge>
+                {r.disqualification_reason ? (
+                    <p className="max-w-44 text-[11px] text-muted-foreground">
+                        {r.disqualification_reason}
+                    </p>
+                ) : null}
+            </div>
+        ) : r.status === 'converted' ? (
+            <StatusBadge variant="default">
+                Siswa · NIS {r.student_nis}
+            </StatusBadge>
+        ) : (
+            <div className="space-y-1">
+                <StatusBadge variant={decisionVariant[r.decision] ?? 'muted'}>
+                    {r.decision_label}
+                </StatusBadge>
+                {r.missing_summary ? (
+                    <p className="max-w-56 text-xs text-muted-foreground">
+                        {r.missing_summary}
+                    </p>
+                ) : null}
+            </div>
+        );
+
     const columns: DataTableColumn<Row>[] = [
         {
             key: 'pick',
@@ -243,7 +270,7 @@ export default function PpdbSelection({
                                     className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <Checkbox
-                                        aria-label={`${r.name} belum bisa dikonversi: ${reason}`}
+                                        aria-label={`${r.name} belum bisa dijadikan siswa: ${reason}`}
                                         checked={false}
                                         disabled
                                     />
@@ -283,14 +310,16 @@ export default function PpdbSelection({
                 <div>
                     <div className="font-medium">{r.name}</div>
                     <div className="text-xs text-muted-foreground tabular-nums">
-                        {r.registration_number} · {r.unit} · {r.wave}
+                        {r.registration_number} · {r.wave}
                     </div>
+                    <div className="mt-1 @2xl:hidden">{renderDecision(r)}</div>
                 </div>
             ),
         },
         {
             key: 'status',
-            label: 'Status bayar',
+            label: 'Formulir',
+            className: 'hidden @3xl:table-cell',
             render: (r) => (
                 <StatusBadge
                     variant={r.status === 'registered' ? 'warning' : 'success'}
@@ -301,62 +330,30 @@ export default function PpdbSelection({
         },
         {
             key: 'academic_score',
-            label: 'Asesmen seleksi',
+            label: 'Nilai tes',
             align: 'right',
-            className: 'tabular-nums',
+            className: 'hidden @3xl:table-cell tabular-nums',
             render: (r) => r.academic_score ?? '—',
         },
         {
             key: 'interview_score',
-            label: 'Wawancara',
+            label: 'Nilai wawancara',
             align: 'right',
-            className: 'tabular-nums',
+            className: 'hidden @3xl:table-cell tabular-nums',
             render: (r) => r.interview_score ?? '—',
         },
         {
             key: 'average',
             label: 'Rata-rata',
             align: 'right',
-            className: 'tabular-nums font-semibold',
+            className: 'hidden @3xl:table-cell tabular-nums font-semibold',
             render: (r) => r.average ?? '—',
         },
         {
             key: 'decision',
             label: 'Keputusan',
-            render: (r) =>
-                r.disqualified_at ? (
-                    <div className="space-y-1">
-                        <StatusBadge variant="destructive">Gugur</StatusBadge>
-                        {r.disqualification_reason ? (
-                            <p className="max-w-44 text-[11px] text-muted-foreground">
-                                {r.disqualification_reason}
-                            </p>
-                        ) : null}
-                    </div>
-                ) : r.status === 'converted' ? (
-                    <StatusBadge variant="default">
-                        Siswa · NIS {r.student_nis}
-                    </StatusBadge>
-                ) : (
-                    <div className="space-y-1">
-                        <StatusBadge
-                            variant={decisionVariant[r.decision] ?? 'muted'}
-                        >
-                            {r.decision_label}
-                        </StatusBadge>
-                        {r.flow === 'staged' &&
-                        r.decision === 'passed' &&
-                        r.requirements_summary &&
-                        !r.requirements_summary.ready_for_conversion ? (
-                            <p className="max-w-48 text-[11px] text-muted-foreground">
-                                Belum siap konversi:{' '}
-                                {r.requirements_summary.missing_reasons.join(
-                                    '; ',
-                                )}
-                            </p>
-                        ) : null}
-                    </div>
-                ),
+            className: 'hidden @2xl:table-cell',
+            render: (r) => renderDecision(r),
         },
         {
             key: 'actions',
@@ -398,46 +395,10 @@ export default function PpdbSelection({
             <div className="@container space-y-4">
                 <PageHeader
                     title="Seleksi & Penerimaan"
-                    description={`Asesmen sesuai jenjang, wawancara dan keputusan penerimaan. ${readyCount} pendaftar memenuhi seluruh persyaratan konversi.`}
+                    description={`Nilai peserta, umumkan hasil, lalu jadikan siswa. ${readyCount} pendaftar siap menjadi siswa.`}
                     actions={
                         <>
                             <ExportButtons current />
-                            {announcement ? (
-                                <div className="space-y-1">
-                                    <Button
-                                        type="button"
-                                        disabled={
-                                            announcement.disabled_reason !==
-                                            null
-                                        }
-                                        onClick={() => {
-                                            announceForm.clearErrors();
-                                            announceForm.setData({
-                                                show_scores:
-                                                    announcement.show_scores,
-                                                reregistration_deadline:
-                                                    announcement.reregistration_deadline ??
-                                                    '',
-                                            });
-                                            setAnnounceOpen(true);
-                                        }}
-                                    >
-                                        {announcement.announced
-                                            ? 'Atur hasil'
-                                            : 'Umumkan hasil'}
-                                    </Button>
-                                    {announcement.disabled_reason && (
-                                        <p className="text-xs text-muted-foreground">
-                                            {announcement.disabled_reason}
-                                        </p>
-                                    )}
-                                </div>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">
-                                    Pilih gelombang
-                                </p>
-                            )}
-
                             {
                                 <Button
                                     type="button"
@@ -455,17 +416,18 @@ export default function PpdbSelection({
                                         className="size-4"
                                         strokeWidth={1.75}
                                     />
-                                    Konversi jadi siswa ({selected.length})
+                                    Jadikan siswa ({selected.length})
                                 </Button>
                             }
                         </>
                     }
                 />
 
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                     <StudentSearch
+                        placeholder="Cari nama atau nomor"
                         value={filters.search}
-                        className="w-full sm:max-w-xs"
+                        className="col-span-2 w-full sm:max-w-xs"
                     />
                     <FilterSelect
                         label="Saring unit"
@@ -478,7 +440,7 @@ export default function PpdbSelection({
                     />
                     <FilterSelect
                         label="Saring gelombang"
-                        all="Pilih gelombang"
+                        all="Semua gelombang"
                         value={filters.wave ? String(filters.wave) : ''}
                         options={waves}
                         onChange={(v) => visit({ wave: v ? Number(v) : null })}
@@ -491,6 +453,53 @@ export default function PpdbSelection({
                         onChange={(v) => visit({ decision: v })}
                     />
                 </div>
+
+                {announcement ? (
+                    <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                            <h2 className="font-semibold">
+                                {announcement.announced
+                                    ? 'Hasil sudah diumumkan'
+                                    : 'Hasil belum diumumkan'}
+                            </h2>
+                            <p className="text-sm text-muted-foreground tabular-nums">
+                                {announcement.passed} lulus,{' '}
+                                {announcement.failed} tidak lulus,{' '}
+                                {announcement.pending} belum dinilai
+                            </p>
+                            {announcement.disabled_reason ? (
+                                <p className="mt-1 text-sm">
+                                    {announcement.disabled_reason}
+                                </p>
+                            ) : null}
+                        </div>
+                        <Button
+                            type="button"
+                            variant={
+                                announcement.announced ? 'outline' : 'default'
+                            }
+                            disabled={announcement.disabled_reason !== null}
+                            onClick={() => {
+                                announceForm.clearErrors();
+                                announceForm.setData({
+                                    show_scores: announcement.show_scores,
+                                    reregistration_deadline:
+                                        announcement.reregistration_deadline ??
+                                        '',
+                                });
+                                setAnnounceOpen(true);
+                            }}
+                        >
+                            {announcement.announced
+                                ? 'Ubah pengaturan hasil'
+                                : 'Umumkan hasil'}
+                        </Button>
+                    </section>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        Pilih gelombang untuk mengumumkan hasil seleksi.
+                    </p>
+                )}
 
                 <DataTable
                     columns={columns}
@@ -540,8 +549,8 @@ export default function PpdbSelection({
                                 <div key={k} className="grid gap-1.5">
                                     <Label htmlFor={`sel-${k}`}>
                                         {k === 'academic_score'
-                                            ? 'Asesmen seleksi'
-                                            : 'Wawancara'}
+                                            ? 'Nilai tes'
+                                            : 'Nilai wawancara'}
                                     </Label>
                                     <Input
                                         id={`sel-${k}`}
@@ -606,11 +615,11 @@ export default function PpdbSelection({
             <FormDialog
                 open={convertOpen}
                 onOpenChange={setConvertOpen}
-                title={`Konversi ${selected.length} pendaftar jadi siswa`}
-                description="Siswa aktif dibuat dengan NIS = nomor pendaftaran, beserta akun wali dari data penanggung jawab."
+                title={`Jadikan ${selected.length} pendaftar sebagai siswa`}
+                description="Nomor pendaftaran menjadi NIS. Akun wali dibuat otomatis bila belum ada."
                 onSubmit={submitConvert}
                 processing={convertForm.processing}
-                submitLabel="Konversi sekarang"
+                submitLabel="Jadikan siswa"
             >
                 <div className="space-y-3">
                     <ul className="max-h-40 overflow-y-auto text-sm">
@@ -623,8 +632,8 @@ export default function PpdbSelection({
                     <div className="grid gap-1.5">
                         <Label htmlFor="conv-class">
                             {requiresClassroom
-                                ? 'Rombel tujuan pada tahun ajaran gelombang'
-                                : 'Rombel tahun ajaran aktif (opsional)'}
+                                ? 'Kelas tujuan'
+                                : 'Kelas tujuan (opsional)'}
                         </Label>
                         <Select
                             value={convertForm.data.classroom_id}
@@ -641,7 +650,7 @@ export default function PpdbSelection({
                                     disabled={requiresClassroom}
                                 >
                                     {requiresClassroom
-                                        ? 'Pilih rombel tujuan'
+                                        ? 'Pilih kelas'
                                         : 'Belum ditempatkan'}
                                 </SelectItem>
                                 {unitClassrooms.map((c) => (
@@ -659,7 +668,12 @@ export default function PpdbSelection({
             <FormDialog
                 open={announceOpen}
                 onOpenChange={setAnnounceOpen}
-                title={`Umumkan hasil · ${announcement?.name ?? ''}`}
+                title={`${announcement?.announced ? 'Pengaturan hasil' : 'Umumkan hasil'} · ${announcement?.name ?? ''}`}
+                description={
+                    announcement?.announced
+                        ? undefined
+                        : 'Semua pendaftar dan walinya menerima pemberitahuan. Tagihan uang pangkal terbit untuk yang lulus.'
+                }
                 submitLabel={
                     announcement?.announced
                         ? 'Simpan pengaturan'
@@ -712,12 +726,12 @@ export default function PpdbSelection({
                         }
                     />
                     <Label htmlFor="selection-show-scores">
-                        Tampilkan nilai ke pendaftar
+                        Tampilkan nilai kepada pendaftar
                     </Label>
                 </div>
                 <div className="space-y-1.5">
                     <Label htmlFor="selection-deadline">
-                        Batas daftar ulang
+                        Batas melengkapi persyaratan (opsional)
                     </Label>
                     <DateInput
                         id="selection-deadline"

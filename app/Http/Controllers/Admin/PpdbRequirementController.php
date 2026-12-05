@@ -12,6 +12,7 @@ use App\Models\PpdbWave;
 use App\Models\User;
 use App\Services\Ppdb\PpdbRequirementService;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
 
 final class PpdbRequirementController extends Controller
 {
@@ -28,7 +29,9 @@ final class PpdbRequirementController extends Controller
 
         $this->requirements->saveDefinitions($wave, $items, $actor);
 
-        return back()->with('success', 'Definisi persyaratan gelombang berhasil diperbarui.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Persyaratan disimpan.']);
+
+        return back();
     }
 
     public function storeAnswers(SavePpdbAnswersRequest $request, PpdbApplicant $applicant): RedirectResponse
@@ -40,6 +43,8 @@ final class PpdbRequirementController extends Controller
 
         $this->requirements->saveAnswers($applicant, $answers, $actor);
 
-        return back()->with('success', 'Jawaban persyaratan pendaftar berhasil disimpan.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Isian data disimpan.']);
+
+        return back();
     }
 }

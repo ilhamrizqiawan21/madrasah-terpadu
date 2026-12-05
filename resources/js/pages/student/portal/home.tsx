@@ -39,6 +39,7 @@ type SelectionPayload = {
     flow: string;
     booking_deadline: string | null;
     booking_open: boolean;
+    finished: boolean;
     form_paid: boolean;
     disqualified_at: string | null;
     disqualification_reason: string | null;
@@ -101,8 +102,7 @@ export default function StudentPortalHome({
             { selection_session_id: sessionId },
             {
                 preserveScroll: true,
-                onSuccess: () =>
-                    toast.success('Jadwal sesi seleksi tersimpan.'),
+                onSuccess: () => toast.success('Jadwal tersimpan.'),
                 onFinish: () => setBookingId(null),
             },
         );
@@ -133,7 +133,7 @@ export default function StudentPortalHome({
                 {summary.action_needed ? (
                     <section
                         aria-label="Perlu tindakan"
-                        className="flex items-start justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3.5"
+                        className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4"
                     >
                         <div className="flex min-w-0 items-start gap-2.5">
                             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -146,7 +146,7 @@ export default function StudentPortalHome({
                                 </p>
                             </div>
                         </div>
-                        <Button asChild size="sm" className="shrink-0">
+                        <Button asChild className="w-full">
                             <Link
                                 href={actionHref(summary.action_needed.target)}
                             >
@@ -164,7 +164,7 @@ export default function StudentPortalHome({
                         <div className="mb-2 flex items-start justify-between gap-2">
                             <h3 className="flex items-center gap-2 text-sm font-semibold">
                                 <CalendarClock className="size-4 text-primary" />
-                                Jadwal Sesi Seleksi
+                                Jadwal tes dan wawancara
                             </h3>
                             {selection.disqualified_at ? (
                                 <StatusBadge variant="destructive">
@@ -184,7 +184,7 @@ export default function StudentPortalHome({
                                 </StatusBadge>
                             ) : (
                                 <StatusBadge variant="attention">
-                                    Belum pilih sesi
+                                    Belum dipilih
                                 </StatusBadge>
                             )}
                         </div>
@@ -200,8 +200,8 @@ export default function StudentPortalHome({
                                 <div className="flex items-start gap-2">
                                     <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                                     <p className="text-xs text-muted-foreground">
-                                        Pemilihan jadwal sesi terkunci sampai
-                                        biaya formulir lunas.
+                                        Jadwal bisa dipilih setelah biaya
+                                        formulir lunas.
                                     </p>
                                 </div>
                                 <Button
@@ -222,7 +222,7 @@ export default function StudentPortalHome({
                                 {selection.current_session ? (
                                     <div className="rounded-md border border-primary/30 bg-primary/5 p-3">
                                         <p className="text-xs text-muted-foreground">
-                                            Sesi terpilih saat ini
+                                            Jadwal Anda
                                         </p>
                                         <p className="mt-0.5 text-sm font-medium">
                                             {formatWitaRange(
@@ -245,7 +245,9 @@ export default function StudentPortalHome({
                                     <div className="space-y-2">
                                         {selection.booking_deadline ? (
                                             <p className="text-xs text-muted-foreground">
-                                                Batas pilih/ganti sesi:{' '}
+                                                {selection.current_session
+                                                    ? 'Bisa diganti sampai'
+                                                    : 'Pilih paling lambat'}{' '}
                                                 {new Intl.DateTimeFormat(
                                                     'id-ID',
                                                     {
@@ -266,8 +268,7 @@ export default function StudentPortalHome({
                                         {selection.available_sessions.length ===
                                         0 ? (
                                             <p className="text-xs text-muted-foreground">
-                                                Belum ada sesi seleksi aktif
-                                                yang dibuka panitia.
+                                                Panitia belum membuka jadwal.
                                             </p>
                                         ) : (
                                             <ul className="divide-y divide-border rounded-md border border-border">
@@ -333,11 +334,11 @@ export default function StudentPortalHome({
                                             </ul>
                                         )}
                                     </div>
-                                ) : (
+                                ) : selection.finished ? null : (
                                     <p className="text-xs text-muted-foreground">
-                                        Batas pemilihan sesi mandiri telah
-                                        berakhir. Hubungi panitia bila perlu
-                                        penjadwalan ulang.
+                                        Batas memilih jadwal sudah lewat.
+                                        Hubungi panitia bila perlu pindah
+                                        jadwal.
                                     </p>
                                 )}
                             </div>

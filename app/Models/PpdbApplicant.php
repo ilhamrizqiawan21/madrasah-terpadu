@@ -100,7 +100,7 @@ class PpdbApplicant extends Model
 
     public const STATUSES = [
         self::REGISTERED => 'Belum bayar formulir',
-        self::PAID => 'Lunas administrasi',
+        self::PAID => 'Formulir lunas',
         self::CONVERTED => 'Sudah jadi siswa',
     ];
 

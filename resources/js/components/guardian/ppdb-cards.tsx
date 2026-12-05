@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { CreditCard, Upload } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
@@ -52,6 +52,7 @@ export type GuardianPpdbApplicant = {
         starts_on: string | null;
     } | null;
     slots: GuardianPpdbSlot[];
+    current_step: { step: number; title: string; meta: string } | null;
 };
 
 export function GuardianPpdbCards({
@@ -179,6 +180,30 @@ export function GuardianPpdbCards({
                                 >
                                     {applicant.decision_label}
                                 </StatusBadge>
+                            </div>
+                        ) : null}
+
+                        {applicant.current_step ? (
+                            <div className="rounded-lg border border-border bg-muted/40 p-3">
+                                <p className="text-xs text-muted-foreground">
+                                    Tahap sekarang
+                                </p>
+                                <p className="text-sm font-semibold">
+                                    {applicant.current_step.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {applicant.current_step.meta}
+                                </p>
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                    className="mt-3 w-full"
+                                >
+                                    <Link href="/wali/tagihan">
+                                        Lihat tagihan
+                                    </Link>
+                                </Button>
                             </div>
                         ) : null}
 

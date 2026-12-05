@@ -17,6 +17,8 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 
 **Akibat:** rute lama tetap (`admin.ppdb.waves.announce` dan seterusnya) supaya tes dan audit tidak berubah. Yang berubah hanya letak UI dan satu halaman baru. Mockup: `docs/mockup/ppdb-portal.html` P7 (sidebar lima menu), P7b (Jadwal Seleksi), dan P8 (letak tombol).
 
+**Pelaksanaan butir 1 dan perapian bahasa (Claude atas perintah pemilik, 2026-12-05):** halaman detail gelombang memakai lima tab: Pendaftaran, Jadwal seleksi (batas pilih jadwal + daftar jadwal), Uang pangkal, Persyaratan, Informasi. Tab menandai bagian yang belum diatur. Gelombang baru langsung membuka tab Jadwal seleksi. Istilah layar: "jadwal" (bukan sesi), "Jadikan siswa" (bukan konversi), "Formulir lunas" (bukan lunas administrasi); kode ADR, versi, dan kunci internal tidak ditampilkan. **Aturan baru:** situs tidak menerima pendaftar untuk gelombang bertahap yang hasilnya sudah diumumkan atau yang tahun ajarannya sudah dimulai.
+
 ## ADR-054 — PPDB runtut per jenjang dan akses portal bertahap (bisnis disetujui pemilik, 2026-12-04)
 
 Pemilik menetapkan alur pendaftaran online dengan akun otomatis atau offline dengan akun dibuat panitia, pelunasan formulir, pemilihan sesi yang disediakan sekolah, seleksi/wawancara, pengumuman, pelunasan uang pangkal sekali bayar dalam satu bulan kalender, pengisian data dan unggah berkas, verifikasi, lalu konversi dengan rombel tujuan. Akses calon siswa mengikuti tahapan tersebut pada navigasi dan server.

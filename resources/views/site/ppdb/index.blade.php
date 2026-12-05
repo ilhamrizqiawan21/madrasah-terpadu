@@ -82,8 +82,10 @@
                     @foreach ([
                         ['Isi formulir online', 'Data calon siswa dan orang tua. Simpan nomor pendaftaran yang muncul setelah formulir terkirim.'],
                         ['Bayar biaya formulir', 'Di kantor sekolah, dengan menyebut nomor pendaftaran.'],
-                        ['Serahkan berkas dan ikuti seleksi', 'Panitia menghubungi lewat nomor HP orang tua untuk jadwal seleksi.'],
-                        ['Cek hasil seleksi', 'Lewat halaman cek status, dengan nomor pendaftaran dan tanggal lahir.'],
+                        ['Pilih jadwal tes dan wawancara', 'Masuk dengan akun calon siswa, lalu pilih salah satu jadwal yang tersedia.'],
+                        ['Lihat pengumuman', 'Hasil seleksi tampil di akun calon siswa dan akun orang tua.'],
+                        ['Bayar uang pangkal', 'Untuk yang diterima, dibayar lunas paling lambat satu bulan setelah pengumuman.'],
+                        ['Lengkapi persyaratan', 'Isi data dan unggah berkas. Setelah diperiksa panitia, calon siswa resmi menjadi siswa.'],
                     ] as $i => [$title, $text])
                         <li class="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-line">
                             <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft font-bold tabular-nums text-primary">{{ $i + 1 }}</span>

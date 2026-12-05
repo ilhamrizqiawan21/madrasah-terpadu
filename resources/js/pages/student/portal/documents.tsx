@@ -15,6 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { RequirementFields } from '@/components/ppdb/requirement-fields';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -42,6 +43,7 @@ type StructuredTextItem = {
     required: boolean;
     help_text: string | null;
     value: string | null;
+    suggested: string | null;
     updated_at: string | null;
 };
 
@@ -138,7 +140,7 @@ export default function StudentPortalDocuments({
     const isStaged = requirementsSummary?.flow === 'staged';
     const initialAnswers: Record<string, string> = {};
     for (const item of requirementsSummary?.text_items ?? []) {
-        initialAnswers[item.key] = item.value ?? '';
+        initialAnswers[item.key] = item.value ?? item.suggested ?? '';
     }
     const answersForm = useForm<{ answers: Record<string, string> }>({
         answers: initialAnswers,
@@ -179,7 +181,7 @@ export default function StudentPortalDocuments({
     };
 
     return (
-        <StudentPortalLayout applicant={applicant} title="Berkas persyaratan">
+        <StudentPortalLayout applicant={applicant} title="Persyaratan">
             <Head title="Berkas Persyaratan" />
 
             <div className="space-y-4">
@@ -221,59 +223,30 @@ export default function StudentPortalDocuments({
                                     className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs"
                                 >
                                     <h2 className="text-sm font-semibold">
-                                        Isian data persyaratan
+                                        1. Isi data
                                     </h2>
-                                    {requirementsSummary.text_items.map(
-                                        (item) => (
-                                            <div
-                                                key={item.key}
-                                                className="space-y-1"
-                                            >
-                                                <Label
-                                                    htmlFor={`ans-${item.key}`}
-                                                >
-                                                    {item.label}
-                                                    {item.required ? (
-                                                        <span className="text-destructive">
-                                                            {' '}
-                                                            *
-                                                        </span>
-                                                    ) : null}
-                                                </Label>
-                                                <Input
-                                                    id={`ans-${item.key}`}
-                                                    value={
-                                                        answersForm.data
-                                                            .answers[
-                                                            item.key
-                                                        ] ?? ''
-                                                    }
-                                                    disabled={
-                                                        applicant.converted ||
-                                                        requirementsSummary.deadline_passed
-                                                    }
-                                                    onChange={(e) =>
-                                                        answersForm.setData(
-                                                            'answers',
-                                                            {
-                                                                ...answersForm
-                                                                    .data
-                                                                    .answers,
-                                                                [item.key]:
-                                                                    e.target
-                                                                        .value,
-                                                            },
-                                                        )
-                                                    }
-                                                />
-                                                {item.help_text ? (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {item.help_text}
-                                                    </p>
-                                                ) : null}
-                                            </div>
-                                        ),
-                                    )}
+                                    <p className="text-sm text-muted-foreground">
+                                        {requirementsSummary.text_items.some(
+                                            (i) => i.value !== null,
+                                        )
+                                            ? 'Periksa kembali, lalu simpan bila ada perubahan.'
+                                            : 'Sebagian sudah terisi dari formulir pendaftaran. Periksa, lengkapi, lalu simpan.'}
+                                    </p>
+                                    <RequirementFields
+                                        idPrefix="ans"
+                                        items={requirementsSummary.text_items}
+                                        answers={answersForm.data.answers}
+                                        disabled={
+                                            applicant.converted ||
+                                            requirementsSummary.deadline_passed
+                                        }
+                                        onChange={(answers) =>
+                                            answersForm.setData(
+                                                'answers',
+                                                answers,
+                                            )
+                                        }
+                                    />
                                     {!applicant.converted &&
                                     !requirementsSummary.deadline_passed ? (
                                         <Button
@@ -286,7 +259,7 @@ export default function StudentPortalDocuments({
                                             ) : (
                                                 <Save className="size-3.5" />
                                             )}
-                                            Simpan isian
+                                            Simpan data
                                         </Button>
                                     ) : null}
                                 </form>
@@ -295,7 +268,7 @@ export default function StudentPortalDocuments({
                             <section className="rounded-lg border border-border bg-card shadow-xs">
                                 <div className="border-b border-border px-4 py-3">
                                     <h2 className="text-sm font-semibold">
-                                        Unggah berkas persyaratan
+                                        2. Unggah berkas
                                     </h2>
                                 </div>
                                 {requirementsSummary.file_items.length === 0 ? (

@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -69,6 +69,8 @@ type Props<T extends Row> = {
     emptyDescription: string;
     /** Tombol tambahan di kanan judul, mis. Cetak. */
     headerActions?: ReactNode;
+    /** Halaman detail per baris. Bila diisi, tombol "Atur" menggantikan form ubah. */
+    detailUrl?: (row: T) => string;
 };
 
 const ALL = 'semua';
@@ -93,6 +95,7 @@ export function MasterCrudPage<T extends Row>({
     defaults,
     emptyDescription,
     headerActions,
+    detailUrl,
 }: Props<T>) {
     const [search, setSearch] = useState(String(filters.search ?? ''));
     const [loading, setLoading] = useState(false);
@@ -157,26 +160,33 @@ export function MasterCrudPage<T extends Row>({
             label: 'Aksi',
             align: 'center',
             render: (row) => (
-                <RowActions
-                    onEdit={() => openEdit(row)}
-                    onDelete={() =>
-                        router.delete(urls.destroy(row.id), {
-                            preserveScroll: true,
-                            onStart: () => setDeletingId(row.id),
-                            onError: (errors) => {
-                                toast.error(
-                                    Object.values(errors)[0] ||
-                                        `Data ${itemNoun} gagal dihapus. Silakan coba lagi.`,
-                                );
-                            },
-                            onFinish: () => setDeletingId(null),
-                        })
-                    }
-                    deleting={deletingId === row.id}
-                    itemName={itemNoun}
-                    deleteTitle={`Hapus ${itemNoun}?`}
-                    deleteDescription={`Data ${itemNoun} ini dihapus permanen.`}
-                />
+                <div className="flex items-center justify-center gap-1">
+                    {detailUrl ? (
+                        <Button asChild size="sm" variant="outline">
+                            <Link href={detailUrl(row)}>Atur</Link>
+                        </Button>
+                    ) : null}
+                    <RowActions
+                        onEdit={detailUrl ? undefined : () => openEdit(row)}
+                        onDelete={() =>
+                            router.delete(urls.destroy(row.id), {
+                                preserveScroll: true,
+                                onStart: () => setDeletingId(row.id),
+                                onError: (errors) => {
+                                    toast.error(
+                                        Object.values(errors)[0] ||
+                                            `Data ${itemNoun} gagal dihapus. Silakan coba lagi.`,
+                                    );
+                                },
+                                onFinish: () => setDeletingId(null),
+                            })
+                        }
+                        deleting={deletingId === row.id}
+                        itemName={itemNoun}
+                        deleteTitle={`Hapus ${itemNoun}?`}
+                        deleteDescription={`Data ${itemNoun} ini dihapus permanen.`}
+                    />
+                </div>
             ),
         },
     ];

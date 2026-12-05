@@ -175,7 +175,7 @@ export default function StudentPortalAnnouncements({
                                                 <Link
                                                     href={PpdbPortalController.billing.url()}
                                                 >
-                                                    Pembayaran uang pangkal
+                                                    Bayar uang pangkal
                                                 </Link>
                                             </Button>
                                         ) : selection.reregistered_at ? (

@@ -1,7 +1,8 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CalendarClock } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
 import PpdbSelectionScheduleController from '@/actions/App/Http/Controllers/Admin/PpdbSelectionScheduleController';
 import PpdbSelectionSessionController from '@/actions/App/Http/Controllers/Admin/PpdbSelectionSessionController';
 import type { DataTableColumn } from '@/components/app/data-table';
@@ -275,7 +276,7 @@ export default function PpdbSelectionSchedule({
                         variant="outline"
                         onClick={() => openReschedule(participant)}
                     >
-                        Pindah sesi
+                        Pindah jadwal
                     </Button>
                 ) : (
                     <span className="text-xs text-muted-foreground">—</span>
@@ -298,10 +299,10 @@ export default function PpdbSelectionSchedule({
             <div className="@container space-y-4">
                 <PageHeader
                     title="Jadwal Seleksi"
-                    description="Kelola sesi wawancara dan catat kehadiran peserta secara massal."
+                    description="Pilih jadwal, centang peserta, lalu tandai hadir atau tidak hadir."
                 />
 
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-xs sm:flex-row sm:flex-wrap">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     {units.length > 1 && (
                         <FilterSelect
                             label="Unit"
@@ -322,7 +323,7 @@ export default function PpdbSelectionSchedule({
                     )}
                     <FilterSelect
                         label="Gelombang"
-                        all="Pilih gelombang staged"
+                        all="Pilih gelombang"
                         value={filters.wave ? String(filters.wave) : ''}
                         options={waves}
                         onChange={(value) =>
@@ -338,13 +339,25 @@ export default function PpdbSelectionSchedule({
                     <EmptyState
                         icon={CalendarClock}
                         title="Pilih gelombang"
-                        description="Pilih gelombang bertahap untuk melihat sesi seleksi dan pesertanya."
+                        description="Pilih gelombang di atas untuk melihat jadwal dan pesertanya."
                     />
                 ) : sessions.length === 0 ? (
                     <EmptyState
                         icon={CalendarClock}
-                        title="Belum ada sesi seleksi"
-                        description="Tambahkan sesi dari Pengaturan PPDB sebelum mencatat kehadiran."
+                        title="Belum ada jadwal seleksi"
+                        description="Tambahkan jadwal di pengaturan gelombang ini."
+                        action={
+                            <Button asChild>
+                                <Link
+                                    href={PpdbController.showWave.url(
+                                        selectedWave.id,
+                                        { query: { tab: 'jadwal' } },
+                                    )}
+                                >
+                                    Atur jadwal
+                                </Link>
+                            </Button>
+                        }
                     />
                 ) : (
                     <>
@@ -366,17 +379,11 @@ export default function PpdbSelectionSchedule({
                                         <span className="font-medium">
                                             {sessionLabel(session)}
                                         </span>
-                                        <StatusBadge
-                                            variant={
-                                                session.is_active
-                                                    ? 'success'
-                                                    : 'muted'
-                                            }
-                                        >
-                                            {session.is_active
-                                                ? 'Aktif'
-                                                : 'Nonaktif'}
-                                        </StatusBadge>
+                                        {session.is_active ? null : (
+                                            <StatusBadge variant="muted">
+                                                Disembunyikan
+                                            </StatusBadge>
+                                        )}
                                     </div>
                                     <div className="mt-3 text-sm text-muted-foreground">
                                         Terisi {session.booked_count}/
@@ -393,62 +400,58 @@ export default function PpdbSelectionSchedule({
 
                         {selectedSession && (
                             <section className="space-y-3">
-                                <PageHeader
-                                    title={sessionLabel(selectedSession)}
-                                    description={`${selectedWave.unit} · ${selectedWave.name} · ${participants.length} peserta`}
-                                    actions={
-                                        <>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                disabled={
-                                                    selectable.length === 0
-                                                }
-                                                onClick={() =>
-                                                    setSelected(
-                                                        allSelected
-                                                            ? []
-                                                            : selectable.map(
-                                                                  (
-                                                                      participant,
-                                                                  ) =>
-                                                                      participant.id,
-                                                              ),
-                                                    )
-                                                }
-                                            >
-                                                {allSelected
-                                                    ? 'Kosongkan pilihan'
-                                                    : 'Pilih yang belum dicatat'}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                disabled={
-                                                    selected.length === 0 ||
-                                                    attendanceForm.processing
-                                                }
-                                                onClick={() =>
-                                                    recordAttendance('absent')
-                                                }
-                                            >
-                                                Tidak hadir ({selected.length})
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                disabled={
-                                                    selected.length === 0 ||
-                                                    attendanceForm.processing
-                                                }
-                                                onClick={() =>
-                                                    recordAttendance('present')
-                                                }
-                                            >
-                                                Hadir ({selected.length})
-                                            </Button>
-                                        </>
-                                    }
-                                />
+                                <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                                    <h2 className="text-base font-semibold">
+                                        Peserta {sessionLabel(selectedSession)}
+                                    </h2>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={selectable.length === 0}
+                                            onClick={() =>
+                                                setSelected(
+                                                    allSelected
+                                                        ? []
+                                                        : selectable.map(
+                                                              (participant) =>
+                                                                  participant.id,
+                                                          ),
+                                                )
+                                            }
+                                        >
+                                            {allSelected
+                                                ? 'Kosongkan pilihan'
+                                                : 'Pilih semua'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={
+                                                selected.length === 0 ||
+                                                attendanceForm.processing
+                                            }
+                                            onClick={() =>
+                                                recordAttendance('absent')
+                                            }
+                                        >
+                                            Tandai tidak hadir (
+                                            {selected.length})
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            disabled={
+                                                selected.length === 0 ||
+                                                attendanceForm.processing
+                                            }
+                                            onClick={() =>
+                                                recordAttendance('present')
+                                            }
+                                        >
+                                            Tandai hadir ({selected.length})
+                                        </Button>
+                                    </div>
+                                </div>
                                 <InputError
                                     message={
                                         attendanceForm.errors.applicant_ids
@@ -459,9 +462,9 @@ export default function PpdbSelectionSchedule({
                                     data={participants}
                                     rowKey={(participant) => participant.id}
                                     empty={{
-                                        title: 'Belum ada peserta di sesi ini',
+                                        title: 'Belum ada peserta di jadwal ini',
                                         description:
-                                            'Peserta yang memilih sesi ini akan tampil di sini.',
+                                            'Pendaftar yang memilih jadwal ini tampil di sini.',
                                     }}
                                 />
                             </section>
@@ -475,14 +478,14 @@ export default function PpdbSelectionSchedule({
                 onOpenChange={(open) => {
                     if (!open) setRescheduleTarget(null);
                 }}
-                title={`Pindah sesi · ${rescheduleTarget?.name ?? ''}`}
-                description="Alasan penjadwalan ulang dicatat dalam audit."
+                title={`Pindah jadwal · ${rescheduleTarget?.name ?? ''}`}
+                description="Peserta dipindah ke jadwal lain. Alasannya tercatat."
                 onSubmit={reschedule}
                 processing={rescheduleForm.processing}
-                submitLabel="Pindah sesi"
+                submitLabel="Pindahkan"
             >
                 <div className="space-y-2">
-                    <Label htmlFor="reschedule-session">Sesi tujuan</Label>
+                    <Label htmlFor="reschedule-session">Jadwal baru</Label>
                     <Select
                         value={rescheduleForm.data.selection_session_id}
                         onValueChange={(value) =>

@@ -34,7 +34,11 @@ final class PpdbSelectionScheduleController extends Controller
         $boundUnitId = UnitScope::boundUnitId($actor);
         $unitId = $boundUnitId ?? ($request->integer('unit_id') ?: Unit::query()
             ->where('code', SchoolContext::resolve($request->session())['unit'])->value('id'));
-        $waveId = $request->integer('wave') ?: null;
+        // Tanpa pilihan, buka gelombang berjalan terdekat agar panitia langsung melihat pesertanya.
+        $defaultWaveId = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
+            ->when($unitId !== null, fn (Builder $query) => $query->where('unit_id', $unitId))
+            ->whereNull('announced_at')->whereHas('selectionSessions')->orderBy('closes_on')->orderBy('id')->value('id');
+        $waveId = $request->integer('wave') ?: ($defaultWaveId !== null ? (int) $defaultWaveId : null);
         $sessionId = $request->integer('session') ?: null;
 
         $selectedWave = null;
@@ -85,7 +89,7 @@ final class PpdbSelectionScheduleController extends Controller
                     } elseif ($applicant->decision !== 'pending') {
                         $reason = 'Keputusan seleksi sudah dicatat.';
                     } elseif ($selectedSession->starts_at->gt($now)) {
-                        $reason = 'Sesi belum dimulai.';
+                        $reason = 'Tes belum dimulai.';
                     }
 
                     return [
@@ -150,7 +154,9 @@ final class PpdbSelectionScheduleController extends Controller
             $this->actor($request),
         );
 
-        return back()->with('success', "Kehadiran {$count} pendaftar berhasil dicatat.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Kehadiran {$count} pendaftar berhasil dicatat."]);
+
+        return back();
     }
 
     private function actor(Request $request): User

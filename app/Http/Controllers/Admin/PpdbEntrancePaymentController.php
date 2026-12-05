@@ -11,6 +11,7 @@ use App\Models\PpdbEntranceBill;
 use App\Models\User;
 use App\Services\Ppdb\PpdbEntrancePaymentService;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
 
 final class PpdbEntrancePaymentController extends Controller
 {
@@ -21,7 +22,9 @@ final class PpdbEntrancePaymentController extends Controller
         $data = $request->validated();
         $payments->payCash($bill, (int) $data['cash_box_id'], $actor);
 
-        return back()->with('success', 'Pelunasan uang pangkal tercatat.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pelunasan uang pangkal tercatat.']);
+
+        return back();
     }
 
     public function approveLate(ApproveLateEntrancePaymentRequest $request, PpdbEntranceBill $bill, PpdbEntrancePaymentService $payments): RedirectResponse
@@ -31,6 +34,8 @@ final class PpdbEntrancePaymentController extends Controller
         $data = $request->validated();
         $payments->approveLate($bill, (string) $data['reason'], $actor);
 
-        return back()->with('success', 'Persetujuan pembayaran setelah tenggat tercatat.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Persetujuan pembayaran setelah tenggat tercatat.']);
+
+        return back();
     }
 }

@@ -336,6 +336,38 @@ final class PpdbPortalService
         ];
     }
 
+    /**
+     * Tahap pendaftar saat ini dengan kata yang dipakai panitia.
+     *
+     * @param  array{ready_for_conversion: bool}|null  $requirements  ringkasan persyaratan (alur bertahap)
+     * @return array{label: string, tone: string}
+     */
+    public function committeeStage(PpdbApplicant $applicant, ?array $requirements): array
+    {
+        $wave = $applicant->wave;
+        [$label, $tone] = match (true) {
+            $applicant->status === PpdbApplicant::CONVERTED => ['Sudah jadi siswa', 'default'],
+            $applicant->disqualified_at !== null => ['Gugur', 'destructive'],
+            $applicant->isExpired() => ['Kedaluwarsa', 'muted'],
+            ! $applicant->isPaid() => ['Belum bayar formulir', 'attention'],
+            $wave->flow === PpdbFlow::Legacy || $wave->isAnnounced() => match (true) {
+                $applicant->decision === 'failed' => ['Tidak lulus', 'muted'],
+                $applicant->decision !== 'passed' => ['Menunggu penilaian', 'attention'],
+                $wave->flow === PpdbFlow::Legacy => ['Lulus seleksi', 'success'],
+                ! ($applicant->entranceBill?->isPaid() ?? false) => ['Belum bayar uang pangkal', 'attention'],
+                ! ($requirements['ready_for_conversion'] ?? false) => ['Melengkapi persyaratan', 'attention'],
+                default => ['Siap jadi siswa', 'success'],
+            },
+            $applicant->decision !== 'pending' => ['Menunggu pengumuman', 'muted'],
+            $applicant->selection_session_id === null => ['Belum pilih jadwal tes', 'attention'],
+            $applicant->selection_attendance === SelectionAttendance::Present => ['Menunggu penilaian', 'attention'],
+            $applicant->selection_attendance === SelectionAttendance::Absent => ['Tidak hadir tes', 'destructive'],
+            default => ['Menunggu hari tes', 'muted'],
+        };
+
+        return ['label' => $label, 'tone' => $tone];
+    }
+
     /** @return array{action_needed: array{title: string, description: string, action_label: string, target: string}|null, timeline: list<array{step: int, title: string, meta: string, state: string}>, contact: string|null} */
     private function stagedHomeSummary(PpdbApplicant $applicant): array
     {
@@ -355,7 +387,7 @@ final class PpdbPortalService
         if (! $formPaid) {
             $action = ['title' => 'Bayar biaya formulir', 'description' => 'Lunasi formulir untuk memilih jadwal seleksi dan wawancara.', 'action_label' => 'Bayar formulir', 'target' => 'billing'];
         } elseif ($passed && ! $entrancePaid) {
-            $action = ['title' => 'Lunasi uang pangkal', 'description' => 'Pembayaran lunas sekaligus, paling lambat satu bulan setelah pengumuman. Persyaratan terbuka setelah pelunasan.', 'action_label' => 'Lihat tagihan', 'target' => 'billing'];
+            $action = ['title' => 'Lunasi uang pangkal', 'description' => 'Bayar sekaligus'.($bill !== null ? ' paling lambat '.$bill->due_at->setTimezone(AppTimezone::name())->translatedFormat('j F Y') : '').'. Setelah lunas, menu Berkas terbuka.', 'action_label' => 'Lihat tagihan', 'target' => 'billing'];
         } elseif ($entrancePaid && ! $complete) {
             $action = ['title' => 'Lengkapi persyaratan', 'description' => 'Isi data dan unggah berkas untuk diverifikasi panitia.', 'action_label' => 'Lengkapi persyaratan', 'target' => 'documents'];
         }
@@ -369,12 +401,12 @@ final class PpdbPortalService
             'timeline' => [
                 ['step' => 1, 'title' => 'Pendaftaran dan akun', 'meta' => $applicant->registration_number, 'state' => 'done'],
                 ['step' => 2, 'title' => 'Pembayaran formulir', 'meta' => $formPaid ? 'Lunas' : 'Belum lunas', 'state' => $formPaid ? 'done' : 'now'],
-                ['step' => 3, 'title' => 'Pilih sesi seleksi', 'meta' => $applicant->selectionSession?->starts_at->setTimezone(AppTimezone::name())->format('d M Y H:i') ?? 'Pilih dari sesi yang disediakan sekolah', 'state' => $applicant->selection_session_id !== null ? 'done' : ($formPaid && $active ? 'now' : 'upcoming')],
+                ['step' => 3, 'title' => 'Pilih jadwal seleksi', 'meta' => $applicant->selectionSession !== null ? $applicant->selectionSession->starts_at->setTimezone(AppTimezone::name())->translatedFormat('l, j F Y, H.i').' WITA' : 'Pilih dari jadwal yang disediakan sekolah', 'state' => $applicant->selection_session_id !== null ? 'done' : ($formPaid && $active ? 'now' : 'upcoming')],
                 ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $attended ? 'Kehadiran telah dicatat' : 'Ikuti jadwal yang dipilih', 'state' => $attended ? 'done' : ($applicant->selection_session_id !== null && $active ? 'now' : 'upcoming')],
                 ['step' => 5, 'title' => 'Pengumuman penerimaan', 'meta' => $announced ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision) : 'Menunggu keputusan sekolah', 'state' => $announced ? 'done' : ($attended ? 'now' : 'upcoming')],
-                ['step' => 6, 'title' => 'Pembayaran uang pangkal', 'meta' => $entrancePaid ? 'Lunas' : ($passed ? 'Lunas sekaligus dalam satu bulan' : 'Terbuka setelah diterima'), 'state' => $entrancePaid ? 'done' : ($passed ? 'now' : 'upcoming')],
-                ['step' => 7, 'title' => 'Pengumpulan dan verifikasi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
-                ['step' => 8, 'title' => 'Penempatan rombel dan menjadi siswa', 'meta' => $converted ? ($this->activeClassroomName($applicant) ?? 'Sudah menjadi siswa') : 'Diproses panitia setelah persyaratan lengkap', 'state' => $converted ? 'done' : ($complete ? 'now' : 'upcoming')],
+                ['step' => 6, 'title' => 'Pembayaran uang pangkal', 'meta' => $entrancePaid ? 'Lunas' : ($passed ? 'Bayar lunas paling lambat '.($bill?->due_at->setTimezone(AppTimezone::name())->translatedFormat('j F Y') ?? 'satu bulan setelah pengumuman') : 'Terbuka setelah diterima'), 'state' => $entrancePaid ? 'done' : ($passed ? 'now' : 'upcoming')],
+                ['step' => 7, 'title' => 'Lengkapi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
+                ['step' => 8, 'title' => 'Resmi menjadi siswa', 'meta' => $converted ? ($this->activeClassroomName($applicant) ?? 'Sudah menjadi siswa') : 'Diproses panitia setelah persyaratan lengkap', 'state' => $converted ? 'done' : ($complete ? 'now' : 'upcoming')],
             ],
         ];
     }

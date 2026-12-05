@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Student;
 use App\Enums\ExamResultStatus;
 use App\Enums\Feature;
 use App\Enums\PpdbFlow;
+use App\Enums\SelectionAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
@@ -182,7 +183,10 @@ class HomeController extends Controller
         $bookingOpen = $applicant->isPaid()
             && $applicant->disqualified_at === null
             && $applicant->status !== PpdbApplicant::CONVERTED
-            && ($deadline === null || $now->lte($deadline));
+            && $applicant->decision === 'pending'
+            && $applicant->selection_attendance === SelectionAttendance::Scheduled
+            && ! $wave->isAnnounced()
+            && $deadline !== null && $now->lt($deadline);
 
         $sessions = $wave->selectionSessions()
             ->withCount(['applicants as booked_count' => fn ($q) => $q->whereNull('disqualified_at')])
@@ -199,7 +203,7 @@ class HomeController extends Controller
                     'capacity' => $cap,
                     'booked_count' => $booked,
                     'remaining' => $cap !== null ? max(0, $cap - $booked) : 0,
-                    'bookable' => $cap !== null && $booked < $cap,
+                    'bookable' => $cap !== null && $booked < $cap && $s->starts_at->isFuture(),
                 ];
             })
             ->values()
@@ -211,6 +215,8 @@ class HomeController extends Controller
             'flow' => $wave->flow->value,
             'booking_deadline' => $deadline?->toIso8601String(),
             'booking_open' => $bookingOpen,
+            // Jadwal ditampilkan sampai hasil diumumkan; sesudahnya yang penting tahap berikutnya.
+            'finished' => $wave->isAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
             'form_paid' => $applicant->isPaid(),
             'disqualified_at' => $applicant->disqualified_at?->setTimezone(AppTimezone::name())->toIso8601String(),
             'disqualification_reason' => $applicant->disqualification_reason,

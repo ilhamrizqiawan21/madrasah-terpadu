@@ -35,6 +35,7 @@ use App\Support\TableExport;
 use App\Support\Terbilang;
 use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -67,75 +68,14 @@ class PpdbController extends Controller
         $today = $this->service->today();
         $unitId = $request->integer('unit') ?: null;
         $search = trim($request->string('search')->toString());
-        $paginator = PpdbWave::query()->with([
-            'unit:id,code',
-            'academicYear:id,name,starts_on',
-            'announcements',
-            'selectionSessions' => fn ($q) => $q->withCount(['applicants as booked_count' => fn (Builder $aq) => $aq->whereNull('disqualified_at')]),
-            'requirementDefinitions',
-        ])->withCount([
-            'applicants',
-            'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
-            'applicants as pending_count' => fn (Builder $q) => $q->where('decision', 'pending')->whereNull('disqualified_at'),
-        ])
+        $paginator = $this->waveQuery()
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
             ->orderByDesc('academic_year_id')->orderBy('unit_id')->orderBy('name')
             ->paginate(25)->withQueryString();
 
-        $tz = AppTimezone::name();
-
         return Inertia::render('admin/ppdb/waves', [
-            'waves' => $this->page($paginator, fn (PpdbWave $w): array => [
-                'id' => $w->id, 'unit_id' => $w->unit_id, 'unit' => $w->unit->code, 'academic_year_id' => $w->academic_year_id,
-                'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
-                'flow' => $w->flow->value,
-                'selection_booking_deadline' => $w->selection_booking_deadline?->setTimezone($tz)->format('Y-m-d\TH:i'),
-                'entrance_fee' => $w->entrance_fee,
-                'requirement_preset' => PpdbRequirementPreset::forUnit($w->unit->code),
-                'min_age_months' => $w->min_age_months,
-                'max_age_months' => $w->max_age_months,
-                'entrance_fee_male' => $w->entrance_fee_male,
-                'entrance_fee_female' => $w->entrance_fee_female,
-                'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
-                'requirement_version' => (int) $w->requirement_version,
-                'requirements' => $w->requirements, 'is_active' => $w->is_active,
-                'opens_on' => $w->opens_on?->toDateString(), 'closes_on' => $w->closes_on?->toDateString(),
-                'verification_deadline' => $w->verification_deadline?->toDateString(),
-                'test_schedule' => $w->test_schedule,
-                'announcement_on' => $w->announcement_on?->toDateString(),
-                'contact' => $w->contact,
-                'announced_at' => $w->announced_at?->toIso8601String(),
-                'show_scores' => $w->show_scores,
-                'reregistration_deadline' => $w->reregistration_deadline?->toDateString(),
-                'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
-                'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
-                'pending_count' => (int) $w->getAttribute('pending_count'),
-                'sessions' => $w->selectionSessions->map(static fn (PpdbSelectionSession $s): array => [
-                    'id' => $s->id,
-                    'starts_at' => $s->starts_at->setTimezone($tz)->format('Y-m-d\TH:i'),
-                    'ends_at' => $s->ends_at->setTimezone($tz)->format('Y-m-d\TH:i'),
-                    'capacity' => $s->capacity,
-                    'booked_count' => (int) $s->getAttribute('booked_count'),
-                    'is_active' => $s->is_active,
-                ])->values()->all(),
-                'requirement_definitions' => $w->requirementDefinitions
-                    ->where('version', max(1, (int) $w->requirement_version))
-                    ->map(static fn (PpdbWaveRequirement $r): array => [
-                        'id' => $r->id,
-                        'key' => $r->key,
-                        'label' => $r->label,
-                        'type' => $r->type->value,
-                        'is_required' => $r->is_required,
-                        'help_text' => $r->help_text,
-                    ])->values()->all(),
-                'announcements' => $w->announcements->map(static fn (PpdbAnnouncement $a): array => [
-                    'id' => $a->id,
-                    'title' => $a->title,
-                    'body' => $a->body,
-                    'published_at' => $a->published_at->toIso8601String(),
-                ])->values()->all(),
-            ]),
+            'waves' => $this->page($paginator, fn (PpdbWave $w): array => $this->waveRow($w, $today)),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'contact' => [
                 'contact_name' => (string) ($settings->get(SettingKey::PpdbContactName) ?? ''),
@@ -149,11 +89,24 @@ class PpdbController extends Controller
         ]);
     }
 
+    /** Pengaturan satu gelombang, bertab sesuai urutan kerja panitia (ADR-055). */
+    public function showWave(Request $request, PpdbWave $wave): Response
+    {
+        abort_unless(UnitScope::allows($this->actor($request), $wave->unit_id), 403);
+
+        return Inertia::render('admin/ppdb/wave-detail', [
+            'wave' => $this->waveRow($this->waveQuery()->findOrFail($wave->id), $this->service->today()),
+            'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
+            'tab' => $request->string('tab')->toString(),
+        ]);
+    }
+
     public function storeWave(Request $request): RedirectResponse
     {
-        $this->service->saveWave(null, $this->waveData($request), $this->actor($request));
+        $wave = $this->service->saveWave(null, $this->waveData($request), $this->actor($request));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Gelombang dibuat. Lanjutkan dengan mengatur jadwal seleksi.']);
 
-        return $this->done('Gelombang PPDB disimpan.');
+        return redirect()->route('admin.ppdb.waves.show', ['wave' => $wave, 'tab' => 'jadwal']);
     }
 
     public function updateWave(Request $request, PpdbWave $wave): RedirectResponse
@@ -218,7 +171,7 @@ class PpdbController extends Controller
             'body' => (string) $data['body'],
         ], $this->actor($request));
 
-        return $this->done('Pengumuman gelombang diterbitkan.');
+        return $this->done('Informasi dikirim ke pendaftar.');
     }
 
     /** Panitia menghapus pengumuman umum gelombang (T-2205). */
@@ -226,7 +179,7 @@ class PpdbController extends Controller
     {
         $this->portal->deleteAnnouncement($announcement, $this->actor($request));
 
-        return $this->done('Pengumuman dihapus.');
+        return $this->done('Informasi dihapus.');
     }
 
     // ---------------------------------------------------------------- Data pendaftar
@@ -683,6 +636,83 @@ class PpdbController extends Controller
     // ---------------------------------------------------------------- Bantuan
 
     /**
+     * @return Builder<PpdbWave>
+     */
+    private function waveQuery(): Builder
+    {
+        return PpdbWave::query()->with([
+            'unit:id,code',
+            'academicYear:id,name,starts_on',
+            'announcements',
+            'selectionSessions' => fn ($q) => $q->withCount(['applicants as booked_count' => fn (Builder $aq) => $aq->whereNull('disqualified_at')]),
+            'requirementDefinitions',
+        ])->withCount([
+            'applicants',
+            'applicants as passed_count' => fn (Builder $q) => $q->where('decision', 'passed'),
+            'applicants as pending_count' => fn (Builder $q) => $q->where('decision', 'pending')->whereNull('disqualified_at'),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function waveRow(PpdbWave $w, CarbonImmutable $today): array
+    {
+        $tz = AppTimezone::name();
+
+        return [
+            'id' => $w->id, 'unit_id' => $w->unit_id, 'unit' => $w->unit->code, 'academic_year_id' => $w->academic_year_id,
+            'academic_year' => $w->academicYear->name, 'name' => $w->name, 'quota' => $w->quota, 'form_fee' => $w->form_fee,
+            'flow' => $w->flow->value,
+            'selection_booking_deadline' => $w->selection_booking_deadline?->setTimezone($tz)->format('Y-m-d\TH:i'),
+            'entrance_fee' => $w->entrance_fee,
+            'requirement_preset' => PpdbRequirementPreset::forUnit($w->unit->code),
+            'min_age_months' => $w->min_age_months,
+            'max_age_months' => $w->max_age_months,
+            'entrance_fee_male' => $w->entrance_fee_male,
+            'entrance_fee_female' => $w->entrance_fee_female,
+            'entrance_fee_due_at' => $w->entrance_fee_due_at?->setTimezone($tz)->toIso8601String(),
+            'requirement_version' => (int) $w->requirement_version,
+            'requirements' => $w->requirements, 'is_active' => $w->is_active,
+            'opens_on' => $w->opens_on?->toDateString(), 'closes_on' => $w->closes_on?->toDateString(),
+            'verification_deadline' => $w->verification_deadline?->toDateString(),
+            'test_schedule' => $w->test_schedule,
+            'announcement_on' => $w->announcement_on?->toDateString(),
+            'contact' => $w->contact,
+            'announced_at' => $w->announced_at?->toIso8601String(),
+            'show_scores' => $w->show_scores,
+            'reregistration_deadline' => $w->reregistration_deadline?->toDateString(),
+            'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
+            'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
+            'pending_count' => (int) $w->getAttribute('pending_count'),
+            'sessions' => $w->selectionSessions->map(static fn (PpdbSelectionSession $s): array => [
+                'id' => $s->id,
+                'starts_at' => $s->starts_at->setTimezone($tz)->format('Y-m-d\TH:i'),
+                'ends_at' => $s->ends_at->setTimezone($tz)->format('Y-m-d\TH:i'),
+                'capacity' => $s->capacity,
+                'booked_count' => (int) $s->getAttribute('booked_count'),
+                'is_active' => $s->is_active,
+            ])->values()->all(),
+            'requirement_definitions' => $w->requirementDefinitions
+                ->where('version', max(1, (int) $w->requirement_version))
+                ->map(static fn (PpdbWaveRequirement $r): array => [
+                    'id' => $r->id,
+                    'key' => $r->key,
+                    'label' => $r->label,
+                    'type' => $r->type->value,
+                    'is_required' => $r->is_required,
+                    'help_text' => $r->help_text,
+                ])->values()->all(),
+            'announcements' => $w->announcements->map(static fn (PpdbAnnouncement $a): array => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'body' => $a->body,
+                'published_at' => $a->published_at->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
+    /**
      * @return Builder<PpdbApplicant>
      */
     private function applicantQuery(?int $unitId, string $search): Builder
@@ -741,7 +771,12 @@ class PpdbController extends Controller
             'photo_url' => $a->photo_path !== null ? route('admin.ppdb.applicants.photo', $a) : null,
             'has_account' => $a->user_id !== null,
             'account_username' => $a->user?->username,
-            'wave_slots' => $a->wave->requirementSlots(),
+            'stage' => $this->portal->committeeStage($a, $reqSummary),
+            'missing_summary' => $reqSummary !== null && $a->decision === 'passed' ? PpdbRequirementService::shortMissing($reqSummary, $a->entranceBill?->isPaid() ?? false) : null,
+            // Pada alur bertahap kotak unggah berasal dari persyaratan terstruktur, bukan teks syarat gelombang.
+            'wave_slots' => $reqSummary !== null
+                ? ($reqSummary['unlocked'] ? array_map(static fn (array $f, int $i): array => ['key' => $i, 'label' => $f['label'], 'required' => $f['required']], $reqSummary['file_items'], array_keys($reqSummary['file_items'])) : [])
+                : $a->wave->requirementSlots(),
             'pending_docs_count' => $a->relationLoaded('documents') ? $a->documents->whereIn('status', [PpdbDocumentStatus::Pending, PpdbDocumentStatus::Revision])->count() : 0,
             'documents' => $a->relationLoaded('documents') ? $a->documents->map(fn (PpdbApplicantDocument $d): array => [
                 'id' => $d->id, 'requirement' => $d->requirement, 'name' => $d->original_name, 'size' => $d->size,
