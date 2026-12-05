@@ -77,3 +77,21 @@ test('perintah artisan meminta argumen lengkap lalu mengalihkan gelombang', func
     ])->assertSuccessful();
     expect($this->wave->fresh()->flow)->toBe(PpdbFlow::Staged);
 });
+
+test('batas pilih sesi gelombang bertahap dapat diubah panitia sampai pengumuman, hanya ke masa depan', function (): void {
+    $this->sessions->switchLegacyWaveToStaged($this->wave, $this->deadline, $this->admin, 'Permintaan klien');
+    $later = CarbonImmutable::parse('2027-03-31 23:59', 'Asia/Makassar');
+
+    $this->sessions->configureFlow($this->wave, PpdbFlow::Staged, $later, $this->admin);
+    expect($this->wave->fresh()->selection_booking_deadline->format('Y-m-d H:i'))->toBe('2027-03-31 23:59')
+        ->and(AuditLog::query()->where('action', 'ppdb.booking_deadline_changed')->count())->toBe(1);
+
+    expect(fn () => $this->sessions->configureFlow($this->wave, PpdbFlow::Staged, CarbonImmutable::parse('2026-12-01 10:00', 'Asia/Makassar'), $this->admin))
+        ->toThrow(ValidationException::class, 'masa depan');
+    expect(fn () => $this->sessions->configureFlow($this->wave, PpdbFlow::Legacy, null, $this->admin))
+        ->toThrow(ValidationException::class);
+
+    $this->wave->forceFill(['announced_at' => now()])->save();
+    expect(fn () => $this->sessions->configureFlow($this->wave, PpdbFlow::Staged, $later->addDay(), $this->admin))
+        ->toThrow(ValidationException::class, 'setelah pengumuman');
+});

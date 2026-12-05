@@ -31,6 +31,21 @@ final class PpdbSelectionSessionService
         return DB::transaction(function () use ($wave, $flow, $deadline, $actor): PpdbWave {
             $locked = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
             $this->authorize($locked, $actor);
+            // Gelombang bertahap tetap bertahap: panitia boleh mengubah batas pilih sesi sampai pengumuman,
+            // selama batas baru di masa depan (keputusan pemilik 2026-12-05). Pendaftar yang sudah gugur tidak dipulihkan.
+            if ($locked->flow === PpdbFlow::Staged && $flow === PpdbFlow::Staged) {
+                if ($locked->announced_at !== null) {
+                    throw ValidationException::withMessages(['selection_booking_deadline' => 'Batas pilih sesi tidak dapat diubah setelah pengumuman.']);
+                }
+                if ($deadline === null || $deadline->lessThanOrEqualTo(CarbonImmutable::now(AppTimezone::name()))) {
+                    throw ValidationException::withMessages(['selection_booking_deadline' => 'Batas pilih sesi wajib diisi dan harus di masa depan.']);
+                }
+                $before = $locked->only(['selection_booking_deadline']);
+                $locked->forceFill(['selection_booking_deadline' => $deadline->setTimezone(AppTimezone::name())])->save();
+                $this->audit->record('ppdb.booking_deadline_changed', $locked, $before, $locked->only(['selection_booking_deadline']), $actor->id);
+
+                return $locked;
+            }
             if ($locked->announced_at !== null || $locked->applicants()->exists() || $locked->selectionSessions()->exists()) {
                 throw ValidationException::withMessages(['flow' => 'Alur hanya dapat diatur sebelum ada sesi, pendaftar, atau pengumuman.']);
             }
