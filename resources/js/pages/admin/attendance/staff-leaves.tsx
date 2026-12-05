@@ -187,7 +187,7 @@ export default function StaffLeavesIndex({
                                     <th className="px-4 py-3">
                                         Rentang Tanggal
                                     </th>
-                                    <th className="px-4 py-3">Alasan</th>
+                                    <th className="px-4 py-3">Keterangan</th>
                                     <th className="px-4 py-3">Status</th>
                                     {canDecide && (
                                         <th className="px-4 py-3 text-center">
@@ -214,7 +214,7 @@ export default function StaffLeavesIndex({
                                             — <DateText value={leave.ends_on} />
                                         </td>
                                         <td className="px-4 py-3 text-left text-xs text-muted-foreground">
-                                            {leave.reason}
+                                            <div>{leave.reason}</div>
                                         </td>
                                         <td className="px-4 py-3">
                                             <Badge
@@ -230,6 +230,14 @@ export default function StaffLeavesIndex({
                                                 {statusLabel[leave.status] ??
                                                     leave.status}
                                             </Badge>
+                                            {canDecide &&
+                                                leave.decider_name &&
+                                                leave.status !== 'pending' && (
+                                                    <div className="mt-1 text-xs text-muted-foreground">
+                                                        oleh{' '}
+                                                        {leave.decider_name}
+                                                    </div>
+                                                )}
                                         </td>
                                         {canDecide && (
                                             <td className="px-4 py-3 text-center">
@@ -250,6 +258,7 @@ export default function StaffLeavesIndex({
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
+                                                            className="border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                                                             onClick={() =>
                                                                 handleDecide(
                                                                     leave.id,
@@ -263,8 +272,7 @@ export default function StaffLeavesIndex({
                                                     </div>
                                                 ) : (
                                                     <span className="text-xs text-muted-foreground">
-                                                        {leave.decider_name ??
-                                                            '—'}
+                                                        —
                                                     </span>
                                                 )}
                                             </td>

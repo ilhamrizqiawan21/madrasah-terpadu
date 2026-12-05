@@ -21,6 +21,11 @@ import type {
 } from '@/components/report/report-shared';
 import { ClassroomPicker, TermTabs } from '@/components/report/report-shared';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatDateTime } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
@@ -40,6 +45,47 @@ type Props = {
     locked: boolean;
     can: { publish: boolean };
 };
+
+function PrintLink({
+    href,
+    label,
+    children,
+    download = false,
+    row = false,
+}: {
+    href: string;
+    label: string;
+    children: ReactNode;
+    download?: boolean;
+    row?: boolean;
+}) {
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button
+                    asChild
+                    variant={row ? 'ghost' : 'outline'}
+                    size="icon"
+                    className={
+                        row
+                            ? 'size-8 text-foreground hover:text-foreground'
+                            : undefined
+                    }
+                >
+                    <a
+                        href={href}
+                        aria-label={label}
+                        target={download ? undefined : '_blank'}
+                        rel={download ? undefined : 'noreferrer'}
+                    >
+                        {children}
+                    </a>
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+    );
+}
 
 /**
  * Cetak Rapor (rapor-sts layar 07): rapor per siswa, semua rapor (satu PDF), leger PDF/Excel,
@@ -123,91 +169,6 @@ export default function ReportClassPrint({
                             ? `${classroom.name} · ${students.length} siswa${published > 0 ? ` · ${published} rapor terbit di portal wali` : ''}`
                             : undefined
                     }
-                    actions={
-                        classroom !== null &&
-                        students.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                                <Button asChild variant="soft">
-                                    <a
-                                        href={pdfUrl()}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <Printer
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Semua Rapor
-                                    </a>
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <a
-                                        href={identityUrl('sampul')}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <BookOpen
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Sampul
-                                    </a>
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <a
-                                        href={identityUrl('identitas')}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <IdCard
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Identitas
-                                    </a>
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <a
-                                        href={ledgerUrl('pdf')}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <FileText
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Leger PDF
-                                    </a>
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <a href={ledgerUrl('excel')}>
-                                        <FileSpreadsheet
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Leger Excel
-                                    </a>
-                                </Button>
-                                {can.publish && (
-                                    <Button
-                                        onClick={() => setPublishOpen(true)}
-                                        disabled={!locked}
-                                        title={
-                                            locked
-                                                ? undefined
-                                                : 'Kunci nilai kelas di Status Nilai lebih dulu'
-                                        }
-                                    >
-                                        <Send
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Terbitkan ke wali murid
-                                    </Button>
-                                )}
-                            </div>
-                        )
-                    }
                 />
 
                 {classrooms.length === 0 ? (
@@ -239,6 +200,92 @@ export default function ReportClassPrint({
                             )}
                         </div>
 
+                        {classroom !== null && students.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    asChild
+                                    variant="soft"
+                                    className="dark:text-foreground"
+                                >
+                                    <a
+                                        href={pdfUrl()}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <Printer
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Cetak semua rapor
+                                    </a>
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <a
+                                        href={identityUrl('sampul')}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <BookOpen
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Sampul kelas
+                                    </a>
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <a
+                                        href={identityUrl('identitas')}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <IdCard
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Identitas kelas
+                                    </a>
+                                </Button>
+                                <div className="inline-flex items-center gap-1">
+                                    <PrintLink
+                                        href={ledgerUrl('pdf')}
+                                        label="Leger PDF"
+                                    >
+                                        <FileText
+                                            className="size-4 text-destructive"
+                                            strokeWidth={1.75}
+                                        />
+                                    </PrintLink>
+                                    <PrintLink
+                                        href={ledgerUrl('excel')}
+                                        label="Leger Excel"
+                                        download
+                                    >
+                                        <FileSpreadsheet
+                                            className="size-4 text-success"
+                                            strokeWidth={1.75}
+                                        />
+                                    </PrintLink>
+                                </div>
+                                {can.publish && (
+                                    <Button
+                                        onClick={() => setPublishOpen(true)}
+                                        disabled={!locked}
+                                        title={
+                                            locked
+                                                ? undefined
+                                                : 'Kunci nilai kelas di Status Nilai lebih dulu'
+                                        }
+                                    >
+                                        <Send
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Terbitkan ke wali murid
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+
                         {students.length === 0 ? (
                             <EmptyState
                                 title="Belum ada siswa aktif"
@@ -246,17 +293,17 @@ export default function ReportClassPrint({
                             />
                         ) : (
                             <div className="overflow-x-auto rounded-xl border bg-card">
-                                <table className="w-full min-w-max border-collapse text-sm">
+                                <table className="w-full border-collapse text-sm">
                                     <thead>
                                         <tr className="border-b">
-                                            <th className="w-10 px-2 py-2">
-                                                #
+                                            <th className="hidden w-10 px-2 py-2 @xl:table-cell">
+                                                No
                                             </th>
-                                            <th className="px-3 py-2">NISN</th>
-                                            <th className="min-w-56 px-3 py-2">
-                                                Nama
+                                            <th className="hidden px-3 py-2 @xl:table-cell">
+                                                NISN / NIS
                                             </th>
-                                            <th className="px-3 py-2">
+                                            <th className="px-3 py-2">Nama</th>
+                                            <th className="hidden px-3 py-2 @xl:table-cell">
                                                 Portal wali
                                             </th>
                                             <th className="px-2 py-2">Aksi</th>
@@ -266,12 +313,12 @@ export default function ReportClassPrint({
                                         {students.map((s, i) => (
                                             <tr
                                                 key={s.id}
-                                                className="border-b last:border-b-0"
+                                                className="border-b last:border-b-0 hover:bg-muted/50"
                                             >
-                                                <td className="px-2 py-2 text-center tabular-nums">
+                                                <td className="hidden px-2 py-2 text-center tabular-nums @xl:table-cell">
                                                     {i + 1}
                                                 </td>
-                                                <td className="px-3 py-2 tabular-nums">
+                                                <td className="hidden px-3 py-2 tabular-nums @xl:table-cell">
                                                     {s.nisn ?? s.nis}
                                                 </td>
                                                 <th
@@ -279,8 +326,25 @@ export default function ReportClassPrint({
                                                     className="px-3 py-2 text-left font-medium"
                                                 >
                                                     {s.name}
+                                                    <span className="mt-1 block text-xs font-normal text-muted-foreground @xl:hidden">
+                                                        {s.nisn ?? s.nis}
+                                                    </span>
+                                                    <span className="mt-1 block text-xs font-normal @xl:hidden">
+                                                        {s.published_at ? (
+                                                            <StatusBadge variant="success">
+                                                                Terbit{' '}
+                                                                {formatDateTime(
+                                                                    s.published_at,
+                                                                )}
+                                                            </StatusBadge>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">
+                                                                Belum terbit
+                                                            </span>
+                                                        )}
+                                                    </span>
                                                 </th>
-                                                <td className="px-3 py-2">
+                                                <td className="hidden px-3 py-2 @xl:table-cell">
                                                     {s.published_at ? (
                                                         <StatusBadge variant="success">
                                                             Terbit{' '}
@@ -296,60 +360,48 @@ export default function ReportClassPrint({
                                                 </td>
                                                 <td className="px-2 py-2 text-center">
                                                     <div className="flex justify-center gap-1 whitespace-nowrap">
-                                                        <Button
-                                                            asChild
-                                                            size="sm"
-                                                            variant="outline"
+                                                        <PrintLink
+                                                            href={pdfUrl(s.id)}
+                                                            label={`Cetak rapor ${current.code} · ${s.name}`}
+                                                            row
                                                         >
-                                                            <a
-                                                                href={pdfUrl(
-                                                                    s.id,
-                                                                )}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                            >
-                                                                <Printer
-                                                                    className="size-4"
-                                                                    strokeWidth={
-                                                                        1.75
-                                                                    }
-                                                                />
-                                                                Rapor{' '}
-                                                                {current.code}
-                                                            </a>
-                                                        </Button>
-                                                        <Button
-                                                            asChild
-                                                            size="sm"
-                                                            variant="ghost"
+                                                            <Printer
+                                                                className="size-4"
+                                                                strokeWidth={
+                                                                    1.75
+                                                                }
+                                                            />
+                                                        </PrintLink>
+                                                        <PrintLink
+                                                            href={identityUrl(
+                                                                'sampul',
+                                                                s.id,
+                                                            )}
+                                                            label={`Cetak sampul · ${s.name}`}
+                                                            row
                                                         >
-                                                            <a
-                                                                href={identityUrl(
-                                                                    'sampul',
-                                                                    s.id,
-                                                                )}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                            >
-                                                                Sampul
-                                                            </a>
-                                                        </Button>
-                                                        <Button
-                                                            asChild
-                                                            size="sm"
-                                                            variant="ghost"
+                                                            <BookOpen
+                                                                className="size-4"
+                                                                strokeWidth={
+                                                                    1.75
+                                                                }
+                                                            />
+                                                        </PrintLink>
+                                                        <PrintLink
+                                                            href={identityUrl(
+                                                                'identitas',
+                                                                s.id,
+                                                            )}
+                                                            label={`Cetak identitas · ${s.name}`}
+                                                            row
                                                         >
-                                                            <a
-                                                                href={identityUrl(
-                                                                    'identitas',
-                                                                    s.id,
-                                                                )}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                            >
-                                                                Identitas
-                                                            </a>
-                                                        </Button>
+                                                            <IdCard
+                                                                className="size-4"
+                                                                strokeWidth={
+                                                                    1.75
+                                                                }
+                                                            />
+                                                        </PrintLink>
                                                     </div>
                                                 </td>
                                             </tr>
