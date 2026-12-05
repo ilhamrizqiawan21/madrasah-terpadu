@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ExternalLink, Lock, Save, Upload } from 'lucide-react';
+import { ExternalLink, Upload } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -15,7 +15,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { RequirementFields } from '@/components/ppdb/requirement-fields';
+import {
+    StagedRequirements,
+    formatFileSize,
+} from '@/components/ppdb/staged-requirements';
+import type { RequirementsSummary } from '@/components/ppdb/staged-requirements';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -37,74 +41,12 @@ type DocumentSlot = {
     can_upload: boolean;
 };
 
-type StructuredTextItem = {
-    key: string;
-    label: string;
-    required: boolean;
-    help_text: string | null;
-    value: string | null;
-    suggested: string | null;
-    updated_at: string | null;
-};
-
-type StructuredFileItem = {
-    key: string;
-    label: string;
-    required: boolean;
-    help_text: string | null;
-    document: {
-        id: number;
-        original_name: string;
-        size: number;
-        status: 'pending' | 'accepted' | 'revision';
-        status_label: string;
-        review_note: string | null;
-        reviewed_at: string | null;
-    } | null;
-};
-
-type LegacyDocItem = {
-    id: number;
-    requirement: string | null;
-    original_name: string;
-    size: number;
-    status: 'pending' | 'accepted' | 'revision';
-    status_label: string;
-    review_note: string | null;
-    reviewed_at: string | null;
-};
-
-type RequirementsSummary = {
-    flow: string;
-    unlocked: boolean;
-    lock_reason: string | null;
-    version: number;
-    deadline: string | null;
-    deadline_passed: boolean;
-    text_items: StructuredTextItem[];
-    file_items: StructuredFileItem[];
-    legacy_documents: LegacyDocItem[];
-    ready_for_conversion: boolean;
-    missing_reasons: string[];
-};
-
 type Props = {
     applicant: PortalApplicantHeader;
     verificationDeadline: string | null;
     slots: DocumentSlot[];
     requirementsSummary?: RequirementsSummary | null;
 };
-
-function formatFileSize(bytes: number | null): string {
-    if (bytes === null || bytes <= 0) {
-        return '';
-    }
-    if (bytes >= 1024 * 1024) {
-        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-    }
-
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 function badgeVariant(
     status: DocumentSlot['status'],
@@ -138,22 +80,6 @@ export default function StudentPortalDocuments({
     });
 
     const isStaged = requirementsSummary?.flow === 'staged';
-    const initialAnswers: Record<string, string> = {};
-    for (const item of requirementsSummary?.text_items ?? []) {
-        initialAnswers[item.key] = item.value ?? item.suggested ?? '';
-    }
-    const answersForm = useForm<{ answers: Record<string, string> }>({
-        answers: initialAnswers,
-    });
-
-    const submitAnswers = (e: FormEvent): void => {
-        e.preventDefault();
-        answersForm.post(PpdbPortalController.storeAnswers.url(), {
-            preserveScroll: true,
-            onSuccess: () => toast.success('Isian persyaratan tersimpan.'),
-        });
-    };
-
     const acceptedCount = slots.filter((s) => s.status === 'accepted').length;
 
     const openUpload = (
@@ -186,272 +112,22 @@ export default function StudentPortalDocuments({
 
             <div className="space-y-4">
                 {isStaged && requirementsSummary ? (
-                    !requirementsSummary.unlocked ? (
-                        <section
-                            aria-label="Tahap persyaratan terkunci"
-                            className="rounded-lg border border-border bg-card p-5 text-center shadow-xs"
-                        >
-                            <Lock className="mx-auto mb-2 size-6 text-muted-foreground" />
-                            <h2 className="text-sm font-semibold">
-                                Tahap persyaratan belum terbuka
-                            </h2>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                {requirementsSummary.lock_reason ??
-                                    'Lunasi uang pangkal terlebih dahulu untuk mengisi data dan mengunggah berkas.'}
-                            </p>
-                            <Button asChild size="sm" className="mt-4">
+                    <StagedRequirements
+                        summary={requirementsSummary}
+                        converted={applicant.converted}
+                        answersUrl={PpdbPortalController.storeAnswers.url()}
+                        uploadUrl={PpdbPortalController.uploadDocument.url()}
+                        downloadUrl={(id) =>
+                            PpdbPortalController.downloadDocument.url(id)
+                        }
+                        lockedAction={
+                            <Button asChild size="sm">
                                 <Link href={PpdbPortalController.billing.url()}>
                                     Buka menu Tagihan
                                 </Link>
                             </Button>
-                        </section>
-                    ) : (
-                        <>
-                            {requirementsSummary.deadline ? (
-                                <p className="text-sm text-muted-foreground">
-                                    Batas melengkapi persyaratan:{' '}
-                                    {formatDate(requirementsSummary.deadline)}
-                                    {requirementsSummary.deadline_passed
-                                        ? ' (sudah lewat)'
-                                        : ''}
-                                </p>
-                            ) : null}
-
-                            {requirementsSummary.text_items.length > 0 ? (
-                                <form
-                                    onSubmit={submitAnswers}
-                                    className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs"
-                                >
-                                    <h2 className="text-sm font-semibold">
-                                        1. Isi data
-                                    </h2>
-                                    <p className="text-sm text-muted-foreground">
-                                        {requirementsSummary.text_items.some(
-                                            (i) => i.value !== null,
-                                        )
-                                            ? 'Periksa kembali, lalu simpan bila ada perubahan.'
-                                            : 'Sebagian sudah terisi dari formulir pendaftaran. Periksa, lengkapi, lalu simpan.'}
-                                    </p>
-                                    <RequirementFields
-                                        idPrefix="ans"
-                                        items={requirementsSummary.text_items}
-                                        answers={answersForm.data.answers}
-                                        disabled={
-                                            applicant.converted ||
-                                            requirementsSummary.deadline_passed
-                                        }
-                                        onChange={(answers) =>
-                                            answersForm.setData(
-                                                'answers',
-                                                answers,
-                                            )
-                                        }
-                                    />
-                                    {!applicant.converted &&
-                                    !requirementsSummary.deadline_passed ? (
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            disabled={answersForm.processing}
-                                        >
-                                            {answersForm.processing ? (
-                                                <Spinner />
-                                            ) : (
-                                                <Save className="size-3.5" />
-                                            )}
-                                            Simpan data
-                                        </Button>
-                                    ) : null}
-                                </form>
-                            ) : null}
-
-                            <section className="rounded-lg border border-border bg-card shadow-xs">
-                                <div className="border-b border-border px-4 py-3">
-                                    <h2 className="text-sm font-semibold">
-                                        2. Unggah berkas
-                                    </h2>
-                                </div>
-                                {requirementsSummary.file_items.length === 0 ? (
-                                    <p className="p-4 text-xs text-muted-foreground">
-                                        Tidak ada berkas unggah yang disyaratkan
-                                        pada gelombang ini.
-                                    </p>
-                                ) : (
-                                    <div className="divide-y divide-border">
-                                        {requirementsSummary.file_items.map(
-                                            (item, idx) => {
-                                                const doc = item.document;
-                                                const st: DocumentSlot['status'] =
-                                                    doc
-                                                        ? doc.status
-                                                        : 'unuploaded';
-                                                const canUp =
-                                                    !applicant.converted &&
-                                                    !requirementsSummary.deadline_passed &&
-                                                    st !== 'accepted';
-                                                return (
-                                                    <div
-                                                        key={item.key}
-                                                        className="flex items-start justify-between gap-3 p-3.5"
-                                                    >
-                                                        <div className="min-w-0 flex-1 space-y-1">
-                                                            <p className="text-sm font-medium">
-                                                                {item.label}
-                                                                {item.required ? (
-                                                                    <span className="text-destructive">
-                                                                        {' '}
-                                                                        *
-                                                                    </span>
-                                                                ) : null}
-                                                            </p>
-                                                            {doc ? (
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {
-                                                                        doc.original_name
-                                                                    }{' '}
-                                                                    ·{' '}
-                                                                    {formatFileSize(
-                                                                        doc.size,
-                                                                    )}
-                                                                </p>
-                                                            ) : item.help_text ? (
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {
-                                                                        item.help_text
-                                                                    }
-                                                                </p>
-                                                            ) : null}
-                                                            {doc?.review_note ? (
-                                                                <p className="text-xs text-destructive">
-                                                                    Catatan:{' '}
-                                                                    {
-                                                                        doc.review_note
-                                                                    }
-                                                                </p>
-                                                            ) : null}
-                                                        </div>
-                                                        <div className="flex shrink-0 flex-col items-end gap-1.5">
-                                                            <StatusBadge
-                                                                variant={badgeVariant(
-                                                                    st,
-                                                                )}
-                                                            >
-                                                                {doc
-                                                                    ? doc.status_label
-                                                                    : 'Belum diunggah'}
-                                                            </StatusBadge>
-                                                            <div className="flex items-center gap-1.5">
-                                                                {doc ? (
-                                                                    <Button
-                                                                        asChild
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                    >
-                                                                        <a
-                                                                            href={PpdbPortalController.downloadDocument.url(
-                                                                                doc.id,
-                                                                            )}
-                                                                            target="_blank"
-                                                                            rel="noreferrer"
-                                                                        >
-                                                                            <ExternalLink className="size-3.5" />
-                                                                            Lihat
-                                                                        </a>
-                                                                    </Button>
-                                                                ) : null}
-                                                                {canUp ? (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        variant={
-                                                                            st ===
-                                                                            'revision'
-                                                                                ? 'default'
-                                                                                : 'outline'
-                                                                        }
-                                                                        onClick={() =>
-                                                                            openUpload(
-                                                                                {
-                                                                                    key: idx,
-                                                                                    label: item.label,
-                                                                                    required:
-                                                                                        item.required,
-                                                                                    document_id:
-                                                                                        doc?.id ??
-                                                                                        null,
-                                                                                    status: st,
-                                                                                    status_label:
-                                                                                        doc?.status_label ??
-                                                                                        'Belum diunggah',
-                                                                                    original_name:
-                                                                                        doc?.original_name ??
-                                                                                        null,
-                                                                                    size:
-                                                                                        doc?.size ??
-                                                                                        null,
-                                                                                    review_note:
-                                                                                        doc?.review_note ??
-                                                                                        null,
-                                                                                    updated_at:
-                                                                                        null,
-                                                                                    can_upload:
-                                                                                        canUp,
-                                                                                },
-                                                                                item.key,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <Upload className="size-3.5" />
-                                                                        {doc
-                                                                            ? 'Ganti'
-                                                                            : 'Unggah'}
-                                                                    </Button>
-                                                                ) : null}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            },
-                                        )}
-                                    </div>
-                                )}
-                            </section>
-
-                            {requirementsSummary.legacy_documents.length > 0 ? (
-                                <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
-                                    <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
-                                        Berkas lama tersimpan
-                                    </h3>
-                                    <ul className="divide-y divide-border text-xs">
-                                        {requirementsSummary.legacy_documents.map(
-                                            (d) => (
-                                                <li
-                                                    key={d.id}
-                                                    className="flex items-center justify-between gap-2 py-2"
-                                                >
-                                                    <span className="truncate">
-                                                        {d.requirement ??
-                                                            d.original_name}{' '}
-                                                        ({d.original_name})
-                                                    </span>
-                                                    <a
-                                                        href={PpdbPortalController.downloadDocument.url(
-                                                            d.id,
-                                                        )}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="text-primary underline"
-                                                    >
-                                                        Lihat
-                                                    </a>
-                                                </li>
-                                            ),
-                                        )}
-                                    </ul>
-                                </section>
-                            ) : null}
-                        </>
-                    )
+                        }
+                    />
                 ) : (
                     <>
                         <p className="text-sm text-muted-foreground">

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Guardian;
 
 use App\Enums\PaymentOrderPurpose;
+use App\Enums\PpdbFlow;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
 use App\Models\PaymentOrder;
@@ -23,8 +24,10 @@ use App\Services\Ppdb\PpdbSelectionSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Aksi PPDB dari portal wali atas nama anak pendaftar (ADR-052 butir 7, T-2206):
@@ -57,6 +60,41 @@ class PpdbController extends Controller
         $doc = $this->portal->uploadDocument($applicant, (string) $data['requirement'], $file, $actor);
 
         return back()->with('success', "{$doc->requirement} untuk {$applicant->name} terkirim.");
+    }
+
+    /**
+     * Persyaratan bertahap (isian data + unggah berkas) atas nama anak (ADR-056 butir 3).
+     * Halaman tetap tampil saat terkunci agar wali melihat alasannya; penyimpanan dijaga service.
+     */
+    public function requirements(Request $request, PpdbApplicant $applicant, PpdbRequirementService $requirements): Response
+    {
+        $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
+        $applicant->loadMissing('wave', 'unit');
+        abort_unless($applicant->wave->flow === PpdbFlow::Staged, 404);
+
+        return Inertia::render('guardian/ppdb-requirements', [
+            'applicant' => [
+                'id' => $applicant->id,
+                'name' => $applicant->name,
+                'registration_number' => $applicant->registration_number,
+                'unit' => $applicant->unit->name,
+                'wave' => $applicant->wave->name,
+                'converted' => $applicant->status === PpdbApplicant::CONVERTED,
+            ],
+            'requirementsSummary' => $requirements->summaryForApplicant($applicant),
+        ]);
+    }
+
+    public function downloadDocument(Request $request, PpdbApplicantDocument $document): BinaryFileResponse
+    {
+        $applicant = $document->applicant;
+        $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
+        abort_unless(app(PpdbRequirementService::class)->isUnlocked($applicant), 403);
+        abort_unless(Storage::disk('local')->exists($document->path), 404);
+
+        return response()->file(Storage::disk('local')->path($document->path), [
+            'Content-Disposition' => 'inline; filename="'.$document->original_name.'"',
+        ]);
     }
 
     /** Wali memilih atau mengganti jadwal seleksi anak; aturan sama dengan portal pendaftar. */
@@ -179,7 +217,6 @@ class PpdbController extends Controller
 
         $order->loadMissing('ppdbApplicant');
         $applicant = $order->ppdbApplicant;
-        abort_unless($applicant instanceof PpdbApplicant, 404);
 
         $this->portal->assertCanAccessApplicant($applicant, $this->actor($request));
 

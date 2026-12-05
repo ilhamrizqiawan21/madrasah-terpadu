@@ -11,7 +11,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 
 1. Wali yang terhubung ke pendaftar (nomor HP wali, atau relasi siswa setelah konversi) memilih/mengganti jadwal dari kartu PPDB beranda wali. Aturan dan audit sama dengan portal pendaftar (`PpdbSelectionSessionService::book`: formulir lunas, sebelum batas pilih sesi, sesi aktif berkuota yang belum dimulai). Rute `guardian.ppdb.session.book`.
 2. Payload jadwal satu sumber: `PpdbPortalService::selectionBooking`, dipakai beranda pendaftar dan beranda wali; tampilan bersama `components/ppdb/selection-schedule.tsx`.
-3. Persyaratan tetap bertahap: pada gelombang bertahap kartu wali tidak menampilkan slot berkas lama; setelah tahap persyaratan terbuka, kartu memberi tahu bahwa isian dan unggah dilakukan dari akun pendaftar (menu Berkas). Formulir persyaratan bertahap di portal wali belum dibuat (usulan lanjutan bila diminta).
+3. Persyaratan tetap bertahap: pada gelombang bertahap kartu wali tidak menampilkan slot berkas lama; setelah tahap persyaratan terbuka, kartu memberi tahu bahwa isian dan unggah dilakukan dari akun pendaftar (menu Berkas). Lanjutan (pemilik, 2026-12-05): halaman `guardian.ppdb.requirements` (`/wali/ppdb/{id}/persyaratan`) memakai komponen bersama `components/ppdb/staged-requirements.tsx` (juga dipakai menu Berkas portal pendaftar); kartu wali menampilkan tombol **Lengkapi** saat tahap terbuka; berkas dilihat lewat `guardian.ppdb.documents.download`.
 4. Notifikasi PPDB yang menautkan halaman pendaftar (`/siswa...`) diarahkan ke halaman wali setara untuk akun wali (`/siswa/tagihan` → `/wali/tagihan`, lainnya → `/wali`).
 
 ## ADR-055 — Susunan menu panitia PPDB mengikuti urutan kerja (disetujui pemilik, 2026-12-05)

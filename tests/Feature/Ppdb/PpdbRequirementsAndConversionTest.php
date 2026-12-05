@@ -391,3 +391,50 @@ test('konversi bertahap menegakkan prasyarat penuh, mempertahankan berkas lama, 
     expect($sppRun->invoice_count)->toBe(2)
         ->and(Invoice::query()->where('student_id', $applicant->student_id)->where('fee_type_id', $sppFeeType->id)->exists())->toBeTrue();
 });
+
+test('wali melengkapi persyaratan bertahap dari halaman persyaratan portal wali (ADR-056)', function (): void {
+    Storage::fake('local');
+    $fx = t2305Fixture();
+    app(PpdbRequirementService::class)->saveDefinitions($fx['wave'], [
+        ['key' => 'nik_siswa', 'label' => 'NIK Siswa', 'type' => 'text', 'is_required' => true],
+        ['key' => 'akta_lahir', 'label' => 'Akta Kelahiran', 'type' => 'file', 'is_required' => true],
+    ], $fx['admin']);
+    $page = route('guardian.ppdb.requirements', $fx['applicant']);
+
+    // Sebelum uang pangkal lunas: halaman tampil terkunci, kartu beranda belum menawarkan tombol.
+    $this->actingAs($fx['guardianUser'])->get($page)->assertOk()
+        ->assertInertia(fn (AssertableInertia $p) => $p->component('guardian/ppdb-requirements')
+            ->where('requirementsSummary.unlocked', false));
+    $this->actingAs($fx['guardianUser'])->get(route('guardian.home'))
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('ppdbApplicants.0.requirements_unlocked', false));
+
+    payT2305Entrance($fx['bill'], $fx['unit'], $fx['admin']);
+
+    $this->actingAs($fx['guardianUser'])->get(route('guardian.home'))
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('ppdbApplicants.0.requirements_unlocked', true));
+    $this->actingAs($fx['guardianUser'])->get($page)
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('requirementsSummary.unlocked', true)
+            ->where('requirementsSummary.file_items.0.key', 'akta_lahir'));
+
+    $this->actingAs($fx['guardianUser'])
+        ->post(route('guardian.ppdb.answers.store', $fx['applicant']), ['answers' => ['nik_siswa' => '7401010101180001']])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($fx['guardianUser'])
+        ->post(route('guardian.ppdb.documents.upload', $fx['applicant']), [
+            'requirement' => 'akta_lahir',
+            'document' => UploadedFile::fake()->create('akta.pdf', 100, 'application/pdf'),
+        ])
+        ->assertSessionHasNoErrors();
+
+    $doc = PpdbApplicantDocument::query()->where('ppdb_applicant_id', $fx['applicant']->id)->sole();
+    expect(PpdbApplicantAnswer::query()->where('ppdb_applicant_id', $fx['applicant']->id)->where('requirement_key', 'nik_siswa')->value('value'))
+        ->toBe('7401010101180001');
+    $this->actingAs($fx['guardianUser'])->get(route('guardian.ppdb.documents.download', $doc))->assertOk();
+
+    // Wali lain tidak bisa membuka halaman maupun berkas anak ini.
+    $stranger = User::factory()->create();
+    $stranger->assignRole(Role::Guardian->value);
+    Guardian::factory()->create(['user_id' => $stranger->id, 'phone' => '081200001111']);
+    $this->actingAs($stranger)->get($page)->assertNotFound();
+    $this->actingAs($stranger)->get(route('guardian.ppdb.documents.download', $doc))->assertNotFound();
+});

@@ -39,6 +39,8 @@ Route::get('/', HomeController::class)->name('home');
 Route::prefix('ppdb')->name('ppdb.')->controller(GuardianPpdbController::class)->group(function (): void {
     Route::post('{applicant}/berkas', 'uploadDocument')->whereNumber('applicant')->name('documents.upload');
     Route::post('{applicant}/jawaban', 'storeAnswers')->whereNumber('applicant')->name('answers.store');
+    Route::get('{applicant}/persyaratan', 'requirements')->whereNumber('applicant')->name('requirements');
+    Route::get('berkas/{document}', 'downloadDocument')->whereNumber('document')->name('documents.download');
     Route::post('{applicant}/sesi', 'bookSession')->whereNumber('applicant')->middleware('throttle:20,1')->name('session.book');
     Route::post('{applicant}/bayar', 'pay')->whereNumber('applicant')->middleware('throttle:10,1')->name('pay');
     Route::post('{applicant}/uang-pangkal/bayar', 'payEntranceFee')->whereNumber('applicant')->middleware('throttle:10,1')->name('entrance.pay');

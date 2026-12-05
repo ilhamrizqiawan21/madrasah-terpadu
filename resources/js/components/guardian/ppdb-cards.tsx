@@ -242,7 +242,13 @@ export function GuardianPpdbCards({
                             </Button>
                         ) : null}
 
-                        {applicant.selection && !applicant.converted ? (
+                        {applicant.selection &&
+                        !applicant.converted &&
+                        // Setelah pengumuman tanpa sesi terpilih, blok jadwal tidak punya isi.
+                        !(
+                            applicant.selection.finished &&
+                            !applicant.selection.current_session
+                        ) ? (
                             <div className="border-t border-border pt-3">
                                 <SelectionSchedule
                                     variant="inset"
@@ -258,14 +264,28 @@ export function GuardianPpdbCards({
                         {applicant.staged &&
                         applicant.requirements_unlocked &&
                         !applicant.converted ? (
-                            <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-                                <FileCheck2 className="mt-0.5 size-4 shrink-0 text-primary" />
-                                <p className="text-muted-foreground">
-                                    Tahap persyaratan sudah terbuka. Isian data
-                                    dan unggah berkas dilakukan dari akun
-                                    pendaftar ({applicant.registration_number}),
-                                    menu Berkas.
-                                </p>
+                            <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                                <div className="flex min-w-0 items-start gap-2">
+                                    <FileCheck2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                                    <div className="min-w-0 text-xs">
+                                        <p className="font-semibold text-foreground">
+                                            Tahap persyaratan terbuka
+                                        </p>
+                                        <p className="text-muted-foreground">
+                                            Isi data dan unggah berkas untuk
+                                            diverifikasi panitia.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Button asChild size="sm" className="shrink-0">
+                                    <Link
+                                        href={GuardianPpdbController.requirements.url(
+                                            applicant.id,
+                                        )}
+                                    >
+                                        Lengkapi
+                                    </Link>
+                                </Button>
                             </div>
                         ) : null}
 
