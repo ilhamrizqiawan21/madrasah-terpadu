@@ -3,7 +3,7 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
-## ADR-063 — Merapikan akun siswa dan wali di setiap tahap, tanpa mengubah alur (Usulan Claude 2026-12-05, menunggu keputusan pemilik; pemilik meminta semua usulan dicatat dulu)
+## ADR-063 — Merapikan akun siswa dan wali di setiap tahap, tanpa mengubah alur (Diterima pemilik 2026-12-05, dengan mockup `akun-siswa-wali.html`)
 
 **Konteks.** Pemilik menilai akun siswa dan wali "masih mentah". Claude meninjau 16 layar di HP 390 px dan desktop 1280 px memakai salinan data contoh (calon siswa belum bayar, terjadwal, lulus, daftar ulang lunas, siswa resmi, wali). Tidak ada galat, overflow, atau error konsol. **Pemilik menegaskan alur PPDB tidak boleh diubah** karena sudah sesuai keinginan klien; usulan ini hanya menyangkut tampilan dan menu.
 
@@ -27,6 +27,8 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
     - **Profil anak**: biodata dan kartu pelajar (`admin/students`, `admin/student-cards`).
     - **Kontak wali kelas**: nama dan tombol WhatsApp ke nomor sekolah atau wali kelas yang diizinkan admin.
 5. Semua pekerjaan mengikuti `docs/DESIGN.md` dan mockup **`docs/mockup/akun-siswa-wali.html`** (A1–A9, dibuat Claude 2026-12-05; `menu.html` adalah ekspor SVG yang tidak disunting tangan).
+
+**Keputusan pemilik (2026-12-05).** Mockup A1–A9 disetujui. (a) **Kontak wali kelas:** tombol WhatsApp memakai nomor HP wali kelas bila admin mengizinkan untuk guru itu; bila tidak, nomor sekolah per unit dari Pengaturan; jam layanan dari pengaturan yang sama. (b) **Dompet** keluar dari kisi menu wali karena sudah ditautkan dari kartu ringkasan saldo. (c) Kisi menu wali di HP dikelompokkan Belajar · Kehadiran & adab · Sekolah. (d) Pelaksana P-33: Codex, tinjau Claude tiap tugas.
 
 **Akibat.** Tidak ada perubahan alur, kebijakan uang, atau migrasi untuk butir 1–3. Butir 4 bisa butuh pengaturan admin untuk nomor kontak wali kelas (diputuskan saat tugasnya dikerjakan). Tugas: P-33 di `docs/TODO.md`.
 
