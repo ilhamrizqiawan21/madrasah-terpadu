@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-061 — Poin terlihat oleh siswa, perkembangan bulanan, dan kelayakan kantin yang konsisten (Diterima pemilik 2026-12-05)
+
+**Konteks:** tinjauan fitur reward & punishment menemukan siswa belum bisa melihat poinnya sendiri, wali hanya melihat saldo tanpa perkembangan, dan portal wali menampilkan penawaran kantin dengan tombol "Ajukan tukar" (lewat BK) serta kelayakan yang tidak menghitung minimal saldo kantin (ADR-031).
+
+**Keputusan:**
+
+1. `StudentPointSummaryService` menjadi satu sumber ringkasan poin untuk portal siswa dan wali: saldo, poin per bulan sejak awal tahun ajaran sampai bulan ini (dari catatan perilaku aktif menurut tanggal kejadian; penukaran tidak dihitung), penawaran, dan voucher aktif.
+2. Portal siswa mendapat halaman **Poin saya** (`/siswa/poin`, fitur `behavior`, baca-saja) dan kartu poin di beranda. Siswa tidak mengajukan penukaran; penawaran kantin ditukar di kasir dengan kartu siswa.
+3. Kelayakan penawaran kantin = `max(biaya, minimal saldo)`, sama dengan `redeemAtCanteen`. Siswa dan wali melihat sisa poin yang kurang.
+4. Penawaran bertanda kantin tidak bisa diajukan wali ke BK (server menolak); penawaran lain tetap lewat persetujuan BK.
+
 ## ADR-060 — Hasil seleksi diumumkan per pendaftar pada gelombang bertahap (Diterima pemilik 2026-12-05, permintaan klien; mengubah ADR-053/055/057 tentang pengumuman per gelombang)
 
 **Konteks:** Panitia meluluskan MI-0010 "baru2" (Gelombang 1 MI, bertahap) sebelum tanggal wawancara, tetapi akun orang tua dan riwayat tahapan tetap di "Seleksi & Wawancara". Penyebabnya, hasil alur bertahap hanya terlihat setelah **Umumkan hasil** satu gelombang, dan tombol itu menunggu semua pendaftar dinilai. Gelombang 1 MI dibuka 1 Des 2026–30 Jun 2027 dengan wawancara bergulir, sehingga yang lulus harus menunggu sampai gelombang tutup. Jawaban pemilik: hasil **per pendaftar**, panitia bisa **mencentang beberapa pendaftar sekaligus**, dan keputusan **boleh kapan saja** tanpa menunggu wawancara.

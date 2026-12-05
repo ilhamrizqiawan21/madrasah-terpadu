@@ -5,21 +5,20 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Guardian;
 
 use App\Enums\BehaviorRecordStatus;
-use App\Enums\PointAccount;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\BehaviorRecord;
-use App\Models\CanteenVoucher;
 use App\Models\DisciplineFollowup;
 use App\Models\RewardOffer;
 use App\Models\RewardRedemption;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\Behavior\PointLedgerService;
 use App\Services\Behavior\RewardRedemptionService;
+use App\Services\Behavior\StudentPointSummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -27,22 +26,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class BehaviorController extends Controller
 {
     public function __construct(
-        private readonly PointLedgerService $ledger,
         private readonly RewardRedemptionService $redemptions,
+        private readonly StudentPointSummaryService $points,
     ) {}
 
     public function index(Student $student): Response
     {
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
-        $timezone = config('sekolah.timezone', 'Asia/Makassar');
-        $today = now()->timezone(is_string($timezone) ? $timezone : 'Asia/Makassar')->toDateString();
 
-        $violationPoints = $activeYear !== null
-            ? $this->ledger->balanceFor($student->id, $activeYear->id, PointAccount::Violation)
-            : 0;
-        $meritPoints = $activeYear !== null
-            ? $this->ledger->balanceFor($student->id, $activeYear->id, PointAccount::Merit)
-            : 0;
+        $balances = $this->points->balances($student, $activeYear);
 
         $records = BehaviorRecord::query()
             ->with('pointRule:id,code,name,severity')
@@ -87,43 +79,8 @@ class BehaviorController extends Controller
             ->values()
             ->all();
 
-        $offers = RewardOffer::query()
-            ->active()
-            ->where(function ($q) use ($student): void {
-                $q->where('unit_id', $student->unit_id)->orWhereNull('unit_id');
-            })
-            ->where(function ($q): void {
-                $q->whereNull('stock')->orWhere('stock', '>', 0);
-            })
-            ->orderBy('cost_points')
-            ->get()
-            ->map(fn (RewardOffer $o): array => [
-                'id' => $o->id,
-                'name' => $o->name,
-                'cost_points' => $o->cost_points,
-                'voucher_amount' => $o->voucher_amount,
-                'voucher_valid_days' => $o->voucher_valid_days,
-                'eligible' => $meritPoints >= $o->cost_points,
-            ])
-            ->values()
-            ->all();
-
-        $vouchers = CanteenVoucher::query()
-            ->with('redemption.offer:id,name')
-            ->where('student_id', $student->id)
-            ->where('remaining', '>', 0)
-            ->whereDate('expires_on', '>=', $today)
-            ->orderBy('expires_on')
-            ->get()
-            ->map(fn (CanteenVoucher $v): array => [
-                'id' => $v->id,
-                'offer_name' => $v->redemption->offer->name,
-                'amount' => $v->amount,
-                'remaining' => $v->remaining,
-                'expires_on' => $v->expires_on->toDateString(),
-            ])
-            ->values()
-            ->all();
+        $offers = $this->points->offers($student, $balances['merit']);
+        $vouchers = $this->points->vouchers($student);
 
         $recentRedemptions = RewardRedemption::query()
             ->with('offer:id,name')
@@ -149,10 +106,11 @@ class BehaviorController extends Controller
                 'nis' => $student->nis,
             ],
             'summary' => [
-                'violation_points' => $violationPoints,
-                'merit_points' => $meritPoints,
-                'academic_year' => $activeYear?->label(),
+                'violation_points' => $balances['violation'],
+                'merit_points' => $balances['merit'],
+                'academic_year' => $balances['academic_year'],
             ],
+            'monthly' => $this->points->monthly($student, $activeYear),
             'records' => $records,
             'followups' => $followups,
             'offers' => $offers,
@@ -170,6 +128,10 @@ class BehaviorController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $offer = RewardOffer::query()->findOrFail((int) $validated['reward_offer_id']);
+        // Penawaran kantin ditukar langsung di kasir (ADR-031), bukan lewat pengajuan ke BK.
+        if ($offer->redeem_at_canteen) {
+            throw ValidationException::withMessages(['reward_offer_id' => 'Penawaran ini ditukar langsung di kasir kantin.']);
+        }
 
         $this->redemptions->request($actor, $student, $offer);
 

@@ -15,6 +15,7 @@ use App\Models\PpdbApplicant;
 use App\Models\ReportCard;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Behavior\StudentPointSummaryService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\ReportGrades\RemedialReportService;
@@ -30,7 +31,7 @@ use Inertia\Response;
  */
 class HomeController extends Controller
 {
-    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal, RemedialReportService $remedialReports): Response
+    public function __invoke(Request $request, FeatureFlags $features, PpdbPortalService $portal, RemedialReportService $remedialReports, StudentPointSummaryService $points): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -161,6 +162,9 @@ class HomeController extends Controller
             'remedials' => ($student !== null && $features->enabled(Feature::ReportCards))
                 ? $remedialReports->forStudent($student)
                 : [],
+            'points' => ($student !== null && $features->enabled(Feature::Behavior))
+                ? $points->balances($student, AcademicYear::query()->where('is_active', true)->first())
+                : null,
         ]);
     }
 }
