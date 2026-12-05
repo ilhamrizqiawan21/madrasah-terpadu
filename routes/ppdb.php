@@ -24,6 +24,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::get('pengaturan/{wave}', 'showWave')->whereNumber('wave')->name('waves.show');
         Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
         Route::put('pengaturan/{wave}/alur', [PpdbSelectionSessionController::class, 'configureFlow'])->whereNumber('wave')->name('waves.flow.update');
+        Route::put('pengaturan/{wave}/wawancara', [PpdbSelectionSessionController::class, 'configureInterview'])->whereNumber('wave')->name('waves.interview.update');
         Route::put('pengaturan/{wave}/uang-pangkal', [PpdbSelectionSessionController::class, 'configureEntranceFee'])->whereNumber('wave')->name('waves.entrance-fee.update');
         Route::post('pengaturan/{wave}/sesi', [PpdbSelectionSessionController::class, 'storeSession'])->whereNumber('wave')->name('waves.sessions.store');
         Route::put('sesi/{session}', [PpdbSelectionSessionController::class, 'updateSession'])->whereNumber('session')->name('sessions.update');
@@ -48,6 +49,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
         Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');
 
+        Route::get('dashboard', [PpdbSelectionScheduleController::class, 'dashboard'])->name('dashboard');
         Route::get('jadwal-seleksi', [PpdbSelectionScheduleController::class, 'index'])->name('schedule.index');
         Route::post('jadwal-seleksi/kehadiran', [PpdbSelectionScheduleController::class, 'recordAttendance'])->name('schedule.attendance');
 

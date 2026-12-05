@@ -151,14 +151,19 @@ test('staf unit lain ditolak saat membuka gelombang lewat URL', function (): voi
     $this->actingAs($staff)->get(route('admin.ppdb.schedule.index', ['wave' => $this->wave->id]))->assertForbidden();
 });
 
-test('navigasi menempatkan jadwal seleksi sebelum seleksi dan penerimaan', function (): void {
-    $labels = collect(Navigation::forUser($this->admin))
-        ->flatMap(fn (array $group): array => $group['items'])
-        ->pluck('label')->values()->all();
-    $scheduleIndex = array_search('Jadwal Seleksi', $labels, true);
-    $selectionIndex = array_search('Seleksi & Penerimaan', $labels, true);
+test('navigasi menempatkan dashboard ppdb di urutan pertama penerimaan siswa', function (): void {
+    $group = collect(Navigation::forUser($this->admin))->firstWhere('key', 'ppdb');
 
-    expect($scheduleIndex)->toBeInt()->toBeLessThan($selectionIndex);
+    expect(array_column($group['items'], 'label'))->toBe([
+        'Dashboard PPDB', 'Pengaturan PPDB', 'Data Pendaftar', 'Pembayaran PPDB', 'Jadwal Seleksi', 'Seleksi & Penerimaan',
+    ]);
+});
+
+test('dashboard ppdb dan jadwal seleksi adalah dua halaman terpisah', function (): void {
+    $this->actingAs($this->admin)->get(route('admin.ppdb.dashboard', ['wave' => $this->wave->id]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ppdb/dashboard'));
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', ['wave' => $this->wave->id]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ppdb/schedule'));
 });
 
 test('jadwal memuat pendaftar lunas yang belum memilih beserta akhir jendela walau belum ada sesi', function (): void {

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\PpdbFlow;
 use App\Enums\SelectionAttendance;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
@@ -16,15 +17,16 @@ use App\Services\Ppdb\PpdbInterviewCalendar;
 use App\Services\Ppdb\PpdbSelectionSessionService;
 use App\Support\AppTimezone;
 use App\Support\SchoolContext;
+use App\Support\TableExport;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 final class PpdbSelectionScheduleController extends Controller
 {
@@ -84,7 +86,7 @@ final class PpdbSelectionScheduleController extends Controller
                 ->whereNull('selection_session_id')
                 ->whereNull('disqualified_at')
                 ->orderBy('registration_number')
-                ->get(['id', 'unit_id', 'registration_number', 'name', 'fee_paid_at']);
+                ->get(['id', 'unit_id', 'ppdb_wave_id', 'registration_number', 'name', 'fee_paid_at']);
         $earliestPayment = $unassigned->whereNotNull('fee_paid_at')->sortBy('fee_paid_at')->first()?->fee_paid_at;
         $holidays = $selectedWave !== null && $earliestPayment !== null
             ? $calendar->holidaysFrom($selectedWave->unit_id, $earliestPayment)
@@ -155,15 +157,188 @@ final class PpdbSelectionScheduleController extends Controller
             ],
             'participants' => $participants->values()->all(),
             'canAssign' => $canAssign,
-            'interviewHours' => Config::array('ppdb.interview.hours'),
+            'interviewHours' => $selectedWave?->interviewSettings()['hours'] ?? [],
             'unassigned' => $unassigned->map(fn (PpdbApplicant $applicant): array => [
                 'id' => $applicant->id,
                 'registration_number' => $applicant->registration_number,
                 'name' => $applicant->name,
                 'fee_paid_at' => $applicant->fee_paid_at?->setTimezone(PpdbInterviewCalendar::TIMEZONE)->toIso8601String(),
-                'window_ends_on' => ($calendar->window($applicant, $holidays)[Config::integer('ppdb.interview.window_days') - 1] ?? null)?->toDateString(),
+                'window_ends_on' => $this->windowEnd($calendar, $applicant->setRelation('wave', $selectedWave), $holidays),
             ])->values()->all(),
         ]);
+    }
+
+    /**
+     * Dashboard PPDB (ADR-058): ringkasan satu tahun ajaran untuk semua gelombang dan unit dalam
+     * cakupan pengguna. Unit dan gelombang hanya saringan opsional.
+     */
+    public function dashboard(Request $request): Response|HttpResponse
+    {
+        $actor = $this->actor($request);
+        $boundUnitId = UnitScope::boundUnitId($actor);
+        $unitId = $boundUnitId ?? ($request->integer('unit_id') ?: null);
+        $scoped = PpdbWave::query()
+            ->when($unitId !== null, fn (Builder $query) => $query->where('unit_id', $unitId));
+
+        $years = AcademicYear::query()->whereIn('id', (clone $scoped)->select('academic_year_id'))
+            ->orderByDesc('starts_on')->get(['id', 'name', 'starts_on']);
+        // Tanpa pilihan: tahun ajaran gelombang yang masih berjalan, selain itu yang terbaru.
+        $defaultYearId = (clone $scoped)->whereNull('announced_at')
+            ->whereHas('academicYear', fn (Builder $query) => $query->where('starts_on', '>', CarbonImmutable::now(AppTimezone::name())->toDateString()))
+            ->orderBy('closes_on')->value('academic_year_id') ?? $years->first()?->id;
+        $yearId = $request->integer('year') ?: $defaultYearId;
+        $year = $years->firstWhere('id', $yearId);
+        abort_if($yearId !== null && $year === null, 404);
+
+        $waves = $year === null ? collect() : (clone $scoped)->where('academic_year_id', $year->id)
+            ->with(['unit:id,code', 'academicYear:id,starts_on'])->orderBy('unit_id')->orderBy('name')->get();
+        $waveId = $request->integer('wave') ?: null;
+        $selected = $waveId === null ? $waves : $waves->where('id', $waveId)->values();
+        abort_if($waveId !== null && $selected->isEmpty(), 404);
+        $waveIds = array_values($selected->map(fn (PpdbWave $wave): int => $wave->id)->all());
+        $staged = $selected->filter(fn (PpdbWave $wave): bool => $wave->flow === PpdbFlow::Staged);
+        $label = fn (PpdbWave $wave): string => $wave->unit->code.' · '.$wave->name;
+
+        $export = TableExport::respond(
+            $request,
+            'Jadwal Wawancara PPDB',
+            'Tahun ajaran '.($year->name ?? '—').($waveId !== null ? ' · '.$label($selected->first()) : ''),
+            ['No', 'Tanggal', 'Jam (WITA)', 'No. daftar', 'Nama', 'L/P', 'Gelombang', 'Kehadiran'],
+            fn (): array => TableExport::numbered($this->participantsQuery($waveIds)
+                ->join('ppdb_selection_sessions as s', 's.id', '=', 'ppdb_applicants.selection_session_id')
+                ->orderBy('s.starts_at')->orderBy('ppdb_applicants.registration_number')
+                ->select('ppdb_applicants.*')->with(['selectionSession', 'wave.unit:id,code'])->get()
+                ->map(fn (PpdbApplicant $a): array => [
+                    $a->selectionSession?->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE)->translatedFormat('l, j F Y'),
+                    $a->selectionSession === null ? '' : $a->selectionSession->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE)->format('H.i')
+                        .'–'.$a->selectionSession->ends_at->setTimezone(PpdbInterviewCalendar::TIMEZONE)->format('H.i'),
+                    $a->registration_number, $a->name, $a->gender, $label($a->wave), $a->selection_attendance->label(),
+                ])),
+            'portrait',
+        );
+        if ($export !== null) {
+            return $export;
+        }
+
+        $sessions = PpdbSelectionSession::query()->whereIn('ppdb_wave_id', $waveIds)->withCount([
+            'applicants as booked_count' => fn (Builder $query) => $query->whereNull('disqualified_at'),
+        ])->orderBy('starts_at')->get();
+
+        $tz = PpdbInterviewCalendar::TIMEZONE;
+        $today = CarbonImmutable::now($tz)->toDateString();
+        $localDate = fn (PpdbSelectionSession $session): string => $session->starts_at->setTimezone($tz)->toDateString();
+        $date = $request->string('date')->toString();
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            $nearest = $sessions->first(fn (PpdbSelectionSession $session): bool => $localDate($session) >= $today) ?? $sessions->last();
+            // Tanpa jadwal sama sekali: hari kerja terdekat, agar strip Senin–Jumat memuat tanggal terpilih.
+            $day = CarbonImmutable::now($tz);
+            $date = $nearest === null
+                ? ($day->isWeekend() ? $day->next(CarbonImmutable::MONDAY) : $day)->toDateString()
+                : $localDate($nearest);
+        }
+
+        $now = CarbonImmutable::now(AppTimezone::name());
+        $wavesById = $selected->keyBy('id');
+        $daySessionIds = $sessions->filter(fn (PpdbSelectionSession $session): bool => $localDate($session) === $date)->pluck('id');
+        $participants = $daySessionIds->isEmpty() ? collect() : PpdbApplicant::query()
+            ->whereIn('ppdb_wave_id', $waveIds)->whereIn('selection_session_id', $daySessionIds)->get()
+            ->map(function (PpdbApplicant $applicant) use ($sessions, $wavesById, $label, $tz): array {
+                /** @var PpdbSelectionSession $session */
+                $session = $sessions->firstWhere('id', $applicant->selection_session_id);
+                /** @var PpdbWave $wave */
+                $wave = $wavesById->get($applicant->ppdb_wave_id);
+
+                return [
+                    'id' => $applicant->id,
+                    'registration_number' => $applicant->registration_number,
+                    'name' => $applicant->name,
+                    'gender' => $applicant->gender,
+                    'wave_id' => $wave->id,
+                    'wave' => $label($wave),
+                    'starts_at' => $session->starts_at->setTimezone($tz)->toIso8601String(),
+                    'ends_at' => $session->ends_at->setTimezone($tz)->toIso8601String(),
+                    'attendance' => $applicant->selection_attendance->value,
+                    'attendance_label' => $applicant->selection_attendance->label(),
+                    'disqualified' => $applicant->disqualified_at !== null,
+                    'can_reschedule' => ! $wave->isAnnounced() && ! $wave->hasAcademicYearStarted()
+                        && $applicant->disqualified_at === null
+                        && $applicant->status === PpdbApplicant::PAID
+                        && $applicant->decision === 'pending',
+                ];
+            })->sortBy([['starts_at', 'asc'], ['registration_number', 'asc']]);
+
+        return Inertia::render('admin/ppdb/dashboard', [
+            'years' => $years->map(fn (AcademicYear $y): array => ['value' => (string) $y->id, 'label' => $y->name])->values()->all(),
+            'waves' => $waves->map(fn (PpdbWave $wave): array => ['value' => (string) $wave->id, 'label' => $label($wave)])->values()->all(),
+            'units' => UnitScope::unitOptions($actor, true),
+            'filters' => ['year' => $year?->id, 'unit_id' => $unitId, 'wave' => $waveId, 'date' => $date],
+            'yearName' => $year?->name,
+            'stats' => $this->stats($waveIds, array_values($staged->map(fn (PpdbWave $wave): int => $wave->id)->all())),
+            'today' => $today,
+            'sessions' => $sessions->map(fn (PpdbSelectionSession $session): array => [
+                'starts_at' => $session->starts_at->setTimezone($tz)->toIso8601String(),
+                'ends_at' => $session->ends_at->setTimezone($tz)->toIso8601String(),
+                'capacity' => $session->capacity,
+                'booked_count' => (int) $session->getAttribute('booked_count'),
+            ])->values()->all(),
+            'participants' => $participants->values()->all(),
+            // Pengaturan wawancara per gelombang bertahap yang belum diumumkan (masih menjadwalkan).
+            'interviewWaves' => $staged->reject(fn (PpdbWave $wave): bool => $wave->isAnnounced())
+                ->map(fn (PpdbWave $wave): array => [
+                    'id' => $wave->id,
+                    'label' => $label($wave),
+                    'settings' => $wave->interviewSettings(),
+                ])->values()->all(),
+            // Bawaan `config/ppdb.php`: kerangka kuota per jam tetap tampil sebelum ada gelombang.
+            'defaultInterview' => (new PpdbWave)->interviewSettings(),
+        ]);
+    }
+
+    /** @param  array<string, true>  $holidays */
+    private function windowEnd(PpdbInterviewCalendar $calendar, PpdbApplicant $applicant, array $holidays): ?string
+    {
+        $window = $calendar->window($applicant, $holidays);
+
+        return $window === [] ? null : $window[array_key_last($window)]->toDateString();
+    }
+
+    /**
+     * @param  list<int>  $waveIds
+     * @return Builder<PpdbApplicant>
+     */
+    private function participantsQuery(array $waveIds): Builder
+    {
+        return PpdbApplicant::query()->whereIn('ppdb_applicants.ppdb_wave_id', $waveIds)
+            ->whereNotNull('ppdb_applicants.selection_session_id')
+            ->whereNull('ppdb_applicants.disqualified_at');
+    }
+
+    /**
+     * @param  list<int>  $waveIds
+     * @param  list<int>  $stagedWaveIds
+     * @return array{total: int, passed: int, booked: int, unassigned: int, interviewed: int}
+     */
+    private function stats(array $waveIds, array $stagedWaveIds): array
+    {
+        $row = PpdbApplicant::query()->whereIn('ppdb_wave_id', $waveIds)->toBase()->selectRaw(
+            'count(*) as total,'
+            .' sum(case when decision = ? then 1 else 0 end) as passed,'
+            .' sum(case when selection_session_id is not null and disqualified_at is null then 1 else 0 end) as booked,'
+            .' sum(case when selection_attendance = ? and disqualified_at is null then 1 else 0 end) as interviewed',
+            ['passed', SelectionAttendance::Present->value],
+        )->first();
+        // Belum memilih hanya berlaku di alur bertahap: formulir lunas, belum dinilai, tanpa jadwal.
+        $unassigned = PpdbApplicant::query()->whereIn('ppdb_wave_id', $stagedWaveIds)
+            ->where('status', PpdbApplicant::PAID)->where('decision', 'pending')
+            ->whereNull('selection_session_id')->whereNull('disqualified_at')->count();
+
+        return [
+            'total' => (int) ($row->total ?? 0),
+            'passed' => (int) ($row->passed ?? 0),
+            'booked' => (int) ($row->booked ?? 0),
+            'unassigned' => $unassigned,
+            'interviewed' => (int) ($row->interviewed ?? 0),
+        ];
     }
 
     public function recordAttendance(Request $request): RedirectResponse

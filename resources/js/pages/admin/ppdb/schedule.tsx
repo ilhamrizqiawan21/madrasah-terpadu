@@ -587,7 +587,10 @@ export default function PpdbSelectionSchedule({
                     </>
                 )}
                 {selectedWave && (
-                    <section className="space-y-3">
+                    <section
+                        className="scroll-mt-20 space-y-3"
+                        id="belum-memilih"
+                    >
                         <h2 className="text-base font-semibold">
                             Belum memilih jadwal
                         </h2>

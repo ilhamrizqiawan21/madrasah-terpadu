@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Ppdb;
 
 use App\Models\PpdbApplicant;
+use App\Models\PpdbWave;
 use App\Models\SchoolHoliday;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\ValidationException;
 
 final class PpdbInterviewCalendar
@@ -27,11 +27,15 @@ final class PpdbInterviewCalendar
 
         $day = $applicant->fee_paid_at->setTimezone(self::TIMEZONE)->startOfDay()->addDay();
         $holidays ??= $this->holidaysFrom($applicant->unit_id, $day);
+        $wave = $applicant->loadMissing('wave')->wave;
+        $settings = $wave->interviewSettings();
+        if (array_filter($settings['hours']) === []) {
+            return [];
+        }
 
         $window = [];
-        $length = Config::integer('ppdb.interview.window_days');
-        for (; count($window) < $length; $day = $day->addDay()) {
-            if ($this->hours($day) !== [] && ! isset($holidays[$day->toDateString()])) {
+        for (; count($window) < $settings['window_days']; $day = $day->addDay()) {
+            if ($this->hours($wave, $day) !== [] && ! isset($holidays[$day->toDateString()])) {
                 $window[] = $day;
             }
         }
@@ -52,19 +56,17 @@ final class PpdbInterviewCalendar
     }
 
     /** @return list<string> */
-    public function hours(CarbonImmutable $day): array
+    public function hours(PpdbWave $wave, CarbonImmutable $day): array
     {
-        /** @var array<int, list<string>> $hours */
-        $hours = Config::array('ppdb.interview.hours');
-
-        return $hours[$day->dayOfWeekIso] ?? [];
+        return $wave->interviewSettings()['hours'][$day->dayOfWeekIso] ?? [];
     }
 
     public function startsAt(PpdbApplicant $applicant, string $date, string $time, bool $selfService): CarbonImmutable
     {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, self::TIMEZONE);
-        if (! $day instanceof CarbonImmutable || $day->toDateString() !== $date || $this->hours($day) === []) {
-            throw ValidationException::withMessages(['date' => 'Pilih tanggal wawancara pada hari kerja.']);
+        $wave = $applicant->loadMissing('wave')->wave;
+        if (! $day instanceof CarbonImmutable || $day->toDateString() !== $date || $this->hours($wave, $day) === []) {
+            throw ValidationException::withMessages(['date' => 'Pilih tanggal pada hari wawancara gelombang ini.']);
         }
 
         if ($selfService) {
@@ -76,7 +78,7 @@ final class PpdbInterviewCalendar
             throw ValidationException::withMessages(['date' => 'Tanggal wawancara tidak boleh pada hari libur.']);
         }
 
-        if (! in_array($time, $this->hours($day), true)) {
+        if (! in_array($time, $this->hours($wave, $day), true)) {
             throw ValidationException::withMessages(['time' => 'Pilih jam wawancara yang tersedia pada tanggal tersebut.']);
         }
 

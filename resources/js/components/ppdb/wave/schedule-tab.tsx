@@ -1,66 +1,55 @@
 import { Link } from '@inertiajs/react';
-import SchoolCalendarController from '@/actions/App/Http/Controllers/Admin/SchoolCalendarController';
+import { useState } from 'react';
 import PpdbSelectionScheduleController from '@/actions/App/Http/Controllers/Admin/PpdbSelectionScheduleController';
+import SchoolCalendarController from '@/actions/App/Http/Controllers/Admin/SchoolCalendarController';
+import type { InterviewSettings } from '@/components/ppdb/interview-settings';
+import {
+    InterviewSettingsDialog,
+    InterviewSettingsSummary,
+} from '@/components/ppdb/interview-settings';
 import { Panel } from '@/components/ppdb/wave/panel';
 import { Button } from '@/components/ui/button';
 
-export type InterviewSchedule = {
-    hours: Record<number, string[]>;
-    duration_minutes: number;
-    capacity: number;
-    window_days: number;
-};
-
-const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'];
+export type InterviewSchedule = InterviewSettings;
 
 export function ScheduleTab({
     waveId,
     interview,
+    canEdit,
     canViewSchoolCalendar,
 }: {
     waveId: number;
     interview: InterviewSchedule;
+    canEdit: boolean;
     canViewSchoolCalendar: boolean;
 }) {
+    const [editing, setEditing] = useState(false);
+
     return (
         <Panel
             title="Jadwal wawancara otomatis"
-            description={`Pendaftar dapat memilih jadwal selama ${interview.window_days} hari kerja, mulai sehari setelah formulir lunas.`}
+            description={`Pendaftar memilih jadwal selama ${interview.window_days} hari kerja, mulai sehari setelah formulir lunas.`}
             action={
-                <Button asChild variant="outline">
-                    <Link
-                        href={PpdbSelectionScheduleController.index.url({
-                            query: { wave: waveId },
-                        })}
-                    >
-                        Lihat jadwal seleksi
-                    </Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    {canEdit && (
+                        <Button type="button" onClick={() => setEditing(true)}>
+                            Ubah pengaturan
+                        </Button>
+                    )}
+                    <Button asChild variant="outline">
+                        <Link
+                            href={PpdbSelectionScheduleController.index.url({
+                                query: { wave: waveId },
+                            })}
+                        >
+                            Buka Dashboard PPDB
+                        </Link>
+                    </Button>
+                </div>
             }
         >
             <div className="space-y-3">
-                <dl className="space-y-2 text-sm">
-                    {Object.entries(interview.hours).map(([day, hours]) => (
-                        <div
-                            key={day}
-                            className="grid grid-cols-[5rem_1fr] gap-2"
-                        >
-                            <dt className="font-medium">
-                                {weekdays[Number(day) - 1]}
-                            </dt>
-                            <dd className="tabular-nums">
-                                {hours
-                                    .map((time) => time.replace(':', '.'))
-                                    .join(', ')}{' '}
-                                WITA
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-                <p className="text-sm text-muted-foreground">
-                    Setiap sesi berlangsung {interview.duration_minutes} menit
-                    untuk maksimal {interview.capacity} peserta.
-                </p>
+                <InterviewSettingsSummary settings={interview} />
                 <p className="text-sm text-muted-foreground">
                     Hari libur sekolah dilewati.
                     {canViewSchoolCalendar && (
@@ -76,6 +65,14 @@ export function ScheduleTab({
                     )}
                 </p>
             </div>
+            {canEdit && (
+                <InterviewSettingsDialog
+                    waveId={waveId}
+                    settings={interview}
+                    open={editing}
+                    onOpenChange={setEditing}
+                />
+            )}
         </Panel>
     );
 }

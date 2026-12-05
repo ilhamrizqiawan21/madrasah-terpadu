@@ -70,6 +70,30 @@ final class PpdbSelectionSessionController extends Controller
         return back();
     }
 
+    public function configureInterview(Request $request, PpdbWave $wave): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validate([
+            'hours' => ['required', 'array'],
+            'hours.*' => ['array', 'max:11'],
+            'hours.*.*' => ['string', 'date_format:H:i'],
+            'capacity' => ['required', 'integer', 'min:1', 'max:50'],
+            'window_days' => ['required', 'integer', 'min:1', 'max:15'],
+        ]);
+
+        $hours = [];
+        foreach ((array) $data['hours'] as $day => $times) {
+            $hours[(int) $day] = array_values(array_map('strval', (array) $times));
+        }
+
+        $this->sessions->configureInterview($wave, $hours, (int) $data['capacity'], (int) $data['window_days'], $actor);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengaturan wawancara disimpan.']);
+
+        return back();
+    }
+
     public function storeSession(Request $request, PpdbWave $wave): RedirectResponse
     {
         /** @var User $actor */

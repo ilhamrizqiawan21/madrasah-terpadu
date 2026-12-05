@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -46,6 +47,9 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $selection_booking_deadline
  * @property int|null $min_age_months
  * @property int|null $max_age_months
+ * @property array<int|string, list<string>>|null $interview_hours
+ * @property int|null $interview_capacity
+ * @property int|null $interview_window_days
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Unit $unit
@@ -104,6 +108,32 @@ class PpdbWave extends Model
             'show_scores' => 'boolean',
             'reregistration_deadline' => 'immutable_date',
             'reregistration_final_on' => 'immutable_date',
+            'interview_hours' => 'array',
+            'interview_capacity' => 'integer',
+            'interview_window_days' => 'integer',
+        ];
+    }
+
+    /**
+     * Pengaturan wawancara otomatis gelombang ini (ADR-058). Kolom kosong memakai bawaan `config/ppdb.php`.
+     *
+     * @return array{hours: array<int, list<string>>, capacity: int, window_days: int, duration_minutes: int}
+     */
+    public function interviewSettings(): array
+    {
+        /** @var array<int, list<string>> $defaults */
+        $defaults = Config::array('ppdb.interview.hours');
+        $hours = [];
+        foreach (($this->interview_hours ?? $defaults) as $day => $times) {
+            $hours[(int) $day] = array_map('strval', $times);
+        }
+        ksort($hours);
+
+        return [
+            'hours' => $hours,
+            'capacity' => $this->interview_capacity ?? Config::integer('ppdb.interview.capacity'),
+            'window_days' => $this->interview_window_days ?? Config::integer('ppdb.interview.window_days'),
+            'duration_minutes' => Config::integer('ppdb.interview.duration_minutes'),
         ];
     }
 

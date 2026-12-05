@@ -46,7 +46,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -103,7 +102,8 @@ class PpdbController extends Controller
             'wave' => $this->waveRow($this->waveQuery()->findOrFail($wave->id), $this->service->today()),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'tab' => $request->string('tab')->toString(),
-            'interview' => Config::array('ppdb.interview'),
+            'interview' => $wave->interviewSettings(),
+            'canEditInterview' => $wave->flow === PpdbFlow::Staged && $wave->announced_at === null,
             'sppTypes' => $bills->selectableSppTypes($wave->unit_id)->orderBy('name')
                 ->get(['id', 'name', 'default_amount'])
                 ->map(fn (FeeType $fee): array => ['id' => $fee->id, 'name' => $fee->name, 'amount' => $fee->default_amount])

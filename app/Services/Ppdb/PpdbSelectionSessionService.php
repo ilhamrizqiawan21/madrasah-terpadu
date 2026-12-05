@@ -17,7 +17,6 @@ use App\Support\AppTimezone;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -60,6 +59,69 @@ final class PpdbSelectionSessionService
                 'selection_booking_deadline' => $flow === PpdbFlow::Staged ? $deadline->setTimezone(AppTimezone::name()) : null,
             ])->save();
             $this->audit->record('ppdb.flow_configured', $locked, $before, $locked->only(['flow', 'selection_booking_deadline']), $actor->id);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Simpan pengaturan wawancara otomatis gelombang (ADR-058): jam per hari kerja, kuota per jam,
+     * dan panjang jendela pilih. Berlaku untuk pilihan berikutnya; peserta yang sudah terjadwal tetap.
+     * Kuota jadwal mendatang pada jam tetap ikut disesuaikan agar layar panitia dan portal sama.
+     *
+     * @param  array<int, list<string>>  $hours  Hari ISO 1–5 → jam mulai "HH:00".
+     */
+    public function configureInterview(PpdbWave $wave, array $hours, int $capacity, int $windowDays, User $actor): PpdbWave
+    {
+        return DB::transaction(function () use ($wave, $hours, $capacity, $windowDays, $actor): PpdbWave {
+            $locked = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
+            $this->authorize($locked, $actor);
+            if ($locked->flow !== PpdbFlow::Staged || $locked->announced_at !== null) {
+                throw ValidationException::withMessages(['hours' => 'Pengaturan wawancara hanya untuk gelombang bertahap yang belum diumumkan.']);
+            }
+
+            $clean = [];
+            foreach (range(1, 5) as $day) {
+                $times = array_values(array_unique(array_map('strval', $hours[$day] ?? [])));
+                foreach ($times as $time) {
+                    if (preg_match('/^(0[6-9]|1[0-6]):00$/', $time) !== 1) {
+                        throw ValidationException::withMessages(['hours' => 'Jam wawancara harus jam bulat antara 06.00 dan 16.00.']);
+                    }
+                }
+                sort($times);
+                $clean[$day] = $times;
+            }
+            if (array_filter($clean) === []) {
+                throw ValidationException::withMessages(['hours' => 'Pilih minimal satu jam wawancara.']);
+            }
+            if ($capacity < 1 || $capacity > 50) {
+                throw ValidationException::withMessages(['capacity' => 'Kuota per jam antara 1 dan 50 peserta.']);
+            }
+            if ($windowDays < 1 || $windowDays > 15) {
+                throw ValidationException::withMessages(['window_days' => 'Lama waktu memilih antara 1 dan 15 hari kerja.']);
+            }
+
+            $before = $locked->interviewSettings();
+            $locked->forceFill([
+                'interview_hours' => $clean,
+                'interview_capacity' => $capacity,
+                'interview_window_days' => $windowDays,
+            ])->save();
+            $after = $locked->interviewSettings();
+
+            $now = CarbonImmutable::now(AppTimezone::name());
+            $synced = 0;
+            foreach ($locked->selectionSessions()->where('starts_at', '>', $now)->get() as $session) {
+                $local = $session->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE);
+                $fixed = in_array($local->format('H:i'), $this->calendar->hours($locked, $local), true);
+                if ($fixed && $session->capacity !== $capacity) {
+                    $session->forceFill(['capacity' => $capacity])->save();
+                    $synced++;
+                }
+            }
+
+            unset($before['duration_minutes'], $after['duration_minutes']);
+            $this->audit->record('ppdb.interview_configured', $locked, $before, [...$after, 'synced_sessions' => $synced], $actor->id);
 
             return $locked;
         });
@@ -192,6 +254,7 @@ final class PpdbSelectionSessionService
             // Kunci gelombang melindungi pembuatan slot dan pemakaian kursi sekaligus.
             $wave = PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
             $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->setRelation('wave', $wave);
             $portal = app(PpdbPortalService::class);
             if ($reason !== null) {
                 $this->authorize($wave, $actor);
@@ -236,12 +299,12 @@ final class PpdbSelectionSessionService
             $localStart = $target->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE);
             $fixedHour = in_array($localStart->format('H:i:s'), array_map(
                 fn (string $time): string => $time.':00',
-                $this->calendar->hours($localStart),
+                $this->calendar->hours($wave, $localStart),
             ), true);
             $capacity = $target->capacity;
             $booked = PpdbApplicant::query()->whereNull('disqualified_at');
             if ($fixedHour) {
-                $capacity = min($capacity, Config::integer('ppdb.interview.capacity'));
+                $capacity = $wave->interviewSettings()['capacity'];
                 $booked->whereIn('selection_session_id', PpdbSelectionSession::query()
                     ->select('id')->where('ppdb_wave_id', $wave->id)->where('starts_at', $target->starts_at));
                 $booked->whereKeyNot($locked->id);
@@ -282,8 +345,8 @@ final class PpdbSelectionSessionService
         $session->fill([
             'ppdb_wave_id' => $wave->id,
             'starts_at' => $startsAt,
-            'ends_at' => $startsAt->addMinutes(Config::integer('ppdb.interview.duration_minutes')),
-            'capacity' => Config::integer('ppdb.interview.capacity'),
+            'ends_at' => $startsAt->addMinutes($wave->interviewSettings()['duration_minutes']),
+            'capacity' => $wave->interviewSettings()['capacity'],
             'is_active' => $session->exists ? $session->is_active : true,
         ]);
 

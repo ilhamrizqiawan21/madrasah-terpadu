@@ -33,7 +33,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -426,8 +425,9 @@ final class PpdbPortalService
         $now = CarbonImmutable::now(PpdbInterviewCalendar::TIMEZONE);
         $window = $this->calendar->window($applicant);
         $lastDay = $window === [] ? null : $window[array_key_last($window)];
-        $capacity = Config::integer('ppdb.interview.capacity');
-        $duration = Config::integer('ppdb.interview.duration_minutes');
+        $settings = $wave->interviewSettings();
+        $capacity = $settings['capacity'];
+        $duration = $settings['duration_minutes'];
         $sessions = $window === [] || $lastDay === null
             ? new Collection
             : $wave->selectionSessions()
@@ -444,7 +444,7 @@ final class PpdbPortalService
         $days = [];
         foreach ($window as $day) {
             $slots = [];
-            foreach ($this->calendar->hours($day) as $time) {
+            foreach ($this->calendar->hours($wave, $day) as $time) {
                 $start = $day->setTimeFromTimeString($time);
                 $matches = $sessionsByTime->get($start->toDateTimeString());
                 $booked = (int) ($matches?->sum('booked_count') ?? 0);
@@ -473,7 +473,7 @@ final class PpdbPortalService
             && ! $wave->isAnnounced()
             && ! $wave->hasAcademicYearStarted()
             && $lastDay !== null
-            && $now->lt($lastDay->setTimeFromTimeString((string) last($this->calendar->hours($lastDay))));
+            && $now->lt($lastDay->setTimeFromTimeString((string) last($this->calendar->hours($wave, $lastDay))));
 
         return [
             'flow' => $wave->flow->value,

@@ -25,6 +25,7 @@ type Props = {
     publicStatuses: Record<PublicStatus, string>;
     tab: string;
     interview: InterviewSchedule;
+    canEditInterview: boolean;
     sppTypes: SppOption[];
     selectedSppName: string | null;
     canViewSchoolCalendar: boolean;
@@ -82,6 +83,7 @@ export default function PpdbWaveDetail({
     publicStatuses,
     tab,
     interview,
+    canEditInterview,
     canViewSchoolCalendar,
     sppTypes,
     selectedSppName,
@@ -107,6 +109,7 @@ export default function PpdbWaveDetail({
                 <ScheduleTab
                     waveId={wave.id}
                     interview={interview}
+                    canEdit={canEditInterview}
                     canViewSchoolCalendar={canViewSchoolCalendar}
                 />
             ) : (

@@ -228,6 +228,7 @@ final class Navigation
                 'label' => 'Penerimaan Siswa',
                 'icon' => 'user-plus',
                 'items' => [
+                    ['label' => 'Dashboard PPDB', 'route' => 'admin.ppdb.dashboard', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Pengaturan PPDB', 'route' => 'admin.ppdb.waves.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Data Pendaftar', 'route' => 'admin.ppdb.applicants.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Pembayaran PPDB', 'route' => 'admin.ppdb.cashier.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value],

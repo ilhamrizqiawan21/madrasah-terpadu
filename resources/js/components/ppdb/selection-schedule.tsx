@@ -1,6 +1,14 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
-import { CalendarClock, Lock } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+    CalendarClock,
+    CalendarDays,
+    Check,
+    CircleCheck,
+    Clock,
+    Info,
+    Lock,
+} from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +19,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -89,10 +98,6 @@ function formatFullDate(date: string): string {
     });
 }
 
-function formatSlotTime(time: string): string {
-    return `${time.slice(0, 5).replace(':', '.')} WITA`;
-}
-
 function canChooseDay(day: SelectionDay): boolean {
     return day.slots.some((slot) => slot.bookable && slot.status !== 'full');
 }
@@ -150,6 +155,114 @@ function ContactMessage({
     );
 }
 
+function StepTitle({ step, children }: { step: number; children: string }) {
+    return (
+        <h4 className="flex items-center gap-2 text-sm font-semibold">
+            <span
+                aria-hidden
+                className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[0.7rem] font-semibold text-primary-foreground"
+            >
+                {step}
+            </span>
+            {children}
+        </h4>
+    );
+}
+
+/** Ketentuan dari klien; tampil saat memilih dan sesudah jadwal terkunci. */
+function ScheduleRules({ contact }: { contact: string | null }) {
+    return (
+        <div className="rounded-md border border-primary/20 bg-primary/5 p-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+                <Info aria-hidden className="size-4 shrink-0" />
+                Ketentuan jadwal
+            </p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-9 text-xs text-foreground/90">
+                <li>
+                    Jadwal wawancara hanya tersedia pada{' '}
+                    <strong>hari kerja (Senin – Jumat)</strong>, di luar hari
+                    libur sekolah.
+                </li>
+                <li>
+                    Setelah jadwal dipilih dan disimpan,{' '}
+                    <strong>tidak dapat diubah secara mandiri</strong>.
+                </li>
+                <li>
+                    Jika perlu perubahan jadwal, silakan{' '}
+                    <strong>hubungi panitia</strong>
+                    {contact ? (
+                        <>
+                            {' '}
+                            di <span className="break-words">{contact}</span>
+                        </>
+                    ) : (
+                        ' melalui kontak yang tersedia'
+                    )}
+                    .
+                </li>
+            </ul>
+        </div>
+    );
+}
+
+/** Ringkasan jadwal: pratinjau sebelum disimpan, atau jadwal yang sudah terpilih. */
+function ScheduleSummary({
+    title,
+    date,
+    startsAt,
+    endsAt,
+    badge,
+}: {
+    title: string;
+    date: string;
+    startsAt: string;
+    endsAt: string;
+    badge?: string;
+}) {
+    return (
+        <div className="overflow-hidden rounded-md border border-primary/30">
+            <p className="flex items-center gap-2 bg-primary/10 px-3 py-2 text-sm font-semibold">
+                <CalendarDays aria-hidden className="size-4 text-primary" />
+                {title}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-3 py-3">
+                <div className="flex min-w-0 items-start gap-2">
+                    <CalendarDays
+                        aria-hidden
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <div>
+                        <p className="text-xs text-muted-foreground">
+                            Hari, tanggal
+                        </p>
+                        <p className="text-sm font-semibold">
+                            {formatFullDate(date)}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex min-w-0 items-start gap-2">
+                    <Clock
+                        aria-hidden
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                    <div>
+                        <p className="text-xs text-muted-foreground">Jam</p>
+                        <p className="text-sm font-semibold tabular-nums">
+                            {formatWitaTimeRange(startsAt, endsAt)}
+                        </p>
+                    </div>
+                </div>
+                {badge ? (
+                    <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-success/25 bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success">
+                        <Check aria-hidden className="size-3.5" />
+                        {badge}
+                    </span>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
 export function SelectionSchedule({
     selection,
     bookUrl,
@@ -162,13 +275,11 @@ export function SelectionSchedule({
     /** `card` = panel mandiri (portal pendaftar); `inset` = bagian di dalam kartu wali. */
     variant?: 'card' | 'inset';
 }) {
+    const groupId = useId();
     const [preferredDate, setPreferredDate] = useState<string | null>(null);
-    const opener = useRef<HTMLButtonElement | null>(null);
-    const [candidate, setCandidate] = useState<{
-        date: string;
-        slot: SelectionSessionOption;
-    } | null>(null);
-    const [bookingId, setBookingId] = useState<string | null>(null);
+    const [preferredSlot, setPreferredSlot] = useState<string | null>(null);
+    const [confirming, setConfirming] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [posted, setPosted] = useState(false);
     const { errors } = usePage<{ errors?: Record<string, string> }>().props;
     const { start, stop } = usePoll(POLL_INTERVAL_MS, {}, { autoStart: false });
@@ -198,22 +309,32 @@ export function SelectionSchedule({
         ) ??
         selection.days.find(canChooseDay) ??
         selection.days[0];
+    // Pilihan jam gugur sendiri bila slotnya penuh setelah polling.
+    const selectedSlot =
+        selectedDay?.slots.find(
+            (slot) =>
+                slot.starts_at === preferredSlot &&
+                slot.bookable &&
+                slot.status !== 'full',
+        ) ?? null;
 
     const book = (): void => {
-        if (!candidate) {
+        if (!selectedDay || !selectedSlot) {
             return;
         }
 
-        setBookingId(candidate.slot.starts_at);
+        setSaving(true);
         setPosted(true);
-        setCandidate(null);
         router.post(
             bookUrl,
-            { date: candidate.date, time: candidate.slot.time },
+            { date: selectedDay.date, time: selectedSlot.time },
             {
                 preserveScroll: true,
-                onSuccess: () => toast.success('Jadwal seleksi tersimpan.'),
-                onFinish: () => setBookingId(null),
+                onSuccess: () => toast.success('Jadwal wawancara tersimpan.'),
+                onFinish: () => {
+                    setSaving(false);
+                    setConfirming(false);
+                },
             },
         );
     };
@@ -227,7 +348,7 @@ export function SelectionSchedule({
                     : 'space-y-0',
             )}
         >
-            <div className="mb-2 flex items-start justify-between gap-2">
+            <div className="mb-3 flex items-start justify-between gap-2">
                 <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                     <CalendarClock className="size-4 shrink-0 text-primary" />
                     Jadwal tes dan wawancara
@@ -235,20 +356,20 @@ export function SelectionSchedule({
                 {selection.disqualified_at ? (
                     <StatusBadge variant="destructive">Gugur</StatusBadge>
                 ) : current ? (
-                    <StatusBadge
-                        variant={
-                            selection.attendance === 'present'
-                                ? 'success'
-                                : selection.attendance === 'absent'
-                                  ? 'attention'
-                                  : 'muted'
-                        }
-                    >
-                        {selection.attendance_label}
-                    </StatusBadge>
-                ) : (
+                    selection.attendance === 'scheduled' ? null : (
+                        <StatusBadge
+                            variant={
+                                selection.attendance === 'present'
+                                    ? 'success'
+                                    : 'attention'
+                            }
+                        >
+                            {selection.attendance_label}
+                        </StatusBadge>
+                    )
+                ) : selection.form_paid ? (
                     <StatusBadge variant="attention">Belum dipilih</StatusBadge>
-                )}
+                ) : null}
             </div>
 
             {selection.disqualified_at ? (
@@ -275,241 +396,287 @@ export function SelectionSchedule({
                     </Button>
                 </div>
             ) : (
-                <Dialog
-                    open={candidate !== null}
-                    onOpenChange={(open) => {
-                        if (!open) {
-                            setCandidate(null);
-                        }
-                    }}
-                >
-                    <div className="space-y-3">
-                        {current ? (
-                            <div className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-3">
-                                <div>
-                                    <p className="text-xs text-muted-foreground">
-                                        Jadwal terpilih
-                                    </p>
-                                    <p className="mt-0.5 text-sm font-medium">
-                                        {formatWitaRange(
-                                            current.starts_at,
-                                            current.ends_at,
-                                        )}
-                                    </p>
-                                </div>
-                                {selection.locked ? (
-                                    <ContactMessage contact={selection.contact}>
-                                        Hubungi panitia untuk mengganti jadwal
-                                    </ContactMessage>
-                                ) : null}
-                            </div>
-                        ) : null}
+                <div className="space-y-3">
+                    {sessionError ? (
+                        <p
+                            role="alert"
+                            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                        >
+                            {sessionError}
+                        </p>
+                    ) : null}
 
-                        {sessionError ? (
-                            <p
-                                role="alert"
-                                className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                            >
-                                {sessionError}
-                            </p>
-                        ) : null}
+                    {choosingOpen ? (
+                        <div className="space-y-4 rounded-md border border-border p-3">
+                            <fieldset className="space-y-2">
+                                <legend className="mb-2">
+                                    <StepTitle step={1}>
+                                        Pilih hari wawancara
+                                    </StepTitle>
+                                </legend>
+                                <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-5">
+                                    {selection.days.map((day) => {
+                                        const available = canChooseDay(day);
+                                        const checked =
+                                            selectedDay?.date === day.date;
 
-                        {choosingOpen ? (
-                            <div className="space-y-4">
-                                <div className="space-y-2">
-                                    <div>
-                                        <h4 className="text-sm font-semibold">
-                                            Pilih hari
-                                        </h4>
-                                    </div>
-                                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                                        {selection.days.map((day) => {
-                                            const available = canChooseDay(day);
-                                            const summary = daySummary(day);
-
-                                            return (
-                                                <Button
-                                                    key={day.date}
-                                                    type="button"
-                                                    variant="outline"
+                                        return (
+                                            <label
+                                                key={day.date}
+                                                className={cn(
+                                                    'relative flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md border px-1.5 py-2 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                                                    checked
+                                                        ? 'border-primary bg-primary/10'
+                                                        : 'border-border hover:border-primary/60',
+                                                    !available &&
+                                                        'cursor-not-allowed bg-muted text-muted-foreground hover:border-border',
+                                                )}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name={`${groupId}-day`}
+                                                    value={day.date}
+                                                    checked={checked}
                                                     disabled={!available}
-                                                    aria-pressed={
-                                                        selectedDay?.date ===
-                                                        day.date
-                                                    }
-                                                    aria-label={`${formatFullDate(day.date)}. ${summary}`}
-                                                    className={cn(
-                                                        'h-auto min-h-14 min-w-0 flex-col items-start justify-center gap-0.5 px-2 py-2 text-left whitespace-normal disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
-                                                        selectedDay?.date ===
-                                                            day.date &&
-                                                            'border-primary bg-primary/10 hover:bg-primary/15',
-                                                    )}
-                                                    onClick={() =>
+                                                    onChange={() => {
                                                         setPreferredDate(
                                                             day.date,
-                                                        )
-                                                    }
-                                                >
-                                                    <span className="w-full text-xs leading-4 font-medium break-words">
-                                                        {formatInterviewDate(
-                                                            day.date,
-                                                            { weekday: 'long' },
-                                                        )}
-                                                    </span>
-                                                    <span className="w-full text-xs font-normal">
-                                                        {formatInterviewDate(
-                                                            day.date,
-                                                            {
-                                                                day: 'numeric',
-                                                                month: 'short',
-                                                            },
-                                                        )}
-                                                    </span>
-                                                    <span className="w-full text-xs font-normal text-muted-foreground">
-                                                        {summary}
-                                                    </span>
-                                                </Button>
-                                            );
-                                        })}
-                                    </div>
+                                                        );
+                                                        setPreferredSlot(null);
+                                                    }}
+                                                    aria-label={`${formatFullDate(day.date)}. ${daySummary(day)}`}
+                                                    className="sr-only"
+                                                />
+                                                {checked ? (
+                                                    <CircleCheck
+                                                        aria-hidden
+                                                        className="absolute top-1 right-1 size-4 fill-primary text-primary-foreground"
+                                                    />
+                                                ) : null}
+                                                <CalendarDays
+                                                    aria-hidden
+                                                    className="size-4 text-muted-foreground"
+                                                />
+                                                <span className="text-sm font-semibold">
+                                                    {formatInterviewDate(
+                                                        day.date,
+                                                        { weekday: 'long' },
+                                                    )}
+                                                </span>
+                                                <span className="text-xs">
+                                                    {formatInterviewDate(
+                                                        day.date,
+                                                        {
+                                                            day: 'numeric',
+                                                            month: 'short',
+                                                            year: 'numeric',
+                                                        },
+                                                    )}
+                                                </span>
+                                                <span className="text-[0.7rem] text-muted-foreground">
+                                                    {daySummary(day)}
+                                                </span>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
+                            </fieldset>
 
-                                <div className="space-y-2">
-                                    <div>
-                                        <h4 className="text-sm font-semibold">
-                                            Pilih jam
-                                        </h4>
-                                        <p className="text-xs text-muted-foreground">
-                                            {selectedDay
-                                                ? formatFullDate(
-                                                      selectedDay.date,
-                                                  )
-                                                : 'Hari belum tersedia'}
-                                        </p>
-                                    </div>
+                            <div className="border-t border-border pt-3">
+                                <fieldset className="space-y-2">
+                                    <legend className="mb-2">
+                                        <StepTitle step={2}>
+                                            Pilih jam wawancara
+                                        </StepTitle>
+                                    </legend>
                                     {selectedDay ? (
-                                        <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                                        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
                                             {selectedDay.slots.map((slot) => {
                                                 const unavailable =
                                                     !slot.bookable ||
                                                     slot.status === 'full';
+                                                const checked =
+                                                    selectedSlot?.starts_at ===
+                                                    slot.starts_at;
+                                                const status = unavailable
+                                                    ? slot.status === 'full' ||
+                                                      slot.remaining === 0
+                                                        ? 'Penuh'
+                                                        : 'Sudah lewat'
+                                                    : slotStatus(slot);
 
                                                 return (
-                                                    <li
+                                                    <label
                                                         key={slot.starts_at}
-                                                        className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border p-2.5"
+                                                        className={cn(
+                                                            'flex min-w-0 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                                                            checked
+                                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                                : 'border-border hover:border-primary/60',
+                                                            unavailable &&
+                                                                'cursor-not-allowed bg-muted text-muted-foreground hover:border-border',
+                                                        )}
                                                     >
-                                                        <div className="min-w-0">
-                                                            <p className="text-sm font-medium tabular-nums">
-                                                                {formatSlotTime(
-                                                                    slot.time,
-                                                                )}
-                                                            </p>
-                                                            <p className="text-xs text-muted-foreground">
-                                                                {slot.bookable
-                                                                    ? slotStatus(
-                                                                          slot,
-                                                                      )
-                                                                    : slot.status ===
-                                                                        'full'
-                                                                      ? 'Penuh'
-                                                                      : 'Tidak tersedia'}
-                                                            </p>
-                                                        </div>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            className="min-h-11 shrink-0"
-                                                            disabled={
-                                                                unavailable ||
-                                                                bookingId !==
-                                                                    null
+                                                        <input
+                                                            type="radio"
+                                                            name={`${groupId}-time`}
+                                                            value={
+                                                                slot.starts_at
                                                             }
-                                                            aria-haspopup="dialog"
-                                                            aria-label={`Pilih jam ${formatSlotTime(slot.time)}`}
-                                                            onClick={(
-                                                                event,
-                                                            ) => {
-                                                                opener.current =
-                                                                    event.currentTarget;
-                                                                setCandidate({
-                                                                    date: selectedDay.date,
-                                                                    slot,
-                                                                });
-                                                            }}
+                                                            checked={checked}
+                                                            disabled={
+                                                                unavailable
+                                                            }
+                                                            onChange={() =>
+                                                                setPreferredSlot(
+                                                                    slot.starts_at,
+                                                                )
+                                                            }
+                                                            aria-label={`${formatWitaTimeRange(slot.starts_at, slot.ends_at)}. ${status}`}
+                                                            className="peer sr-only"
+                                                        />
+                                                        <span
+                                                            aria-hidden
+                                                            className={cn(
+                                                                'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
+                                                                checked
+                                                                    ? 'border-primary-foreground'
+                                                                    : 'border-muted-foreground/60',
+                                                            )}
                                                         >
-                                                            {bookingId ===
-                                                            slot.starts_at ? (
-                                                                <Spinner />
+                                                            {checked ? (
+                                                                <span className="size-2 rounded-full bg-primary-foreground" />
                                                             ) : null}
-                                                            Pilih
-                                                        </Button>
-                                                    </li>
+                                                        </span>
+                                                        <span className="min-w-0">
+                                                            <span className="block text-sm font-semibold tabular-nums">
+                                                                {formatWitaTimeRange(
+                                                                    slot.starts_at,
+                                                                    slot.ends_at,
+                                                                ).replace(
+                                                                    ' WITA',
+                                                                    '',
+                                                                )}
+                                                            </span>
+                                                            <span
+                                                                className={cn(
+                                                                    'block text-[0.7rem]',
+                                                                    checked
+                                                                        ? 'text-primary-foreground/85'
+                                                                        : 'text-muted-foreground',
+                                                                )}
+                                                            >
+                                                                {status}
+                                                            </span>
+                                                        </span>
+                                                    </label>
                                                 );
                                             })}
-                                        </ul>
+                                        </div>
                                     ) : (
                                         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                                             Jadwal tidak tersedia.
                                         </p>
                                     )}
-                                </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Semua jam dalam WITA.
+                                    </p>
+                                </fieldset>
                             </div>
-                        ) : current ? null : selection.finished ? null : (
-                            <ContactMessage contact={selection.contact}>
-                                Silakan hubungi panitia untuk penjadwalan
-                            </ContactMessage>
-                        )}
-                    </div>
+                        </div>
+                    ) : null}
 
-                    <DialogContent
-                        onCloseAutoFocus={(event) => {
-                            if (opener.current?.isConnected) {
-                                event.preventDefault();
-                                opener.current.focus();
-                            }
-                            opener.current = null;
-                        }}
-                    >
-                        <DialogHeader>
-                            <DialogTitle>Konfirmasi jadwal</DialogTitle>
-                            <DialogDescription>
-                                Jadwal tidak dapat diganti sendiri setelah
-                                disimpan
-                            </DialogDescription>
-                        </DialogHeader>
-                        {candidate ? (
-                            <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-                                <p className="font-medium">
-                                    {formatFullDate(candidate.date)}
-                                </p>
-                                <p className="text-muted-foreground tabular-nums">
-                                    {formatWitaTimeRange(
-                                        candidate.slot.starts_at,
-                                        candidate.slot.ends_at,
-                                    )}
-                                </p>
-                            </div>
-                        ) : null}
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setCandidate(null)}
+                    {choosingOpen ? (
+                        <ScheduleRules contact={selection.contact} />
+                    ) : null}
+
+                    {current ? (
+                        <ScheduleSummary
+                            title="Jadwal wawancara Anda"
+                            date={current.starts_at.slice(0, 10)}
+                            startsAt={current.starts_at}
+                            endsAt={current.ends_at}
+                            badge="Terpilih"
+                        />
+                    ) : choosingOpen && selectedDay && selectedSlot ? (
+                        <div className="space-y-2">
+                            <ScheduleSummary
+                                title="Pilihan Anda (belum disimpan)"
+                                date={selectedDay.date}
+                                startsAt={selectedSlot.starts_at}
+                                endsAt={selectedSlot.ends_at}
+                            />
+                            <Dialog
+                                open={confirming}
+                                onOpenChange={(open) => {
+                                    if (!saving) setConfirming(open);
+                                }}
                             >
-                                Batal
-                            </Button>
-                            <Button
-                                type="button"
-                                disabled={bookingId !== null}
-                                onClick={book}
-                            >
-                                {bookingId !== null ? <Spinner /> : null}
-                                Simpan jadwal
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                                <DialogTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        className="min-h-11 w-full sm:w-auto"
+                                        disabled={saving}
+                                    >
+                                        Simpan jadwal
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>
+                                            Konfirmasi jadwal
+                                        </DialogTitle>
+                                        <DialogDescription>
+                                            Jadwal tidak dapat diganti sendiri
+                                            setelah disimpan
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+                                        <p className="font-medium">
+                                            {formatFullDate(selectedDay.date)}
+                                        </p>
+                                        <p className="text-muted-foreground tabular-nums">
+                                            {formatWitaTimeRange(
+                                                selectedSlot.starts_at,
+                                                selectedSlot.ends_at,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <DialogFooter>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={saving}
+                                            onClick={() => setConfirming(false)}
+                                        >
+                                            Batal
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={book}
+                                        >
+                                            {saving ? <Spinner /> : null}
+                                            Simpan jadwal
+                                        </Button>
+                                    </DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                        </div>
+                    ) : null}
+
+                    {current && selection.locked ? (
+                        <ContactMessage contact={selection.contact}>
+                            Hubungi panitia untuk mengganti jadwal
+                        </ContactMessage>
+                    ) : null}
+
+                    {!choosingOpen && !current && !selection.finished ? (
+                        <ContactMessage contact={selection.contact}>
+                            Silakan hubungi panitia untuk penjadwalan
+                        </ContactMessage>
+                    ) : null}
+                </div>
             )}
         </section>
     );
