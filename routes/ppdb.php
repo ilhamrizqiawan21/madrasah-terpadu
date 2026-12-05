@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Admin\PpdbController;
 use App\Http\Controllers\Admin\PpdbEntrancePaymentController;
 use App\Http\Controllers\Admin\PpdbRequirementController;
+use App\Http\Controllers\Admin\PpdbSelectionScheduleController;
 use App\Http\Controllers\Admin\PpdbSelectionSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +45,9 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('pendaftar/{applicant}/jadwalkan-ulang', [PpdbSelectionSessionController::class, 'reschedule'])->whereNumber('applicant')->name('applicants.session.reschedule');
         Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
         Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');
+
+        Route::get('jadwal-seleksi', [PpdbSelectionScheduleController::class, 'index'])->name('schedule.index');
+        Route::post('jadwal-seleksi/kehadiran', [PpdbSelectionScheduleController::class, 'recordAttendance'])->name('schedule.attendance');
 
         Route::get('seleksi', 'selection')->name('selection.index');
         Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');

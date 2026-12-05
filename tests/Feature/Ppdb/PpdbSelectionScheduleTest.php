@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\PpdbFlow;
+use App\Enums\Role;
+use App\Enums\SelectionAttendance;
+use App\Models\AcademicYear;
+use App\Models\PpdbApplicant;
+use App\Models\PpdbSelectionSession;
+use App\Models\PpdbWave;
+use App\Models\StaffProfile;
+use App\Models\Unit;
+use App\Models\User;
+use App\Support\Navigation;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->admin = User::factory()->create();
+    $this->admin->assignRole(Role::Admin->value);
+    $this->unit = Unit::factory()->create(['code' => 'MI']);
+    $this->otherUnit = Unit::factory()->create(['code' => 'RA']);
+    $year = AcademicYear::factory()->create(['starts_on' => '2099-07-13']);
+    $this->wave = PpdbWave::query()->create([
+        'unit_id' => $this->unit->id, 'academic_year_id' => $year->id,
+        'name' => 'Gelombang staged', 'quota' => 20, 'form_fee' => 0, 'flow' => PpdbFlow::Staged,
+    ]);
+    $this->session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(), 'ends_at' => now()->addHour(), 'capacity' => 15,
+    ]);
+});
+
+function scheduleApplicant(PpdbWave $wave, PpdbSelectionSession $session, string $number, string $name): PpdbApplicant
+{
+    return PpdbApplicant::query()->forceCreate([
+        'unit_id' => $wave->unit_id, 'ppdb_wave_id' => $wave->id,
+        'registration_number' => $number, 'name' => $name, 'gender' => 'L',
+        'status' => PpdbApplicant::PAID, 'selection_session_id' => $session->id,
+        'selection_attendance' => SelectionAttendance::Scheduled,
+    ]);
+}
+
+test('jadwal hanya menampilkan gelombang staged dan rekap sesi terpilih', function (): void {
+    PpdbWave::query()->create([
+        'unit_id' => $this->unit->id, 'academic_year_id' => $this->wave->academic_year_id,
+        'name' => 'Gelombang legacy', 'quota' => 20, 'form_fee' => 0, 'flow' => PpdbFlow::Legacy,
+    ]);
+    scheduleApplicant($this->wave, $this->session, 'S-001', 'Ahmad');
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'wave' => $this->wave->id, 'session' => $this->session->id,
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('waves', 1)
+        ->where('selectedWave.id', $this->wave->id)
+        ->where('sessions.0.booked_count', 1)
+        ->where('sessions.0.scheduled_count', 1)
+        ->where('participants.0.can_record', true)
+        ->where('participants.0.attendance_label', 'Belum dicatat'));
+});
+
+test('kehadiran massal sukses mencatat semua peserta dalam sesi', function (): void {
+    $first = scheduleApplicant($this->wave, $this->session, 'S-001', 'Ahmad');
+    $second = scheduleApplicant($this->wave, $this->session, 'S-002', 'Budi');
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.schedule.attendance'), [
+        'applicant_ids' => [$first->id, $second->id], 'attendance' => 'present',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($first->fresh()->selection_attendance)->toBe(SelectionAttendance::Present)
+        ->and($second->fresh()->selection_attendance)->toBe(SelectionAttendance::Present);
+});
+
+test('kehadiran massal batal seluruhnya dan menyebut peserta yang tidak sah', function (): void {
+    $valid = scheduleApplicant($this->wave, $this->session, 'S-001', 'Ahmad');
+    $future = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->addHour(), 'ends_at' => now()->addHours(2), 'capacity' => 15,
+    ]);
+    $invalid = scheduleApplicant($this->wave, $future, 'S-002', 'Budi');
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.schedule.attendance'), [
+        'applicant_ids' => [$valid->id, $invalid->id], 'attendance' => 'present',
+    ])->assertSessionHasErrors(['applicant_ids']);
+
+    expect(session('errors')->get('applicant_ids')[0])->toContain('Budi')
+        ->and($valid->fresh()->selection_attendance)->toBe(SelectionAttendance::Scheduled);
+});
+
+test('sesi yang belum dimulai menolak kehadiran dan menyebut peserta', function (): void {
+    $future = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->addHour(), 'ends_at' => now()->addHours(2), 'capacity' => 15,
+    ]);
+    $applicant = scheduleApplicant($this->wave, $future, 'S-003', 'Citra');
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.schedule.attendance'), [
+        'applicant_ids' => [$applicant->id], 'attendance' => 'absent',
+    ])->assertSessionHasErrors(['applicant_ids']);
+
+    expect(session('errors')->get('applicant_ids')[0])->toContain('Citra')
+        ->and($applicant->fresh()->selection_attendance)->toBe(SelectionAttendance::Scheduled);
+});
+
+test('staf unit lain ditolak saat membuka gelombang lewat URL', function (): void {
+    $staff = User::factory()->create();
+    $staff->assignRole(Role::UnitHead->value);
+    StaffProfile::query()->create(['user_id' => $staff->id, 'unit_id' => $this->otherUnit->id]);
+
+    $this->actingAs($staff)->get(route('admin.ppdb.schedule.index', ['wave' => $this->wave->id]))->assertForbidden();
+});
+
+test('navigasi menempatkan jadwal seleksi sebelum seleksi dan penerimaan', function (): void {
+    $labels = collect(Navigation::forUser($this->admin))
+        ->flatMap(fn (array $group): array => $group['items'])
+        ->pluck('label')->values()->all();
+    $scheduleIndex = array_search('Jadwal Seleksi', $labels, true);
+    $selectionIndex = array_search('Seleksi & Penerimaan', $labels, true);
+
+    expect($scheduleIndex)->toBeInt()->toBeLessThan($selectionIndex);
+});

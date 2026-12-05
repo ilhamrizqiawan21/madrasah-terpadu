@@ -243,6 +243,46 @@ final class PpdbSelectionSessionService
         });
     }
 
+    /**
+     * Catat kehadiran beberapa peserta dalam satu transaksi.
+     *
+     * Setiap peserta tetap melewati aturan `recordAttendance`; transaksi luar
+     * memastikan kegagalan satu peserta membatalkan seluruh batch.
+     *
+     * @param  list<int>  $applicantIds
+     */
+    public function recordAttendanceBulk(array $applicantIds, SelectionAttendance $attendance, User $actor): int
+    {
+        return DB::transaction(function () use ($applicantIds, $attendance, $actor): int {
+            $applicants = PpdbApplicant::query()->whereKey($applicantIds)->orderBy('id')->get();
+            if ($applicants->count() !== count($applicantIds)) {
+                throw ValidationException::withMessages([
+                    'applicant_ids' => 'Sebagian pendaftar tidak ditemukan.',
+                ]);
+            }
+
+            $sessionId = $applicants->first()?->selection_session_id;
+            foreach ($applicants as $applicant) {
+                if ($applicant->selection_session_id !== $sessionId) {
+                    throw ValidationException::withMessages([
+                        'applicant_ids' => "{$applicant->name}: peserta harus berasal dari sesi yang sama.",
+                    ]);
+                }
+
+                try {
+                    $this->recordAttendance($applicant, $attendance, $actor);
+                } catch (ValidationException $exception) {
+                    $message = collect($exception->errors())->flatten()->first() ?? 'Kehadiran tidak dapat dicatat.';
+                    throw ValidationException::withMessages([
+                        'applicant_ids' => "{$applicant->name}: {$message}",
+                    ]);
+                }
+            }
+
+            return $applicants->count();
+        });
+    }
+
     private function assertEditable(PpdbApplicant $applicant, PpdbWave $wave): void
     {
         $applicant->assertNotDisqualified();

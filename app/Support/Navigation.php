@@ -231,6 +231,7 @@ final class Navigation
                     ['label' => 'Pengaturan PPDB', 'route' => 'admin.ppdb.waves.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Data Pendaftar', 'route' => 'admin.ppdb.applicants.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Pembayaran PPDB', 'route' => 'admin.ppdb.cashier.index', 'permission' => Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value],
+                    ['label' => 'Jadwal Seleksi', 'route' => 'admin.ppdb.schedule.index', 'permission' => Permission::StudentsManage->value],
                     ['label' => 'Seleksi & Penerimaan', 'route' => 'admin.ppdb.selection.index', 'permission' => Permission::StudentsManage->value],
                 ],
             ],
