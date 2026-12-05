@@ -332,223 +332,213 @@ export default function GuardianHome({
         exam_eligibility !== null ||
         lesson_schedule !== null;
 
+    const cards = {
+        identity: <ChildHeader student={student} />,
+        summons: home.summons && (
+            <Link
+                href={home.summons.href}
+                className="flex items-start gap-3 rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs transition-colors hover:bg-muted/50"
+            >
+                <MailWarning
+                    className="mt-0.5 size-5 shrink-0 text-primary"
+                    aria-hidden
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                    <StatusBadge variant="attention">
+                        Undangan sekolah
+                    </StatusBadge>
+                    <span className="mt-1.5 block font-semibold text-foreground">
+                        {home.summons.subject}
+                    </span>
+                    <span className="block text-muted-foreground">
+                        {formatDateTime(home.summons.meeting_at)} ·{' '}
+                        {home.summons.place}
+                    </span>
+                </span>
+                <ChevronRight
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    aria-hidden
+                />
+            </Link>
+        ),
+        money: (home.money.billing || home.money.wallet) && (
+            <MoneySummary money={home.money} />
+        ),
+        shortcuts: home.shortcuts.length > 0 && (
+            <ShortcutGrid shortcuts={home.shortcuts} />
+        ),
+        eligibility: exam_eligibility && (
+            <section
+                aria-label="Syarat ujian"
+                className="rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs"
+            >
+                <div className="flex items-start justify-between gap-2">
+                    <div>
+                        <StatusBadge variant="attention">
+                            Perlu tindakan
+                        </StatusBadge>
+                        <h2 className="mt-1.5 text-base font-semibold text-foreground">
+                            Syarat ujian: {exam_eligibility.period_name}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                            {exam_eligibility.delivery_label} · Mulai{' '}
+                            <DateText value={exam_eligibility.starts_on} />
+                        </p>
+                    </div>
+                    <div className="text-right">
+                        <span className="text-xs text-muted-foreground">
+                            Total
+                        </span>
+                        <p className="text-base font-semibold text-foreground">
+                            <MoneyText amount={exam_eligibility.total_amount} />
+                        </p>
+                    </div>
+                </div>
+
+                <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
+                    {exam_eligibility.invoices.map((inv) => (
+                        <li
+                            key={inv.id}
+                            className="flex items-center justify-between gap-2 py-2"
+                        >
+                            <span className="truncate text-foreground">
+                                {inv.description}
+                            </span>
+                            <span className="shrink-0 font-medium">
+                                <MoneyText amount={inv.remaining} />
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+
+                <div className="mt-3">
+                    <Button asChild className="min-h-11 w-full">
+                        <Link href={BillingController()}>Bayar sekarang</Link>
+                    </Button>
+                </div>
+            </section>
+        ),
+        install: (installPrompt !== null || showIosHint) && (
+            <section className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+                <div className="space-y-1 text-sm">
+                    <h2 className="font-semibold text-foreground">
+                        Pasang aplikasi di layar utama
+                    </h2>
+                    {installPrompt ? (
+                        <>
+                            <p className="text-muted-foreground">
+                                Buka portal wali lebih cepat seperti aplikasi di
+                                HP Anda.
+                            </p>
+                            <div className="pt-1">
+                                <Button
+                                    type="button"
+                                    className="min-h-11"
+                                    onClick={() => {
+                                        void handleInstall();
+                                    }}
+                                >
+                                    <Download className="size-4" />
+                                    Pasang aplikasi
+                                </Button>
+                            </div>
+                        </>
+                    ) : (
+                        <p className="text-muted-foreground">
+                            Ketuk tombol Bagikan di Safari lalu pilih Tambahkan
+                            ke Layar Utama.
+                        </p>
+                    )}
+                </div>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11"
+                    aria-label="Tutup ajakan pasang aplikasi"
+                    onClick={handleDismiss}
+                >
+                    <X className="size-4" />
+                </Button>
+            </section>
+        ),
+        pending: leave?.status === 'pending' && <LeaveCard leave={leave} />,
+        today: today && (
+            <TodayCard
+                today={today}
+                week={week}
+                studentId={student.id}
+                hasPendingLeave={leave?.status === 'pending'}
+            />
+        ),
+        decided: leave && leave.status !== 'pending' && (
+            <LeaveCard leave={leave} />
+        ),
+        exams: exams && <ExamsCard exams={exams} />,
+        schedule: lesson_schedule && (
+            <LessonScheduleCard items={lesson_schedule} />
+        ),
+        behavior: behavior && <BehaviorCard behavior={behavior} />,
+        empty: !hasAnything && (
+            <EmptyState
+                title="Hari ini"
+                description="Belum ada jadwal pelajaran, ujian, atau pembaruan yang dicatat sekolah untuk hari ini."
+            />
+        ),
+    };
+    const renderCards = (order: (keyof typeof cards)[]) =>
+        order.map((key) => <Fragment key={key}>{cards[key]}</Fragment>);
+
     return (
         <GuardianLayout>
             <Head title="Beranda" />
 
-            <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
-                <div className="lg:col-span-2">
+            <div className="flex flex-col gap-4">
+                {ppdbApplicants.length > 0 && (
                     <GuardianPpdbCards applicants={ppdbApplicants} />
+                )}
+                {remedials.length > 0 && <RemedialCard items={remedials} />}
+
+                <div className="flex flex-col gap-4 lg:hidden">
+                    {renderCards([
+                        'identity',
+                        'summons',
+                        'money',
+                        'shortcuts',
+                        'eligibility',
+                        'install',
+                        'pending',
+                        'today',
+                        'decided',
+                        'exams',
+                        'schedule',
+                        'behavior',
+                        'empty',
+                    ])}
                 </div>
-                <div className="lg:col-span-2">
-                    <RemedialCard items={remedials} />
+                <div className="hidden gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {renderCards([
+                            'identity',
+                            'money',
+                            'today',
+                            'pending',
+                            'decided',
+                            'schedule',
+                            'empty',
+                        ])}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {renderCards([
+                            'shortcuts',
+                            'summons',
+                            'eligibility',
+                            'install',
+                            'exams',
+                            'behavior',
+                        ])}
+                    </div>
                 </div>
-
-                <div className="lg:col-start-1">
-                    <ChildHeader student={student} />
-                </div>
-
-                {home.summons && (
-                    <div className="lg:col-start-2">
-                        <Link
-                            href={home.summons.href}
-                            className="flex items-start gap-3 rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs transition-colors hover:bg-muted/50"
-                        >
-                            <MailWarning
-                                className="mt-0.5 size-5 shrink-0 text-primary"
-                                aria-hidden
-                            />
-                            <span className="min-w-0 flex-1 text-sm">
-                                <StatusBadge variant="attention">
-                                    Undangan sekolah
-                                </StatusBadge>
-                                <span className="mt-1.5 block font-semibold text-foreground">
-                                    {home.summons.subject}
-                                </span>
-                                <span className="block text-muted-foreground">
-                                    {formatDateTime(home.summons.meeting_at)} ·{' '}
-                                    {home.summons.place}
-                                </span>
-                            </span>
-                            <ChevronRight
-                                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                                aria-hidden
-                            />
-                        </Link>
-                    </div>
-                )}
-
-                <div className="lg:col-start-1">
-                    <MoneySummary money={home.money} />
-                </div>
-
-                {home.shortcuts.length > 0 && (
-                    <div className="lg:col-start-2">
-                        <ShortcutGrid shortcuts={home.shortcuts} />
-                    </div>
-                )}
-
-                {exam_eligibility && (
-                    <div className="lg:col-start-2">
-                        <section
-                            aria-labelledby="exam-elig-title"
-                            className="rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs"
-                        >
-                            <div className="flex items-start justify-between gap-2">
-                                <div>
-                                    <StatusBadge variant="attention">
-                                        Perlu tindakan
-                                    </StatusBadge>
-                                    <h2
-                                        id="exam-elig-title"
-                                        className="mt-1.5 text-base font-semibold text-foreground"
-                                    >
-                                        Syarat ujian:{' '}
-                                        {exam_eligibility.period_name}
-                                    </h2>
-                                    <p className="text-xs text-muted-foreground">
-                                        {exam_eligibility.delivery_label} ·
-                                        Mulai{' '}
-                                        <DateText
-                                            value={exam_eligibility.starts_on}
-                                        />
-                                    </p>
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-xs text-muted-foreground">
-                                        Total
-                                    </span>
-                                    <p className="text-base font-semibold text-foreground">
-                                        <MoneyText
-                                            amount={
-                                                exam_eligibility.total_amount
-                                            }
-                                        />
-                                    </p>
-                                </div>
-                            </div>
-
-                            <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
-                                {exam_eligibility.invoices.map((inv) => (
-                                    <li
-                                        key={inv.id}
-                                        className="flex items-center justify-between gap-2 py-2"
-                                    >
-                                        <span className="truncate text-foreground">
-                                            {inv.description}
-                                        </span>
-                                        <span className="shrink-0 font-medium">
-                                            <MoneyText amount={inv.remaining} />
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-
-                            <div className="mt-3">
-                                <Button asChild className="min-h-11 w-full">
-                                    <Link href={BillingController()}>
-                                        Bayar sekarang
-                                    </Link>
-                                </Button>
-                            </div>
-                        </section>
-                    </div>
-                )}
-
-                {(installPrompt !== null || showIosHint) && (
-                    <section className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs lg:col-start-2">
-                        <div className="space-y-1 text-sm">
-                            <h2 className="font-semibold text-foreground">
-                                Pasang aplikasi di layar utama
-                            </h2>
-                            {installPrompt ? (
-                                <>
-                                    <p className="text-muted-foreground">
-                                        Buka portal wali lebih cepat seperti
-                                        aplikasi di HP Anda.
-                                    </p>
-                                    <div className="pt-1">
-                                        <Button
-                                            type="button"
-                                            className="min-h-11"
-                                            onClick={() => {
-                                                void handleInstall();
-                                            }}
-                                        >
-                                            <Download className="size-4" />
-                                            Pasang aplikasi
-                                        </Button>
-                                    </div>
-                                </>
-                            ) : (
-                                <p className="text-muted-foreground">
-                                    Ketuk tombol Bagikan di Safari lalu pilih
-                                    Tambahkan ke Layar Utama.
-                                </p>
-                            )}
-                        </div>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-11"
-                            aria-label="Tutup ajakan pasang aplikasi"
-                            onClick={handleDismiss}
-                        >
-                            <X className="size-4" />
-                        </Button>
-                    </section>
-                )}
-
-                {leave?.status === 'pending' && (
-                    <div className="lg:col-start-2">
-                        <LeaveCard leave={leave} />
-                    </div>
-                )}
-
-                {today && (
-                    <div className="lg:col-start-1">
-                        <TodayCard
-                            today={today}
-                            week={week}
-                            studentId={student.id}
-                            hasPendingLeave={leave?.status === 'pending'}
-                        />
-                    </div>
-                )}
-
-                {leave && leave.status !== 'pending' && (
-                    <div className="lg:col-start-2">
-                        <LeaveCard leave={leave} />
-                    </div>
-                )}
-
-                {exams && (
-                    <div className="lg:col-start-2">
-                        <ExamsCard exams={exams} />
-                    </div>
-                )}
-
-                {lesson_schedule && (
-                    <div className="lg:col-start-2">
-                        <LessonScheduleCard items={lesson_schedule} />
-                    </div>
-                )}
-
-                {behavior && (
-                    <div className="lg:col-start-2">
-                        <BehaviorCard behavior={behavior} />
-                    </div>
-                )}
-
-                {!hasAnything && (
-                    <div className="lg:col-span-2">
-                        <EmptyState
-                            title="Hari ini"
-                            description="Belum ada jadwal pelajaran, ujian, atau pembaruan yang dicatat sekolah untuk hari ini."
-                        />
-                    </div>
-                )}
             </div>
         </GuardianLayout>
     );
