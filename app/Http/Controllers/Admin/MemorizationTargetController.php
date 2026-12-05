@@ -54,7 +54,7 @@ class MemorizationTargetController extends Controller
                 'kind' => $t->kind,
                 'kind_label' => MemorizationKind::from($t->kind)->label(),
                 'title' => $t->title,
-                'ranges' => $t->ranges ?? [],
+                'ranges' => $t->ayahRanges(),
                 'material_ids' => $t->material_ids ?? [],
                 'is_active' => $t->is_active,
             ])

@@ -59,7 +59,7 @@ class MemorizationProgressService
         // Quran progress against target ranges
         $targetAyahKeys = [];
         foreach ($targets->where('kind', 'quran') as $target) {
-            foreach ($target->ranges ?? [] as $r) {
+            foreach ($target->ayahRanges() as $r) {
                 for ($a = $r['ayah_from']; $a <= $r['ayah_to']; $a++) {
                     $targetAyahKeys[$r['surah'].':'.$a] = true;
                 }

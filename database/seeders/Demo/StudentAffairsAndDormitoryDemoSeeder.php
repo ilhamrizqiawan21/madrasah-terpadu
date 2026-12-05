@@ -321,7 +321,8 @@ class StudentAffairsAndDormitoryDemoSeeder extends Seeder
             ['unit_id' => $mi->id, 'grade' => '1', 'academic_year_id' => $year->id, 'kind' => MemorizationKind::Quran->value],
             [
                 'title' => 'Target Tahfidz Kelas 1: An-Nas s.d. Ad-Dhuha',
-                'ranges' => [['surah_from' => 93, 'ayah_from' => 1, 'surah_to' => 114, 'ayah_to' => 6]],
+                // Bentuk baku target: satu surah per baris (Ad-Dhuha 93 s.d. An-Nas 114).
+                'ranges' => (new MemorizationTarget(['ranges' => [['surah_from' => 93, 'ayah_from' => 1, 'surah_to' => 114, 'ayah_to' => 6]]]))->ayahRanges(),
                 'is_active' => true,
             ],
         );

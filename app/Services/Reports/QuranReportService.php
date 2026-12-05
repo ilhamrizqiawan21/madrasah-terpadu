@@ -133,7 +133,7 @@ class QuranReportService
             $materials = [];
             foreach ($group as $target) {
                 if ($target->kind === 'quran') {
-                    foreach ($target->ranges ?? [] as $r) {
+                    foreach ($target->ayahRanges() as $r) {
                         for ($a = $r['ayah_from']; $a <= $r['ayah_to']; $a++) {
                             $ayahs[$r['surah'].':'.$a] = true;
                         }
