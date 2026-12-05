@@ -48,6 +48,49 @@ final class PpdbSelectionSessionService
         });
     }
 
+    /**
+     * Mengalihkan gelombang legacy yang sudah berpendaftar ke alur bertahap (T-2406, keputusan pemilik
+     * 2026-12-05). Hanya untuk gelombang yang belum diumumkan, belum punya sesi, tanpa pendaftar yang
+     * sudah dikonversi, dan tahun ajarannya belum dimulai. Data pendaftar tidak diubah; mereka
+     * melanjutkan dari tahap yang sesuai statusnya (formulir belum/sudah lunas → pilih sesi).
+     */
+    public function switchLegacyWaveToStaged(PpdbWave $wave, CarbonImmutable $deadline, User $actor, string $reason): PpdbWave
+    {
+        return DB::transaction(function () use ($wave, $deadline, $actor, $reason): PpdbWave {
+            $locked = PpdbWave::query()->with('academicYear')->whereKey($wave->id)->lockForUpdate()->firstOrFail();
+            $this->authorize($locked, $actor);
+            if (trim($reason) === '') {
+                throw ValidationException::withMessages(['reason' => 'Alasan pengalihan alur wajib diisi.']);
+            }
+            if ($locked->flow !== PpdbFlow::Legacy) {
+                throw ValidationException::withMessages(['flow' => 'Gelombang ini sudah memakai alur bertahap.']);
+            }
+            if ($locked->announced_at !== null || $locked->selectionSessions()->exists()) {
+                throw ValidationException::withMessages(['flow' => 'Gelombang yang sudah diumumkan atau sudah punya sesi tidak dapat dialihkan.']);
+            }
+            if ($locked->hasAcademicYearStarted()) {
+                throw ValidationException::withMessages(['flow' => 'Tahun ajaran gelombang ini sudah dimulai.']);
+            }
+            if ($locked->applicants()->where('status', PpdbApplicant::CONVERTED)->exists()) {
+                throw ValidationException::withMessages(['flow' => 'Gelombang yang pendaftarnya sudah menjadi siswa tidak dapat dialihkan.']);
+            }
+            $deadline = $deadline->setTimezone(AppTimezone::name());
+            if ($deadline->lessThanOrEqualTo(CarbonImmutable::now(AppTimezone::name()))) {
+                throw ValidationException::withMessages(['selection_booking_deadline' => 'Batas pilih sesi harus di masa depan.']);
+            }
+
+            $before = $locked->only(['flow', 'selection_booking_deadline']);
+            $locked->forceFill(['flow' => PpdbFlow::Staged, 'selection_booking_deadline' => $deadline])->save();
+            $this->audit->record('ppdb.flow_switched_to_staged', $locked, $before, [
+                ...$locked->only(['flow', 'selection_booking_deadline']),
+                'applicants' => $locked->applicants()->count(),
+                'reason' => trim($reason),
+            ], $actor->id);
+
+            return $locked;
+        });
+    }
+
     private function authorize(PpdbWave $wave, User $actor): void
     {
         if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $wave->unit_id)) {
