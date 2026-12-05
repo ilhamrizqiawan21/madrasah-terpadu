@@ -120,7 +120,7 @@ export default function PpdbWaveDetail({
             ? [
                   {
                       key: 'uang-pangkal',
-                      label: 'Uang pangkal',
+                      label: 'Uang pangkal & SPP',
                       ready: wave.entrance_fee !== null,
                       content: (
                           <FeeTab

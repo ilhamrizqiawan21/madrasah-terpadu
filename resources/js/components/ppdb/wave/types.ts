@@ -31,6 +31,13 @@ export type WaveDetail = {
     entrance_fee: number | null;
     entrance_fee_male: number | null;
     spp_fee_type_id: number | null;
+    spp_amount: number | null;
+    /** Awal bulan pertama tahun ajaran (`YYYY-MM-DD`), periode SPP daftar ulang. */
+    spp_period: string | null;
+    entrance_components: Record<
+        'L' | 'P',
+        { name: string; amount: number }[]
+    > | null;
     entrance_fee_female: number | null;
     requirement_preset: WaveRequirement[];
     requirement_definitions: WaveRequirement[];

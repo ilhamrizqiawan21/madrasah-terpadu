@@ -70,7 +70,7 @@ test('rute sesi seleksi, konfigurasi alur, dan halaman portal/panitia bertahap m
         ->assertRedirect();
 
     $this->actingAs($admin)
-        ->put(route('admin.ppdb.waves.entrance-fee.update', $wave), ['entrance_fee' => 1750000])
+        ->put(route('admin.ppdb.waves.entrance-fee.update', $wave), ['components' => ['L' => [['name' => 'Uang pangkal', 'amount' => 1750000]], 'P' => [['name' => 'Uang pangkal', 'amount' => 1750000]]]])
         ->assertRedirect();
 
     $this->actingAs($admin)

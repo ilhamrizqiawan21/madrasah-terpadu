@@ -181,6 +181,11 @@ Tagihan uang pangkal disimpan di `ppdb_entrance_bills` milik pendaftar, terpisah
 - Kasir dan Midtrans memproses total tagihan yang dibekukan. Midtrans menerima satu baris untuk uang pangkal dan satu baris untuk SPP bila dipilih. Dalam transaksi pelunasan, komponen uang pangkal masuk ke pos Uang Pangkal PPDB dan SPP masuk ke pos pendapatan jenis SPP yang dipilih. Kedua entri merujuk ke tagihan daftar ulang yang sama. Kunci dan penanda pelunasan tagihan melindungi kedua entri dari pengulangan. Entri SPP memakai `source_type=ppdb_first_month_spp` dan, seperti entri uang pangkal, terkunci dari koreksi manual Buku Kas (`CashEntry::LOCKED_SOURCES`).
 - Konversi mencatat invoice SPP bulan pertama sebagai lunas dari pembayaran daftar ulang yang sudah tercatat di kas. Penerbitan massal melewati kombinasi siswa, jenis SPP, dan bulan yang sudah lunas lewat PPDB. Tagihan tanpa pilihan SPP, termasuk tagihan yang terbit sebelum migrasi, berisi uang pangkal saja.
 
+### Rincian komponen uang pangkal (ADR-059)
+
+- Panitia mengisi komponen uang pangkal per kelamin (nama + nominal bebas) dan boleh mengetik nominal SPP bulan pertama untuk jenis SPP yang dipilih. Saat terbit, tagihan membekukan daftar komponen (`entrance_lines`), `entrance_amount` = jumlah komponen kelamin pendaftar, dan `spp_amount` = nominal ketikan atau tarif jenis SPP.
+- Komponen hanya rincian tampilan: seluruhnya tetap satu entri kas di pos Uang Pangkal PPDB dan satu baris uang pangkal di Midtrans. Jalur SPP tidak berubah.
+
 ### Kuota dan batas akhir daftar ulang (T-2414)
 
 - Panitia menetapkan batas akhir per gelombang. Pembayaran masih dapat diproses sampai akhir tanggal tersebut (WITA). Gelombang dengan batas akhir aktif menerima pembayaran lewat tenggat standar selama masih tersedia kursi. Gelombang yang belum mengisi batas akhir tetap memakai persetujuan keterlambatan yang ada.
