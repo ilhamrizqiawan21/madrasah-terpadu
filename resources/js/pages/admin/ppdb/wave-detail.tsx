@@ -11,7 +11,10 @@ import { GeneralTab } from '@/components/ppdb/wave/general-tab';
 import { InfoTab } from '@/components/ppdb/wave/info-tab';
 import { Field, Panel } from '@/components/ppdb/wave/panel';
 import { RequirementsTab } from '@/components/ppdb/wave/requirements-tab';
-import { ScheduleTab } from '@/components/ppdb/wave/schedule-tab';
+import {
+    type InterviewSchedule,
+    ScheduleTab,
+} from '@/components/ppdb/wave/schedule-tab';
 import type { PublicStatus, WaveDetail } from '@/components/ppdb/wave/types';
 import { Button } from '@/components/ui/button';
 import StaffLayout from '@/layouts/staff-layout';
@@ -21,6 +24,8 @@ type Props = {
     wave: WaveDetail;
     publicStatuses: Record<PublicStatus, string>;
     tab: string;
+    interview: InterviewSchedule;
+    canViewSchoolCalendar: boolean;
 };
 
 /** Gelombang yang masih memakai alur lama: satu-satunya pilihan adalah beralih ke alur bertahap. */
@@ -70,7 +75,13 @@ function SwitchFlowPanel({ wave }: { wave: WaveDetail }) {
     );
 }
 
-export default function PpdbWaveDetail({ wave, publicStatuses, tab }: Props) {
+export default function PpdbWaveDetail({
+    wave,
+    publicStatuses,
+    tab,
+    interview,
+    canViewSchoolCalendar,
+}: Props) {
     const staged = wave.flow === 'staged';
     const tabs: {
         key: string;
@@ -87,12 +98,13 @@ export default function PpdbWaveDetail({ wave, publicStatuses, tab }: Props) {
         {
             key: 'jadwal',
             label: 'Jadwal seleksi',
-            ready: staged
-                ? wave.selection_booking_deadline !== null &&
-                  wave.sessions.some((s) => s.is_active)
-                : undefined,
+            ready: staged || undefined,
             content: staged ? (
-                <ScheduleTab wave={wave} />
+                <ScheduleTab
+                    waveId={wave.id}
+                    interview={interview}
+                    canViewSchoolCalendar={canViewSchoolCalendar}
+                />
             ) : (
                 <SwitchFlowPanel wave={wave} />
             ),

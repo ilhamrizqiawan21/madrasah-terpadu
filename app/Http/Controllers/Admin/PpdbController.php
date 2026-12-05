@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\GuardianRelation;
+use App\Enums\Permission;
 use App\Enums\PpdbDocumentStatus;
 use App\Enums\PpdbFlow;
 use App\Enums\SettingKey;
@@ -42,6 +43,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -98,6 +100,8 @@ class PpdbController extends Controller
             'wave' => $this->waveRow($this->waveQuery()->findOrFail($wave->id), $this->service->today()),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'tab' => $request->string('tab')->toString(),
+            'interview' => Config::array('ppdb.interview'),
+            'canViewSchoolCalendar' => $this->actor($request)->can(Permission::AttendanceView->value),
         ]);
     }
 

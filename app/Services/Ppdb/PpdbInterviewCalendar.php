@@ -15,29 +15,40 @@ final class PpdbInterviewCalendar
 {
     public const TIMEZONE = 'Asia/Makassar';
 
-    /** @return list<CarbonImmutable> */
-    public function window(PpdbApplicant $applicant): array
+    /**
+     * @param  array<string, true>|null  $holidays
+     * @return list<CarbonImmutable>
+     */
+    public function window(PpdbApplicant $applicant, ?array $holidays = null): array
     {
         if ($applicant->fee_paid_at === null) {
             return [];
         }
 
         $day = $applicant->fee_paid_at->setTimezone(self::TIMEZONE)->startOfDay()->addDay();
-        $holidays = $this->holidays($applicant->unit_id)
-            ->where('holiday_date', '>=', $day->toDateString())
-            ->pluck('holiday_date')
-            ->map(fn (CarbonImmutable $date): string => $date->toDateString())
-            ->flip();
+        $holidays ??= $this->holidaysFrom($applicant->unit_id, $day);
 
         $window = [];
         $length = Config::integer('ppdb.interview.window_days');
         for (; count($window) < $length; $day = $day->addDay()) {
-            if ($this->hours($day) !== [] && ! $holidays->has($day->toDateString())) {
+            if ($this->hours($day) !== [] && ! isset($holidays[$day->toDateString()])) {
                 $window[] = $day;
             }
         }
 
         return $window;
+    }
+
+    /** @return array<string, true> */
+    public function holidaysFrom(int $unitId, CarbonImmutable $day): array
+    {
+        $dates = $this->holidays($unitId)
+            ->where('holiday_date', '>=', $day->setTimezone(self::TIMEZONE)->toDateString())
+            ->pluck('holiday_date')
+            ->map(fn (CarbonImmutable $date): string => $date->toDateString())
+            ->all();
+
+        return array_fill_keys($dates, true);
     }
 
     /** @return list<string> */

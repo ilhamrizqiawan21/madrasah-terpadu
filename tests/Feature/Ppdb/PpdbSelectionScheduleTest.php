@@ -14,6 +14,7 @@ use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\Navigation;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -158,4 +159,31 @@ test('navigasi menempatkan jadwal seleksi sebelum seleksi dan penerimaan', funct
     $selectionIndex = array_search('Seleksi & Penerimaan', $labels, true);
 
     expect($scheduleIndex)->toBeInt()->toBeLessThan($selectionIndex);
+});
+
+test('jadwal memuat pendaftar lunas yang belum memilih beserta akhir jendela walau belum ada sesi', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 09:00:00', 'Asia/Makassar'));
+    $wave = PpdbWave::query()->create([
+        'unit_id' => $this->unit->id, 'academic_year_id' => $this->wave->academic_year_id,
+        'name' => 'Jadwal otomatis', 'quota' => 20, 'form_fee' => 100000, 'flow' => PpdbFlow::Staged,
+    ]);
+    $ready = PpdbApplicant::query()->forceCreate([
+        'unit_id' => $wave->unit_id, 'ppdb_wave_id' => $wave->id, 'registration_number' => 'S-101',
+        'name' => 'Hasan', 'gender' => 'L', 'status' => PpdbApplicant::PAID, 'fee_paid_at' => now(),
+    ]);
+    $ready->replicate()->forceFill([
+        'registration_number' => 'S-102', 'status' => PpdbApplicant::REGISTERED, 'fee_paid_at' => null,
+    ])->save();
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', ['wave' => $wave->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sessions', [])
+            ->where('canAssign', true)
+            ->where('interviewHours.5', ['08:00', '09:00', '10:00'])
+            ->has('unassigned', 1)
+            ->where('unassigned.0.id', $ready->id)
+            ->where('unassigned.0.name', 'Hasan')
+            ->where('unassigned.0.fee_paid_at', '2027-01-01T09:00:00+08:00')
+            ->where('unassigned.0.window_ends_on', '2027-01-08'));
 });

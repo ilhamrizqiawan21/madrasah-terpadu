@@ -1,12 +1,12 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { CalendarClock } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
 import PpdbSelectionScheduleController from '@/actions/App/Http/Controllers/Admin/PpdbSelectionScheduleController';
 import PpdbSelectionSessionController from '@/actions/App/Http/Controllers/Admin/PpdbSelectionSessionController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
+import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
 import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
@@ -30,7 +30,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate, formatTime } from '@/lib/format';
+import { formatDate, formatLongDate, formatTime, todayIso } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
 
 type Option = { value: string; label: string };
@@ -58,6 +58,14 @@ type Participant = {
     can_reschedule: boolean;
 };
 
+type Unassigned = {
+    id: number;
+    registration_number: string;
+    name: string;
+    fee_paid_at: string | null;
+    window_ends_on: string | null;
+};
+
 type Props = {
     waves: Option[];
     units: Option[];
@@ -70,7 +78,20 @@ type Props = {
     sessions: Session[];
     selectedSession: Pick<Session, 'id' | 'starts_at' | 'ends_at'> | null;
     participants: Participant[];
+    unassigned: Unassigned[];
+    canAssign: boolean;
+    interviewHours: Record<number, string[]>;
 };
+
+function interviewTimes(
+    date: string,
+    hours: Props['interviewHours'],
+): string[] {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    return hours[weekday || 7] ?? [];
+}
 
 function sessionLabel(session: Pick<Session, 'starts_at' | 'ends_at'>): string {
     return `${formatDate(session.starts_at)} · ${formatTime(session.starts_at)}–${formatTime(session.ends_at)} WITA`;
@@ -94,19 +115,36 @@ export default function PpdbSelectionSchedule({
     sessions,
     selectedSession,
     participants,
+    unassigned,
+    canAssign,
+    interviewHours,
 }: Props) {
     const [selected, setSelected] = useState<number[]>([]);
-    const [rescheduleTarget, setRescheduleTarget] =
-        useState<Participant | null>(null);
+    const [assignment, setAssignment] = useState<{
+        applicant: Pick<Participant, 'id' | 'name'>;
+        isPlacement: boolean;
+    } | null>(null);
     const attendanceForm = useForm<{
         applicant_ids: number[];
         attendance: 'present' | 'absent';
     }>({ applicant_ids: [], attendance: 'present' });
-    const rescheduleForm = useForm<{
-        selection_session_id: string;
+    const interviewForm = useForm<{
+        date: string;
+        time: string;
         reason: string;
-        session: string;
-    }>({ selection_session_id: '', reason: '', session: '' });
+        session?: string;
+    }>({ date: '', time: '', reason: '' });
+    const availableTimes = interviewTimes(
+        interviewForm.data.date,
+        interviewHours,
+    );
+    const sessionsByDate = new Map<string, Session[]>();
+    for (const session of sessions) {
+        const date = formatLongDate(session.starts_at);
+        const daySessions = sessionsByDate.get(date) ?? [];
+        daySessions.push(session);
+        sessionsByDate.set(date, daySessions);
+    }
 
     const visit = (changes: Partial<Props['filters']>): void => {
         router.get(
@@ -156,25 +194,96 @@ export default function PpdbSelectionSchedule({
         );
     };
 
-    const openReschedule = (participant: Participant): void => {
-        rescheduleForm.clearErrors();
-        rescheduleForm.reset();
-        setRescheduleTarget(participant);
+    const openAssignment = (
+        applicant: Pick<Participant, 'id' | 'name'>,
+        isPlacement: boolean,
+    ): void => {
+        interviewForm.resetAndClearErrors();
+        setAssignment({ applicant, isPlacement });
     };
 
-    const reschedule = (event: FormEvent<HTMLFormElement>): void => {
+    const saveAssignment = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault();
-        if (!rescheduleTarget) {
-            return;
-        }
-        rescheduleForm.post(
-            PpdbSelectionSessionController.reschedule.url(rescheduleTarget.id),
-            {
-                preserveScroll: true,
-                onSuccess: () => setRescheduleTarget(null),
-            },
-        );
+        if (!assignment) return;
+
+        const destination = assignment.isPlacement
+            ? PpdbSelectionSessionController.place
+            : PpdbSelectionSessionController.reschedule;
+        interviewForm.post(destination.url(assignment.applicant.id), {
+            preserveScroll: true,
+            onSuccess: () => setAssignment(null),
+        });
     };
+
+    const unassignedColumns: DataTableColumn<Unassigned>[] = [
+        {
+            key: 'name',
+            label: 'Pendaftar',
+            align: 'left',
+            render: (applicant) => (
+                <div>
+                    <p className="font-medium">{applicant.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                        {applicant.registration_number}
+                    </p>
+                    <dl className="mt-1 space-y-0.5 text-xs text-muted-foreground @3xl:hidden">
+                        <div>
+                            <dt className="inline">Lunas: </dt>
+                            <dd className="inline">
+                                {applicant.fee_paid_at
+                                    ? formatDate(applicant.fee_paid_at)
+                                    : 'Belum tercatat'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="inline">Akhir jendela: </dt>
+                            <dd className="inline">
+                                {applicant.window_ends_on
+                                    ? formatDate(applicant.window_ends_on)
+                                    : 'Belum tercatat'}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            ),
+        },
+        {
+            key: 'paid',
+            label: 'Tanggal lunas',
+            className: 'hidden @3xl:table-cell',
+            render: (applicant) =>
+                applicant.fee_paid_at
+                    ? formatDate(applicant.fee_paid_at)
+                    : 'Belum tercatat',
+        },
+        {
+            key: 'window',
+            label: 'Akhir jendela',
+            className: 'hidden @3xl:table-cell',
+            render: (applicant) =>
+                applicant.window_ends_on
+                    ? formatDate(applicant.window_ends_on)
+                    : 'Belum tercatat',
+        },
+        ...(canAssign
+            ? [
+                  {
+                      key: 'actions',
+                      label: 'Aksi',
+                      render: (applicant: Unassigned) => (
+                          <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openAssignment(applicant, true)}
+                          >
+                              Tempatkan
+                          </Button>
+                      ),
+                  },
+              ]
+            : []),
+    ];
 
     const columns: DataTableColumn<Participant>[] = [
         {
@@ -274,7 +383,7 @@ export default function PpdbSelectionSchedule({
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => openReschedule(participant)}
+                        onClick={() => openAssignment(participant, false)}
                     >
                         Pindah jadwal
                     </Button>
@@ -345,58 +454,64 @@ export default function PpdbSelectionSchedule({
                     <EmptyState
                         icon={CalendarClock}
                         title="Belum ada jadwal seleksi"
-                        description="Tambahkan jadwal di pengaturan gelombang ini."
-                        action={
-                            <Button asChild>
-                                <Link
-                                    href={PpdbController.showWave.url(
-                                        selectedWave.id,
-                                        { query: { tab: 'jadwal' } },
-                                    )}
-                                >
-                                    Atur jadwal
-                                </Link>
-                            </Button>
-                        }
+                        description="Jadwal muncul setelah pendaftar memilih atau panitia menempatkan peserta."
                     />
                 ) : (
                     <>
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                            {sessions.map((session) => (
-                                <button
-                                    type="button"
-                                    key={session.id}
-                                    className={`rounded-lg border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                                        session.id === selectedSession?.id
-                                            ? 'border-primary ring-1 ring-primary/30'
-                                            : 'border-border'
-                                    }`}
-                                    onClick={() =>
-                                        visit({ session: session.id })
-                                    }
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <span className="font-medium">
-                                            {sessionLabel(session)}
-                                        </span>
-                                        {session.is_active ? null : (
-                                            <StatusBadge variant="muted">
-                                                Disembunyikan
-                                            </StatusBadge>
-                                        )}
-                                    </div>
-                                    <div className="mt-3 text-sm text-muted-foreground">
-                                        Terisi {session.booked_count}/
-                                        {session.capacity ?? '—'} peserta
-                                    </div>
-                                    <div className="mt-1 text-xs text-muted-foreground">
-                                        {session.present_count} hadir ·{' '}
-                                        {session.absent_count} tidak hadir ·{' '}
-                                        {session.scheduled_count} belum dicatat
-                                    </div>
-                                </button>
-                            ))}
-                        </div>
+                        {Array.from(sessionsByDate, ([date, daySessions]) => (
+                            <section key={date} className="space-y-2">
+                                <h2 className="text-sm font-semibold">
+                                    {date}
+                                </h2>
+                                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                    {daySessions.map((session) => (
+                                        <button
+                                            type="button"
+                                            key={session.id}
+                                            className={`rounded-lg border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                                                session.id ===
+                                                selectedSession?.id
+                                                    ? 'border-primary ring-1 ring-primary/30'
+                                                    : 'border-border'
+                                            }`}
+                                            onClick={() =>
+                                                visit({ session: session.id })
+                                            }
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <span className="font-medium">
+                                                    {formatTime(
+                                                        session.starts_at,
+                                                    )}
+                                                    –
+                                                    {formatTime(
+                                                        session.ends_at,
+                                                    )}{' '}
+                                                    WITA
+                                                </span>
+                                                {session.is_active ? null : (
+                                                    <StatusBadge variant="muted">
+                                                        Disembunyikan
+                                                    </StatusBadge>
+                                                )}
+                                            </div>
+                                            <div className="mt-3 text-sm text-muted-foreground">
+                                                Terisi {session.booked_count}/
+                                                {session.capacity ?? '—'}{' '}
+                                                peserta
+                                            </div>
+                                            <div className="mt-1 text-xs text-muted-foreground">
+                                                {session.present_count} hadir ·{' '}
+                                                {session.absent_count} tidak
+                                                hadir ·{' '}
+                                                {session.scheduled_count} belum
+                                                dicatat
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
 
                         {selectedSession && (
                             <section className="space-y-3">
@@ -471,72 +586,106 @@ export default function PpdbSelectionSchedule({
                         )}
                     </>
                 )}
+                {selectedWave && (
+                    <section className="space-y-3">
+                        <h2 className="text-base font-semibold">
+                            Belum memilih jadwal
+                        </h2>
+                        <DataTable
+                            columns={unassignedColumns}
+                            data={unassigned}
+                            rowKey={(applicant) => applicant.id}
+                            empty={{
+                                title: 'Tidak ada pendaftar yang menunggu jadwal',
+                                description:
+                                    'Pendaftar yang sudah lunas dan belum memiliki jadwal akan tampil di sini.',
+                            }}
+                        />
+                    </section>
+                )}
             </div>
 
             <FormDialog
-                open={rescheduleTarget !== null}
+                open={assignment !== null}
                 onOpenChange={(open) => {
-                    if (!open) setRescheduleTarget(null);
+                    if (!open) setAssignment(null);
                 }}
-                title={`Pindah jadwal · ${rescheduleTarget?.name ?? ''}`}
-                description="Peserta dipindah ke jadwal lain. Alasannya tercatat."
-                onSubmit={reschedule}
-                processing={rescheduleForm.processing}
-                submitLabel="Pindahkan"
+                title={`${assignment?.isPlacement ? 'Tempatkan' : 'Pindah jadwal'} · ${assignment?.applicant.name ?? ''}`}
+                description="Pilih hari kerja dan jam wawancara. Alasan dicatat untuk peninjauan."
+                onSubmit={saveAssignment}
+                processing={interviewForm.processing}
+                submitLabel={
+                    assignment?.isPlacement ? 'Tempatkan' : 'Pindahkan'
+                }
             >
-                <div className="space-y-2">
-                    <Label htmlFor="reschedule-session">Jadwal baru</Label>
-                    <Select
-                        value={rescheduleForm.data.selection_session_id}
-                        onValueChange={(value) =>
-                            rescheduleForm.setData(
-                                'selection_session_id',
-                                value,
-                            )
-                        }
-                    >
-                        <SelectTrigger
-                            id="reschedule-session"
-                            className="w-full"
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                        <Label htmlFor="interview-date">Tanggal</Label>
+                        <DateInput
+                            id="interview-date"
+                            min={todayIso()}
+                            value={interviewForm.data.date}
+                            onChange={(event) => {
+                                interviewForm.setData({
+                                    ...interviewForm.data,
+                                    date: event.target.value,
+                                    time: '',
+                                });
+                                interviewForm.clearErrors(
+                                    'date',
+                                    'time',
+                                    'session',
+                                );
+                            }}
+                        />
+                        <InputError message={interviewForm.errors.date} />
+                        {interviewForm.data.date.length === 10 &&
+                            !availableTimes.length &&
+                            !interviewForm.errors.date && (
+                                <p className="text-xs text-muted-foreground">
+                                    Pilih tanggal wawancara pada hari kerja.
+                                </p>
+                            )}
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="interview-time">Jam (WITA)</Label>
+                        <Select
+                            value={interviewForm.data.time}
+                            onValueChange={(value) =>
+                                interviewForm.setData('time', value)
+                            }
+                            disabled={availableTimes.length === 0}
                         >
-                            <SelectValue placeholder="Pilih sesi tujuan" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {sessions
-                                .filter(
-                                    (session) =>
-                                        session.id !== selectedSession?.id,
-                                )
-                                .map((session) => (
-                                    <SelectItem
-                                        key={session.id}
-                                        value={String(session.id)}
-                                    >
-                                        {sessionLabel(session)} ·{' '}
-                                        {session.booked_count}/
-                                        {session.capacity ?? '—'} terisi
+                            <SelectTrigger
+                                id="interview-time"
+                                className="w-full"
+                            >
+                                <SelectValue placeholder="Pilih jam" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableTimes.map((time) => (
+                                    <SelectItem key={time} value={time}>
+                                        {time.replace(':', '.')}
                                     </SelectItem>
                                 ))}
-                        </SelectContent>
-                    </Select>
-                    <InputError
-                        message={rescheduleForm.errors.selection_session_id}
-                    />
-                    <InputError message={rescheduleForm.errors.session} />
+                            </SelectContent>
+                        </Select>
+                        <InputError message={interviewForm.errors.time} />
+                    </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="reschedule-reason">Alasan</Label>
+                    <Label htmlFor="interview-reason">Alasan</Label>
                     <Textarea
-                        id="reschedule-reason"
-                        value={rescheduleForm.data.reason}
+                        id="interview-reason"
+                        value={interviewForm.data.reason}
                         onChange={(event) =>
-                            rescheduleForm.setData('reason', event.target.value)
+                            interviewForm.setData('reason', event.target.value)
                         }
-                        placeholder="Tuliskan alasan penjadwalan ulang"
-                        rows={4}
+                        rows={3}
                     />
-                    <InputError message={rescheduleForm.errors.reason} />
+                    <InputError message={interviewForm.errors.reason} />
                 </div>
+                <InputError message={interviewForm.errors.session} />
             </FormDialog>
         </StaffLayout>
     );
