@@ -10,6 +10,7 @@ use App\Models\PointRule;
 use App\Models\Student;
 use App\Models\StudentAchievement;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +18,10 @@ use Illuminate\Validation\ValidationException;
 /** Prestasi siswa yang otomatis menjadi poin prestasi (ADR-036). */
 class AchievementService
 {
-    public function __construct(private readonly BehaviorRecordService $records) {}
+    public function __construct(
+        private readonly BehaviorRecordService $records,
+        private readonly AuditLogger $audit,
+    ) {}
 
     /**
      * @param  array{student_id: int, title: string, level: string, rank: string, organizer?: ?string, achieved_on: string, note?: ?string}  $data
@@ -67,14 +71,25 @@ class AchievementService
     }
 
     /** Menghapus prestasi sekaligus membatalkan poinnya. */
-    public function delete(User $actor, StudentAchievement $achievement): void
+    /**
+     * Arsipkan prestasi (ADR-061): poinnya dibatalkan lewat entri pembalik, datanya tetap tersimpan
+     * beserta alasan dan pengarsip.
+     */
+    public function archive(User $actor, StudentAchievement $achievement, string $reason): void
     {
-        DB::transaction(function () use ($actor, $achievement): void {
-            $record = $achievement->behaviorRecord;
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'Alasan pengarsipan wajib diisi.']);
+        }
+        DB::transaction(function () use ($actor, $achievement, $reason): void {
+            $locked = StudentAchievement::query()->whereKey($achievement->id)->lockForUpdate()->firstOrFail();
+            $record = $locked->behaviorRecord;
             if ($record !== null && $record->status === BehaviorRecordStatus::Active) {
-                $this->records->void($actor, $record, 'Data prestasi dihapus.');
+                $this->records->void($actor, $record, 'Prestasi diarsipkan: '.$reason);
             }
-            $achievement->delete();
+            $locked->forceFill(['archived_by' => $actor->id, 'archive_reason' => $reason])->save();
+            $locked->delete();
+            $this->audit->record('achievement.archived', $locked, null, ['reason' => $reason], $actor->id);
         });
     }
 }

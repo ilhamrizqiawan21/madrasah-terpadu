@@ -12,6 +12,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**ADR-061 arsip perilaku (Claude, 2026-12-05).** Pilihan tahun ajaran di Buku Saku BK, Tindak Lanjut BK, Prestasi Siswa, Catatan Konseling; riwayat perilaku per tahun di profil siswa; Prestasi & Konseling diarsipkan dengan alasan (soft delete), konseling bisa dikembalikan. Migrasi `2026_12_05_140001`. Tes `tests/Feature/Behavior/BehaviorArchiveTest.php`. Playwright 1366: profil riwayat + alur arsip prestasi (validasi alasan, saringan Arsip), 0 error konsol. Commit lokal, belum push/pasang (migrasi tertunda: 120001, 130001, 140001).
+
 **ADR-060 poin siswa & wali (Claude, 2026-12-05).** Halaman `/siswa/poin` + kartu beranda siswa; grafik perkembangan bulanan di portal siswa dan Buku Saku wali (`StudentPointSummaryService`); penawaran kantin berlabel "Tukar di kasir kantin" dengan kelayakan sama seperti kasir, dan tidak bisa diajukan ke BK. Tanpa migrasi. Playwright 390 px siswa + wali, 0 error konsol.
 
 **ADR-059 uang pangkal per komponen (Claude, 2026-12-05).** Tab "Uang pangkal & SPP" di Pengaturan PPDB → gelombang (permintaan klien, gambar WhatsApp 12.11.50): komponen bebas per putra/putri, satu pos kas Uang Pangkal PPDB, SPP tetap terhubung ke jenis SPP tetapi nominal boleh diketik, rincian dibekukan ke `ppdb_entrance_bills.entrance_lines`. Migrasi `2026_12_05_130001`. PAYMENTS §10 + SCHEMA diperbarui. `composer check` hijau (1339 tes); Playwright 1366/390 simpan putra/putri + validasi, 0 error konsol. Commit lokal di `feat/ppdb-jadwal-dashboard`, belum push/pasang.

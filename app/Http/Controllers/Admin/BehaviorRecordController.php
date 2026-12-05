@@ -16,6 +16,7 @@ use App\Models\Enrollment;
 use App\Models\PointRule;
 use App\Models\User;
 use App\Services\Behavior\BehaviorRecordService;
+use App\Support\AcademicYearFilter;
 use App\Support\ClassroomScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,10 +42,12 @@ class BehaviorRecordController extends Controller
         $date = $request->string('date')->toString();
 
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
+        [$viewYear, $yearOptions] = AcademicYearFilter::resolve($request);
         /** @var User $viewer */
         $viewer = $request->user();
         $scopeClassroomIds = ClassroomScope::classroomIds($viewer, $activeYear?->id);
-        $scopeStudentIds = ClassroomScope::studentIds($viewer, $activeYear?->id);
+        // Wali kelas melihat siswa rombel perwaliannya pada tahun yang dibuka.
+        $scopeStudentIds = ClassroomScope::studentIds($viewer, $viewYear?->id);
 
         $records = BehaviorRecord::query()
             ->when($scopeStudentIds !== null, fn ($q) => $q->whereIn('student_id', $scopeStudentIds))
@@ -54,7 +57,7 @@ class BehaviorRecordController extends Controller
                 'recorder:id,name',
                 'voider:id,name',
             ])
-            ->when($activeYear !== null, fn ($q) => $q->where('academic_year_id', $activeYear->id))
+            ->when($viewYear !== null, fn ($q) => $q->where('academic_year_id', $viewYear->id))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->whereHas('student', function ($sq) use ($search): void {
                     $sq->where('name', 'like', "%{$search}%")
@@ -167,7 +170,10 @@ class BehaviorRecordController extends Controller
                 'category' => $category,
                 'status' => $status,
                 'date' => $date,
+                'year' => $request->integer('year') ?: null,
             ],
+            'years' => $yearOptions,
+            'viewingArchive' => $viewYear !== null && $viewYear->id !== $activeYear?->id,
             'today' => now()->timezone(config('sekolah.timezone', 'Asia/Makassar'))->toDateString(),
             'canRecord' => $user instanceof User && $user->can('create', BehaviorRecord::class),
             'canVoid' => $user instanceof User && $user->can('void', new BehaviorRecord),

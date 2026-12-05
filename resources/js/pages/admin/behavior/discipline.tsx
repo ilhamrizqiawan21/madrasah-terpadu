@@ -29,6 +29,8 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import type { YearOption } from '@/components/behavior/year-filter';
+import { YearSelect } from '@/components/behavior/year-filter';
 import StaffLayout from '@/layouts/staff-layout';
 import type { PaginatedResource } from '@/types';
 
@@ -43,6 +45,7 @@ type FollowupRow = {
     status: 'open' | 'done';
     note: string | null;
     done_by_name: string | null;
+    done_at: string | null;
 };
 
 type ThresholdRow = {
@@ -61,7 +64,8 @@ type Props = {
     followups: PaginatedResource<FollowupRow>;
     thresholds: ThresholdRow[];
     units: UnitOption[];
-    filters: { status: string; search?: string };
+    filters: { status: string; search?: string; year: number | null };
+    years: YearOption[];
     canManageThresholds: boolean;
     canCompleteFollowups: boolean;
 };
@@ -76,6 +80,7 @@ type ThresholdForm = {
 const ALL_UNITS = 'semua';
 
 export default function DisciplineIndex({
+    years,
     followups,
     thresholds,
     units,
@@ -97,11 +102,17 @@ export default function DisciplineIndex({
         notify_guardian: true,
     });
 
-    function visitStatus(status: string, page?: number) {
+    function visitStatus(
+        status: string,
+        page?: number,
+        year: number | null = filters.year,
+    ) {
         router.get(
             DisciplineController.index.url({
                 query: {
                     status,
+                    search: filters.search || undefined,
+                    year: year ?? undefined,
                     page: page && page > 1 ? page : undefined,
                 },
             }),
@@ -279,6 +290,12 @@ export default function DisciplineIndex({
                 ) : (
                     <span className="text-xs text-muted-foreground">
                         {row.done_by_name ?? '—'}
+                        {row.done_at && (
+                            <>
+                                <br />
+                                <DateText value={row.done_at} />
+                            </>
+                        )}
                     </span>
                 ),
         },
@@ -383,10 +400,17 @@ export default function DisciplineIndex({
                 <section className="space-y-4">
                     <PageHeader
                         title="Tindak lanjut kedisiplinan"
-                        description="Daftar siswa yang melewati ambang poin pelanggaran pada tahun ajaran berjalan."
+                        description="Daftar siswa yang melewati ambang poin pelanggaran. Pilih tahun ajaran untuk membuka arsip kasus lama."
                         actions={
                             <div className="flex flex-wrap items-center gap-2">
                                 <StudentSearch value={filters.search ?? ''} />
+                                <YearSelect
+                                    years={years}
+                                    value={filters.year}
+                                    onChange={(year) =>
+                                        visitStatus(filters.status, 1, year)
+                                    }
+                                />
                                 <Select
                                     value={filters.status}
                                     onValueChange={(v) => visitStatus(v)}

@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Catatan konseling BK. Rahasia: hanya BK (counseling.manage) dan kepala (counseling.view).
@@ -27,11 +28,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $status open|closed
  * @property-read Student $student
  * @property-read User $counselor
+ * @property CarbonImmutable|null $archived_at
+ * @property int|null $archived_by
+ * @property string|null $archive_reason
+ * @property-read User|null $archiver
  */
 #[Fillable(['student_id', 'academic_year_id', 'counselor_id', 'session_date', 'kind', 'category', 'problem', 'action', 'follow_up', 'follow_up_on', 'status'])]
 class CounselingSession extends Model
 {
     use BelongsToStudent;
+    use SoftDeletes;
+
+    /** Diarsipkan, bukan dihapus (ADR-061). Query biasa tidak menampilkan yang diarsipkan. */
+    public const DELETED_AT = 'archived_at';
 
     public const array KINDS = [
         'individual' => 'Konseling individu',
@@ -53,7 +62,7 @@ class CounselingSession extends Model
      */
     protected function casts(): array
     {
-        return ['session_date' => 'immutable_date', 'follow_up_on' => 'immutable_date'];
+        return ['session_date' => 'immutable_date', 'follow_up_on' => 'immutable_date', 'archived_at' => 'immutable_datetime'];
     }
 
     /**
@@ -62,5 +71,11 @@ class CounselingSession extends Model
     public function counselor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'counselor_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function archiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archived_by');
     }
 }

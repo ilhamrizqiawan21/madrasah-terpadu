@@ -1,5 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { FilePlus2, FileText, Lock, Plus } from 'lucide-react';
+import {
+    Archive,
+    ArchiveRestore,
+    FilePlus2,
+    FileText,
+    Lock,
+    Plus,
+} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
 import CounselingController from '@/actions/App/Http/Controllers/Admin/CounselingController';
@@ -20,6 +27,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArchiveDialog } from '@/components/behavior/archive-dialog';
+import type { YearOption } from '@/components/behavior/year-filter';
+import { ArchiveToggle, YearSelect } from '@/components/behavior/year-filter';
 import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 import type { PaginatedResource } from '@/types';
@@ -43,6 +53,9 @@ type Session = {
     follow_up_on: string | null;
     status: 'open' | 'closed';
     counselor: string;
+    archived_at: string | null;
+    archived_by: string | null;
+    archive_reason: string | null;
 };
 
 type Summons = {
@@ -72,7 +85,10 @@ type Props = {
         classroom: number | null;
         category: string | null;
         status: string | null;
+        year: number | null;
+        arsip: boolean;
     };
+    years: YearOption[];
     summary: {
         total: number;
         open: number;
@@ -156,6 +172,7 @@ export default function Counseling(props: Props) {
     const [editing, setEditing] = useState<Session | 'new' | null>(null);
     const [summonsOpen, setSummonsOpen] = useState(false);
     const [search, setSearch] = useState(filters.search);
+    const [archiving, setArchiving] = useState<Session | null>(null);
 
     const kindLabel = Object.fromEntries(
         props.kinds.map((k) => [k.value, k.label]),
@@ -186,13 +203,21 @@ export default function Counseling(props: Props) {
         note: '',
     });
 
-    const visit = (next: Record<string, string | number | null>): void => {
-        const query = { tab, ...filters, ...next };
+    const visit = (
+        next: Record<string, string | number | boolean | null>,
+    ): void => {
+        const merged: Record<string, string | number | boolean | null> = {
+            tab,
+            ...filters,
+            ...next,
+        };
+        const query = { ...merged, arsip: merged.arsip ? 1 : null };
         router.get(
             CounselingController.index.url(),
             Object.fromEntries(
                 Object.entries(query).filter(
-                    ([, v]) => v !== null && v !== '' && v !== undefined,
+                    ([, v]) =>
+                        v !== null && v !== undefined && String(v) !== '',
                 ),
             ),
             { preserveState: true, preserveScroll: true, replace: true },
@@ -280,6 +305,15 @@ export default function Counseling(props: Props) {
             render: (r) => (
                 <div className="max-w-80 space-y-1 text-left text-sm">
                     <p className="line-clamp-2">{r.problem}</p>
+                    {r.archived_at && (
+                        <p className="text-xs text-muted-foreground">
+                            Diarsipkan
+                            {r.archived_by
+                                ? ` oleh ${r.archived_by}`
+                                : ''} ·{' '}
+                            {r.archive_reason}
+                        </p>
+                    )}
                     <p className="line-clamp-2 text-xs text-muted-foreground">
                         Tindakan: {r.action}
                     </p>
@@ -313,22 +347,43 @@ export default function Counseling(props: Props) {
                   {
                       key: 'actions',
                       label: 'Aksi',
-                      render: (r: Session) => (
-                          <RowActions
-                              itemName={r.student_name}
-                              onEdit={() => openForm(r)}
-                              deleteTitle="Hapus catatan konseling?"
-                              deleteDescription={`Catatan untuk ${r.student_name} akan dihapus permanen.`}
-                              onDelete={() =>
-                                  router.delete(
-                                      CounselingController.destroy.url(r.id),
-                                      {
-                                          preserveScroll: true,
-                                      },
-                                  )
-                              }
-                          />
-                      ),
+                      render: (r: Session) =>
+                          r.archived_at ? (
+                              <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                      router.post(
+                                          CounselingController.restore.url(
+                                              r.id,
+                                          ),
+                                          {},
+                                          { preserveScroll: true },
+                                      )
+                                  }
+                              >
+                                  <ArchiveRestore className="size-4" />
+                                  Kembalikan
+                              </Button>
+                          ) : (
+                              <RowActions
+                                  itemName={r.student_name}
+                                  onEdit={() => openForm(r)}
+                              >
+                                  <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="size-8"
+                                      aria-label={`Arsipkan catatan ${r.student_name}`}
+                                      title="Arsipkan"
+                                      onClick={() => setArchiving(r)}
+                                  >
+                                      <Archive className="size-4 text-muted-foreground" />
+                                  </Button>
+                              </RowActions>
+                          ),
                   },
               ]
             : []),
@@ -453,6 +508,17 @@ export default function Counseling(props: Props) {
                     />
                     {tab === 'konseling' && (
                         <>
+                            <YearSelect
+                                years={props.years}
+                                value={filters.year}
+                                onChange={(year) =>
+                                    visit({ year, classroom: null })
+                                }
+                            />
+                            <ArchiveToggle
+                                archived={filters.arsip}
+                                onChange={(arsip) => visit({ arsip })}
+                            />
                             <FilterSelect
                                 label="Rombel"
                                 all="Semua rombel"
@@ -845,6 +911,16 @@ export default function Counseling(props: Props) {
                     </div>
                 </div>
             </FormDialog>
+            <ArchiveDialog
+                url={
+                    archiving
+                        ? CounselingController.destroy.url(archiving.id)
+                        : null
+                }
+                title="Arsipkan catatan konseling?"
+                description={`Catatan untuk ${archiving?.student_name ?? ''} dipindah ke Arsip. Isinya tetap tersimpan dan bisa dikembalikan.`}
+                onClose={() => setArchiving(null)}
+            />
         </StaffLayout>
     );
 }
