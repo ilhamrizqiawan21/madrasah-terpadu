@@ -227,12 +227,26 @@ export default function PpdbSelectionSchedule({
                     <div className="text-xs text-muted-foreground">
                         {participant.registration_number}
                     </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1 @3xl:hidden">
+                        <StatusBadge
+                            variant={attendanceVariant(participant.attendance)}
+                        >
+                            {participant.attendance_label}
+                        </StatusBadge>
+                        {!participant.can_record &&
+                            participant.record_disabled_reason && (
+                                <span className="text-xs text-muted-foreground">
+                                    {participant.record_disabled_reason}
+                                </span>
+                            )}
+                    </div>
                 </div>
             ),
         },
         {
             key: 'attendance',
             label: 'Kehadiran',
+            className: 'hidden @3xl:table-cell',
             render: (participant) => (
                 <div className="space-y-1">
                     <StatusBadge

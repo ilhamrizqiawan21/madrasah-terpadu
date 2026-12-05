@@ -396,15 +396,18 @@ class PpdbController extends Controller
         [$unitId, $search] = $this->unitAndSearch($request);
         $decision = $request->string('decision')->toString();
         $waveId = $request->integer('wave') ?: null;
-        $waves = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
-            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
-            ->orderBy('name')->get();
         $selectedWave = null;
         if ($waveId !== null) {
             $selectedWave = PpdbWave::query()->findOrFail($waveId);
             abort_unless(UnitScope::allows($this->actor($request), $selectedWave->unit_id), 403);
             abort_unless($selectedWave->flow === PpdbFlow::Staged, 404);
+            if (UnitScope::boundUnitId($this->actor($request)) === null) {
+                $unitId = $selectedWave->unit_id;
+            }
         }
+        $waves = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
+            ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
+            ->orderBy('name')->get();
         $announcement = null;
         if ($selectedWave !== null) {
             $participants = $selectedWave->applicants()->whereNull('disqualified_at');

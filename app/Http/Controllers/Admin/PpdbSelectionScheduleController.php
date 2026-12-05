@@ -37,17 +37,20 @@ final class PpdbSelectionScheduleController extends Controller
         $waveId = $request->integer('wave') ?: null;
         $sessionId = $request->integer('session') ?: null;
 
-        $waves = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
-            ->when($unitId !== null, fn (Builder $query) => $query->where('unit_id', $unitId))
-            ->with('unit:id,code')
-            ->orderByDesc('academic_year_id')->orderBy('name')->get();
-
         $selectedWave = null;
         if ($waveId !== null) {
             $selectedWave = PpdbWave::query()->with('unit:id,code')->findOrFail($waveId);
             abort_unless(UnitScope::allows($actor, $selectedWave->unit_id), 403);
             abort_unless($selectedWave->flow === PpdbFlow::Staged, 404);
+            if ($boundUnitId === null) {
+                $unitId = $selectedWave->unit_id;
+            }
         }
+
+        $waves = PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
+            ->when($unitId !== null, fn (Builder $query) => $query->where('unit_id', $unitId))
+            ->with('unit:id,code')
+            ->orderByDesc('academic_year_id')->orderBy('name')->get();
 
         $sessions = $selectedWave === null
             ? collect()

@@ -62,6 +62,20 @@ test('jadwal hanya menampilkan gelombang staged dan rekap sesi terpilih', functi
         ->where('participants.0.attendance_label', 'Belum dicatat'));
 });
 
+test('admin mengikuti unit gelombang yang dipilih dari URL', function (): void {
+    $ra = Unit::factory()->create(['code' => 'RA2']);
+    $wave = PpdbWave::query()->create([
+        'unit_id' => $ra->id, 'academic_year_id' => $this->wave->academic_year_id,
+        'name' => 'Gelombang RA', 'quota' => 20, 'form_fee' => 0, 'flow' => PpdbFlow::Staged,
+    ]);
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'unit_id' => $this->unit->id, 'wave' => $wave->id,
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('filters.unit_id', $ra->id)
+        ->where('waves.0.value', (string) $wave->id));
+});
+
 test('kehadiran massal sukses mencatat semua peserta dalam sesi', function (): void {
     $first = scheduleApplicant($this->wave, $this->session, 'S-001', 'Ahmad');
     $second = scheduleApplicant($this->wave, $this->session, 'S-002', 'Budi');

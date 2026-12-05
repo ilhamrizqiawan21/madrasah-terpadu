@@ -31,6 +31,20 @@ test('seleksi tanpa pilihan gelombang tidak mengirim aksi pengumuman', function 
         ->where('announcement', null)->has('waves', 1));
 });
 
+test('admin mengikuti unit gelombang yang dipilih dari URL seleksi', function (): void {
+    $ra = Unit::factory()->create(['code' => 'RA2']);
+    $wave = PpdbWave::query()->create([
+        'unit_id' => $ra->id, 'academic_year_id' => $this->wave->academic_year_id,
+        'name' => 'Gelombang RA', 'quota' => 20, 'form_fee' => 0, 'flow' => PpdbFlow::Staged,
+    ]);
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', [
+        'unit_id' => $this->wave->unit_id, 'wave' => $wave->id,
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('filters.unit_id', $ra->id)
+        ->where('waves.0.value', (string) $wave->id));
+});
+
 test('ringkasan pengumuman menghitung seluruh gelombang tanpa dipengaruhi filter keputusan', function (): void {
     $session = PpdbSelectionSession::query()->create([
         'ppdb_wave_id' => $this->wave->id,
