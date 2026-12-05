@@ -32,6 +32,12 @@ export type GuardianContextData = {
     activeChild: GuardianChild | null;
     billingEnabled: boolean;
     unreadNotifications: number;
+    ppdbChildren?: {
+        id: number;
+        name: string;
+        registration_number: string;
+        unit: string;
+    }[];
 };
 
 type SharedProps = {
@@ -61,6 +67,7 @@ export default function GuardianLayout({
 
     const linkedChildren = guardianContext?.children ?? [];
     const activeChild = guardianContext?.activeChild ?? null;
+    const ppdbChildren = guardianContext?.ppdbChildren ?? [];
     const billingEnabled = guardianContext?.billingEnabled ?? false;
     const unreadNotifications = guardianContext?.unreadNotifications ?? 0;
 
@@ -176,7 +183,9 @@ export default function GuardianLayout({
                 </header>
 
                 <main className="flex-1 px-4 pt-4 pb-24">
-                    {requireChild && linkedChildren.length === 0 ? (
+                    {requireChild &&
+                    linkedChildren.length === 0 &&
+                    ppdbChildren.length === 0 ? (
                         <EmptyState
                             title="Belum ada anak terhubung"
                             description="Akun wali Anda belum ditautkan dengan data siswa. Hubungi admin sekolah untuk menautkan data anak Anda."

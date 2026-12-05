@@ -6,9 +6,11 @@ namespace App\Support;
 
 use App\Enums\Feature;
 use App\Models\AcademicYear;
+use App\Models\PpdbApplicant;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Services\Ppdb\PpdbPortalService;
 use Illuminate\Contracts\Session\Session;
 
 /**
@@ -38,6 +40,7 @@ final class GuardianContext
                 'activeChild' => null,
                 'billingEnabled' => $billingEnabled,
                 'unreadNotifications' => $unreadCount,
+                'ppdbChildren' => [],
             ];
         }
 
@@ -81,6 +84,7 @@ final class GuardianContext
             'activeChild' => $activeChild,
             'billingEnabled' => $billingEnabled,
             'unreadNotifications' => $unreadCount,
+            'ppdbChildren' => self::ppdbChildren($user),
         ];
     }
 
@@ -140,5 +144,21 @@ final class GuardianContext
                 ? route('guardian.students.photo', ['student' => $student->id])
                 : null,
         ];
+    }
+
+    /**
+     * Calon siswa (pendaftar PPDB yang belum menjadi siswa) milik wali ini (T-2405), agar portal wali
+     * tidak menampilkan "belum ada anak terhubung" selama anak masih dalam proses pendaftaran.
+     *
+     * @return list<array{id: int, name: string, registration_number: string, unit: string}>
+     */
+    private static function ppdbChildren(User $user): array
+    {
+        return array_values(app(PpdbPortalService::class)->applicantsForGuardian($user)
+            ->filter(fn (PpdbApplicant $a): bool => $a->status !== PpdbApplicant::CONVERTED)
+            ->map(fn (PpdbApplicant $a): array => [
+                'id' => $a->id, 'name' => $a->name, 'registration_number' => $a->registration_number, 'unit' => $a->unit->name,
+            ])
+            ->all());
     }
 }

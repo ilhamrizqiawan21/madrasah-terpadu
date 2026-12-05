@@ -975,6 +975,63 @@ final class PpdbPortalService
     }
 
     /**
+     * Ringkasan PPDB untuk menu Tagihan dan Riwayat portal wali (T-2405): calon siswa yang belum menjadi
+     * siswa tampil sebagai anak, beserta biaya formulir, uang pangkal, dan tahapan pendaftarannya.
+     * Pembayaran memakai rute PPDB wali yang sudah ada; kelayakan bayar tetap diperiksa server.
+     *
+     * @return list<array{
+     *     id: int, name: string, registration_number: string, unit: string, wave: string, expired: bool, disqualified: bool,
+     *     bills: list<array{key: string, label: string, amount: int, paid: bool, paid_at: string|null, due_at: string|null, overdue: bool, can_pay: bool}>,
+     *     timeline: list<array<string, mixed>>
+     * }>
+     */
+    public function guardianOverview(User $guardianUser, bool $gatewayEnabled): array
+    {
+        $tz = AppTimezone::name();
+        $now = CarbonImmutable::now($tz);
+
+        return array_values($this->applicantsForGuardian($guardianUser)
+            ->filter(fn (PpdbApplicant $a): bool => $a->status !== PpdbApplicant::CONVERTED)
+            ->map(function (PpdbApplicant $a) use ($gatewayEnabled, $tz, $now): array {
+                $a->loadMissing(['entranceBill', 'selectionSession']);
+                $expired = $a->isExpired();
+                $active = ! $expired && $a->disqualified_at === null;
+                $bills = [];
+                if ($a->wave->form_fee > 0) {
+                    $bills[] = [
+                        'key' => 'form', 'label' => 'Biaya formulir pendaftaran', 'amount' => $a->wave->form_fee,
+                        'paid' => $a->isPaid(), 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
+                        'due_at' => null, 'overdue' => false,
+                        'can_pay' => $gatewayEnabled && $active && ! $a->isPaid(),
+                    ];
+                }
+                $bill = $a->entranceBill;
+                if ($bill !== null) {
+                    $bills[] = [
+                        'key' => 'entrance', 'label' => 'Uang pangkal', 'amount' => $bill->amount,
+                        'paid' => $bill->paid_at !== null, 'paid_at' => $bill->paid_at?->setTimezone($tz)->toIso8601String(),
+                        'due_at' => $bill->due_at->setTimezone($tz)->toIso8601String(),
+                        'overdue' => $bill->paid_at === null && $bill->due_at->lessThan($now),
+                        'can_pay' => $gatewayEnabled && $active && $bill->paid_at === null,
+                    ];
+                }
+
+                return [
+                    'id' => $a->id,
+                    'name' => $a->name,
+                    'registration_number' => $a->registration_number,
+                    'unit' => $a->unit->name,
+                    'wave' => $a->wave->name,
+                    'expired' => $expired,
+                    'disqualified' => $a->disqualified_at !== null,
+                    'bills' => $bills,
+                    'timeline' => $this->homeSummary($a)['timeline'],
+                ];
+            })
+            ->all());
+    }
+
+    /**
      * Kirim notifikasi push + kotak masuk ke akun pendaftar dan wali terhubung (sekali per user per kejadian).
      *
      * @param  Collection<int, Guardian>|null  $guardians

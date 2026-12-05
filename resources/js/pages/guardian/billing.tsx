@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { GuardianPpdbOverviewItem } from '@/components/guardian/ppdb-overview';
+import { GuardianPpdbBills } from '@/components/guardian/ppdb-overview';
 import GuardianLayout from '@/layouts/guardian-layout';
 import { formatRupiah } from '@/lib/format';
 
@@ -55,12 +57,14 @@ type Props = {
     children: ChildBilling[];
     familyTotalRemaining: number;
     midtransEnabled: boolean;
+    ppdb?: GuardianPpdbOverviewItem[];
 };
 
 export default function GuardianBilling({
     children,
     familyTotalRemaining,
     midtransEnabled,
+    ppdb = [],
 }: Props) {
     // Satu order Midtrans = satu anak (PAYMENTS §3), jadi pilihan tagihan dibatasi per anak.
     const [selection, setSelection] = useState<{
@@ -173,21 +177,26 @@ export default function GuardianBilling({
             <Head title="Tagihan" />
 
             <div className="space-y-5">
-                <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
-                    <div className="text-xs text-muted-foreground">
-                        Total tagihan keluarga
-                    </div>
-                    <div className="mt-1 text-2xl font-semibold text-foreground">
-                        <MoneyText amount={familyTotalRemaining} />
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        {midtransEnabled
-                            ? 'Centang tagihan lalu tekan Bayar sekarang. Tagihan yang sudah dicicil dilunasi di kasir sekolah.'
-                            : 'Pembayaran online akan aktif setelah integrasi pembayaran dibuka; saat ini pembayaran dilakukan melalui kasir sekolah.'}
-                    </p>
-                </div>
+                {ppdb.length > 0 ? <GuardianPpdbBills items={ppdb} /> : null}
 
-                {children.length === 0 ? (
+                {children.length > 0 || ppdb.length === 0 ? (
+                    <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                        <div className="text-xs text-muted-foreground">
+                            Total tagihan keluarga
+                        </div>
+                        <div className="mt-1 text-2xl font-semibold text-foreground">
+                            <MoneyText amount={familyTotalRemaining} />
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            {midtransEnabled
+                                ? 'Centang tagihan lalu tekan Bayar sekarang. Tagihan yang sudah dicicil dilunasi di kasir sekolah.'
+                                : 'Pembayaran online akan aktif setelah integrasi pembayaran dibuka; saat ini pembayaran dilakukan melalui kasir sekolah.'}
+                        </p>
+                    </div>
+                ) : null}
+
+                {children.length === 0 &&
+                ppdb.length > 0 ? null : children.length === 0 ? (
                     <EmptyState
                         title="Belum ada data anak terhubung"
                         description="Hubungi admin sekolah untuk menautkan akun wali Anda dengan data siswa."

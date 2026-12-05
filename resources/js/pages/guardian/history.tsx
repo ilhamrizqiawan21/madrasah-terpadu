@@ -18,6 +18,8 @@ import {
     StatusBadge,
     type StatusBadgeVariant,
 } from '@/components/app/status-badge';
+import type { GuardianPpdbOverviewItem } from '@/components/guardian/ppdb-overview';
+import { GuardianPpdbTimeline } from '@/components/guardian/ppdb-overview';
 import GuardianLayout from '@/layouts/guardian-layout';
 import { cn } from '@/lib/utils';
 
@@ -122,10 +124,23 @@ function HistorySection({
 
 export default function GuardianHistory({
     history,
+    ppdb = [],
 }: {
     history: HistoryData | null;
+    ppdb?: GuardianPpdbOverviewItem[];
 }) {
     const [filter, setFilter] = useState<FilterKey>('all');
+
+    if (!history && ppdb.length > 0) {
+        return (
+            <GuardianLayout title="Riwayat">
+                <Head title="Riwayat" />
+                <div className="space-y-5">
+                    <GuardianPpdbTimeline items={ppdb} />
+                </div>
+            </GuardianLayout>
+        );
+    }
 
     if (!history) {
         return (
@@ -180,6 +195,7 @@ export default function GuardianHistory({
             <Head title={`Riwayat — ${student.name}`} />
 
             <div className="space-y-5">
+                {ppdb.length > 0 ? <GuardianPpdbTimeline items={ppdb} /> : null}
                 <div>
                     <h1 className="text-lg font-semibold tracking-tight">
                         Riwayat aktivitas

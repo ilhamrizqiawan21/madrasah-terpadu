@@ -14,6 +14,8 @@ use App\Models\PaymentOrderItem;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Services\Payments\GatewayHealthService;
+use App\Services\Ppdb\PpdbPortalService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +24,8 @@ class BillingController extends Controller
 {
     public function __construct(
         private readonly FeatureFlags $features,
+        private readonly PpdbPortalService $ppdbPortal,
+        private readonly GatewayHealthService $gateway,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -37,6 +41,7 @@ class BillingController extends Controller
                 'children' => [],
                 'familyTotalRemaining' => 0,
                 'midtransEnabled' => $midtransEnabled,
+                'ppdb' => [],
             ]);
         }
 
@@ -144,6 +149,7 @@ class BillingController extends Controller
             'children' => $childPayloads,
             'familyTotalRemaining' => $familyTotalRemaining,
             'midtransEnabled' => $midtransEnabled,
+            'ppdb' => $this->ppdbPortal->guardianOverview($user, $this->gateway->isConfigured()),
         ]);
     }
 }

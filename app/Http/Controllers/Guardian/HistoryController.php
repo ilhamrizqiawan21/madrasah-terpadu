@@ -17,6 +17,7 @@ use App\Models\Student;
 use App\Models\Surah;
 use App\Models\User;
 use App\Services\Features\FeatureFlags;
+use App\Services\Ppdb\PpdbPortalService;
 use App\Support\AppTimezone;
 use App\Support\GuardianContext;
 use Illuminate\Http\Request;
@@ -27,7 +28,10 @@ class HistoryController extends Controller
 {
     private const int LIMIT_PER_SECTION = 15;
 
-    public function __construct(private readonly FeatureFlags $features) {}
+    public function __construct(
+        private readonly FeatureFlags $features,
+        private readonly PpdbPortalService $ppdbPortal,
+    ) {}
 
     public function __invoke(Request $request): Response
     {
@@ -35,14 +39,17 @@ class HistoryController extends Controller
         abort_unless($user instanceof User, 403);
 
         $student = GuardianContext::activeStudent($user, $request->session());
+        $ppdb = $this->ppdbPortal->guardianOverview($user, false);
 
         if ($student === null) {
             return Inertia::render('guardian/history', [
                 'history' => null,
+                'ppdb' => $ppdb,
             ]);
         }
 
         return Inertia::render('guardian/history', [
+            'ppdb' => $ppdb,
             'history' => [
                 'student' => [
                     'id' => $student->id,
