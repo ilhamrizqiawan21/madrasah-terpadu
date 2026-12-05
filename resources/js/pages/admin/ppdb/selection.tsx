@@ -148,12 +148,13 @@ export default function PpdbSelection({
         decision_note: '',
     });
 
-    // ADR-060: pendaftar belum dinilai bisa diputuskan massal; hasilnya langsung diumumkan.
+    // ADR-060: pendaftar yang hasilnya belum diumumkan bisa diputuskan massal; hasilnya langsung diumumkan.
     const decidable = (r: Row): boolean =>
         r.status === 'paid' &&
         !r.disqualified_at &&
         !r.expired &&
-        r.decision === 'pending';
+        (r.decision === 'pending' ||
+            (r.flow === 'staged' && r.result_announced === false));
 
     const notReadyReason = (r: Row): string | null => {
         if (r.status === 'converted') {
@@ -311,7 +312,7 @@ export default function PpdbSelection({
                         : 'Selesaikan pilihan "Jadikan siswa" lebih dulu.'
                     : convertMode || selectedRows.length === 0
                       ? notReadyReason(r)
-                      : 'Hanya pendaftar belum dinilai yang bisa dipilih bersama.';
+                      : 'Hanya pendaftar yang hasilnya belum diumumkan yang bisa dipilih bersama.';
                 if (reason !== null) {
                     return (
                         <Tooltip>
@@ -594,9 +595,9 @@ export default function PpdbSelection({
                     </section>
                 ) : (
                     <p className="text-sm text-muted-foreground">
-                        Centang pendaftar yang belum dinilai untuk meluluskan
-                        beberapa sekaligus. Pilih gelombang untuk melihat
-                        ringkasan hasil.
+                        Centang pendaftar yang hasilnya belum diumumkan untuk
+                        meluluskan beberapa sekaligus. Pilih gelombang untuk
+                        melihat ringkasan hasil.
                     </p>
                 )}
 

@@ -599,7 +599,7 @@ final class PpdbService
         }
 
         return DB::transaction(function () use ($ids, $decision, $note, $actor): int {
-            $applicants = PpdbApplicant::query()->whereKey($ids)->orderBy('id')->get();
+            $applicants = PpdbApplicant::query()->with('wave')->whereKey($ids)->orderBy('id')->get();
             if ($applicants->count() !== count(array_unique($ids))) {
                 throw ValidationException::withMessages(['applicant_ids' => 'Sebagian pendaftar tidak ditemukan.']);
             }
@@ -608,7 +608,8 @@ final class PpdbService
                 ->orderBy('id')->lockForUpdate()->get();
             $changed = 0;
             foreach ($applicants as $applicant) {
-                if ($applicant->decision === $decision) {
+                // Keputusan sama dilewati, kecuali di alur bertahap yang belum diumumkan: simpan ulang = umumkan.
+                if ($applicant->decision === $decision && ($applicant->wave->flow !== PpdbFlow::Staged || $applicant->isResultAnnounced())) {
                     continue;
                 }
                 try {

@@ -103,6 +103,23 @@ test('panitia meluluskan beberapa pendaftar sekaligus dan semuanya langsung dium
         ->assertInertia(fn (Assert $page) => $page->where('selection.decision', 'failed'));
 });
 
+test('pendaftar yang sudah lulus sebelum fitur ini diumumkan lewat keputusan massal', function (): void {
+    $before = ($this->make)('MI-0010', ['decision' => 'passed']);
+    $failed = ($this->make)('MI-0012', ['decision' => 'failed']);
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.selection.decide-many'), ['applicant_ids' => [$before->id], 'decision' => 'passed'])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post(route('admin.ppdb.selection.decide-many'), ['applicant_ids' => [$failed->id], 'decision' => 'failed'])->assertSessionHasNoErrors();
+
+    expect($before->fresh()->result_announced_at)->not->toBeNull()->and($before->fresh()->entranceBill->amount)->toBe(2500000)
+        ->and($failed->fresh()->result_announced_at)->not->toBeNull()
+        ->and(AuditLog::query()->where('action', 'ppdb.result_announced')->count())->toBe(2);
+
+    // Mengulang setelah diumumkan tidak menerbitkan apa pun lagi.
+    $this->actingAs($this->admin)->post(route('admin.ppdb.selection.decide-many'), ['applicant_ids' => [$before->id], 'decision' => 'passed'])->assertSessionHasNoErrors();
+    expect(PpdbEntranceBill::query()->count())->toBe(1);
+    Notification::assertSentToTimes($before->user, PpdbStatusNotification::class, 1);
+});
+
 test('keputusan massal semua atau tidak sama sekali dan menyebut nama yang gagal', function (): void {
     $this->wave->update(['quota' => 2]);
     $ids = [($this->make)('Q-1')->id, ($this->make)('Q-2')->id, ($this->make)('Q-3')->id];
