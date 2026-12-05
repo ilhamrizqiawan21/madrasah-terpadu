@@ -301,6 +301,14 @@ test('kasir dan webhook memakai total daftar ulang dan mencatat dua pos kas seka
         ->and($spp->cash_account_id)->not->toBe($entrance->cash_account_id)
         ->and(CashAccount::query()->findOrFail($spp->cash_account_id)->system_key)->toBe('fee_'.$fee->id)
         ->and($this->bill->fresh()->paid_at)->not->toBeNull();
+
+    // Kedua entri hanya dapat dikoreksi dari alur PPDB, bukan dari Buku Kas.
+    foreach ([$entrance, $spp] as $entry) {
+        $this->actingAs($this->admin)
+            ->post(route('admin.cash-book.reverse', $entry), ['reason' => 'Salah input'])
+            ->assertSessionHasErrors(['reason' => 'Entri ini dibatalkan dari menu Uang Pangkal PPDB.']);
+    }
+    expect(CashEntry::query()->whereNotNull('reverses_entry_id')->count())->toBe(0);
 })->with([false, true]);
 
 test('gelombang dengan batas akhir menerima pembayaran terlambat bila masih ada kursi', function (bool $gateway): void {

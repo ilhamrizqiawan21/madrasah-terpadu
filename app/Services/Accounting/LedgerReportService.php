@@ -30,6 +30,7 @@ final class LedgerReportService
         'ppdb' => 'PPDB',
         'ppdb_fee' => 'PPDB',
         'ppdb_entrance_fee' => 'Uang Pangkal PPDB',
+        'ppdb_first_month_spp' => 'SPP Bulan Pertama PPDB',
         'bos_tranche' => 'Dana BOS Masuk',
         'bos_expense' => 'BKU BOS',
         'zis_receipt' => 'ZIS Masuk',
