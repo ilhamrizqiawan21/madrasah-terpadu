@@ -1,0 +1,1879 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Mockup — Akun Siswa &amp; Wali (ADR-063)</title>
+        <style>
+            /* Token mengikuti docs/DESIGN.md §2 (mode terang). Mockup statis, bukan kode produksi. */
+            :root {
+                --primary: oklch(0.42 0.08 165);
+                --primary-foreground: oklch(0.98 0.005 85);
+                --background: color-mix(
+                    in oklch,
+                    var(--primary) 4%,
+                    oklch(0.985 0 none)
+                );
+                --foreground: oklch(0.22 0.02 160);
+                --card: oklch(1 0 0);
+                --muted: oklch(0.955 0.006 85);
+                --muted-foreground: oklch(0.48 0.015 160);
+                --border: oklch(0.9 0.008 85);
+                --table-header: color-mix(
+                    in oklab,
+                    var(--primary) 8%,
+                    var(--card)
+                );
+                --accent-attention: oklch(0.75 0.14 75);
+                --success: oklch(0.55 0.12 150);
+                --warning: oklch(0.68 0.14 70);
+                --destructive: oklch(0.55 0.19 27);
+                --tint-yellow: oklch(0.95 0.05 85);
+                --tint-yellow-fg: oklch(0.45 0.1 75);
+                --tint-teal: oklch(0.95 0.03 180);
+                --tint-teal-fg: oklch(0.42 0.08 180);
+                --tint-purple: oklch(0.95 0.03 300);
+                --tint-purple-fg: oklch(0.45 0.12 300);
+                --radius: 8px;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+                font-size: 14px;
+                color: var(--foreground);
+                background: #ece9e2;
+                display: grid;
+                grid-template-columns: 260px 1fr;
+            }
+            aside {
+                position: sticky;
+                top: 0;
+                height: 100vh;
+                overflow: auto;
+                padding: 24px 16px;
+                background: var(--card);
+                border-right: 1px solid var(--border);
+            }
+            aside b {
+                display: block;
+                margin-bottom: 4px;
+            }
+            aside p {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin: 0 0 16px;
+            }
+            aside h2 {
+                font-size: 12px;
+                color: var(--muted-foreground);
+                font-weight: 600;
+                margin: 16px 0 4px;
+            }
+            aside a {
+                display: flex;
+                gap: 8px;
+                padding: 6px 8px;
+                border-radius: 6px;
+                color: var(--foreground);
+                text-decoration: none;
+                font-size: 13px;
+            }
+            aside a:hover {
+                background: var(--muted);
+            }
+            aside a span {
+                color: var(--muted-foreground);
+                font-variant-numeric: tabular-nums;
+            }
+            main {
+                padding: 32px;
+                display: grid;
+                gap: 48px;
+            }
+            section > h1 {
+                font-size: 24px;
+                font-weight: 600;
+                margin: 0 0 4px;
+            }
+            section > .lead {
+                color: var(--muted-foreground);
+                margin: 0 0 16px;
+                max-width: 900px;
+            }
+
+            /* Bingkai layar staf */
+            .frame {
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+                display: grid;
+                grid-template-columns: 220px 1fr;
+                min-height: 560px;
+            }
+            .side {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                padding: 16px 12px;
+                font-size: 13px;
+            }
+            .side .brand {
+                font-weight: 600;
+                margin-bottom: 16px;
+            }
+            .side .grp {
+                opacity: 0.75;
+                font-size: 12px;
+                margin: 12px 0 4px;
+            }
+            .side .it {
+                padding: 6px 8px;
+                border-radius: 6px;
+                opacity: 0.9;
+            }
+            .side .it.on {
+                background: color-mix(in oklab, white 18%, transparent);
+                font-weight: 600;
+                opacity: 1;
+            }
+            .content {
+                display: grid;
+                grid-template-rows: auto 1fr;
+            }
+            .topbar {
+                background: var(--card);
+                border-bottom: 1px solid var(--border);
+                padding: 10px 20px;
+                display: flex;
+                justify-content: space-between;
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
+            .page {
+                padding: 20px 24px;
+                display: grid;
+                gap: 16px;
+                align-content: start;
+            }
+            .crumb {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .ph {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 16px;
+            }
+            .ph h2 {
+                margin: 0;
+                font-size: 20px;
+                font-weight: 600;
+            }
+            .ph p {
+                margin: 2px 0 0;
+                color: var(--muted-foreground);
+            }
+            .actions {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+            .btn {
+                border: 1px solid var(--border);
+                background: var(--card);
+                color: var(--foreground);
+                border-radius: 6px;
+                padding: 8px 14px;
+                font: inherit;
+                font-weight: 500;
+            }
+            .btn.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                border-color: var(--primary);
+            }
+            .btn.icon {
+                padding: 8px 10px;
+            }
+            .btn.sm {
+                padding: 4px 10px;
+                font-size: 13px;
+            }
+            .filters {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .sel,
+            .inp {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 7px 10px;
+                min-width: 150px;
+                color: var(--foreground);
+            }
+            .sel::after {
+                content: " ▾";
+                color: var(--muted-foreground);
+            }
+            .inp.score {
+                min-width: 0;
+                width: 72px;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .inp.focus {
+                outline: 2px solid var(--primary);
+                outline-offset: 1px;
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+            }
+            .card .hd {
+                padding: 10px 16px;
+                background: var(--muted);
+                border-bottom: 1px solid var(--border);
+                display: flex;
+                justify-content: space-between;
+                font-weight: 600;
+                border-radius: var(--radius) var(--radius) 0 0;
+            }
+            .card .hd small {
+                font-weight: 400;
+                color: var(--muted-foreground);
+            }
+            .card .bd {
+                padding: 12px 16px;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                background: var(--card);
+            }
+            th {
+                background: var(--table-header);
+                font-weight: 600;
+                font-size: 13px;
+                padding: 9px 12px;
+                text-align: center;
+                border-bottom: 1px solid var(--border);
+            }
+            td {
+                padding: 8px 12px;
+                border-bottom: 1px solid var(--border);
+                text-align: center;
+                vertical-align: middle;
+            }
+            td.l,
+            th.l {
+                text-align: left;
+            }
+            td.r {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            td .sub {
+                display: block;
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .tbl {
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            .badge {
+                display: inline-block;
+                border-radius: 999px;
+                padding: 2px 10px;
+                font-size: 12px;
+                font-weight: 500;
+                border: 1px solid transparent;
+            }
+            .b-ok {
+                color: var(--success);
+                border-color: color-mix(in oklab, var(--success) 40%, white);
+                background: color-mix(in oklab, var(--success) 8%, white);
+            }
+            .b-warn {
+                color: oklch(0.5 0.12 70);
+                border-color: color-mix(in oklab, var(--warning) 45%, white);
+                background: color-mix(in oklab, var(--warning) 10%, white);
+            }
+            .b-bad {
+                color: var(--destructive);
+                border-color: color-mix(
+                    in oklab,
+                    var(--destructive) 35%,
+                    white
+                );
+                background: color-mix(in oklab, var(--destructive) 6%, white);
+            }
+            .b-mute {
+                color: var(--muted-foreground);
+                border-color: var(--border);
+                background: var(--muted);
+            }
+            .r-mark {
+                display: inline-block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--primary);
+                border: 1px solid var(--primary);
+                border-radius: 4px;
+                padding: 0 4px;
+                margin-left: 4px;
+            }
+            .note {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .attn {
+                border-left: 4px solid var(--accent-attention);
+                background: color-mix(
+                    in oklab,
+                    var(--accent-attention) 10%,
+                    white
+                );
+                padding: 10px 14px;
+                border-radius: 6px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+            }
+            .info {
+                border-left: 4px solid var(--primary);
+                background: color-mix(in oklab, var(--primary) 6%, white);
+                padding: 10px 14px;
+                border-radius: 6px;
+            }
+            .grid2 {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+            .stats {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .stat {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 12px 14px;
+                border-top: 3px solid var(--c);
+            }
+            .stat .n {
+                font-size: 24px;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat .t {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .sugg {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 0;
+                border-bottom: 1px solid var(--border);
+            }
+            .sugg:last-child {
+                border-bottom: 0;
+            }
+
+            /* Dialog */
+            .overlay {
+                background: color-mix(
+                    in oklab,
+                    var(--foreground) 35%,
+                    transparent
+                );
+                padding: 32px;
+                display: grid;
+                place-items: center;
+                border-radius: var(--radius);
+            }
+            .dialog {
+                background: var(--card);
+                border-radius: var(--radius);
+                width: 560px;
+                box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+            }
+            .dialog .dh {
+                padding: 16px 20px;
+                border-bottom: 1px solid var(--border);
+            }
+            .dialog .dh h3 {
+                margin: 0;
+                font-size: 18px;
+            }
+            .dialog .db {
+                padding: 16px 20px;
+                display: grid;
+                gap: 14px;
+            }
+            .dialog .df {
+                padding: 12px 20px;
+                border-top: 1px solid var(--border);
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+            }
+            .field label {
+                display: block;
+                font-weight: 500;
+                margin-bottom: 4px;
+            }
+            .field .sel,
+            .field .inp {
+                width: 100%;
+            }
+            .field .hint {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .field .err {
+                color: var(--destructive);
+                font-size: 12px;
+                margin-top: 4px;
+            }
+            .seg {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .seg span {
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 6px 10px;
+            }
+            .seg span.on {
+                border-color: var(--primary);
+                background: color-mix(in oklab, var(--primary) 8%, white);
+                font-weight: 600;
+            }
+
+            /* Portal wali */
+            .phones {
+                display: flex;
+                gap: 24px;
+                flex-wrap: wrap;
+            }
+            .phone {
+                width: 360px;
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: 20px;
+                overflow: hidden;
+                font-size: 16px;
+            }
+            .phone .ph-top {
+                background: var(--card);
+                padding: 12px 16px;
+                border-bottom: 1px solid var(--border);
+                font-size: 13px;
+                color: var(--muted-foreground);
+            }
+            .phone .ph-body {
+                padding: 16px;
+                display: grid;
+                gap: 12px;
+            }
+            .gcard {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 14px 16px;
+            }
+            .gcard h4 {
+                margin: 0 0 8px;
+                font-size: 16px;
+            }
+            .gitem {
+                padding: 10px 0;
+                border-top: 1px solid var(--border);
+            }
+            .gitem:first-of-type {
+                border-top: 0;
+            }
+            .gitem .meta {
+                color: var(--muted-foreground);
+                font-size: 14px;
+            }
+            .bottomnav {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                background: var(--card);
+                border-top: 1px solid var(--border);
+                text-align: center;
+                font-size: 12px;
+                padding: 8px 0;
+                color: var(--muted-foreground);
+            }
+            .bottomnav .on {
+                color: var(--foreground);
+                font-weight: 600;
+            }
+            .states {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .state {
+                background: var(--card);
+                border: 1px dashed var(--border);
+                border-radius: var(--radius);
+                padding: 14px;
+                font-size: 13px;
+            }
+            .state b {
+                display: block;
+                margin-bottom: 6px;
+            }
+            .sk {
+                height: 10px;
+                background: var(--muted);
+                border-radius: 4px;
+                margin: 6px 0;
+            }
+            .steps {
+                display: grid;
+                gap: 0;
+            }
+            .step {
+                display: grid;
+                grid-template-columns: 28px 1fr;
+                gap: 10px;
+                padding: 8px 0;
+            }
+            .step .dot {
+                width: 24px;
+                height: 24px;
+                border-radius: 999px;
+                border: 2px solid var(--border);
+                display: grid;
+                place-items: center;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted-foreground);
+                background: var(--card);
+            }
+            .step.done .dot {
+                background: var(--success);
+                border-color: var(--success);
+                color: white;
+            }
+            .step.now .dot {
+                border-color: var(--primary);
+                color: var(--primary);
+            }
+            .step .meta {
+                color: var(--muted-foreground);
+                font-size: 14px;
+            }
+            .slot {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 0;
+                border-top: 1px solid var(--border);
+            }
+            .slot:first-of-type {
+                border-top: 0;
+            }
+            .slot .meta {
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
+            .slot .why {
+                color: var(--destructive);
+                font-size: 13px;
+            }
+            .phone .btn {
+                font-size: 15px;
+            }
+            .wide {
+                width: 100%;
+            }
+            .loginbox {
+                width: 360px;
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 24px;
+                display: grid;
+                gap: 14px;
+                font-size: 15px;
+            }
+            /* Tambahan ADR-063 */
+            .badge {
+                white-space: nowrap;
+            }
+            .bottomnav.n5 {
+                grid-template-columns: repeat(5, 1fr);
+            }
+            .bottomnav .on {
+                box-shadow: inset 0 2px 0 var(--primary);
+            }
+            .step.skip .dot {
+                border-style: dashed;
+                color: var(--muted-foreground);
+                background: var(--muted);
+            }
+            .step.skip b {
+                color: var(--muted-foreground);
+                font-weight: 500;
+                text-decoration: line-through;
+                text-decoration-color: var(--border);
+            }
+            .pair {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 24px;
+                align-items: start;
+            }
+            .tag {
+                display: inline-block;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 2px 8px;
+                border-radius: 4px;
+                margin-bottom: 8px;
+            }
+            .tag.before {
+                color: var(--destructive);
+                background: color-mix(in oklab, var(--destructive) 8%, white);
+            }
+            .tag.after {
+                color: var(--success);
+                background: color-mix(in oklab, var(--success) 10%, white);
+            }
+            .idcard {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                border-radius: var(--radius);
+                padding: 14px 16px;
+                display: flex;
+                gap: 12px;
+                align-items: center;
+            }
+            .avatar {
+                width: 44px;
+                height: 44px;
+                border-radius: 999px;
+                background: color-mix(in oklab, white 22%, transparent);
+                display: grid;
+                place-items: center;
+                font-weight: 600;
+                flex: none;
+            }
+            .idcard .note {
+                color: color-mix(
+                    in oklab,
+                    var(--primary-foreground) 80%,
+                    transparent
+                );
+            }
+            .kisi {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+            .kisi span {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                min-height: 64px;
+                display: grid;
+                place-items: center;
+                text-align: center;
+                font-size: 12px;
+                padding: 6px 4px;
+                line-height: 1.25;
+            }
+            .kisi span i {
+                display: block;
+                width: 20px;
+                height: 20px;
+                margin: 0 auto 4px;
+                border: 1.75px solid var(--primary);
+                border-radius: 6px;
+            }
+            .kisi span.new {
+                border-color: var(--primary);
+                border-style: dashed;
+            }
+            .kisi span.gone {
+                opacity: 0.45;
+                text-decoration: line-through;
+            }
+            .kgrp {
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--muted-foreground);
+                margin: 4px 0 -4px;
+            }
+            .sum2 {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .sum2 .gcard {
+                padding: 10px 12px;
+            }
+            .sum2 .n {
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .row {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+            }
+            .money {
+                font-variant-numeric: tabular-nums;
+                font-weight: 600;
+            }
+            .desk {
+                width: 1180px;
+                max-width: 100%;
+                background: var(--background);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+                font-size: 15px;
+            }
+            .desk .dtop {
+                background: var(--card);
+                border-bottom: 1px solid var(--border);
+                padding: 10px 24px;
+                display: flex;
+                align-items: center;
+                gap: 24px;
+            }
+            .desk .dtop .tabs {
+                display: flex;
+                gap: 4px;
+                margin-left: auto;
+            }
+            .desk .dtop .tabs span {
+                padding: 8px 12px;
+                border-radius: 6px;
+                color: var(--muted-foreground);
+            }
+            .desk .dtop .tabs span.on {
+                color: var(--foreground);
+                font-weight: 600;
+                box-shadow: inset 0 -2px 0 var(--primary);
+                border-radius: 0;
+            }
+            .desk .dbody {
+                display: grid;
+                grid-template-columns: 360px 1fr;
+                gap: 20px;
+                padding: 20px 24px 28px;
+                max-width: 1120px;
+                margin: 0 auto;
+                align-items: start;
+            }
+            .desk .dcol {
+                display: grid;
+                gap: 12px;
+            }
+            .desk .kisi {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            .decide {
+                border: 1px dashed var(--accent-attention);
+                background: color-mix(
+                    in oklab,
+                    var(--accent-attention) 8%,
+                    white
+                );
+                border-radius: 6px;
+                padding: 10px 14px;
+                font-size: 13px;
+                margin-top: 12px;
+                max-width: 900px;
+            }
+            .legend {
+                font-size: 12px;
+                color: var(--muted-foreground);
+                margin-top: 8px;
+            }
+        </style>
+    </head>
+    <body>
+        <aside>
+            <nav aria-label="Daftar mockup akun siswa dan wali">
+                <b>Mockup Akun Siswa &amp; Wali</b>
+                <p>
+                    ADR-063 (usulan 2026-12-05), paket P-33. Hanya tampilan dan
+                    menu; <b>alur PPDB tidak berubah</b>. Pelengkap
+                    <code>menu.html</code> (W01–W05) dan
+                    <code>ppdb-portal.html</code> (P2, P6). Nama dan angka hanya
+                    ilustrasi.
+                </p>
+                <h2>Calon siswa (T-2417)</h2>
+                <a href="#a1"><span>A1</span>Tahapan: satu "sekarang"</a>
+                <a href="#a2"><span>A2</span>Beranda wali calon siswa</a>
+                <h2>Siswa resmi (T-2418)</h2>
+                <a href="#a3"><span>A3</span>Beranda siswa (HP)</a>
+                <a href="#a4"><span>A4</span>Tugas, Jadwal, Poin, Akun</a>
+                <a href="#a5"><span>A5</span>Beranda siswa (desktop)</a>
+                <h2>Wali siswa resmi</h2>
+                <a href="#a6"
+                    ><span>A6</span>Kisi menu tanpa duplikat (T-2419)</a
+                >
+                <a href="#a7"><span>A7</span>Desktop dua kolom (T-2419)</a>
+                <a href="#a8"><span>A8</span>Menu baru wali (T-2420)</a>
+                <h2>Wajib</h2>
+                <a href="#a9"><span>A9</span>Empat keadaan</a>
+            </nav>
+        </aside>
+        <main>
+            <!-- A1 -->
+            <section id="a1">
+                <h1>A1 · Tahapan calon siswa: hanya satu tahap "sekarang"</h1>
+                <p class="lead">
+                    Sumber tunggal: timeline di <code>PpdbPortalService</code>,
+                    dipakai portal calon siswa dan beranda wali. Bila
+                    <code>isResultAnnounced()</code> benar, tahap 3–4 yang belum
+                    selesai menjadi <b>dilewati</b> (titik putus-putus, teks
+                    redup, keterangan "Diputuskan panitia tanpa jadwal") dan
+                    kartu jadwal hilang. Judul gelombang boleh dua baris, tidak
+                    dipotong.
+                </p>
+                <div class="pair">
+                    <div>
+                        <span class="tag before">Sekarang (masalah)</span>
+                        <div class="phone">
+                            <div class="ph-top">
+                                PPDB MI 2026/2027 · Gelombang 1 (Bertahap, sesi
+                                wawanca…
+                            </div>
+                            <div class="ph-body">
+                                <div class="gcard">
+                                    <h4>Jadwal seleksi</h4>
+                                    <div class="meta note">Belum dipilih</div>
+                                </div>
+                                <div class="gcard">
+                                    <h4>Tahapan</h4>
+                                    <div class="steps">
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Pembayaran formulir</b>
+                                            </div>
+                                        </div>
+                                        <div class="step now">
+                                            <span class="dot">3</span>
+                                            <div>
+                                                <b>Pilih jadwal seleksi</b>
+                                                <div class="meta">
+                                                    Pilih dari jadwal yang
+                                                    disediakan sekolah
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Seleksi dan wawancara</b>
+                                            </div>
+                                        </div>
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Pengumuman penerimaan</b>
+                                            </div>
+                                        </div>
+                                        <div class="step now">
+                                            <span class="dot">6</span>
+                                            <div>
+                                                <b>Pembayaran uang pangkal</b>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="tag after">Usulan</span>
+                        <div class="phone">
+                            <div class="ph-top">
+                                PPDB MI 2026/2027 · Gelombang 1 (Bertahap, sesi
+                                wawancara per jam)
+                            </div>
+                            <div class="ph-body">
+                                <div>
+                                    <b style="font-size: 18px"
+                                        >Rizki Ramadhan</b
+                                    >
+                                    <div class="note">
+                                        PPDB-MI-2026-014 · MI Darul Istiqamah
+                                    </div>
+                                </div>
+                                <div class="attn">
+                                    <div>
+                                        <b>Lunasi daftar ulang</b>
+                                        <div class="note">
+                                            Rp2.350.000 · paling lambat 5
+                                            Januari 2027
+                                        </div>
+                                    </div>
+                                    <button class="btn sm primary">
+                                        Bayar
+                                    </button>
+                                </div>
+                                <div class="gcard">
+                                    <h4>Tahapan</h4>
+                                    <div class="steps">
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Pendaftaran dan akun</b>
+                                                <div class="meta">
+                                                    PPDB-MI-2026-014
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Pembayaran formulir</b>
+                                                <div class="meta">Lunas</div>
+                                            </div>
+                                        </div>
+                                        <div class="step skip">
+                                            <span class="dot">–</span>
+                                            <div>
+                                                <b>Pilih jadwal seleksi</b>
+                                                <div class="meta">
+                                                    Diputuskan panitia tanpa
+                                                    jadwal
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="step skip">
+                                            <span class="dot">–</span>
+                                            <div>
+                                                <b>Seleksi dan wawancara</b>
+                                                <div class="meta">
+                                                    Diputuskan panitia tanpa
+                                                    jadwal
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="step done">
+                                            <span class="dot">✓</span>
+                                            <div>
+                                                <b>Pengumuman penerimaan</b>
+                                                <div class="meta">Lulus</div>
+                                            </div>
+                                        </div>
+                                        <div class="step now">
+                                            <span class="dot">6</span>
+                                            <div>
+                                                <b>Pembayaran uang pangkal</b>
+                                                <div class="meta">
+                                                    Bayar lunas paling lambat 5
+                                                    Januari 2027
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="step">
+                                            <span class="dot">7</span>
+                                            <div>
+                                                <b>Lengkapi persyaratan</b>
+                                            </div>
+                                        </div>
+                                        <div class="step">
+                                            <span class="dot">8</span>
+                                            <div>
+                                                <b>Resmi menjadi siswa</b>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bottomnav n5">
+                                <span class="on">Beranda</span
+                                ><span>Berkas</span><span>Tagihan</span
+                                ><span>Pengumuman</span><span>Akun</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="legend">
+                    Aturan: tahap 3–4 "dilewati" hanya bila hasil sudah
+                    diumumkan dan tahap itu belum selesai. Pendaftar yang
+                    memilih jadwal dan hadir tetap tampil selesai (✓) seperti
+                    sekarang. Status <code>skip</code> baru di timeline
+                    (tampilan saja, tanpa migrasi).
+                </p>
+            </section>
+
+            <!-- A2 -->
+            <section id="a2">
+                <h1>A2 · Beranda wali untuk anak yang masih calon siswa</h1>
+                <p class="lead">
+                    "Tahap sekarang" diambil dari tahap <code>now</code> yang
+                    sama dengan A1. Bila ada tagihan daftar ulang terbuka, kartu
+                    memuat nominal, tenggat, dan tombol <b>Bayar</b> (Midtrans
+                    bila aktif untuk wali; bila tidak, keterangan bayar di kasir
+                    sekolah). Judul atas memakai nama anak, bukan nama sekolah
+                    dua kali.
+                </p>
+                <div class="phones">
+                    <div>
+                        <span class="tag before">Sekarang (masalah)</span>
+                        <div class="phone">
+                            <div class="ph-top">
+                                Madrasah Terpadu<br /><b
+                                    style="color: var(--foreground)"
+                                    >Madrasah Terpadu</b
+                                >
+                            </div>
+                            <div class="ph-body">
+                                <div class="gcard">
+                                    <h4>Pendaftaran PPDB</h4>
+                                    <div class="meta note">
+                                        Tahap sekarang: Pilih jadwal seleksi
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="tag after">Usulan · bayar online</span>
+                        <div class="phone">
+                            <div class="ph-top">
+                                Pendaftaran PPDB<br /><b
+                                    style="color: var(--foreground)"
+                                    >Rizki Ramadhan ▾</b
+                                >
+                            </div>
+                            <div class="ph-body">
+                                <div class="gcard">
+                                    <div class="row">
+                                        <h4 style="margin: 0">
+                                            Pendaftaran PPDB
+                                        </h4>
+                                        <span class="badge b-ok">Lulus</span>
+                                    </div>
+                                    <div
+                                        class="note"
+                                        style="margin: 4px 0 10px"
+                                    >
+                                        PPDB-MI-2026-014 · Gelombang 1
+                                    </div>
+                                    <div class="gitem">
+                                        <div class="meta">Tahap sekarang</div>
+                                        <b
+                                            >6 dari 8 · Pembayaran uang
+                                            pangkal</b
+                                        >
+                                    </div>
+                                    <div class="gitem">
+                                        <div class="row">
+                                            <div>
+                                                <b>Daftar ulang</b>
+                                                <div class="meta">
+                                                    Uang pangkal + SPP bulan
+                                                    pertama · tenggat 5 Jan 2027
+                                                </div>
+                                            </div>
+                                            <span class="money"
+                                                >Rp2.350.000</span
+                                            >
+                                        </div>
+                                    </div>
+                                    <button class="btn primary wide">
+                                        Bayar daftar ulang
+                                    </button>
+                                    <div style="margin-top: 8px">
+                                        <a href="#">Lihat tahapan lengkap</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bottomnav">
+                                <span class="on">Beranda</span
+                                ><span>Tagihan</span><span>Riwayat</span
+                                ><span>Akun</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="tag after">Usulan · bayar di kasir</span>
+                        <div class="phone">
+                            <div class="ph-top">
+                                Pendaftaran PPDB<br /><b
+                                    style="color: var(--foreground)"
+                                    >Rizki Ramadhan ▾</b
+                                >
+                            </div>
+                            <div class="ph-body">
+                                <div class="gcard">
+                                    <div class="row">
+                                        <h4 style="margin: 0">
+                                            Pendaftaran PPDB
+                                        </h4>
+                                        <span class="badge b-ok">Lulus</span>
+                                    </div>
+                                    <div class="gitem">
+                                        <div class="meta">Tahap sekarang</div>
+                                        <b
+                                            >6 dari 8 · Pembayaran uang
+                                            pangkal</b
+                                        >
+                                    </div>
+                                    <div class="gitem">
+                                        <div class="row">
+                                            <b>Daftar ulang</b>
+                                            <span class="money"
+                                                >Rp2.350.000</span
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="info">
+                                        Bayar di kasir sekolah paling lambat 5
+                                        Januari 2027 dengan menyebut nomor
+                                        PPDB-MI-2026-014.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bottomnav">
+                                <span class="on">Beranda</span
+                                ><span>Tagihan</span><span>Riwayat</span
+                                ><span>Akun</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="legend">
+                    Tombol Bayar memakai rute PPDB wali yang sudah ada; server
+                    tetap memeriksa kelayakan (T-2405). Tidak ada kebijakan uang
+                    baru.
+                </p>
+            </section>
+
+            <!-- A3 -->
+            <section id="a3">
+                <h1>A3 · Beranda siswa resmi (HP 360 px)</h1>
+                <p class="lead">
+                    Mengganti <code>student/home</code> yang sekarang memakai
+                    kartu tata letak login. Cangkang sama dengan wali: kartu
+                    identitas, menu bawah lima item
+                    <b>Beranda · Tugas · Jadwal · Poin · Akun</b>. Urutan kartu
+                    = yang paling perlu dilihat hari ini. Kartu tanpa isi
+                    disembunyikan. Siswa <b>tidak</b> melihat tagihan. Sapaan
+                    muncul sekali setelah konversi lalu bisa ditutup.
+                </p>
+                <div class="phones">
+                    <div>
+                        <span class="tag after"
+                            >Hari pertama setelah konversi</span
+                        >
+                        <div class="phone">
+                            <div class="ph-top">MI Darul Istiqamah</div>
+                            <div class="ph-body">
+                                <div class="info">
+                                    <div class="row">
+                                        <b>Selamat, kamu resmi menjadi siswa</b>
+                                        <span aria-label="Tutup">✕</span>
+                                    </div>
+                                    <div class="note">
+                                        Kelas 1A · mulai 13 Juli 2026. Jadwal
+                                        dan tugas akan muncul di sini.
+                                    </div>
+                                </div>
+                                <div class="idcard">
+                                    <div class="avatar">RR</div>
+                                    <div>
+                                        <b>Rizki Ramadhan</b>
+                                        <div class="note">
+                                            NIS 2026014 · Kelas 1A
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="gcard">
+                                    <h4>Hari ini</h4>
+                                    <div class="note">
+                                        Belum ada jadwal pelajaran. Jadwal
+                                        tampil setelah sekolah menyusunnya.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bottomnav n5">
+                                <span class="on">Beranda</span><span>Tugas</span
+                                ><span>Jadwal</span><span>Poin</span
+                                ><span>Akun</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="tag after">Hari sekolah biasa</span>
+                        <div class="phone">
+                            <div class="ph-top">MI Darul Istiqamah</div>
+                            <div class="ph-body">
+                                <div class="idcard">
+                                    <div class="avatar">RR</div>
+                                    <div>
+                                        <b>Rizki Ramadhan</b>
+                                        <div class="note">
+                                            NIS 2026014 · Kelas 1A
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="attn">
+                                    <div>
+                                        <b>Ujian online dibuka</b>
+                                        <div class="note">
+                                            Matematika · sampai 10.30 WITA
+                                        </div>
+                                    </div>
+                                    <button class="btn sm primary">
+                                        Mulai
+                                    </button>
+                                </div>
+                                <div class="gcard">
+                                    <div class="row">
+                                        <h4 style="margin: 0">
+                                            Jadwal hari ini
+                                        </h4>
+                                        <a href="#">Semua</a>
+                                    </div>
+                                    <div class="gitem">
+                                        <b>07.30–08.40 · Matematika</b>
+                                        <div class="meta">
+                                            Bu Nur · Ruang 1A
+                                        </div>
+                                    </div>
+                                    <div class="gitem">
+                                        <b>08.40–09.50 · Bahasa Arab</b>
+                                        <div class="meta">Ust. Hasan</div>
+                                    </div>
+                                    <div class="gitem">
+                                        <b>10.10–11.20 · Al-Qur'an Hadis</b>
+                                        <div class="meta">Ust. Hasan</div>
+                                    </div>
+                                </div>
+                                <div class="gcard">
+                                    <div class="row">
+                                        <h4 style="margin: 0">
+                                            Tugas mendekati tenggat
+                                        </h4>
+                                        <a href="#">Semua</a>
+                                    </div>
+                                    <div class="gitem">
+                                        <div class="row">
+                                            <div>
+                                                <b>Latihan penjumlahan</b>
+                                                <div class="meta">
+                                                    Matematika · besok 07.00
+                                                </div>
+                                            </div>
+                                            <span class="badge b-warn"
+                                                >Belum dikirim</span
+                                            >
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="sum2">
+                                    <div class="gcard">
+                                        <div class="note">Poin kebaikan</div>
+                                        <div class="n">35</div>
+                                    </div>
+                                    <div class="gcard">
+                                        <div class="note">Poin pelanggaran</div>
+                                        <div class="n">5</div>
+                                    </div>
+                                </div>
+                                <div class="sum2">
+                                    <div class="gcard">
+                                        <b>Hafalan</b>
+                                        <div class="note">Al-Fil · lancar</div>
+                                    </div>
+                                    <div class="gcard">
+                                        <b>Presensi</b>
+                                        <div class="note">Masuk 06.52</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bottomnav n5">
+                                <span class="on">Beranda</span><span>Tugas</span
+                                ><span>Jadwal</span><span>Poin</span
+                                ><span>Akun</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="legend">
+                    Data memakai sumber yang sama dengan wali (jadwal, tugas,
+                    CBT, hafalan, presensi,
+                    <code>StudentPointSummaryService</code>); cakupan hanya
+                    siswa yang masuk. Hafalan dan Presensi baca-saja. "Ujian
+                    online dibuka" menautkan ke <code>/ujian</code> yang sudah
+                    ada. Rapor dan nilai CBT mengikuti izin tampil yang sama
+                    dengan wali.
+                </p>
+            </section>
+
+            <!-- A4 -->
+            <section id="a4">
+                <h1>A4 · Tugas, Jadwal, Poin, dan Akun siswa</h1>
+                <p class="lead">
+                    Halaman yang sudah ada (<code>/siswa/tugas</code>,
+                    <code>/siswa/poin</code>) dipindah ke cangkang baru. Jadwal
+                    adalah tampilan mingguan baca-saja. Akun siswa
+                    <b>bukan</b> halaman Akun portal pendaftar: ubah sandi,
+                    biodata baca-saja, keluar.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">Jadwal</div>
+                        <div class="ph-body">
+                            <div class="seg">
+                                <span>Sen</span><span class="on">Sel</span
+                                ><span>Rab</span><span>Kam</span><span>Jum</span
+                                ><span>Sab</span>
+                            </div>
+                            <div class="gcard">
+                                <div class="gitem">
+                                    <b>07.30–08.40 · Matematika</b>
+                                    <div class="meta">Bu Nur</div>
+                                </div>
+                                <div class="gitem">
+                                    <b>08.40–09.50 · Bahasa Arab</b>
+                                    <div class="meta">Ust. Hasan</div>
+                                </div>
+                                <div class="gitem">
+                                    <b>09.50–10.10 · Istirahat</b>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bottomnav n5">
+                            <span>Beranda</span><span>Tugas</span
+                            ><span class="on">Jadwal</span><span>Poin</span
+                            ><span>Akun</span>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Akun</div>
+                        <div class="ph-body">
+                            <div class="idcard">
+                                <div class="avatar">RR</div>
+                                <div>
+                                    <b>Rizki Ramadhan</b>
+                                    <div class="note">siswa.2026014</div>
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Biodata</h4>
+                                <div class="gitem row">
+                                    <span class="meta">NIS</span><b>2026014</b>
+                                </div>
+                                <div class="gitem row">
+                                    <span class="meta">NISN</span
+                                    ><b>0161234567</b>
+                                </div>
+                                <div class="gitem row">
+                                    <span class="meta">Kelas</span><b>1A</b>
+                                </div>
+                                <div class="gitem row">
+                                    <span class="meta">Wali kelas</span
+                                    ><b>Bu Nur</b>
+                                </div>
+                                <div class="note" style="margin-top: 6px">
+                                    Data salah? Sampaikan ke wali kelas.
+                                </div>
+                            </div>
+                            <button class="btn wide">Ubah sandi</button>
+                            <button
+                                class="btn wide"
+                                style="color: var(--destructive)"
+                            >
+                                Keluar
+                            </button>
+                        </div>
+                        <div class="bottomnav n5">
+                            <span>Beranda</span><span>Tugas</span
+                            ><span>Jadwal</span><span>Poin</span
+                            ><span class="on">Akun</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- A5 -->
+            <section id="a5">
+                <h1>A5 · Beranda siswa di desktop (1280 px)</h1>
+                <p class="lead">
+                    Aturan tata letak yang sama dengan wali (A7): di ≥ 1024 px
+                    menu bawah pindah ke tab di kepala, isi menjadi dua kolom.
+                    Di bawah 1024 px tampil persis seperti A3.
+                </p>
+                <div class="desk">
+                    <div class="dtop">
+                        <b>MI Darul Istiqamah</b>
+                        <div class="tabs">
+                            <span class="on">Beranda</span><span>Tugas</span
+                            ><span>Jadwal</span><span>Poin</span
+                            ><span>Akun</span>
+                        </div>
+                    </div>
+                    <div class="dbody">
+                        <div class="dcol">
+                            <div class="idcard">
+                                <div class="avatar">RR</div>
+                                <div>
+                                    <b>Rizki Ramadhan</b>
+                                    <div class="note">
+                                        NIS 2026014 · Kelas 1A
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sum2">
+                                <div class="gcard">
+                                    <div class="note">Poin kebaikan</div>
+                                    <div class="n">35</div>
+                                </div>
+                                <div class="gcard">
+                                    <div class="note">Poin pelanggaran</div>
+                                    <div class="n">5</div>
+                                </div>
+                            </div>
+                            <div class="sum2">
+                                <div class="gcard">
+                                    <b>Hafalan</b>
+                                    <div class="note">Al-Fil · lancar</div>
+                                </div>
+                                <div class="gcard">
+                                    <b>Presensi</b>
+                                    <div class="note">Masuk 06.52</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dcol">
+                            <div class="attn">
+                                <div>
+                                    <b>Ujian online dibuka</b>
+                                    <div class="note">
+                                        Matematika · sampai 10.30 WITA
+                                    </div>
+                                </div>
+                                <button class="btn sm primary">Mulai</button>
+                            </div>
+                            <div class="grid2">
+                                <div class="gcard">
+                                    <h4>Jadwal hari ini</h4>
+                                    <div class="gitem">
+                                        <b>07.30–08.40 · Matematika</b>
+                                        <div class="meta">Bu Nur</div>
+                                    </div>
+                                    <div class="gitem">
+                                        <b>08.40–09.50 · Bahasa Arab</b>
+                                        <div class="meta">Ust. Hasan</div>
+                                    </div>
+                                </div>
+                                <div class="gcard">
+                                    <h4>Tugas mendekati tenggat</h4>
+                                    <div class="gitem">
+                                        <b>Latihan penjumlahan</b>
+                                        <div class="meta">
+                                            Matematika · besok 07.00
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- A6 -->
+            <section id="a6">
+                <h1>A6 · Kisi menu wali tanpa duplikat</h1>
+                <p class="lead">
+                    Kisi hanya memuat tujuan yang <b>tidak</b> ada di menu bawah
+                    atau di kartu ringkasan beranda. Dompet sudah ditautkan dari
+                    kartu ringkasan, jadi keluar dari kisi. Kisi dikelompokkan
+                    tiga supaya 18+ item tetap terbaca. Butir bergaris
+                    putus-putus = menu baru T-2420, tampil hanya bila datanya
+                    ada untuk anak itu.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">
+                            MI Darul Istiqamah<br /><b
+                                style="color: var(--foreground)"
+                                >Aisyah Putri ▾</b
+                            >
+                        </div>
+                        <div class="ph-body">
+                            <div class="sum2">
+                                <div class="gcard">
+                                    <div class="note">Sisa tagihan</div>
+                                    <div class="n">Rp350.000</div>
+                                </div>
+                                <div class="gcard">
+                                    <div class="note">Saldo kantin</div>
+                                    <div class="n">Rp42.000</div>
+                                </div>
+                            </div>
+                            <div class="kgrp">Belajar</div>
+                            <div class="kisi">
+                                <span><i></i>Jadwal</span
+                                ><span><i></i>Tugas &amp; PR</span
+                                ><span><i></i>Nilai ujian</span
+                                ><span><i></i>Rapor</span
+                                ><span class="new"
+                                    ><i></i>Ekstra&shy;kurikuler</span
+                                ><span class="new"
+                                    ><i></i>Perpus&shy;takaan</span
+                                >
+                            </div>
+                            <div class="kgrp">Kehadiran &amp; adab</div>
+                            <div class="kisi">
+                                <span><i></i>Presensi</span
+                                ><span><i></i>Ajukan izin</span
+                                ><span><i></i>Hafalan</span
+                                ><span><i></i>Pembiasaan</span
+                                ><span><i></i>Perilaku</span
+                                ><span><i></i>Karakter</span
+                                ><span class="new"><i></i>Asrama</span>
+                            </div>
+                            <div class="kgrp">Sekolah</div>
+                            <div class="kisi">
+                                <span class="new"><i></i>Profil anak</span
+                                ><span class="new"
+                                    ><i></i>Kontak wali kelas</span
+                                ><span><i></i>Agenda</span
+                                ><span><i></i>Layanan</span
+                                ><span><i></i>Surat BK</span
+                                ><span><i></i>Pengaduan</span>
+                            </div>
+                            <div class="kisi">
+                                <span class="gone"><i></i>Dompet</span>
+                            </div>
+                        </div>
+                        <div class="bottomnav">
+                            <span class="on">Beranda</span><span>Tagihan</span
+                            ><span>Riwayat</span><span>Akun</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="legend">
+                    Urutan dan kelompok ditentukan di server
+                    (<code>GuardianHomeSummaryService::shortcuts</code>, tambah
+                    kunci <code>group</code>). Layanan dan Surat BK tetap hanya
+                    tampil bila ada data, seperti sekarang.
+                </p>
+            </section>
+
+            <!-- A7 -->
+            <section id="a7">
+                <h1>A7 · Beranda wali di desktop: dua kolom</h1>
+                <p class="lead">
+                    Sekarang konten wali dikunci <code>max-w-xl</code> (± 576
+                    px) di semua layar. Usulan: di ≥ 1024 px lebar maks ± 1120
+                    px, kiri = identitas anak + ringkasan + hari ini, kanan =
+                    kisi menu + kartu lain. Menu bawah menjadi tab di kepala.
+                    <b>HP tidak berubah.</b>
+                </p>
+                <div class="desk">
+                    <div class="dtop">
+                        <div>
+                            <div class="note">MI Darul Istiqamah</div>
+                            <b>Aisyah Putri ▾</b>
+                        </div>
+                        <div class="tabs">
+                            <span class="on">Beranda</span><span>Tagihan</span
+                            ><span>Riwayat</span><span>Akun</span>
+                        </div>
+                        <span class="note">Kotak masuk</span>
+                    </div>
+                    <div class="dbody">
+                        <div class="dcol">
+                            <div class="idcard">
+                                <div class="avatar">AP</div>
+                                <div>
+                                    <b>Aisyah Putri</b>
+                                    <div class="note">
+                                        NIS 2025031 · Kelas 2B
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sum2">
+                                <div class="gcard">
+                                    <div class="note">Sisa tagihan</div>
+                                    <div class="n">Rp350.000</div>
+                                </div>
+                                <div class="gcard">
+                                    <div class="note">Saldo kantin</div>
+                                    <div class="n">Rp42.000</div>
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Hari ini</h4>
+                                <div class="row">
+                                    <b>Masuk 06.52</b
+                                    ><span class="badge b-ok">Tepat waktu</span>
+                                </div>
+                                <div class="note" style="margin-top: 6px">
+                                    Sen H · Sel H · Rab T · Kam H · Jum –
+                                </div>
+                                <button
+                                    class="btn wide"
+                                    style="margin-top: 10px"
+                                >
+                                    Ajukan izin atau sakit
+                                </button>
+                            </div>
+                        </div>
+                        <div class="dcol">
+                            <div class="kisi">
+                                <span><i></i>Jadwal</span
+                                ><span><i></i>Tugas &amp; PR</span
+                                ><span><i></i>Nilai ujian</span
+                                ><span><i></i>Rapor</span
+                                ><span><i></i>Presensi</span
+                                ><span><i></i>Hafalan</span
+                                ><span><i></i>Pembiasaan</span
+                                ><span><i></i>Perilaku</span
+                                ><span><i></i>Karakter</span
+                                ><span><i></i>Profil anak</span
+                                ><span><i></i>Agenda</span
+                                ><span><i></i>Pengaduan</span>
+                            </div>
+                            <div class="grid2">
+                                <div class="gcard">
+                                    <h4>Ujian</h4>
+                                    <div class="gitem">
+                                        <b>PTS Matematika</b>
+                                        <div class="meta">Kamis, 10 Des</div>
+                                    </div>
+                                </div>
+                                <div class="gcard">
+                                    <h4>Buku saku</h4>
+                                    <div class="gitem">
+                                        <b>+35 kebaikan · 5 pelanggaran</b>
+                                        <div class="meta">
+                                            Membantu teman membersihkan kelas
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="legend">
+                    Desktop memakai satu kisi tanpa judul kelompok (enam kolom
+                    cukup); HP memakai kisi berkelompok A6.
+                </p>
+            </section>
+
+            <!-- A8 -->
+            <section id="a8">
+                <h1>A8 · Menu baru wali (baca-saja)</h1>
+                <p class="lead">
+                    Lima halaman baru di bawah <code>guardian.students.*</code>
+                    dengan policy per anak. Masing-masing muncul di kisi hanya
+                    bila ada data. Tanpa tombol ubah.
+                </p>
+                <div class="phones">
+                    <div class="phone">
+                        <div class="ph-top">Ekstrakurikuler · Aisyah Putri</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <div class="gitem">
+                                    <b>Pramuka</b>
+                                    <div class="meta">
+                                        Sabtu 14.00–16.00 · Pembina: Pak Arif
+                                    </div>
+                                </div>
+                                <div class="gitem">
+                                    <b>Tahfiz</b>
+                                    <div class="meta">
+                                        Rabu 13.30–15.00 · Ust. Hasan
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Perpustakaan · Aisyah Putri</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Sedang dipinjam</h4>
+                                <div class="gitem row">
+                                    <div>
+                                        <b>Kisah 25 Nabi</b>
+                                        <div class="meta">
+                                            Kembali 12 Des 2026
+                                        </div>
+                                    </div>
+                                    <span class="badge b-mute"
+                                        >3 hari lagi</span
+                                    >
+                                </div>
+                                <div class="gitem row">
+                                    <div>
+                                        <b>Ensiklopedia Hewan</b>
+                                        <div class="meta">
+                                            Kembali 1 Des 2026
+                                        </div>
+                                    </div>
+                                    <span class="badge b-bad"
+                                        >Terlambat 4 hari</span
+                                    >
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Asrama · Aisyah Putri</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Kamar</h4>
+                                <div class="note">
+                                    Asrama Putri · Kamar Khadijah 3
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <h4>Izin pulang &amp; kunjungan</h4>
+                                <div class="gitem row">
+                                    <div>
+                                        <b>Izin pulang</b>
+                                        <div class="meta">19–21 Des 2026</div>
+                                    </div>
+                                    <span class="badge b-ok">Disetujui</span>
+                                </div>
+                                <div class="gitem row">
+                                    <div>
+                                        <b>Kunjungan</b>
+                                        <div class="meta">
+                                            Ahad, 6 Des · 09.00
+                                        </div>
+                                    </div>
+                                    <span class="badge b-mute">Terjadwal</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Profil anak</div>
+                        <div class="ph-body">
+                            <div class="idcard">
+                                <div class="avatar">AP</div>
+                                <div>
+                                    <b>Aisyah Putri</b>
+                                    <div class="note">
+                                        NIS 2025031 · Kelas 2B
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="gcard">
+                                <div class="gitem row">
+                                    <span class="meta">NISN</span
+                                    ><b>0159876543</b>
+                                </div>
+                                <div class="gitem row">
+                                    <span class="meta">Tempat, tgl lahir</span
+                                    ><b>Kolaka, 3 Mei 2018</b>
+                                </div>
+                                <div class="gitem row">
+                                    <span class="meta">Alamat</span
+                                    ><b>Jl. Pemuda 12</b>
+                                </div>
+                            </div>
+                            <button class="btn wide">
+                                Lihat kartu pelajar
+                            </button>
+                            <div class="note">
+                                Data salah? Hubungi wali kelas.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="phone">
+                        <div class="ph-top">Kontak wali kelas</div>
+                        <div class="ph-body">
+                            <div class="gcard">
+                                <h4>Bu Nur Aini</h4>
+                                <div class="note">Wali kelas 2B</div>
+                                <button
+                                    class="btn primary wide"
+                                    style="margin-top: 12px"
+                                >
+                                    Kirim pesan WhatsApp
+                                </button>
+                                <div class="note" style="margin-top: 8px">
+                                    Jam layanan 07.00–15.00 WITA, hari sekolah.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="decide">
+                    <b
+                        >Perlu keputusan pemilik sebelum T-2420 Kontak wali
+                        kelas:</b
+                    >
+                    nomor tujuan tombol WhatsApp. (a) Nomor sekolah per unit
+                    dari Pengaturan, sama untuk semua kelas, paling aman untuk
+                    privasi guru. (b) Nomor HP wali kelas, hanya bila admin
+                    mencentang izin per guru. (c) Keduanya: nomor guru bila
+                    diizinkan, selain itu nomor sekolah. Rekomendasi Claude:
+                    (c). Jam layanan diambil dari pengaturan yang sama.
+                </div>
+            </section>
+
+            <!-- A9 -->
+            <section id="a9">
+                <h1>A9 · Empat keadaan</h1>
+                <p class="lead">
+                    Berlaku untuk setiap kartu dan halaman baru di atas.
+                </p>
+                <div class="states">
+                    <div class="state">
+                        <b>Memuat</b>
+                        <div class="sk" style="width: 70%"></div>
+                        <div class="sk"></div>
+                        <div class="sk" style="width: 50%"></div>
+                    </div>
+                    <div class="state">
+                        <b>Kosong</b>
+                        Belum ada tugas dari guru. Tugas baru muncul di sini
+                        beserta tenggatnya.
+                    </div>
+                    <div class="state">
+                        <b>Galat</b>
+                        Jadwal tidak bisa dimuat. Periksa koneksi lalu
+                        <a href="#">coba lagi</a>.
+                    </div>
+                    <div class="state">
+                        <b>Berhasil</b>
+                        Sandi berhasil diubah. (toast singkat, halaman tetap)
+                    </div>
+                </div>
+            </section>
+        </main>
+    </body>
+</html>

@@ -26,7 +26,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
     - **Perpustakaan**: buku yang sedang dipinjam dan tenggat kembali (`admin/book-loans`).
     - **Profil anak**: biodata dan kartu pelajar (`admin/students`, `admin/student-cards`).
     - **Kontak wali kelas**: nama dan tombol WhatsApp ke nomor sekolah atau wali kelas yang diizinkan admin.
-5. Semua pekerjaan mengikuti `docs/DESIGN.md`, dan mockup diperbarui Claude lebih dulu (`docs/mockup/menu.html`, bagian siswa dan wali).
+5. Semua pekerjaan mengikuti `docs/DESIGN.md` dan mockup **`docs/mockup/akun-siswa-wali.html`** (A1–A9, dibuat Claude 2026-12-05; `menu.html` adalah ekspor SVG yang tidak disunting tangan).
 
 **Akibat.** Tidak ada perubahan alur, kebijakan uang, atau migrasi untuk butir 1–3. Butir 4 bisa butuh pengaturan admin untuk nomor kontak wali kelas (diputuskan saat tugasnya dikerjakan). Tugas: P-33 di `docs/TODO.md`.
 
