@@ -12,7 +12,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-**UI Izin Pegawai — Codex, 2026-12-05.** Tombol Tolak memakai tint merah muda dari token destructive. Nama pemberi keputusan dipindah dari Aksi ke Keterangan di bawah alasan, dengan teks Disetujui oleh atau Ditolak oleh. Build di folder sementara, aset disalin sebelum manifest diganti, dan aset baru diverifikasi di dikolaka.com. `composer check`: Pint, PHPStan, 1300 tes (11896 asersi), dan TypeScript lulus. Pemeriksaan format global gagal pada empat berkas tak terlacak di `my-playwright/`; pemeriksaan berkas terlacak lulus. Perubahan sumber belum di-commit.
+**UI Izin Pegawai — Codex, 2026-12-05.** Tombol Tolak memakai tint merah muda dari token destructive. Nama pemberi keputusan tampil sebagai “oleh …” di bawah badge pada kolom Status bila tersedia. Kolom Keterangan memuat alasan izin. Build di folder sementara, aset disalin sebelum manifest diganti, dan aset baru diverifikasi di dikolaka.com. `composer check`: Pint, PHPStan, 1300 tes (11896 asersi), dan TypeScript lulus. Pemeriksaan format global gagal pada empat berkas tak terlacak di `my-playwright/`; pemeriksaan berkas terlacak lulus. Perubahan sumber belum di-commit.
 
 **Status Kehadiran kembali rata kiri — Codex, 2026-12-05.** Sesuai koreksi pemilik, perubahan perataan pada Presensi Mapel dan Presensi Pegawai dikembalikan ke versi awal. Build lulus dan kedua aset diverifikasi di dikolaka.com. Pada `composer check`, 1299/1300 tes lulus. Satu tes membaca manifest Vite saat build berlangsung dan lulus pada pengujian ulang terarah bersama tes presensi (12/12).
 
