@@ -81,8 +81,6 @@ final class PpdbSelectionScheduleController extends Controller
                         $reason = 'Pendaftar sudah menjadi siswa.';
                     } elseif ($applicant->decision !== 'pending') {
                         $reason = 'Keputusan seleksi sudah dicatat.';
-                    } elseif ($attendance !== SelectionAttendance::Scheduled) {
-                        $reason = 'Kehadiran sudah dicatat.';
                     } elseif ($selectedSession->starts_at->gt($now)) {
                         $reason = 'Sesi belum dimulai.';
                     }

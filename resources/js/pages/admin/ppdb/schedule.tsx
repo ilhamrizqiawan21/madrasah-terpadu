@@ -23,6 +23,11 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatDate, formatTime } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
@@ -174,18 +179,44 @@ export default function PpdbSelectionSchedule({
         {
             key: 'pick',
             label: 'Pilih',
-            render: (participant) => (
-                <span title={participant.record_disabled_reason ?? undefined}>
+            render: (participant) => {
+                const reason = participant.record_disabled_reason;
+                const reasonId = `attendance-disabled-${participant.id}`;
+                const checkbox = (
                     <Checkbox
                         checked={selected.includes(participant.id)}
                         disabled={!participant.can_record}
                         aria-label={`Pilih ${participant.name}`}
+                        aria-describedby={reason ? reasonId : undefined}
                         onCheckedChange={(checked) =>
                             toggleParticipant(participant.id, checked === true)
                         }
                     />
-                </span>
-            ),
+                );
+
+                if (reason === null) {
+                    return checkbox;
+                }
+
+                return (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span
+                                tabIndex={0}
+                                className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                {checkbox}
+                                <span id={reasonId} className="sr-only">
+                                    {reason}
+                                </span>
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-64">
+                            {reason}
+                        </TooltipContent>
+                    </Tooltip>
+                );
+            },
         },
         {
             key: 'participant',

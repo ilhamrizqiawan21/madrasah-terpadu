@@ -6,6 +6,7 @@ use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Enums\SelectionAttendance;
 use App\Models\AcademicYear;
+use App\Models\AuditLog;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
@@ -71,6 +72,29 @@ test('kehadiran massal sukses mencatat semua peserta dalam sesi', function (): v
 
     expect($first->fresh()->selection_attendance)->toBe(SelectionAttendance::Present)
         ->and($second->fresh()->selection_attendance)->toBe(SelectionAttendance::Present);
+});
+
+test('kehadiran yang sudah dicatat dapat dikoreksi massal dan tetap dapat dipilih', function (): void {
+    $applicant = scheduleApplicant($this->wave, $this->session, 'S-004', 'Dewi');
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.schedule.attendance'), [
+        'applicant_ids' => [$applicant->id], 'attendance' => 'present',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'wave' => $this->wave->id, 'session' => $this->session->id,
+    ]))->assertInertia(fn (Assert $page) => $page
+        ->where('participants.0.attendance', 'present')
+        ->where('participants.0.can_record', true));
+
+    $this->actingAs($this->admin)->post(route('admin.ppdb.schedule.attendance'), [
+        'applicant_ids' => [$applicant->id], 'attendance' => 'absent',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($applicant->fresh()->selection_attendance)->toBe(SelectionAttendance::Absent)
+        ->and(AuditLog::query()->where('action', 'ppdb.attendance_recorded')
+            ->where('subject_type', PpdbApplicant::class)
+            ->where('subject_id', $applicant->id)->count())->toBe(2);
 });
 
 test('kehadiran massal batal seluruhnya dan menyebut peserta yang tidak sah', function (): void {
