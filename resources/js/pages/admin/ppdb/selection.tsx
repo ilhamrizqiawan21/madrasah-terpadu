@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { UserCheck } from 'lucide-react';
+import { CircleCheck, CircleX, UserCheck } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
@@ -56,6 +56,7 @@ type Row = {
     student_nis: string | null;
     missing_summary: string | null;
     flow?: string;
+    result_announced?: boolean;
     disqualified_at?: string | null;
     expired?: boolean;
     disqualification_reason?: string | null;
@@ -76,6 +77,8 @@ type Announcement = {
     pending: number;
     not_recorded: number;
     disabled_reason: string | null;
+    per_applicant: boolean;
+    announced_applicants: number;
 };
 
 type Props = {
@@ -136,6 +139,21 @@ export default function PpdbSelection({
         applicant_ids: [] as number[],
         classroom_id: NONE,
     });
+    const [decideOpen, setDecideOpen] = useState<'passed' | 'failed' | null>(
+        null,
+    );
+    const decideForm = useForm({
+        applicant_ids: [] as number[],
+        decision: 'passed',
+        decision_note: '',
+    });
+
+    // ADR-060: pendaftar belum dinilai bisa diputuskan massal; hasilnya langsung diumumkan.
+    const decidable = (r: Row): boolean =>
+        r.status === 'paid' &&
+        !r.disqualified_at &&
+        !r.expired &&
+        r.decision === 'pending';
 
     const notReadyReason = (r: Row): string | null => {
         if (r.status === 'converted') {
@@ -164,8 +182,13 @@ export default function PpdbSelection({
         return null;
     };
     const selectedRows = applicants.data.filter((r) => selected.includes(r.id));
-    const selectedUnit = selectedRows[0]?.unit_id;
-    const selectedYear = selectedRows[0]?.academic_year_id;
+    // Mode pilihan ditentukan baris pertama: memutuskan (belum dinilai) atau menjadikan siswa (siap).
+    const decideMode = selectedRows.length > 0 && decidable(selectedRows[0]);
+    const convertMode = selectedRows.length > 0 && !decideMode;
+    const selectedUnit = convertMode ? selectedRows[0]?.unit_id : undefined;
+    const selectedYear = convertMode
+        ? selectedRows[0]?.academic_year_id
+        : undefined;
     const requiresClassroom = selectedRows.some((r) => r.flow === 'staged');
 
     const visit = (changes: Partial<Props['filters']>): void => {
@@ -202,6 +225,27 @@ export default function PpdbSelection({
         scoreForm.put(PpdbController.score.url(target.id), {
             preserveScroll: true,
             onSuccess: () => setTarget(null),
+        });
+    };
+
+    const openDecide = (decision: 'passed' | 'failed'): void => {
+        decideForm.clearErrors();
+        decideForm.setData({
+            applicant_ids: selected,
+            decision,
+            decision_note: '',
+        });
+        setDecideOpen(decision);
+    };
+
+    const submitDecide = (e: FormEvent): void => {
+        e.preventDefault();
+        decideForm.post(PpdbController.decideMany.url(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setDecideOpen(null);
+                setSelected([]);
+            },
         });
     };
 
@@ -260,7 +304,14 @@ export default function PpdbSelection({
             key: 'pick',
             label: 'Pilih',
             render: (r) => {
-                const reason = notReadyReason(r);
+                const canDecide = decidable(r);
+                const reason = canDecide
+                    ? decideMode || selectedRows.length === 0
+                        ? null
+                        : 'Selesaikan pilihan "Jadikan siswa" lebih dulu.'
+                    : convertMode || selectedRows.length === 0
+                      ? notReadyReason(r)
+                      : 'Hanya pendaftar belum dinilai yang bisa dipilih bersama.';
                 if (reason !== null) {
                     return (
                         <Tooltip>
@@ -270,7 +321,7 @@ export default function PpdbSelection({
                                     className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <Checkbox
-                                        aria-label={`${r.name} belum bisa dijadikan siswa: ${reason}`}
+                                        aria-label={`${r.name} tidak bisa dipilih: ${reason}`}
                                         checked={false}
                                         disabled
                                     />
@@ -284,7 +335,11 @@ export default function PpdbSelection({
                 }
                 return (
                     <Checkbox
-                        aria-label={`Pilih ${r.name}`}
+                        aria-label={
+                            canDecide
+                                ? `Pilih ${r.name} untuk diputuskan`
+                                : `Pilih ${r.name} untuk dijadikan siswa`
+                        }
                         checked={selected.includes(r.id)}
                         disabled={
                             (selectedUnit !== undefined &&
@@ -399,10 +454,36 @@ export default function PpdbSelection({
                     actions={
                         <>
                             <ExportButtons current />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={!decideMode}
+                                onClick={() => openDecide('failed')}
+                            >
+                                <CircleX
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Tidak luluskan
+                                {decideMode ? ` (${selected.length})` : ''}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={!decideMode}
+                                onClick={() => openDecide('passed')}
+                            >
+                                <CircleCheck
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                                Luluskan
+                                {decideMode ? ` (${selected.length})` : ''}
+                            </Button>
                             {
                                 <Button
                                     type="button"
-                                    disabled={selected.length === 0}
+                                    disabled={!convertMode}
                                     onClick={() => {
                                         convertForm.clearErrors();
                                         convertForm.setData(
@@ -416,7 +497,8 @@ export default function PpdbSelection({
                                         className="size-4"
                                         strokeWidth={1.75}
                                     />
-                                    Jadikan siswa ({selected.length})
+                                    Jadikan siswa
+                                    {convertMode ? ` (${selected.length})` : ''}
                                 </Button>
                             }
                         </>
@@ -454,7 +536,22 @@ export default function PpdbSelection({
                     />
                 </div>
 
-                {announcement ? (
+                {announcement?.per_applicant ? (
+                    <section className="rounded-lg border border-border bg-card p-4 shadow-xs">
+                        <h2 className="font-semibold">
+                            Hasil diumumkan per pendaftar
+                        </h2>
+                        <p className="text-sm text-muted-foreground tabular-nums">
+                            {announcement.passed} lulus, {announcement.failed}{' '}
+                            tidak lulus, {announcement.pending} belum dinilai
+                        </p>
+                        <p className="mt-1 text-sm">
+                            Keputusan Lulus atau Tidak lulus langsung terlihat
+                            di akun pendaftar dan orang tua. Tagihan daftar
+                            ulang terbit untuk yang lulus.
+                        </p>
+                    </section>
+                ) : announcement ? (
                     <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                             <h2 className="font-semibold">
@@ -497,7 +594,9 @@ export default function PpdbSelection({
                     </section>
                 ) : (
                     <p className="text-sm text-muted-foreground">
-                        Pilih gelombang untuk mengumumkan hasil seleksi.
+                        Centang pendaftar yang belum dinilai untuk meluluskan
+                        beberapa sekaligus. Pilih gelombang untuk melihat
+                        ringkasan hasil.
                     </p>
                 )}
 
@@ -587,12 +686,29 @@ export default function PpdbSelection({
                             </SelectTrigger>
                             <SelectContent>
                                 {decisions.map((d) => (
-                                    <SelectItem key={d.value} value={d.value}>
+                                    <SelectItem
+                                        key={d.value}
+                                        value={d.value}
+                                        disabled={
+                                            d.value === 'pending' &&
+                                            target?.flow === 'staged' &&
+                                            target.result_announced === true
+                                        }
+                                    >
                                         {d.label}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
+                        {target?.flow === 'staged' &&
+                        !target.result_announced &&
+                        scoreForm.data.decision !== 'pending' ? (
+                            <p className="text-sm text-muted-foreground">
+                                Hasil langsung terlihat di akun pendaftar dan
+                                orang tua. Bila lulus, tagihan daftar ulang
+                                terbit dengan tenggat satu bulan.
+                            </p>
+                        ) : null}
                         <InputError message={scoreForm.errors.decision} />
                     </div>
                     <div className="grid gap-1.5">
@@ -609,6 +725,56 @@ export default function PpdbSelection({
                             maxLength={500}
                         />
                     </div>
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={decideOpen !== null}
+                onOpenChange={(o) => !o && setDecideOpen(null)}
+                title={
+                    decideOpen === 'passed'
+                        ? `Luluskan ${selected.length} pendaftar`
+                        : `Nyatakan ${selected.length} pendaftar tidak lulus`
+                }
+                description={
+                    decideOpen === 'passed'
+                        ? 'Hasil langsung terlihat di akun pendaftar dan orang tua. Tagihan daftar ulang terbit dengan tenggat satu bulan.'
+                        : 'Hasil langsung terlihat di akun pendaftar dan orang tua.'
+                }
+                onSubmit={submitDecide}
+                processing={decideForm.processing}
+                submitLabel={
+                    decideOpen === 'passed' ? 'Luluskan' : 'Tidak luluskan'
+                }
+            >
+                <div className="space-y-3">
+                    <ul className="max-h-40 overflow-y-auto text-sm">
+                        {selectedRows.map((r) => (
+                            <li key={r.id}>
+                                {r.registration_number} · {r.name}
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="decide-note">Catatan (opsional)</Label>
+                        <Textarea
+                            id="decide-note"
+                            value={decideForm.data.decision_note}
+                            onChange={(e) =>
+                                decideForm.setData(
+                                    'decision_note',
+                                    e.target.value,
+                                )
+                            }
+                            maxLength={500}
+                        />
+                    </div>
+                    <InputError
+                        message={
+                            decideForm.errors.applicant_ids ??
+                            decideForm.errors.decision
+                        }
+                    />
                 </div>
             </FormDialog>
 

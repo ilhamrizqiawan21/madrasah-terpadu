@@ -222,7 +222,7 @@ class PpdbPortalController extends Controller
             return $applicant;
         }
 
-        abort_unless($applicant->wave->flow === PpdbFlow::Legacy || $applicant->wave->isAnnounced(), 403, 'Hasil seleksi belum diumumkan.');
+        abort_unless($applicant->wave->flow === PpdbFlow::Legacy || $applicant->isResultAnnounced(), 403, 'Hasil seleksi belum diumumkan.');
 
         return Inertia::render('student/portal/announcements', [
             'applicant' => $this->portal->applicantHeader($applicant),
@@ -242,7 +242,7 @@ class PpdbPortalController extends Controller
     public function acceptanceLetter(Request $request, SettingsRepository $settings): HttpResponse
     {
         $applicant = $this->requireApplicant($request);
-        abort_unless($applicant->wave->isAnnounced() && $applicant->decision === 'passed', 403);
+        abort_unless($applicant->isResultAnnounced() && $applicant->decision === 'passed', 403);
 
         $applicant->loadMissing(['unit', 'wave.academicYear']);
         $foundationName = (string) ($settings->get(SettingKey::FoundationName) ?? config('sekolah.foundation_name', 'Yayasan Amal Jaya Berkah'));

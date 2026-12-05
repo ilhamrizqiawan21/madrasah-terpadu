@@ -180,7 +180,7 @@ final class PpdbPortalService
             'expired' => $applicant->isExpired(),
             'access' => [
                 'documents' => app(PpdbRequirementService::class)->isUnlocked($applicant),
-                'announcements' => $applicant->wave->flow === PpdbFlow::Legacy || $applicant->wave->isAnnounced(),
+                'announcements' => $applicant->wave->flow === PpdbFlow::Legacy || $applicant->isResultAnnounced(),
             ],
         ];
     }
@@ -256,7 +256,7 @@ final class PpdbPortalService
                 'action_label' => 'Lengkapi',
                 'target' => 'documents',
             ];
-        } elseif ($wave->isAnnounced() && $applicant->decision === 'passed' && $applicant->reregistered_at === null && $applicant->status !== PpdbApplicant::CONVERTED) {
+        } elseif ($applicant->isResultAnnounced() && $applicant->decision === 'passed' && $applicant->reregistered_at === null && $applicant->status !== PpdbApplicant::CONVERTED) {
             $actionNeeded = [
                 'title' => 'Hasil seleksi sudah diumumkan',
                 'description' => 'Lihat hasil seleksi dan lakukan konfirmasi daftar ulang.',
@@ -276,10 +276,10 @@ final class PpdbPortalService
             ? 'Tidak ada syarat berkas unggah'
             : "{$acceptedCount} dari {$totalSlots} diterima".($revisionSlots !== [] ? ' · '.count($revisionSlots).' perlu perbaikan' : '');
 
-        $testDone = $applicant->academic_score !== null || $applicant->interview_score !== null || $wave->isAnnounced();
+        $testDone = $applicant->academic_score !== null || $applicant->interview_score !== null || $applicant->isResultAnnounced();
         $testMeta = $wave->test_schedule ?: 'Menunggu jadwal dari panitia';
 
-        $announced = $wave->isAnnounced();
+        $announced = $applicant->isResultAnnounced();
         $resultMeta = $announced
             ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision)
             : ($wave->announcement_on !== null
@@ -352,7 +352,7 @@ final class PpdbPortalService
             $applicant->disqualified_at !== null => ['Gugur', 'destructive'],
             $applicant->isExpired() => ['Kedaluwarsa', 'muted'],
             ! $applicant->isPaid() => ['Belum bayar formulir', 'attention'],
-            $wave->flow === PpdbFlow::Legacy || $wave->isAnnounced() => match (true) {
+            $wave->flow === PpdbFlow::Legacy || $applicant->isResultAnnounced() => match (true) {
                 $applicant->decision === 'failed' => ['Tidak lulus', 'muted'],
                 $applicant->decision !== 'passed' => ['Menunggu penilaian', 'attention'],
                 $wave->flow === PpdbFlow::Legacy => ['Lulus seleksi', 'success'],
@@ -376,7 +376,7 @@ final class PpdbPortalService
         $applicant->loadMissing(['wave', 'selectionSession', 'entranceBill']);
         $wave = $applicant->wave;
         $formPaid = $applicant->isPaid() || $wave->form_fee === 0;
-        $announced = $wave->isAnnounced();
+        $announced = $applicant->isResultAnnounced();
         $passed = $announced && $applicant->decision === 'passed' && $applicant->disqualified_at === null;
         $active = $applicant->disqualified_at === null && (! $announced || $passed);
         $bill = $applicant->entranceBill;
@@ -404,7 +404,7 @@ final class PpdbPortalService
                 ['step' => 1, 'title' => 'Pendaftaran dan akun', 'meta' => $applicant->registration_number, 'state' => 'done'],
                 ['step' => 2, 'title' => 'Pembayaran formulir', 'meta' => $formPaid ? 'Lunas' : 'Belum lunas', 'state' => $formPaid ? 'done' : 'now'],
                 ['step' => 3, 'title' => 'Pilih jadwal seleksi', 'meta' => $applicant->selectionSession !== null ? $applicant->selectionSession->starts_at->setTimezone(AppTimezone::name())->translatedFormat('l, j F Y, H.i').' WITA' : 'Pilih dari jadwal yang disediakan sekolah', 'state' => $applicant->selection_session_id !== null ? 'done' : ($formPaid && $active ? 'now' : 'upcoming')],
-                ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $attended ? 'Kehadiran telah dicatat' : 'Ikuti jadwal yang dipilih', 'state' => $attended ? 'done' : ($applicant->selection_session_id !== null && $active ? 'now' : 'upcoming')],
+                ['step' => 4, 'title' => 'Seleksi dan wawancara', 'meta' => $attended ? 'Kehadiran telah dicatat' : ($announced ? 'Sudah dinilai panitia' : 'Ikuti jadwal yang dipilih'), 'state' => $attended || $announced ? 'done' : ($applicant->selection_session_id !== null && $active ? 'now' : 'upcoming')],
                 ['step' => 5, 'title' => 'Pengumuman penerimaan', 'meta' => $announced ? (PpdbApplicant::DECISIONS[$applicant->decision] ?? $applicant->decision) : 'Menunggu keputusan sekolah', 'state' => $announced ? 'done' : ($attended ? 'now' : 'upcoming')],
                 ['step' => 6, 'title' => 'Pembayaran uang pangkal', 'meta' => $entrancePaid ? 'Lunas' : ($passed ? 'Bayar lunas paling lambat '.($bill?->due_at->setTimezone(AppTimezone::name())->translatedFormat('j F Y') ?? 'satu bulan setelah pengumuman') : 'Terbuka setelah diterima'), 'state' => $entrancePaid ? 'done' : ($passed ? 'now' : 'upcoming')],
                 ['step' => 7, 'title' => 'Lengkapi persyaratan', 'meta' => $complete ? 'Persyaratan lengkap' : 'Isian data dan unggah berkas', 'state' => $complete ? 'done' : ($entrancePaid ? 'now' : 'upcoming')],
@@ -470,7 +470,7 @@ final class PpdbPortalService
             && $applicant->disqualified_at === null
             && $applicant->decision === 'pending'
             && $applicant->selection_attendance === SelectionAttendance::Scheduled
-            && ! $wave->isAnnounced()
+            && ! $applicant->isResultAnnounced()
             && ! $wave->hasAcademicYearStarted()
             && $lastDay !== null
             && $now->lt($lastDay->setTimeFromTimeString((string) last($this->calendar->hours($wave, $lastDay))));
@@ -481,7 +481,7 @@ final class PpdbPortalService
             'locked' => $locked,
             'contact' => $wave->contact,
             // Jadwal ditampilkan sampai hasil diumumkan; sesudahnya yang penting tahap berikutnya.
-            'finished' => $wave->isAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
+            'finished' => $applicant->isResultAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
             'form_paid' => $applicant->isPaid(),
             'disqualified_at' => $applicant->disqualified_at?->setTimezone(AppTimezone::name())->toIso8601String(),
             'disqualification_reason' => $applicant->disqualification_reason,
@@ -505,7 +505,7 @@ final class PpdbPortalService
     {
         $applicant->loadMissing(['wave.academicYear', 'student.enrollments.classroom.homeroomTeacher:id,name']);
         $wave = $applicant->wave;
-        $announced = $wave->isAnnounced();
+        $announced = $applicant->isResultAnnounced();
         $enrollment = $this->activeEnrollment($applicant);
 
         return [
@@ -975,7 +975,7 @@ final class PpdbPortalService
         return DB::transaction(function () use ($applicant, $actor): PpdbApplicant {
             $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
 
-            if (! $locked->wave->isAnnounced() || $locked->decision !== 'passed') {
+            if (! $locked->isResultAnnounced() || $locked->decision !== 'passed') {
                 throw ValidationException::withMessages(['reregistration' => 'Konfirmasi daftar ulang hanya untuk pendaftar yang dinyatakan lulus setelah pengumuman.']);
             }
 

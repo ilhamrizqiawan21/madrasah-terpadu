@@ -149,7 +149,7 @@ final class PpdbRequirementService
         }
 
         return $applicant->disqualified_at === null
-            && $applicant->wave->isAnnounced()
+            && $applicant->isResultAnnounced()
             && $applicant->decision === 'passed'
             && $applicant->entranceBill !== null
             && $applicant->entranceBill->isPaid();
@@ -308,7 +308,7 @@ final class PpdbRequirementService
         if ($applicant->disqualified_at !== null) {
             $reasons[] = 'pendaftaran sudah gugur';
         }
-        if (! $applicant->wave->isAnnounced() || $applicant->decision !== 'passed') {
+        if (! $applicant->isResultAnnounced() || $applicant->decision !== 'passed') {
             $reasons[] = 'hasil kelulusan belum diumumkan';
         }
         if ($applicant->entranceBill === null || ! $applicant->entranceBill->isPaid()) {
@@ -420,7 +420,7 @@ final class PpdbRequirementService
         if (! $unlocked) {
             if ($applicant->disqualified_at !== null) {
                 $lockReason = 'Pendaftaran telah gugur.';
-            } elseif (! $wave->isAnnounced() || $applicant->decision !== 'passed') {
+            } elseif (! $applicant->isResultAnnounced() || $applicant->decision !== 'passed') {
                 $lockReason = 'Persyaratan terbuka setelah hasil seleksi dinyatakan lulus.';
             } else {
                 $lockReason = 'Lunasi uang pangkal terlebih dahulu untuk membuka tahap persyaratan.';

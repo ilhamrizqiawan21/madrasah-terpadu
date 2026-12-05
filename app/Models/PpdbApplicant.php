@@ -65,6 +65,7 @@ use Illuminate\Validation\ValidationException;
  * @property SelectionAttendance $selection_attendance
  * @property CarbonImmutable|null $selection_attended_at
  * @property CarbonImmutable|null $disqualified_at
+ * @property CarbonImmutable|null $result_announced_at
  * @property string|null $disqualification_reason
  * @property-read PpdbSelectionSession|null $selectionSession
  * @property-read PpdbEntranceBill|null $entranceBill
@@ -126,6 +127,7 @@ class PpdbApplicant extends Model
             'selection_attended_at' => 'immutable_datetime',
             'selection_attendance' => SelectionAttendance::class,
             'disqualified_at' => 'immutable_datetime',
+            'result_announced_at' => 'immutable_datetime',
             'birth_date' => 'immutable_date',
             'fee_paid_at' => 'immutable_datetime',
             'converted_at' => 'immutable_datetime',
@@ -212,6 +214,16 @@ class PpdbApplicant extends Model
     public function selectionSession(): BelongsTo
     {
         return $this->belongsTo(PpdbSelectionSession::class, 'selection_session_id');
+    }
+
+    /**
+     * Hasil seleksi pendaftar ini sudah terlihat di portal (ADR-060). Gelombang bertahap mengumumkan per
+     * pendaftar (`result_announced_at`); gelombang legacy dan gelombang bertahap lama yang sudah diumumkan
+     * per gelombang memakai `ppdb_waves.announced_at`.
+     */
+    public function isResultAnnounced(): bool
+    {
+        return $this->result_announced_at !== null || $this->wave->isAnnounced();
     }
 
     public function assertNotDisqualified(): void

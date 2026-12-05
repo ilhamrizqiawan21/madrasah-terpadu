@@ -90,15 +90,13 @@ test('alur PPDB bertahap berjalan runtut dari pendaftaran sampai menjadi siswa',
     $this->actingAs($admin)->post(route('admin.ppdb.waves.announce', $wave), [])->assertSessionHasErrors();
     $this->actingAs($admin)->put(route('admin.ppdb.selection.score', $applicant), ['academic_score' => 85, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasNoErrors();
 
-    // Sebelum pengumuman: belum ada tagihan uang pangkal, persyaratan masih terkunci.
-    expect($applicant->fresh()->entranceBill)->toBeNull();
-    $this->actingAs($student)->post(route('student.portal.requirements.answers'), ['answers' => ['nik' => '7401010101010001']])->assertSessionHasErrors();
-
-    // 6. Pengumuman serentak → tagihan uang pangkal terbit dengan tenggat 1 bulan.
-    Carbon::setTestNow('2027-01-15 10:00:00');
-    $this->actingAs($admin)->post(route('admin.ppdb.waves.announce', $wave), [])->assertSessionHasNoErrors();
+    // 6. ADR-060: keputusan langsung diumumkan ke pendaftar ini → tagihan uang pangkal terbit dengan tenggat
+    // 1 bulan dari keputusan; persyaratan masih terkunci sampai uang pangkal lunas.
     $bill = $applicant->fresh()->entranceBill;
-    expect($bill->amount)->toBe(2500000)->and($bill->due_at->setTimezone('Asia/Makassar')->toDateString())->toBe('2027-02-15');
+    expect($applicant->fresh()->result_announced_at)->not->toBeNull()
+        ->and($bill->amount)->toBe(2500000)->and($bill->due_at->setTimezone('Asia/Makassar')->toDateString())->toBe('2027-01-17');
+    $this->actingAs($student)->post(route('student.portal.requirements.answers'), ['answers' => ['nik' => '7401010101010001']])->assertSessionHasErrors();
+    Carbon::setTestNow('2027-01-15 10:00:00');
     $this->actingAs($student)->get(route('student.home'))->assertOk()->assertInertia(fn (Assert $p) => $p
         ->where('applicant.access.announcements', true)->where('applicant.access.documents', false));
     $this->actingAs($guardian)->get(route('guardian.billing'))->assertOk()->assertInertia(fn (Assert $p) => $p

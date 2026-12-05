@@ -63,7 +63,7 @@ final class PpdbEntrancePaymentService
     {
         $applicant->assertNotDisqualified();
         $applicant->assertNotExpired();
-        if ($applicant->wave->flow !== PpdbFlow::Staged || $applicant->wave->announced_at === null || $applicant->decision !== 'passed') {
+        if ($applicant->wave->flow !== PpdbFlow::Staged || ! $applicant->isResultAnnounced() || $applicant->decision !== 'passed') {
             throw ValidationException::withMessages(['bill' => 'Uang pangkal hanya dapat dibayar setelah dinyatakan lulus.']);
         }
         if ($applicant->wave->reregistration_final_on !== null) {
@@ -87,7 +87,7 @@ final class PpdbEntrancePaymentService
                 throw ValidationException::withMessages(['reason' => 'Alasan persetujuan wajib diisi, maksimal 1000 karakter, untuk tagihan belum lunas.']);
             }
             $applicant->assertNotDisqualified();
-            if ($applicant->decision !== 'passed' || ! $applicant->wave->isAnnounced()) {
+            if ($applicant->decision !== 'passed' || ! $applicant->isResultAnnounced()) {
                 throw ValidationException::withMessages(['bill' => 'Pendaftaran belum dinyatakan lulus.']);
             }
             if ($locked->late_approved_at !== null) {
@@ -146,7 +146,7 @@ final class PpdbEntrancePaymentService
                     return 'reregistration_quota_full';
                 }
             }
-            if ($applicant->disqualified_at !== null || $applicant->decision !== 'passed' || $applicant->wave->flow !== PpdbFlow::Staged || ! $applicant->wave->isAnnounced()) {
+            if ($applicant->disqualified_at !== null || $applicant->decision !== 'passed' || $applicant->wave->flow !== PpdbFlow::Staged || ! $applicant->isResultAnnounced()) {
                 return 'needs_review';
             }
             if ($applicant->wave->hasAcademicYearStartedAt($paidAt)) {

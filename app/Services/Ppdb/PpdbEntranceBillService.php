@@ -117,38 +117,16 @@ final class PpdbEntranceBillService
             if ($locked->entrance_fee === null && $issuing) {
                 throw ValidationException::withMessages(['entrance_fee' => 'Atur nominal uang pangkal sebelum mengumumkan pendaftar lulus.']);
             }
+            $due = $locked->entrance_fee_due_at ?? $locked->announced_at->setTimezone(AppTimezone::name())->addMonthNoOverflow();
             if ($locked->entrance_fee_due_at === null) {
-                $locked->forceFill(['entrance_fee_due_at' => $locked->announced_at->setTimezone(AppTimezone::name())->addMonthNoOverflow()])->save();
+                $locked->forceFill(['entrance_fee_due_at' => $due])->save();
             }
-            $spp = $issuing && $locked->spp_fee_type_id !== null
-                ? $this->selectSpp($locked->unit_id, $locked->spp_fee_type_id)
-                : null;
-            $sppPeriod = $spp !== null ? $locked->academicYear->starts_on->toImmutable()->startOfMonth()->toDateString() : null;
-            $sppAmount = $spp === null ? 0 : ($locked->spp_amount ?? $spp->default_amount);
+            $spp = $issuing ? $this->sppFor($locked) : null;
 
             $count = 0;
-            $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, $spp, $sppAmount, $sppPeriod, &$count): void {
+            $eligible->orderBy('id')->lockForUpdate()->chunkById(100, function ($applicants) use ($locked, $actor, $spp, $due, &$count): void {
                 foreach ($applicants as $applicant) {
-                    $entranceAmount = (match ($applicant->gender) {
-                        'L' => $locked->entrance_fee_male,
-                        'P' => $locked->entrance_fee_female,
-                        default => null,
-                    }) ?? $locked->entrance_fee;
-                    $lines = $locked->entrance_components[$applicant->gender === 'P' ? 'P' : 'L'] ?? null;
-                    if ($lines !== null) {
-                        $entranceAmount = array_sum(array_column($lines, 'amount'));
-                    }
-                    $bill = PpdbEntranceBill::query()->create([
-                        'ppdb_applicant_id' => $applicant->id,
-                        'amount' => $entranceAmount + $sppAmount,
-                        'entrance_amount' => $entranceAmount,
-                        'entrance_lines' => $lines,
-                        'spp_fee_type_id' => $spp?->id,
-                        'spp_amount' => $sppAmount,
-                        'spp_period' => $sppPeriod,
-                        'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $locked->entrance_fee_due_at,
-                    ]);
-                    $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'entrance_amount', 'entrance_lines', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at']), $actor->id);
+                    $this->createBill($locked, $applicant, $spp, $due, $actor);
                     $count++;
                 }
             });
@@ -157,11 +135,71 @@ final class PpdbEntranceBillService
         });
     }
 
+    /**
+     * Terbitkan tagihan daftar ulang satu pendaftar yang baru diumumkan lulus (ADR-060). Pemanggil memegang
+     * kunci gelombang dan pendaftar. Tenggat standar 1 bulan dihitung dari pengumuman pendaftar ini.
+     */
+    public function issueForApplicant(PpdbWave $lockedWave, PpdbApplicant $lockedApplicant, User $actor): ?PpdbEntranceBill
+    {
+        if ($lockedWave->flow !== PpdbFlow::Staged || $lockedApplicant->decision !== 'passed' || $lockedApplicant->disqualified_at !== null
+            || $lockedApplicant->result_announced_at === null) {
+            return null;
+        }
+        $lockedWave->loadMissing('academicYear');
+        if ($lockedWave->hasAcademicYearStarted()) {
+            return null;
+        }
+        $existing = $lockedApplicant->entranceBill()->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+        if ($lockedWave->entrance_fee === null) {
+            throw ValidationException::withMessages(['decision' => 'Atur uang pangkal gelombang (Pengaturan PPDB → tab Uang pangkal & SPP) sebelum meluluskan pendaftar.']);
+        }
+        $due = $lockedApplicant->result_announced_at->setTimezone(AppTimezone::name())->addMonthNoOverflow()->endOfDay();
+
+        return $this->createBill($lockedWave, $lockedApplicant, $this->sppFor($lockedWave), $due, $actor);
+    }
+
+    private function sppFor(PpdbWave $wave): ?FeeType
+    {
+        return $wave->spp_fee_type_id !== null ? $this->selectSpp($wave->unit_id, $wave->spp_fee_type_id) : null;
+    }
+
+    /** Rincian uang pangkal (ADR-059) dan SPP bulan pertama dibekukan ke tagihan saat terbit. */
+    private function createBill(PpdbWave $wave, PpdbApplicant $applicant, ?FeeType $spp, CarbonImmutable $due, User $actor): PpdbEntranceBill
+    {
+        $sppPeriod = $spp !== null ? $wave->academicYear->starts_on->toImmutable()->startOfMonth()->toDateString() : null;
+        $sppAmount = $spp === null ? 0 : ($wave->spp_amount ?? $spp->default_amount);
+        $entranceAmount = (match ($applicant->gender) {
+            'L' => $wave->entrance_fee_male,
+            'P' => $wave->entrance_fee_female,
+            default => null,
+        }) ?? $wave->entrance_fee;
+        $lines = $wave->entrance_components[$applicant->gender === 'P' ? 'P' : 'L'] ?? null;
+        if ($lines !== null) {
+            $entranceAmount = array_sum(array_column($lines, 'amount'));
+        }
+        $bill = PpdbEntranceBill::query()->create([
+            'ppdb_applicant_id' => $applicant->id,
+            'amount' => $entranceAmount + $sppAmount,
+            'entrance_amount' => $entranceAmount,
+            'entrance_lines' => $lines,
+            'spp_fee_type_id' => $spp?->id,
+            'spp_amount' => $sppAmount,
+            'spp_period' => $sppPeriod,
+            'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $due,
+        ]);
+        $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'entrance_amount', 'entrance_lines', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at']), $actor->id);
+
+        return $bill;
+    }
+
     public function forApplicant(PpdbApplicant $applicant, User $actor): ?PpdbEntranceBill
     {
         $fresh = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->firstOrFail();
         app(PpdbPortalService::class)->assertCanAccessApplicant($fresh, $actor);
-        if ($fresh->wave->flow !== PpdbFlow::Staged || $fresh->wave->announced_at === null || $fresh->decision !== 'passed' || $fresh->disqualified_at !== null) {
+        if ($fresh->wave->flow !== PpdbFlow::Staged || ! $fresh->isResultAnnounced() || $fresh->decision !== 'passed' || $fresh->disqualified_at !== null) {
             return null;
         }
 

@@ -33,7 +33,9 @@ use App\Support\AppTimezone;
 use App\Support\InitialPassword;
 use App\Support\Money;
 use App\Support\PhoneNumber;
+use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -503,24 +505,37 @@ final class PpdbService
     public function score(PpdbApplicant $applicant, ?int $academic, ?int $interview, string $decision, ?string $note, User $actor): PpdbApplicant
     {
         return DB::transaction(function () use ($applicant, $academic, $interview, $decision, $note, $actor): PpdbApplicant {
-            PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
-            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $wave = PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->setRelation('wave', $wave);
+            if (! UnitScope::allows($actor, $locked->unit_id)) {
+                throw new AuthorizationException('Anda tidak berhak menilai pendaftar di unit ini.');
+            }
             $locked->assertNotDisqualified();
             if ($locked->status === PpdbApplicant::CONVERTED) {
                 throw ValidationException::withMessages(['decision' => 'Pendaftar sudah menjadi siswa; nilai seleksi tidak bisa diubah.']);
             }
-            $decisionChangedAfterAnnounce = $locked->wave->isAnnounced() && $locked->decision !== $decision;
-            if ($decisionChangedAfterAnnounce && $locked->wave->flow === PpdbFlow::Staged && ($locked->entranceBill()->whereNotNull('paid_at')->exists() || $locked->paymentOrders()->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)->exists())) {
+            $staged = $wave->flow === PpdbFlow::Staged;
+            $wasAnnounced = $locked->isResultAnnounced();
+            if ($wasAnnounced && $staged && $decision === 'pending') {
+                throw ValidationException::withMessages(['decision' => 'Hasil sudah diumumkan ke pendaftar; keputusan tidak dapat dikembalikan ke "Belum dinilai".']);
+            }
+            // ADR-060: di alur bertahap keputusan Lulus/Tidak lulus langsung diumumkan per pendaftar.
+            $announcingNow = $staged && ! $wasAnnounced && $decision !== 'pending';
+            if ($announcingNow && $decision === 'passed' && ! $locked->isPaid()) {
+                throw ValidationException::withMessages(['decision' => "{$locked->name} belum melunasi biaya formulir."]);
+            }
+            $decisionChangedAfterAnnounce = $wasAnnounced && $locked->decision !== $decision;
+            if ($decisionChangedAfterAnnounce && $staged && ($locked->entranceBill()->whereNotNull('paid_at')->exists() || $locked->paymentOrders()->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)->exists())) {
                 throw ValidationException::withMessages(['decision' => 'Keputusan tidak dapat diubah setelah ada order atau pelunasan uang pangkal. Hubungi penanggung jawab keuangan.']);
             }
             if ($decisionChangedAfterAnnounce && ($note === null || trim($note) === '')) {
                 throw ValidationException::withMessages(['decision_note' => 'Alasan perubahan keputusan wajib diisi setelah hasil diumumkan.']);
             }
             if ($decision === 'passed' && $locked->decision !== 'passed') {
-                PpdbWave::query()->whereKey($locked->ppdb_wave_id)->lockForUpdate()->first();
-                $passed = PpdbApplicant::query()->where('ppdb_wave_id', $locked->ppdb_wave_id)->where('decision', 'passed')->count();
-                if ($passed >= $locked->wave->quota) {
-                    throw ValidationException::withMessages(['decision' => "Kuota gelombang {$locked->wave->name} ({$locked->wave->quota} siswa) sudah penuh."]);
+                $passed = PpdbApplicant::query()->where('ppdb_wave_id', $wave->id)->where('decision', 'passed')->whereNull('disqualified_at')->count();
+                if ($passed >= $wave->quota) {
+                    throw ValidationException::withMessages(['decision' => "Kuota gelombang {$wave->name} ({$wave->quota} siswa) sudah penuh."]);
                 }
             }
             $before = $locked->only(['academic_score', 'interview_score', 'decision', 'decision_note']);
@@ -536,19 +551,77 @@ final class PpdbService
                 $actor->id,
             );
 
-            if ($decisionChangedAfterAnnounce) {
-                if ($decision === 'passed') {
-                    app(PpdbEntranceBillService::class)->issueForWave($locked->wave, $actor);
-                }
+            $perApplicant = $staged && ! $wave->isAnnounced();
+            if ($announcingNow || ($perApplicant && $decisionChangedAfterAnnounce && $decision === 'passed')) {
+                // Koreksi ke Lulus dihitung sebagai pengumuman baru agar tenggat uang pangkal tetap satu bulan penuh.
+                $locked->forceFill(['result_announced_at' => CarbonImmutable::now(AppTimezone::name())])->save();
+                $this->audit->record('ppdb.result_announced', $locked, null, [
+                    'decision' => $decision,
+                    'result_announced_at' => $locked->result_announced_at?->toIso8601String(),
+                ], $actor->id);
+            }
+            if ($decision === 'passed' && ($announcingNow || $decisionChangedAfterAnnounce)) {
+                $perApplicant
+                    ? app(PpdbEntranceBillService::class)->issueForApplicant($wave, $locked, $actor)
+                    : app(PpdbEntranceBillService::class)->issueForWave($wave, $actor);
+            }
+
+            if ($announcingNow) {
+                app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked->loadMissing(['user', 'student.guardians.user']), new PpdbStatusNotification(
+                    titleText: 'Hasil Seleksi PPDB Diumumkan',
+                    bodyText: "Hasil seleksi {$wave->name} untuk ananda {$locked->name} sudah diumumkan. Buka portal untuk melihatnya.",
+                    targetUrl: '/siswa/pengumuman',
+                    tagKey: "ppdb-result-{$locked->id}",
+                ));
+            } elseif ($decisionChangedAfterAnnounce) {
                 app(PpdbPortalService::class)->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
                     titleText: 'Pembaruan Hasil Seleksi PPDB',
-                    bodyText: "Hasil seleksi {$locked->wave->name} untuk ananda {$locked->name} telah diperbarui panitia.",
+                    bodyText: "Hasil seleksi {$wave->name} untuk ananda {$locked->name} telah diperbarui panitia.",
                     targetUrl: '/siswa/pengumuman',
                     tagKey: "ppdb-decision-changed-{$locked->id}",
                 ));
             }
 
             return $locked;
+        });
+    }
+
+    /**
+     * Keputusan massal dari layar Seleksi & Penerimaan (ADR-060 butir 4): semua atau tidak sama sekali.
+     * Nilai yang sudah ada dipertahankan; kuota diperiksa berurutan di bawah kunci gelombang yang sama.
+     *
+     * @param  list<int>  $ids
+     */
+    public function decideMany(array $ids, string $decision, ?string $note, User $actor): int
+    {
+        if (! in_array($decision, ['passed', 'failed'], true)) {
+            throw ValidationException::withMessages(['decision' => 'Pilih Lulus atau Tidak lulus.']);
+        }
+
+        return DB::transaction(function () use ($ids, $decision, $note, $actor): int {
+            $applicants = PpdbApplicant::query()->whereKey($ids)->orderBy('id')->get();
+            if ($applicants->count() !== count(array_unique($ids))) {
+                throw ValidationException::withMessages(['applicant_ids' => 'Sebagian pendaftar tidak ditemukan.']);
+            }
+            // Kunci gelombang lebih dulu dengan urutan tetap, sama seperti alur lain.
+            PpdbWave::query()->whereKey($applicants->pluck('ppdb_wave_id')->unique()->sort()->values()->all())
+                ->orderBy('id')->lockForUpdate()->get();
+            $changed = 0;
+            foreach ($applicants as $applicant) {
+                if ($applicant->decision === $decision) {
+                    continue;
+                }
+                try {
+                    $this->score($applicant, $applicant->academic_score, $applicant->interview_score, $decision, $note ?? $applicant->decision_note, $actor);
+                } catch (ValidationException $e) {
+                    throw ValidationException::withMessages([
+                        'applicant_ids' => "{$applicant->name} ({$applicant->registration_number}): ".collect($e->errors())->flatten()->first(),
+                    ]);
+                }
+                $changed++;
+            }
+
+            return $changed;
         });
     }
 

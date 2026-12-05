@@ -51,8 +51,9 @@ final class PpdbReregistrationPolicy
         $count = 0;
         PpdbWave::query()
             ->where('flow', PpdbFlow::Staged->value)
-            ->whereNotNull('announced_at')
             ->whereNotNull('reregistration_final_on')
+            // ADR-060: pengumuman per pendaftar; cukup gelombang yang sudah punya tagihan daftar ulang.
+            ->whereHas('applicants', fn (Builder $query) => $query->whereHas('entranceBill'))
             ->select('id')
             ->chunkById(100, function ($waves) use (&$count): void {
                 foreach ($waves as $wave) {
@@ -70,7 +71,7 @@ final class PpdbReregistrationPolicy
     /** Dipanggil dalam transaksi yang memegang kunci gelombang. */
     public function disqualifyLocked(PpdbWave $wave): int
     {
-        if ($wave->reregistration_final_on === null || $wave->flow !== PpdbFlow::Staged || ! $wave->isAnnounced()) {
+        if ($wave->reregistration_final_on === null || $wave->flow !== PpdbFlow::Staged) {
             return 0;
         }
         $now = CarbonImmutable::now(PpdbInterviewCalendar::TIMEZONE);

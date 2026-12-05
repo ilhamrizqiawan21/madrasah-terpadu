@@ -55,6 +55,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
 
         Route::get('seleksi', 'selection')->name('selection.index');
         Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');
+        Route::post('seleksi/keputusan-massal', 'decideMany')->name('selection.decide-many');
         Route::post('seleksi/konversi', 'convert')->name('selection.convert');
     });
 

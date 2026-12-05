@@ -69,7 +69,8 @@ test('alur PPDB: gelombang, daftar, bayar formulir ke buku kas, seleksi dengan k
         ->and(CashEntry::query()->whereNotNull('reverses_entry_id')->count())->toBe(1);
     $this->actingAs($this->admin)->post(route('admin.ppdb.cashier.pay', $one), ['cash_box_id' => $bankBoxId])->assertSessionHasNoErrors();
 
-    // Seleksi: kuota 1, lulus kedua ditolak.
+    // Seleksi: kuota 1, lulus kedua ditolak. ADR-060: lulus langsung diumumkan, uang pangkal wajib diatur dulu.
+    app(PpdbEntranceBillService::class)->configureFee($wave, 1000000, $this->admin);
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $one), ['academic_score' => 80, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->put(route('admin.ppdb.selection.score', $two), ['academic_score' => 85, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasErrors('decision');
     expect($one->fresh()->average())->toBe(85.0);

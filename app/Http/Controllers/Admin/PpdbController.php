@@ -398,6 +398,9 @@ class PpdbController extends Controller
                 'reregistration_deadline' => $selectedWave->reregistration_deadline?->toDateString(),
                 'passed' => $passed, 'failed' => $failed, 'pending' => $pending,
                 'not_recorded' => $notRecorded, 'disabled_reason' => $reason,
+                // ADR-060: gelombang bertahap yang belum diumumkan per gelombang memakai pengumuman per pendaftar.
+                'per_applicant' => $selectedWave->announced_at === null,
+                'announced_applicants' => (clone $participants)->whereNotNull('result_announced_at')->count(),
             ];
         }
 
@@ -461,6 +464,23 @@ class PpdbController extends Controller
         );
 
         return $this->done("Hasil seleksi {$applicant->name} disimpan.");
+    }
+
+    /** Keputusan massal Lulus/Tidak lulus (ADR-060); pada alur bertahap langsung diumumkan per pendaftar. */
+    public function decideMany(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'applicant_ids.*' => ['integer', 'distinct'],
+            'decision' => ['required', Rule::in(['passed', 'failed'])],
+            'decision_note' => ['nullable', 'string', 'max:500'],
+        ], [], ['applicant_ids' => 'pendaftar', 'decision' => 'keputusan']);
+
+        $ids = array_values(array_map('intval', (array) $data['applicant_ids']));
+        $changed = $this->service->decideMany($ids, (string) $data['decision'], $data['decision_note'] ?? null, $this->actor($request));
+        $label = $data['decision'] === 'passed' ? 'lulus' : 'tidak lulus';
+
+        return $this->done("{$changed} pendaftar dinyatakan {$label}.");
     }
 
     public function convert(Request $request): RedirectResponse
@@ -786,6 +806,7 @@ class PpdbController extends Controller
             'selection_attendance_label' => $a->selection_attendance->label(),
             'disqualified_at' => $a->disqualified_at?->setTimezone($tz)->toIso8601String(),
             'disqualification_reason' => $a->disqualification_reason,
+            'result_announced' => $a->isResultAnnounced(),
             'entrance_bill_paid' => $a->entranceBill?->isPaid() ?? false,
             'requirements_summary' => $reqSummary,
             'birth_date' => $a->birth_date?->toDateString(),

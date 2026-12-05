@@ -186,6 +186,12 @@ Tagihan uang pangkal disimpan di `ppdb_entrance_bills` milik pendaftar, terpisah
 - Panitia mengisi komponen uang pangkal per kelamin (nama + nominal bebas) dan boleh mengetik nominal SPP bulan pertama untuk jenis SPP yang dipilih. Saat terbit, tagihan membekukan daftar komponen (`entrance_lines`), `entrance_amount` = jumlah komponen kelamin pendaftar, dan `spp_amount` = nominal ketikan atau tarif jenis SPP.
 - Komponen hanya rincian tampilan: seluruhnya tetap satu entri kas di pos Uang Pangkal PPDB dan satu baris uang pangkal di Midtrans. Jalur SPP tidak berubah.
 
+### Pengumuman per pendaftar (ADR-060, T-2415)
+
+- Pada gelombang bertahap yang tidak diumumkan per gelombang, keputusan Lulus/Tidak lulus panitia (satu pendaftar atau massal) langsung mengisi `ppdb_applicants.result_announced_at`. Untuk yang lulus, tagihan daftar ulang terbit di transaksi yang sama (`PpdbEntranceBillService::issueForApplicant`, kunci **`wave → applicant`** dipegang pemanggil) dengan rincian ADR-059 dibekukan dan `due_at` = akhir hari WITA `result_announced_at` + 1 bulan kalender. Tanpa uang pangkal yang diatur, keputusan Lulus ditolak dan tidak ada yang tersimpan.
+- Pemeriksaan bayar (kasir, order Midtrans, settlement) memakai `PpdbApplicant::isResultAnnounced()` (per pendaftar atau `announced_at` gelombang lama). Kebijakan kursi/gugur T-2414 tidak berubah: tetap dihitung dari `ppdb_entrance_bills.due_at` per tagihan; tugas harian kini memeriksa semua gelombang bertahap ber-batas akhir yang punya tagihan.
+- Koreksi Tidak lulus → Lulus setelah diumumkan dihitung pengumuman baru (tenggat satu bulan dari koreksi). Perubahan keputusan tetap ditolak bila sudah ada order atau pelunasan uang pangkal; kembali ke "Belum dinilai" ditolak.
+
 ### Kuota dan batas akhir daftar ulang (T-2414)
 
 - Panitia menetapkan batas akhir per gelombang. Pembayaran masih dapat diproses sampai akhir tanggal tersebut (WITA). Gelombang dengan batas akhir aktif menerima pembayaran lewat tenggat standar selama masih tersedia kursi. Gelombang yang belum mengisi batas akhir tetap memakai persetujuan keterlambatan yang ada.

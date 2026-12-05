@@ -424,7 +424,7 @@ final class PpdbSelectionSessionService
     private function assertEditable(PpdbApplicant $applicant, PpdbWave $wave): void
     {
         $applicant->assertNotDisqualified();
-        if ($applicant->ppdb_wave_id !== $wave->id || $applicant->unit_id !== $wave->unit_id || $wave->flow !== PpdbFlow::Staged || $wave->announced_at !== null || $applicant->status === PpdbApplicant::CONVERTED || $applicant->decision !== 'pending') {
+        if ($applicant->ppdb_wave_id !== $wave->id || $applicant->unit_id !== $wave->unit_id || $wave->flow !== PpdbFlow::Staged || $wave->announced_at !== null || $applicant->result_announced_at !== null || $applicant->status === PpdbApplicant::CONVERTED || $applicant->decision !== 'pending') {
             throw ValidationException::withMessages(['session' => 'Jadwal hanya dapat diubah pada alur bertahap sebelum penilaian dan pengumuman.']);
         }
     }
