@@ -63,6 +63,98 @@ test('jadwal hanya menampilkan gelombang staged dan rekap sesi terpilih', functi
         ->where('participants.0.attendance_label', 'Belum dicatat'));
 });
 
+test('jadwal mencari dan menyaring peserta di server dengan urutan tanggal dan jam', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 09:00:00', 'Asia/Makassar'));
+    $later = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->addDay()->setTime(8, 0),
+        'ends_at' => now()->addDay()->setTime(9, 0),
+        'capacity' => 15,
+    ]);
+    $first = scheduleApplicant($this->wave, $this->session, 'S-010', 'Ahmad');
+    $second = scheduleApplicant($this->wave, $later, 'S-011', 'Budi');
+    $second->forceFill(['selection_attendance' => SelectionAttendance::Present])->save();
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'wave' => $this->wave->id,
+        'q' => 'S-011',
+        'date_from' => '2027-01-02',
+        'date_to' => '2027-01-02',
+        'attendance' => SelectionAttendance::Present->value,
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('filters.q', 'S-011')
+        ->where('filters.date_from', '2027-01-02')
+        ->where('filters.date_to', '2027-01-02')
+        ->where('filters.attendance', 'present')
+        ->has('participants', 1)
+        ->where('participants.0.id', $second->id)
+        ->where('participants.0.name', 'Budi'));
+
+    expect($first->fresh()->selection_attendance)->toBe(SelectionAttendance::Scheduled);
+});
+
+test('jadwal menampilkan tab belum terjadwal dalam tabel yang sama', function (): void {
+    $unassigned = PpdbApplicant::query()->forceCreate([
+        'unit_id' => $this->wave->unit_id,
+        'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'S-020',
+        'name' => 'Citra',
+        'gender' => 'P',
+        'status' => PpdbApplicant::PAID,
+        'fee_paid_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'wave' => $this->wave->id,
+        'tab' => 'unassigned',
+        'q' => 'Citra',
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('filters.tab', 'unassigned')
+        ->has('participants', 1)
+        ->where('participants.0.id', $unassigned->id)
+        ->where('participants.0.can_place', true));
+});
+
+test('hasil yang sudah diumumkan tidak dapat dipindah dari jadwal', function (): void {
+    $applicant = scheduleApplicant($this->wave, $this->session, 'S-030', 'Dina');
+    $applicant->forceFill([
+        'decision' => 'passed',
+        'result_announced_at' => now(),
+    ])->save();
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'wave' => $this->wave->id,
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('participants.0.id', $applicant->id)
+        ->where('participants.0.can_reschedule', false));
+});
+
+test('saringan unit tidak membocorkan jadwal unit lain saat mencari', function (): void {
+    $otherWave = PpdbWave::query()->create([
+        'unit_id' => $this->unit->id,
+        'academic_year_id' => $this->wave->academic_year_id,
+        'name' => 'Gelombang MI lain',
+        'quota' => 20,
+        'form_fee' => 0,
+        'flow' => PpdbFlow::Staged,
+    ]);
+    $otherSession = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $otherWave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+        'capacity' => 15,
+    ]);
+    scheduleApplicant($otherWave, $otherSession, 'S-040', 'Tidak Terlihat');
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.schedule.index', [
+        'unit_id' => $this->otherUnit->id,
+        'q' => 'Tidak Terlihat',
+    ]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('participants', 0)
+        ->where('filters.unit_id', $this->otherUnit->id));
+});
+
 test('admin mengikuti unit gelombang yang dipilih dari URL', function (): void {
     $ra = Unit::factory()->create(['code' => 'RA2']);
     $wave = PpdbWave::query()->create([

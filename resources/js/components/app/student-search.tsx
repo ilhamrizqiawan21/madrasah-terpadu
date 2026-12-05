@@ -5,20 +5,24 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 /**
- * Kotak cari nama/NIS siswa untuk daftar server. Mengubah parameter `search` pada URL halaman
+ * Kotak cari nama/NIS siswa untuk daftar server. Mengubah parameter pencarian pada URL halaman
  * saat ini (parameter lain dipertahankan, halaman kembali ke 1) dengan jeda 300 ms.
  */
 export function StudentSearch({
     value,
     className,
     placeholder = 'Cari nama atau NIS',
+    queryKey = 'search',
 }: {
     value: string;
     className?: string;
     placeholder?: string;
+    queryKey?: string;
 }) {
     const [text, setText] = useState(value);
     const first = useRef(true);
+
+    useEffect(() => setText(value), [value]);
 
     useEffect(() => {
         if (first.current) {
@@ -31,9 +35,9 @@ export function StudentSearch({
             const params = new URLSearchParams(window.location.search);
 
             if (text.trim() === '') {
-                params.delete('search');
+                params.delete(queryKey);
             } else {
-                params.set('search', text.trim());
+                params.set(queryKey, text.trim());
             }
 
             params.delete('page');
@@ -45,7 +49,7 @@ export function StudentSearch({
         }, 300);
 
         return () => window.clearTimeout(timer);
-    }, [text]);
+    }, [queryKey, text]);
 
     return (
         <div className={cn('relative w-full sm:w-64', className)}>

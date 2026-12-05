@@ -8,11 +8,14 @@ import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
 import { EmptyState } from '@/components/app/empty-state';
+import { ErrorState } from '@/components/app/error-state';
+import { ExportButtons } from '@/components/app/export-buttons';
 import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
-import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
+import { StudentSearch } from '@/components/app/student-search';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -24,46 +27,29 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
-import { formatDate, formatLongDate, formatTime, todayIso } from '@/lib/format';
+import { formatDate, formatTime, todayIso } from '@/lib/format';
 import { dashboard } from '@/routes/admin';
 
 type Option = { value: string; label: string };
-
-type Session = {
-    id: number;
-    starts_at: string;
-    ends_at: string;
-    capacity: number | null;
-    booked_count: number;
-    present_count: number;
-    absent_count: number;
-    scheduled_count: number;
-    is_active: boolean;
-};
 
 type Participant = {
     id: number;
     registration_number: string;
     name: string;
-    attendance: 'scheduled' | 'present' | 'absent';
+    gender: string;
+    wave_id: number;
+    wave: string;
+    starts_at: string | null;
+    ends_at: string | null;
+    attendance: 'scheduled' | 'present' | 'absent' | null;
     attendance_label: string;
     can_record: boolean;
     record_disabled_reason: string | null;
     can_reschedule: boolean;
-};
-
-type Unassigned = {
-    id: number;
-    registration_number: string;
-    name: string;
-    fee_paid_at: string | null;
-    window_ends_on: string | null;
+    can_place: boolean;
+    fee_paid_at?: string | null;
+    window_ends_on?: string | null;
 };
 
 type Props = {
@@ -73,13 +59,22 @@ type Props = {
         unit_id: number | null;
         wave: number | null;
         session: number | null;
+        q: string;
+        date_from: string | null;
+        date_to: string | null;
+        attendance: string;
+        tab: 'scheduled' | 'unassigned';
     };
     selectedWave: { id: number; name: string; unit: string } | null;
-    sessions: Session[];
-    selectedSession: Pick<Session, 'id' | 'starts_at' | 'ends_at'> | null;
     participants: Participant[];
-    unassigned: Unassigned[];
-    canAssign: boolean;
+    pagination: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
     interviewHours: Record<number, string[]>;
 };
 
@@ -90,11 +85,8 @@ function interviewTimes(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
 
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-    return hours[weekday || 7] ?? [];
-}
 
-function sessionLabel(session: Pick<Session, 'starts_at' | 'ends_at'>): string {
-    return `${formatDate(session.starts_at)} · ${formatTime(session.starts_at)}–${formatTime(session.ends_at)} WITA`;
+    return hours[weekday || 7] ?? [];
 }
 
 function attendanceVariant(
@@ -112,11 +104,8 @@ export default function PpdbSelectionSchedule({
     units,
     filters,
     selectedWave,
-    sessions,
-    selectedSession,
     participants,
-    unassigned,
-    canAssign,
+    pagination,
     interviewHours,
 }: Props) {
     const [selected, setSelected] = useState<number[]>([]);
@@ -124,6 +113,8 @@ export default function PpdbSelectionSchedule({
         applicant: Pick<Participant, 'id' | 'name'>;
         isPlacement: boolean;
     } | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
     const attendanceForm = useForm<{
         applicant_ids: number[];
         attendance: 'present' | 'absent';
@@ -138,29 +129,37 @@ export default function PpdbSelectionSchedule({
         interviewForm.data.date,
         interviewHours,
     );
-    const sessionsByDate = new Map<string, Session[]>();
-    for (const session of sessions) {
-        const date = formatLongDate(session.starts_at);
-        const daySessions = sessionsByDate.get(date) ?? [];
-        daySessions.push(session);
-        sessionsByDate.set(date, daySessions);
-    }
 
-    const visit = (changes: Partial<Props['filters']>): void => {
-        router.get(
-            PpdbSelectionScheduleController.index.url(),
-            Object.fromEntries(
-                Object.entries({ ...filters, ...changes }).filter(
-                    ([, value]) => value !== null,
-                ),
+    const visit = (changes: Partial<Props['filters']>, page = 1): void => {
+        const query = Object.fromEntries(
+            Object.entries({ ...filters, ...changes }).filter(
+                ([key, value]) =>
+                    key !== 'session' && value !== null && value !== '',
             ),
-            { preserveState: true, preserveScroll: true, replace: true },
+        );
+        router.get(
+            PpdbSelectionScheduleController.index.url({
+                query: { ...query, page: page > 1 ? page : undefined },
+            }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => {
+                    setLoading(true);
+                    setLoadFailed(false);
+                },
+                onFinish: () => setLoading(false),
+                onError: () => setLoadFailed(true),
+            },
         );
         setSelected([]);
     };
 
     const selectable = participants.filter(
-        (participant) => participant.can_record,
+        (participant) =>
+            participant.starts_at !== null && participant.can_record,
     );
     const allSelected =
         selectable.length > 0 &&
@@ -175,9 +174,8 @@ export default function PpdbSelectionSchedule({
     };
 
     const recordAttendance = (attendance: 'present' | 'absent'): void => {
-        if (selected.length === 0) {
-            return;
-        }
+        if (selected.length === 0) return;
+
         attendanceForm.transform(() => ({
             applicant_ids: selected,
             attendance,
@@ -215,81 +213,14 @@ export default function PpdbSelectionSchedule({
         });
     };
 
-    const unassignedColumns: DataTableColumn<Unassigned>[] = [
-        {
-            key: 'name',
-            label: 'Pendaftar',
-            align: 'left',
-            render: (applicant) => (
-                <div>
-                    <p className="font-medium">{applicant.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                        {applicant.registration_number}
-                    </p>
-                    <dl className="mt-1 space-y-0.5 text-xs text-muted-foreground @3xl:hidden">
-                        <div>
-                            <dt className="inline">Lunas: </dt>
-                            <dd className="inline">
-                                {applicant.fee_paid_at
-                                    ? formatDate(applicant.fee_paid_at)
-                                    : 'Belum tercatat'}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="inline">Akhir jendela: </dt>
-                            <dd className="inline">
-                                {applicant.window_ends_on
-                                    ? formatDate(applicant.window_ends_on)
-                                    : 'Belum tercatat'}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            ),
-        },
-        {
-            key: 'paid',
-            label: 'Tanggal lunas',
-            className: 'hidden @3xl:table-cell',
-            render: (applicant) =>
-                applicant.fee_paid_at
-                    ? formatDate(applicant.fee_paid_at)
-                    : 'Belum tercatat',
-        },
-        {
-            key: 'window',
-            label: 'Akhir jendela',
-            className: 'hidden @3xl:table-cell',
-            render: (applicant) =>
-                applicant.window_ends_on
-                    ? formatDate(applicant.window_ends_on)
-                    : 'Belum tercatat',
-        },
-        ...(canAssign
-            ? [
-                  {
-                      key: 'actions',
-                      label: 'Aksi',
-                      render: (applicant: Unassigned) => (
-                          <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openAssignment(applicant, true)}
-                          >
-                              Tempatkan
-                          </Button>
-                      ),
-                  },
-              ]
-            : []),
-    ];
-
     const columns: DataTableColumn<Participant>[] = [
         {
             key: 'pick',
             label: 'Pilih',
+            className: 'w-10',
             render: (participant) => {
+                if (participant.starts_at === null) return null;
+
                 const reason = participant.record_disabled_reason;
                 const reasonId = `attendance-disabled-${participant.id}`;
                 const checkbox = (
@@ -304,38 +235,63 @@ export default function PpdbSelectionSchedule({
                     />
                 );
 
-                if (reason === null) {
-                    return checkbox;
-                }
+                if (reason === null) return checkbox;
 
                 return (
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span
-                                tabIndex={0}
-                                className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            >
-                                {checkbox}
-                                <span id={reasonId} className="sr-only">
-                                    {reason}
-                                </span>
-                            </span>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-64">
+                    <span
+                        tabIndex={0}
+                        title={reason}
+                        className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                        {checkbox}
+                        <span id={reasonId} className="sr-only">
                             {reason}
-                        </TooltipContent>
-                    </Tooltip>
+                        </span>
+                    </span>
                 );
             },
         },
         {
+            key: 'date',
+            label: 'Tanggal',
+            className: 'hidden @3xl:table-cell',
+            render: (participant) =>
+                participant.starts_at ? formatDate(participant.starts_at) : '—',
+        },
+        {
+            key: 'time',
+            label: 'Jam WITA',
+            className: 'hidden @3xl:table-cell tabular-nums',
+            render: (participant) =>
+                participant.starts_at && participant.ends_at
+                    ? `${formatTime(participant.starts_at)}–${formatTime(participant.ends_at)}`
+                    : '—',
+        },
+        {
+            key: 'registration_number',
+            label: 'No. daftar',
+            className: 'hidden @3xl:table-cell tabular-nums',
+            render: (participant) => participant.registration_number,
+        },
+        {
             key: 'participant',
-            label: 'Peserta',
+            label: 'Nama',
+            align: 'left',
             render: (participant) => (
                 <div>
                     <div className="font-medium">{participant.name}</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="hidden text-xs text-muted-foreground @3xl:block">
                         {participant.registration_number}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @3xl:hidden">
+                        <span>{participant.registration_number}</span>
+                        <span>{participant.gender}</span>
+                        {participant.starts_at && (
+                            <span>
+                                {formatDate(participant.starts_at)} ·{' '}
+                                {formatTime(participant.starts_at)} WITA
+                            </span>
+                        )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1 @3xl:hidden">
                         <StatusBadge
@@ -343,7 +299,15 @@ export default function PpdbSelectionSchedule({
                         >
                             {participant.attendance_label}
                         </StatusBadge>
-                        {!participant.can_record &&
+                        {participant.starts_at === null &&
+                            participant.window_ends_on && (
+                                <span className="text-xs text-muted-foreground">
+                                    Jendela sampai{' '}
+                                    {formatDate(participant.window_ends_on)}
+                                </span>
+                            )}
+                        {participant.starts_at !== null &&
+                            !participant.can_record &&
                             participant.record_disabled_reason && (
                                 <span className="text-xs text-muted-foreground">
                                     {participant.record_disabled_reason}
@@ -352,6 +316,18 @@ export default function PpdbSelectionSchedule({
                     </div>
                 </div>
             ),
+        },
+        {
+            key: 'gender',
+            label: 'L/P',
+            className: 'hidden @3xl:table-cell',
+            render: (participant) => participant.gender,
+        },
+        {
+            key: 'wave',
+            label: 'Gelombang',
+            className: 'hidden @3xl:table-cell',
+            render: (participant) => participant.wave,
         },
         {
             key: 'attendance',
@@ -364,7 +340,8 @@ export default function PpdbSelectionSchedule({
                     >
                         {participant.attendance_label}
                     </StatusBadge>
-                    {!participant.can_record &&
+                    {participant.starts_at !== null &&
+                        !participant.can_record &&
                         participant.record_disabled_reason && (
                             <div className="text-xs text-muted-foreground">
                                 {participant.record_disabled_reason}
@@ -378,7 +355,7 @@ export default function PpdbSelectionSchedule({
             label: 'Aksi',
             align: 'center',
             render: (participant) =>
-                participant.can_reschedule ? (
+                participant.starts_at !== null && participant.can_reschedule ? (
                     <Button
                         type="button"
                         size="sm"
@@ -387,11 +364,28 @@ export default function PpdbSelectionSchedule({
                     >
                         Pindah jadwal
                     </Button>
+                ) : participant.starts_at === null && participant.can_place ? (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openAssignment(participant, true)}
+                    >
+                        Tempatkan
+                    </Button>
                 ) : (
                     <span className="text-xs text-muted-foreground">—</span>
                 ),
         },
     ];
+
+    const hasActiveFilters =
+        filters.q !== '' ||
+        filters.date_from !== null ||
+        filters.date_to !== null ||
+        filters.attendance !== '' ||
+        filters.tab === 'unassigned';
+    const hasWaveOptions = selectedWave !== null || waves.length > 0;
 
     return (
         <StaffLayout
@@ -408,13 +402,20 @@ export default function PpdbSelectionSchedule({
             <div className="@container space-y-4">
                 <PageHeader
                     title="Jadwal Seleksi"
-                    description="Pilih jadwal, centang peserta, lalu tandai hadir atau tidak hadir."
+                    description="Cari peserta, saring jadwal, lalu catat kehadiran."
+                    actions={<ExportButtons current />}
                 />
 
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <div className="grid grid-cols-2 gap-2 @lg:flex @lg:flex-wrap @lg:items-center">
+                    <StudentSearch
+                        queryKey="q"
+                        placeholder="Cari nama atau nomor daftar"
+                        value={filters.q}
+                        className="col-span-2 w-full @lg:max-w-xs"
+                    />
                     {units.length > 1 && (
                         <FilterSelect
-                            label="Unit"
+                            label="Saring unit"
                             all="Semua unit"
                             value={
                                 filters.unit_id ? String(filters.unit_id) : ''
@@ -422,189 +423,242 @@ export default function PpdbSelectionSchedule({
                             options={units}
                             onChange={(value) =>
                                 visit({
-                                    unit_id:
-                                        value === '' ? null : Number(value),
-                                    wave: null,
-                                    session: null,
+                                    unit_id: value === '' ? 0 : Number(value),
+                                    wave: 0,
+                                    tab: 'scheduled',
                                 })
                             }
                         />
                     )}
                     <FilterSelect
-                        label="Gelombang"
-                        all="Pilih gelombang"
+                        label="Saring gelombang"
+                        all="Semua gelombang"
                         value={filters.wave ? String(filters.wave) : ''}
                         options={waves}
                         onChange={(value) =>
                             visit({
-                                wave: value === '' ? null : Number(value),
-                                session: null,
+                                wave: value === '' ? 0 : Number(value),
+                                tab: 'scheduled',
                             })
                         }
                     />
+                    <FilterSelect
+                        label="Saring kehadiran"
+                        all="Semua kehadiran"
+                        value={filters.attendance}
+                        options={[
+                            { value: 'scheduled', label: 'Belum dicatat' },
+                            { value: 'present', label: 'Hadir' },
+                            { value: 'absent', label: 'Tidak hadir' },
+                        ]}
+                        onChange={(value) => visit({ attendance: value })}
+                    />
+                    <div className="col-span-2 flex min-w-0 flex-1 flex-col gap-2 @sm:flex-row @lg:flex-none">
+                        <DateInput
+                            value={filters.date_from ?? ''}
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                if (
+                                    value === '' ||
+                                    /^\d{4}-\d{2}-\d{2}$/.test(value)
+                                ) {
+                                    visit({ date_from: value || null });
+                                }
+                            }}
+                            aria-label="Tanggal dari"
+                            className="w-full @sm:w-40"
+                        />
+                        <DateInput
+                            value={filters.date_to ?? ''}
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                if (
+                                    value === '' ||
+                                    /^\d{4}-\d{2}-\d{2}$/.test(value)
+                                ) {
+                                    visit({ date_to: value || null });
+                                }
+                            }}
+                            aria-label="Tanggal sampai"
+                            className="w-full @sm:w-40"
+                        />
+                    </div>
+                    {hasActiveFilters && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() =>
+                                visit({
+                                    q: '',
+                                    date_from: null,
+                                    date_to: null,
+                                    attendance: '',
+                                    tab: 'scheduled',
+                                })
+                            }
+                        >
+                            Hapus saringan
+                        </Button>
+                    )}
                 </div>
 
-                {!selectedWave ? (
+                {!hasWaveOptions ? (
                     <EmptyState
                         icon={CalendarClock}
-                        title="Pilih gelombang"
-                        description="Pilih gelombang di atas untuk melihat jadwal dan pesertanya."
+                        title="Belum ada gelombang"
+                        description="Gelombang bertahap dalam cakupan Anda akan tampil di sini."
                     />
-                ) : sessions.length === 0 ? (
-                    <EmptyState
-                        icon={CalendarClock}
-                        title="Belum ada jadwal seleksi"
-                        description="Jadwal muncul setelah pendaftar memilih atau panitia menempatkan peserta."
+                ) : loadFailed ? (
+                    <ErrorState
+                        title="Gagal memuat jadwal"
+                        description="Periksa koneksi Anda lalu coba muat ulang."
+                        onRetry={() => visit({})}
                     />
                 ) : (
                     <>
-                        {Array.from(sessionsByDate, ([date, daySessions]) => (
-                            <section key={date} className="space-y-2">
-                                <h2 className="text-sm font-semibold">
-                                    {date}
-                                </h2>
-                                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                    {daySessions.map((session) => (
-                                        <button
-                                            type="button"
-                                            key={session.id}
-                                            className={`rounded-lg border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                                                session.id ===
-                                                selectedSession?.id
-                                                    ? 'border-primary ring-1 ring-primary/30'
-                                                    : 'border-border'
-                                            }`}
-                                            onClick={() =>
-                                                visit({ session: session.id })
-                                            }
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <span className="font-medium">
-                                                    {formatTime(
-                                                        session.starts_at,
-                                                    )}
-                                                    –
-                                                    {formatTime(
-                                                        session.ends_at,
-                                                    )}{' '}
-                                                    WITA
-                                                </span>
-                                                {session.is_active ? null : (
-                                                    <StatusBadge variant="muted">
-                                                        Disembunyikan
-                                                    </StatusBadge>
-                                                )}
-                                            </div>
-                                            <div className="mt-3 text-sm text-muted-foreground">
-                                                Terisi {session.booked_count}/
-                                                {session.capacity ?? '—'}{' '}
-                                                peserta
-                                            </div>
-                                            <div className="mt-1 text-xs text-muted-foreground">
-                                                {session.present_count} hadir ·{' '}
-                                                {session.absent_count} tidak
-                                                hadir ·{' '}
-                                                {session.scheduled_count} belum
-                                                dicatat
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </section>
-                        ))}
+                        <div
+                            className="flex flex-wrap items-center gap-2 border-b border-border"
+                            role="tablist"
+                            aria-label="Saringan jadwal"
+                        >
+                            <Button
+                                type="button"
+                                variant={
+                                    filters.tab === 'scheduled'
+                                        ? 'secondary'
+                                        : 'ghost'
+                                }
+                                role="tab"
+                                aria-selected={filters.tab === 'scheduled'}
+                                onClick={() =>
+                                    visit({
+                                        tab: 'scheduled',
+                                        date_from: null,
+                                        date_to: null,
+                                    })
+                                }
+                            >
+                                Terjadwal
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={
+                                    filters.tab === 'unassigned'
+                                        ? 'secondary'
+                                        : 'ghost'
+                                }
+                                role="tab"
+                                aria-selected={filters.tab === 'unassigned'}
+                                onClick={() =>
+                                    visit({
+                                        tab: 'unassigned',
+                                        date_from: null,
+                                        date_to: null,
+                                        attendance: '',
+                                    })
+                                }
+                            >
+                                Belum terjadwal
+                            </Button>
+                        </div>
 
-                        {selectedSession && (
-                            <section className="space-y-3">
-                                <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                                    <h2 className="text-base font-semibold">
-                                        Peserta {sessionLabel(selectedSession)}
-                                    </h2>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            disabled={selectable.length === 0}
-                                            onClick={() =>
-                                                setSelected(
-                                                    allSelected
-                                                        ? []
-                                                        : selectable.map(
-                                                              (participant) =>
-                                                                  participant.id,
-                                                          ),
-                                                )
-                                            }
-                                        >
-                                            {allSelected
-                                                ? 'Kosongkan pilihan'
-                                                : 'Pilih semua'}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            disabled={
-                                                selected.length === 0 ||
-                                                attendanceForm.processing
-                                            }
-                                            onClick={() =>
-                                                recordAttendance('absent')
-                                            }
-                                        >
-                                            Tandai tidak hadir (
-                                            {selected.length})
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            disabled={
-                                                selected.length === 0 ||
-                                                attendanceForm.processing
-                                            }
-                                            onClick={() =>
-                                                recordAttendance('present')
-                                            }
-                                        >
-                                            Tandai hadir ({selected.length})
-                                        </Button>
-                                    </div>
-                                </div>
+                        {filters.tab === 'scheduled' && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={
+                                        selectable.length === 0 || loading
+                                    }
+                                    onClick={() =>
+                                        setSelected(
+                                            allSelected
+                                                ? []
+                                                : selectable.map(
+                                                      (participant) =>
+                                                          participant.id,
+                                                  ),
+                                        )
+                                    }
+                                >
+                                    {allSelected
+                                        ? 'Kosongkan pilihan'
+                                        : 'Pilih semua'}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={
+                                        selected.length === 0 ||
+                                        attendanceForm.processing
+                                    }
+                                    onClick={() => recordAttendance('absent')}
+                                >
+                                    Tandai tidak hadir ({selected.length})
+                                </Button>
+                                <Button
+                                    type="button"
+                                    disabled={
+                                        selected.length === 0 ||
+                                        attendanceForm.processing
+                                    }
+                                    onClick={() => recordAttendance('present')}
+                                >
+                                    Tandai hadir ({selected.length})
+                                </Button>
                                 <InputError
                                     message={
                                         attendanceForm.errors.applicant_ids
                                     }
                                 />
-                                <DataTable
-                                    columns={columns}
-                                    data={participants}
-                                    rowKey={(participant) => participant.id}
-                                    empty={{
-                                        title: 'Belum ada peserta di jadwal ini',
-                                        description:
-                                            'Pendaftar yang memilih jadwal ini tampil di sini.',
-                                    }}
-                                />
-                            </section>
+                            </div>
                         )}
-                    </>
-                )}
-                {selectedWave && (
-                    <section
-                        className="scroll-mt-20 space-y-3"
-                        id="belum-memilih"
-                    >
-                        <h2 className="text-base font-semibold">
-                            Belum memilih jadwal
-                        </h2>
+
                         <DataTable
-                            columns={unassignedColumns}
-                            data={unassigned}
-                            rowKey={(applicant) => applicant.id}
+                            columns={columns}
+                            data={participants}
+                            loading={loading}
+                            rowKey={(participant) => participant.id}
+                            pagination={{
+                                currentPage: pagination.current_page,
+                                lastPage: pagination.last_page,
+                                perPage: pagination.per_page,
+                                total: pagination.total,
+                                from: pagination.from,
+                                to: pagination.to,
+                            }}
+                            onPageChange={(page) => visit({}, page)}
                             empty={{
-                                title: 'Tidak ada pendaftar yang menunggu jadwal',
-                                description:
-                                    'Pendaftar yang sudah lunas dan belum memiliki jadwal akan tampil di sini.',
+                                title: hasActiveFilters
+                                    ? 'Tidak ada hasil yang cocok'
+                                    : filters.tab === 'unassigned'
+                                      ? 'Tidak ada pendaftar yang menunggu jadwal'
+                                      : 'Belum ada peserta terjadwal',
+                                description: hasActiveFilters
+                                    ? 'Ubah kata pencarian atau lepas saringan untuk melihat peserta lain.'
+                                    : filters.tab === 'unassigned'
+                                      ? 'Pendaftar yang sudah lunas dan belum memiliki jadwal akan tampil di sini.'
+                                      : 'Peserta yang sudah memilih atau ditempatkan pada jadwal tampil di sini.',
+                                action: hasActiveFilters ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            visit({
+                                                q: '',
+                                                date_from: null,
+                                                date_to: null,
+                                                attendance: '',
+                                                tab: 'scheduled',
+                                            })
+                                        }
+                                    >
+                                        Hapus saringan
+                                    </Button>
+                                ) : undefined,
                             }}
                         />
-                    </section>
+                    </>
                 )}
             </div>
 
