@@ -411,16 +411,21 @@ class PpdbController extends Controller
             $passed = (clone $participants)->where('decision', 'passed')->count();
             $failed = (clone $participants)->where('decision', 'failed')->count();
             $pending = (clone $participants)->where('decision', 'pending')->count();
-            $notPresent = (clone $participants)->where('selection_attendance', '!=', 'present')->count();
+            $notRecorded = (clone $participants)
+                ->where('selection_attendance', 'scheduled')
+                ->whereNotNull('selection_session_id')
+                ->count();
             $reason = $pending > 0 ? "Masih ada {$pending} pendaftar belum dinilai."
-                : ($notPresent > 0 ? "Masih ada {$notPresent} pendaftar belum hadir." : null);
+                : ($selectedWave->announced_at === null && $notRecorded > 0
+                    ? "Masih ada {$notRecorded} pendaftar yang kehadirannya belum dicatat."
+                    : null);
             $announcement = [
                 'id' => $selectedWave->id, 'name' => $selectedWave->name,
                 'announced' => $selectedWave->announced_at !== null,
                 'show_scores' => $selectedWave->show_scores,
                 'reregistration_deadline' => $selectedWave->reregistration_deadline?->toDateString(),
                 'passed' => $passed, 'failed' => $failed, 'pending' => $pending,
-                'not_present' => $notPresent, 'disabled_reason' => $reason,
+                'not_recorded' => $notRecorded, 'disabled_reason' => $reason,
             ];
         }
 

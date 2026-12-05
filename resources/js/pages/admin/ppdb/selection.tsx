@@ -73,7 +73,7 @@ type Announcement = {
     passed: number;
     failed: number;
     pending: number;
-    not_present: number;
+    not_recorded: number;
     disabled_reason: string | null;
 };
 
@@ -684,7 +684,10 @@ export default function PpdbSelection({
                             ['Lulus', announcement?.passed],
                             ['Tidak lulus', announcement?.failed],
                             ['Belum dinilai', announcement?.pending],
-                            ['Belum hadir', announcement?.not_present],
+                            [
+                                'Kehadiran belum dicatat',
+                                announcement?.not_recorded,
+                            ],
                         ] as const
                     ).map(([label, count]) => (
                         <div key={label}>

@@ -6,6 +6,7 @@ use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
 use App\Models\StaffProfile;
 use App\Models\Unit;
@@ -31,19 +32,64 @@ test('seleksi tanpa pilihan gelombang tidak mengirim aksi pengumuman', function 
 });
 
 test('ringkasan pengumuman menghitung seluruh gelombang tanpa dipengaruhi filter keputusan', function (): void {
+    $session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
     foreach ([['passed', 'present'], ['failed', 'present'], ['pending', 'scheduled']] as $i => [$decision, $attendance]) {
         PpdbApplicant::query()->forceCreate([
             'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
             'registration_number' => 'SUMMARY-'.$i, 'name' => 'Peserta '.$i, 'gender' => 'L',
-            'status' => PpdbApplicant::PAID, 'decision' => $decision, 'selection_attendance' => $attendance,
+            'status' => PpdbApplicant::PAID, 'decision' => $decision,
+            'selection_session_id' => $attendance === 'scheduled' ? $session->id : null,
+            'selection_attendance' => $attendance,
         ]);
     }
     $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', ['wave' => $this->wave->id, 'decision' => 'passed']))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('announcement.passed', 1)->where('announcement.failed', 1)
-        ->where('announcement.pending', 1)->where('announcement.not_present', 1)
+        ->where('announcement.pending', 1)->where('announcement.not_recorded', 1)
         ->where('announcement.disabled_reason', 'Masih ada 1 pendaftar belum dinilai.')
         ->has('applicants.data', 1));
+});
+
+test('peserta tidak hadir yang sudah dinilai tidak mengunci pengumuman', function (): void {
+    $session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
+    PpdbApplicant::query()->forceCreate([
+        'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'ABSENT-1', 'name' => 'Peserta tidak hadir', 'gender' => 'L',
+        'status' => PpdbApplicant::PAID, 'decision' => 'failed',
+        'selection_session_id' => $session->id, 'selection_attendance' => 'absent',
+    ]);
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', ['wave' => $this->wave->id]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('announcement.not_recorded', 0)
+        ->where('announcement.disabled_reason', null));
+});
+
+test('peserta terjadwal dengan sesi membuat pengumuman menunggu pencatatan kehadiran', function (): void {
+    $session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
+    PpdbApplicant::query()->forceCreate([
+        'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'SCHEDULED-1', 'name' => 'Peserta terjadwal', 'gender' => 'P',
+        'status' => PpdbApplicant::PAID, 'decision' => 'failed',
+        'selection_session_id' => $session->id, 'selection_attendance' => 'scheduled',
+    ]);
+
+    $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', ['wave' => $this->wave->id]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('announcement.not_recorded', 1)
+        ->where('announcement.disabled_reason', 'Masih ada 1 pendaftar yang kehadirannya belum dicatat.'));
 });
 
 test('gelombang unit lain dan gelombang legacy tidak dapat dipilih lewat URL seleksi', function (): void {
@@ -55,12 +101,18 @@ test('gelombang unit lain dan gelombang legacy tidak dapat dipilih lewat URL sel
     $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', ['wave' => $this->wave->id]))->assertNotFound();
 });
 
-test('gelombang siap dan telah diumumkan mengirim pengaturan hasil yang tersimpan', function (): void {
+test('gelombang diumumkan tetap dapat diatur saat kehadiran belum dicatat', function (): void {
     $this->wave->forceFill(['announced_at' => now(), 'show_scores' => true, 'reregistration_deadline' => '2099-06-01'])->save();
+    $session = PpdbSelectionSession::query()->create([
+        'ppdb_wave_id' => $this->wave->id,
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
     PpdbApplicant::query()->forceCreate([
         'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
         'registration_number' => 'READY-1', 'name' => 'Peserta siap', 'gender' => 'P',
-        'status' => PpdbApplicant::PAID, 'decision' => 'passed', 'selection_attendance' => 'present',
+        'status' => PpdbApplicant::PAID, 'decision' => 'passed',
+        'selection_session_id' => $session->id, 'selection_attendance' => 'scheduled',
     ]);
     $this->actingAs($this->admin)->get(route('admin.ppdb.selection.index', ['wave' => $this->wave->id]))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
