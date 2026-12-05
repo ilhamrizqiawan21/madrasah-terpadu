@@ -87,7 +87,7 @@ Ditulis hanya lewat `App\Services\Classrooms\ClassroomService` (audit `created|u
 
 ### `students` (T-205 ✅)
 
-`unit_id`, `nis string(20) unique`, `nisn string(20) unique nullable`, `name`, `nickname string(30) null` (dipakai di notifikasi), `gender string(1)`,
+`unit_id`, `user_id → users unique nullable` (akun siswa resmi), `welcome_seen_at datetime nullable` (sapaan konversi sudah ditutup), `nis string(20) unique`, `nisn string(20) unique nullable`, `name`, `nickname string(30) null` (dipakai di notifikasi), `gender string(1)`,
 `birth_place null`, `birth_date null`, `address text null`, `photo_path null`, `status string` (`active|graduated|moved|inactive`), timestamps, `deleted_at`.
 Indeks: (`unit_id`,`status`), (`name`). FK `unit_id` → `units` restrict. `gender` = `L|P` (enum `Gender`), `status` = enum `StudentStatus`. Foto: JPEG ≤ 300 KB, sisi terpanjang 600 px, di disk privat `local` `students/photos/<acak>.jpg`, disajikan lewat rute berizin `admin.students.photo`. Siswa tidak dihapus dari UI (status nonaktif); NIS/NISN unik termasuk baris terhapus lunak.
 

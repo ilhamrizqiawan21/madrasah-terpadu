@@ -16,6 +16,7 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
@@ -262,6 +263,13 @@ class PpdbPortalController extends Controller
     {
         $applicant = $this->resolveApplicantOrRedirect($request);
         if ($applicant instanceof RedirectResponse) {
+            $user = $this->actor($request);
+            $student = Student::query()->where('user_id', $user->id)->first();
+
+            if ($student !== null) {
+                return app(AccountController::class)($request);
+            }
+
             return $applicant;
         }
 

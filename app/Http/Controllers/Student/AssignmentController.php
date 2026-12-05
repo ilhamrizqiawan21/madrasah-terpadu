@@ -33,7 +33,7 @@ class AssignmentController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        $student = Student::query()->where('user_id', $user->id)->first();
+        $student = Student::query()->with('unit')->where('user_id', $user->id)->first();
         abort_unless($student instanceof Student, 404);
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
@@ -82,6 +82,9 @@ class AssignmentController extends Controller
             'student' => [
                 'id' => $student->id,
                 'name' => $student->name,
+                'nis' => $student->nis,
+                'nisn' => $student->nisn,
+                'unit' => $student->unit->name,
                 'classroom' => $enrollment?->classroom->name,
             ],
             'assignments' => $assignments,

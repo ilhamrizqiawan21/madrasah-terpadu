@@ -9,7 +9,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import AuthLayout from '@/layouts/auth-layout';
+import StudentLayout from '@/layouts/student-layout';
 import { formatDateTime, formatTime } from '@/lib/format';
 
 type AssignmentRow = {
@@ -31,7 +31,14 @@ type AssignmentRow = {
 };
 
 type Props = {
-    student: { id: number; name: string; classroom: string | null };
+    student: {
+        id: number;
+        name: string;
+        nis: string;
+        nisn: string | null;
+        unit: string;
+        classroom: string | null;
+    };
     assignments: AssignmentRow[];
 };
 
@@ -235,10 +242,5 @@ function SubmissionBox({ item }: { item: AssignmentRow }) {
 }
 
 StudentAssignments.layout = (page: ReactNode) => (
-    <AuthLayout
-        title="Tugas & PR"
-        description="Lihat tugas dan unggah foto atau berkas jawaban"
-    >
-        {page}
-    </AuthLayout>
+    <StudentLayout title="Tugas">{page}</StudentLayout>
 );

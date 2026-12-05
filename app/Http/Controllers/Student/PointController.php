@@ -25,7 +25,7 @@ class PointController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        $student = Student::query()->where('user_id', $user->id)->first();
+        $student = Student::query()->with('unit')->where('user_id', $user->id)->first();
         abort_if($student === null, 404);
 
         $year = AcademicYear::query()->where('is_active', true)->first();
@@ -47,7 +47,14 @@ class PointController extends Controller
             ])->values()->all();
 
         return Inertia::render('student/points', [
-            'student' => ['name' => $student->name],
+            'student' => [
+                'id' => $student->id,
+                'name' => $student->name,
+                'nis' => $student->nis,
+                'nisn' => $student->nisn,
+                'unit' => $student->unit->name,
+                'classroom' => null,
+            ],
             'summary' => $balances,
             'monthly' => $points->monthly($student, $year),
             'records' => $records,

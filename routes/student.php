@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Http\Controllers\Student\AssignmentController;
+use App\Http\Controllers\Student\AttendanceController;
 use App\Http\Controllers\Student\HomeController;
+use App\Http\Controllers\Student\MemorizationController;
 use App\Http\Controllers\Student\PointController;
 use App\Http\Controllers\Student\PpdbPortalController;
+use App\Http\Controllers\Student\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::post('sapaan/tutup', [HomeController::class, 'dismissWelcome'])->name('welcome.dismiss');
 Route::get('poin', PointController::class)->middleware('feature:'.Feature::Behavior->value)->name('points');
+Route::get('jadwal', ScheduleController::class)->middleware('feature:'.Feature::LessonSchedule->value)->name('schedule');
+Route::get('presensi', AttendanceController::class)->middleware('feature:'.Feature::Attendance->value)->name('attendance');
+Route::get('hafalan', MemorizationController::class)->middleware('feature:'.Feature::Quran->value)->name('memorization');
 
 Route::controller(AssignmentController::class)->group(function (): void {
     Route::get('tugas', 'index')->name('assignments.index');

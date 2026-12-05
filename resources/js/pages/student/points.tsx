@@ -14,7 +14,7 @@ import {
     PointProgressChart,
 } from '@/components/behavior/point-progress';
 import { Button } from '@/components/ui/button';
-import AuthLayout from '@/layouts/auth-layout';
+import StudentLayout from '@/layouts/student-layout';
 
 type RecordItem = {
     id: number;
@@ -35,7 +35,14 @@ type VoucherItem = {
 };
 
 type Props = {
-    student: { name: string };
+    student: {
+        id: number;
+        name: string;
+        nis: string;
+        nisn: string | null;
+        unit: string;
+        classroom: string | null;
+    };
     summary: { merit: number; violation: number; academic_year: string | null };
     monthly: MonthlyPoints[];
     records: RecordItem[];
@@ -214,10 +221,5 @@ function Block({
 }
 
 StudentPoints.layout = (page: ReactNode) => (
-    <AuthLayout
-        title="Poin saya"
-        description="Perkembangan poin, voucher, dan hadiah yang bisa ditukar"
-    >
-        {page}
-    </AuthLayout>
+    <StudentLayout title="Poin">{page}</StudentLayout>
 );

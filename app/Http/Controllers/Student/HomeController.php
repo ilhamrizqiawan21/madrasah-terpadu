@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Student;
 
 use App\Enums\ExamResultStatus;
+use App\Enums\ExamStatus;
 use App\Enums\Feature;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
+use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\LessonSchedule;
 use App\Models\PpdbApplicant;
@@ -19,8 +21,10 @@ use App\Services\Behavior\StudentPointSummaryService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\ReportGrades\RemedialReportService;
+use App\Services\Students\StudentService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,7 +55,7 @@ class HomeController extends Controller
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
         $enrollment = $student?->enrollments()
-            ->with('classroom')
+            ->with('classroom.homeroomTeacher:id,name')
             ->when($activeYearId !== null, fn ($q) => $q->orderByRaw('academic_year_id = ? desc', [$activeYearId]))
             ->latest('id')
             ->first();
@@ -86,7 +90,9 @@ class HomeController extends Controller
                     'submissions' => fn ($q) => $q->where('student_id', $student->id),
                 ])
                 ->where('classroom_id', $classroom->id)
-                ->orderByDesc('due_at')
+                ->where('due_at', '>=', $today)
+                ->orderBy('due_at')
+                ->orderBy('id')
                 ->limit(5)
                 ->get()
                 ->map(function (Assignment $a): array {
@@ -122,6 +128,27 @@ class HomeController extends Controller
                 ->all()
             : [];
 
+        $openExams = ($student !== null && $classroom !== null && $features->enabled(Feature::Cbt))
+            ? Exam::query()
+                ->with('subject:id,name')
+                ->whereIn('status', [ExamStatus::Scheduled, ExamStatus::Running])
+                ->where('opens_at', '<=', $today)
+                ->where('closes_at', '>=', $today)
+                ->orderBy('closes_at')
+                ->orderBy('id')
+                ->get()
+                ->filter(fn (Exam $exam): bool => $exam->allowsStudent($student->id, $classroom->id))
+                ->take(3)
+                ->map(fn (Exam $exam): array => [
+                    'id' => $exam->id,
+                    'title' => $exam->title,
+                    'subject' => $exam->subject->name,
+                    'closes_at' => $exam->closes_at->setTimezone(AppTimezone::name())->toIso8601String(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         $reportCards = ($student !== null && $features->enabled(Feature::ReportCards))
             ? ReportCard::query()
                 ->with('academicYear:id,name')
@@ -142,9 +169,13 @@ class HomeController extends Controller
         return Inertia::render('student/home', [
             'name' => $user->name,
             'student' => $student === null ? null : [
+                'id' => $student->id,
+                'name' => $student->name,
                 'nis' => $student->nis,
+                'nisn' => $student->nisn,
                 'unit' => $student->unit->name,
                 'classroom' => $classroom?->name,
+                'homeroom_teacher' => $classroom?->homeroomTeacher?->name,
             ],
             'applicant' => $applicant === null ? null : [
                 'registration_number' => $applicant->registration_number,
@@ -157,6 +188,7 @@ class HomeController extends Controller
             ],
             'todaySchedule' => $todaySchedule,
             'assignments' => $assignments,
+            'openExams' => $openExams,
             'examResults' => $examResults,
             'reportCards' => $reportCards,
             'remedials' => ($student !== null && $features->enabled(Feature::ReportCards))
@@ -165,6 +197,22 @@ class HomeController extends Controller
             'points' => ($student !== null && $features->enabled(Feature::Behavior))
                 ? $points->balances($student, AcademicYear::query()->where('is_active', true)->first())
                 : null,
+            'welcome' => $student !== null
+                && $student->welcome_seen_at === null
+                && $applicant?->status === PpdbApplicant::CONVERTED
+                ? ['classroom' => $classroom?->name, 'converted_at' => $applicant->converted_at?->toIso8601String()]
+                : null,
         ]);
+    }
+
+    public function dismissWelcome(Request $request, StudentService $students): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $student = Student::query()->where('user_id', $user->id)->firstOrFail();
+        $students->markWelcomeSeen($student, $user);
+
+        return back();
     }
 }

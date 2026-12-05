@@ -191,6 +191,24 @@ final class StudentService
         });
     }
 
+    public function markWelcomeSeen(Student $student, User $actor): void
+    {
+        if ($student->welcome_seen_at !== null) {
+            return;
+        }
+
+        DB::transaction(function () use ($student, $actor): void {
+            $student->forceFill(['welcome_seen_at' => now()])->save();
+
+            $this->auditLogger->record(
+                action: 'student.official_welcome_seen',
+                subject: $student,
+                after: ['welcome_seen_at' => $student->welcome_seen_at?->toIso8601String()],
+                userId: $actor->id,
+            );
+        });
+    }
+
     /**
      * Rombel kosong berarti tidak mengubah apa pun: enrollment yang sudah ada
      * tidak dihapus dari sini (pengosongan ditolak di validasi).

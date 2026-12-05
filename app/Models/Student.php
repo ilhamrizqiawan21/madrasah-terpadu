@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $address
  * @property string|null $photo_path
  * @property StudentStatus $status
+ * @property CarbonImmutable|null $welcome_seen_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
@@ -90,6 +91,7 @@ class Student extends Model implements AuthenticatableContract
             'gender' => Gender::class,
             'status' => StudentStatus::class,
             'birth_date' => 'immutable_date',
+            'welcome_seen_at' => 'immutable_datetime',
         ];
     }
 
