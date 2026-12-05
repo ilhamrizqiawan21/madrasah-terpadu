@@ -14,6 +14,10 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 > **LARANGAN untuk agen di server (pemilik, 2026-12-05):** paket P-31 (T-2411 sampai T-2414) **hanya dikerjakan Codex di mesin lokal pemilik**. Claude, Gemini, atau agen lain yang berjalan di folder server **tidak boleh mengambil, mengubah, meng-commit, atau mem-push** tugas P-31. Bila sesi server membaca HANDOFF ini tanpa perintah lain dari pemilik, jangan mulai tugas P-31; tanyakan pemilik.
 
+**T-2412, penempatan wawancara panitia (Codex, 2026-12-05).** Implementasi `bba848f` di `wip/T-2412`, berbasis `wip/T-2411`. Jadwal Seleksi mengelompokkan sesi per tanggal dan memuat pendaftar lunas tanpa jadwal. Tempatkan dan Pindah jadwal memakai dialog tanggal, jam, dan alasan. Tab gelombang bertahap menampilkan jam tetap dan tautan Kalender Sekolah sesuai izin pengguna.
+
+**Verifikasi:** 9 tes Jadwal Seleksi (84 asersi). `composer check` lulus (1.312 tes, 12.105 asersi, PHPStan 0), build lulus. Playwright SQLite 360/768/1280 px, terang dan gelap, mencakup penempatan, pindah jadwal, hari libur ditolak, daftar kosong, dan 0 error konsol. Tangkapan layar di `/tmp/t2412-browser/.playwright-cli/`. Tinjauan Claude menunggu. Berikutnya T-2413 dari branch ini bila belum masuk main, lalu T-2414.
+
 **T-2411, pemilihan hari dan jam wawancara (Codex, 2026-12-05).** Implementasi `c5169ff` di `wip/T-2411`, berbasis `40bc9df`. Portal siswa dan kartu wali memakai pemilih hari/jam yang sama, dialog konfirmasi dengan pemulihan fokus, polling 30 detik saat pemilihan terbuka, dan kontak panitia setelah jadwal terkunci.
 
 **Verifikasi:** Pest PPDB paralel 145/145 (1.271 asersi). `composer check` lulus dengan Pint, PHPStan tanpa galat, Pest 1.311/1.311 (12.082 asersi), TypeScript, dan Vite+. Build lulus. Playwright dengan SQLite terpisah lulus pada 360/768/1280 px, terang dan gelap, untuk siswa pemilih, wali dengan dua pendaftar, siswa terkunci, dan siswa sebelum lunas. Pemilihan dengan keyboard, Esc/Batal, pemesanan, polling, dan galat validasi teruji tanpa error konsol. Tangkapan layar di `/tmp/t2411-browser/.playwright-cli/`.
