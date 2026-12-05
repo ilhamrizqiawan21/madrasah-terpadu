@@ -22,6 +22,7 @@ import {
     X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Fragment } from 'react';
 import { useEffect, useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Guardian/BillingController';
 import LeaveRequestController from '@/actions/App/Http/Controllers/Guardian/LeaveRequestController';
@@ -144,7 +145,12 @@ type Home = {
         billing: { remaining: number; count: number; href: string } | null;
         wallet: { balance: number; is_frozen: boolean; href: string } | null;
     };
-    shortcuts: { key: string; label: string; href: string }[];
+    shortcuts: {
+        key: string;
+        label: string;
+        href: string;
+        group: 'belajar' | 'kehadiran_adab' | 'sekolah';
+    }[];
     summons: {
         subject: string;
         meeting_at: string;
@@ -330,131 +336,127 @@ export default function GuardianHome({
         <GuardianLayout>
             <Head title="Beranda" />
 
-            <div className="space-y-4">
-                <GuardianPpdbCards applicants={ppdbApplicants} />
-                <RemedialCard items={remedials} />
+            <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+                <div className="lg:col-span-2">
+                    <GuardianPpdbCards applicants={ppdbApplicants} />
+                </div>
+                <div className="lg:col-span-2">
+                    <RemedialCard items={remedials} />
+                </div>
 
-                <ChildHeader student={student} />
+                <div className="lg:col-start-1">
+                    <ChildHeader student={student} />
+                </div>
 
                 {home.summons && (
-                    <Link
-                        href={home.summons.href}
-                        className="flex items-start gap-3 rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs transition-colors hover:bg-muted/50"
-                    >
-                        <MailWarning
-                            className="mt-0.5 size-5 shrink-0 text-primary"
-                            aria-hidden
-                        />
-                        <span className="min-w-0 flex-1 text-sm">
-                            <StatusBadge variant="attention">
-                                Undangan sekolah
-                            </StatusBadge>
-                            <span className="mt-1.5 block font-semibold text-foreground">
-                                {home.summons.subject}
+                    <div className="lg:col-start-2">
+                        <Link
+                            href={home.summons.href}
+                            className="flex items-start gap-3 rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs transition-colors hover:bg-muted/50"
+                        >
+                            <MailWarning
+                                className="mt-0.5 size-5 shrink-0 text-primary"
+                                aria-hidden
+                            />
+                            <span className="min-w-0 flex-1 text-sm">
+                                <StatusBadge variant="attention">
+                                    Undangan sekolah
+                                </StatusBadge>
+                                <span className="mt-1.5 block font-semibold text-foreground">
+                                    {home.summons.subject}
+                                </span>
+                                <span className="block text-muted-foreground">
+                                    {formatDateTime(home.summons.meeting_at)} ·{' '}
+                                    {home.summons.place}
+                                </span>
                             </span>
-                            <span className="block text-muted-foreground">
-                                {formatDateTime(home.summons.meeting_at)} ·{' '}
-                                {home.summons.place}
-                            </span>
-                        </span>
-                        <ChevronRight
-                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                            aria-hidden
-                        />
-                    </Link>
+                            <ChevronRight
+                                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                aria-hidden
+                            />
+                        </Link>
+                    </div>
                 )}
 
-                <MoneySummary money={home.money} />
+                <div className="lg:col-start-1">
+                    <MoneySummary money={home.money} />
+                </div>
 
                 {home.shortcuts.length > 0 && (
-                    <nav
-                        aria-label="Menu anak"
-                        className="grid grid-cols-4 gap-2 rounded-xl border border-border bg-card p-3 shadow-xs"
-                    >
-                        {home.shortcuts.map((item) => {
-                            const Icon = shortcutIcon[item.key] ?? FileText;
-
-                            return (
-                                <Link
-                                    key={item.key}
-                                    href={item.href}
-                                    className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center text-xs text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                >
-                                    <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                        <Icon className="size-4" aria-hidden />
-                                    </span>
-                                    <span className="leading-tight">
-                                        {item.label}
-                                    </span>
-                                </Link>
-                            );
-                        })}
-                    </nav>
+                    <div className="lg:col-start-2">
+                        <ShortcutGrid shortcuts={home.shortcuts} />
+                    </div>
                 )}
 
                 {exam_eligibility && (
-                    <section
-                        aria-labelledby="exam-elig-title"
-                        className="rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs"
-                    >
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <StatusBadge variant="attention">
-                                    Perlu tindakan
-                                </StatusBadge>
-                                <h2
-                                    id="exam-elig-title"
-                                    className="mt-1.5 text-base font-semibold text-foreground"
-                                >
-                                    Syarat ujian: {exam_eligibility.period_name}
-                                </h2>
-                                <p className="text-xs text-muted-foreground">
-                                    {exam_eligibility.delivery_label} · Mulai{' '}
-                                    <DateText
-                                        value={exam_eligibility.starts_on}
-                                    />
-                                </p>
-                            </div>
-                            <div className="text-right">
-                                <span className="text-xs text-muted-foreground">
-                                    Total
-                                </span>
-                                <p className="text-base font-semibold text-foreground">
-                                    <MoneyText
-                                        amount={exam_eligibility.total_amount}
-                                    />
-                                </p>
-                            </div>
-                        </div>
-
-                        <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
-                            {exam_eligibility.invoices.map((inv) => (
-                                <li
-                                    key={inv.id}
-                                    className="flex items-center justify-between gap-2 py-2"
-                                >
-                                    <span className="truncate text-foreground">
-                                        {inv.description}
+                    <div className="lg:col-start-2">
+                        <section
+                            aria-labelledby="exam-elig-title"
+                            className="rounded-xl border border-accent-attention/60 bg-card p-4 shadow-xs"
+                        >
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <StatusBadge variant="attention">
+                                        Perlu tindakan
+                                    </StatusBadge>
+                                    <h2
+                                        id="exam-elig-title"
+                                        className="mt-1.5 text-base font-semibold text-foreground"
+                                    >
+                                        Syarat ujian:{' '}
+                                        {exam_eligibility.period_name}
+                                    </h2>
+                                    <p className="text-xs text-muted-foreground">
+                                        {exam_eligibility.delivery_label} ·
+                                        Mulai{' '}
+                                        <DateText
+                                            value={exam_eligibility.starts_on}
+                                        />
+                                    </p>
+                                </div>
+                                <div className="text-right">
+                                    <span className="text-xs text-muted-foreground">
+                                        Total
                                     </span>
-                                    <span className="shrink-0 font-medium">
-                                        <MoneyText amount={inv.remaining} />
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
+                                    <p className="text-base font-semibold text-foreground">
+                                        <MoneyText
+                                            amount={
+                                                exam_eligibility.total_amount
+                                            }
+                                        />
+                                    </p>
+                                </div>
+                            </div>
 
-                        <div className="mt-3">
-                            <Button asChild className="min-h-11 w-full">
-                                <Link href={BillingController()}>
-                                    Bayar sekarang
-                                </Link>
-                            </Button>
-                        </div>
-                    </section>
+                            <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
+                                {exam_eligibility.invoices.map((inv) => (
+                                    <li
+                                        key={inv.id}
+                                        className="flex items-center justify-between gap-2 py-2"
+                                    >
+                                        <span className="truncate text-foreground">
+                                            {inv.description}
+                                        </span>
+                                        <span className="shrink-0 font-medium">
+                                            <MoneyText amount={inv.remaining} />
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <div className="mt-3">
+                                <Button asChild className="min-h-11 w-full">
+                                    <Link href={BillingController()}>
+                                        Bayar sekarang
+                                    </Link>
+                                </Button>
+                            </div>
+                        </section>
+                    </div>
                 )}
 
                 {(installPrompt !== null || showIosHint) && (
-                    <section className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+                    <section className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs lg:col-start-2">
                         <div className="space-y-1 text-sm">
                             <h2 className="font-semibold text-foreground">
                                 Pasang aplikasi di layar utama
@@ -498,34 +500,54 @@ export default function GuardianHome({
                     </section>
                 )}
 
-                {leave?.status === 'pending' && <LeaveCard leave={leave} />}
+                {leave?.status === 'pending' && (
+                    <div className="lg:col-start-2">
+                        <LeaveCard leave={leave} />
+                    </div>
+                )}
 
                 {today && (
-                    <TodayCard
-                        today={today}
-                        week={week}
-                        studentId={student.id}
-                        hasPendingLeave={leave?.status === 'pending'}
-                    />
+                    <div className="lg:col-start-1">
+                        <TodayCard
+                            today={today}
+                            week={week}
+                            studentId={student.id}
+                            hasPendingLeave={leave?.status === 'pending'}
+                        />
+                    </div>
                 )}
 
                 {leave && leave.status !== 'pending' && (
-                    <LeaveCard leave={leave} />
+                    <div className="lg:col-start-2">
+                        <LeaveCard leave={leave} />
+                    </div>
                 )}
 
-                {exams && <ExamsCard exams={exams} />}
+                {exams && (
+                    <div className="lg:col-start-2">
+                        <ExamsCard exams={exams} />
+                    </div>
+                )}
 
                 {lesson_schedule && (
-                    <LessonScheduleCard items={lesson_schedule} />
+                    <div className="lg:col-start-2">
+                        <LessonScheduleCard items={lesson_schedule} />
+                    </div>
                 )}
 
-                {behavior && <BehaviorCard behavior={behavior} />}
+                {behavior && (
+                    <div className="lg:col-start-2">
+                        <BehaviorCard behavior={behavior} />
+                    </div>
+                )}
 
                 {!hasAnything && (
-                    <EmptyState
-                        title="Belum ada pembaruan hari ini"
-                        description="Presensi, perilaku, dan ujian anak akan muncul di sini setelah dicatat sekolah."
-                    />
+                    <div className="lg:col-span-2">
+                        <EmptyState
+                            title="Hari ini"
+                            description="Belum ada jadwal pelajaran, ujian, atau pembaruan yang dicatat sekolah untuk hari ini."
+                        />
+                    </div>
                 )}
             </div>
         </GuardianLayout>
@@ -561,6 +583,60 @@ function LessonScheduleCard({
                 ))}
             </ul>
         </Card>
+    );
+}
+
+const shortcutGroups: {
+    key: Home['shortcuts'][number]['group'];
+    label: string;
+}[] = [
+    { key: 'belajar', label: 'Belajar' },
+    { key: 'kehadiran_adab', label: 'Kehadiran & adab' },
+    { key: 'sekolah', label: 'Sekolah' },
+];
+
+function ShortcutGrid({ shortcuts }: { shortcuts: Home['shortcuts'] }) {
+    return (
+        <nav
+            aria-label="Menu anak"
+            className="grid grid-cols-4 gap-2 rounded-xl border border-border bg-card p-3 shadow-xs lg:grid-cols-6"
+        >
+            {shortcutGroups.map((group) => {
+                const items = shortcuts.filter(
+                    (item) => item.group === group.key,
+                );
+
+                if (items.length === 0) {
+                    return null;
+                }
+
+                return (
+                    <Fragment key={group.key}>
+                        <h2 className="col-span-full px-1 pt-1 text-left text-xs font-semibold text-muted-foreground first:pt-0 lg:hidden">
+                            {group.label}
+                        </h2>
+                        {items.map((item) => {
+                            const Icon = shortcutIcon[item.key] ?? FileText;
+
+                            return (
+                                <Link
+                                    key={item.key}
+                                    href={item.href}
+                                    className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center text-xs text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <Icon className="size-4" aria-hidden />
+                                    </span>
+                                    <span className="leading-tight">
+                                        {item.label}
+                                    </span>
+                                </Link>
+                            );
+                        })}
+                    </Fragment>
+                );
+            })}
+        </nav>
     );
 }
 

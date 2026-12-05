@@ -61,7 +61,7 @@ use Illuminate\Support\Facades\Route;
  *     lesson_schedule: ?list<array{period: string, starts_at: string, ends_at: string, subject: string, teacher: string, room: ?string}>,
  *     cards: list<array{key: string, priority: int, title: string, summary: string, tone: string, href: ?string}>,
  *     money: array{billing: ?array{remaining: int, count: int, href: string}, wallet: ?array{balance: int, is_frozen: bool, href: string}},
- *     shortcuts: list<array{key: string, label: string, href: string}>,
+ *     shortcuts: list<array{key: string, label: string, href: string, group: 'belajar'|'kehadiran_adab'|'sekolah'}>,
  *     summons: ?array{subject: string, meeting_at: string, place: string, href: string}
  * }
  */
@@ -197,43 +197,42 @@ final class GuardianHomeSummaryService
     /**
      * Pintasan ke semua halaman anak yang fiturnya aktif.
      *
-     * @return list<array{key: string, label: string, href: string}>
+     * @return list<array{key: string, label: string, href: string, group: 'belajar'|'kehadiran_adab'|'sekolah'}>
      */
     private function shortcuts(Student $student): array
     {
         $param = ['student' => $student->id];
         $items = [
-            ['schedule', 'Jadwal', Feature::LessonSchedule, 'guardian.students.schedule.index'],
-            ['wallet', 'Dompet', Feature::Wallet, 'guardian.students.wallet.index'],
-            ['report_cards', 'Rapor', Feature::ReportCards, 'guardian.students.report-cards.index'],
-            ['assignments', 'Tugas & PR', Feature::Assignments, 'guardian.students.assignments.index'],
-            ['exams', 'Nilai ujian', Feature::Cbt, 'guardian.students.exams.index'],
-            ['attendance', 'Presensi', Feature::Attendance, 'guardian.students.attendance.index'],
-            ['leave', 'Ajukan izin', Feature::Attendance, 'guardian.students.leave.create'],
-            ['quran', 'Hafalan', Feature::Quran, 'guardian.students.quran.index'],
-            ['habits', 'Pembiasaan', Feature::Habits, 'guardian.students.habits.index'],
-            ['behavior', 'Perilaku', Feature::Behavior, 'guardian.students.behavior.index'],
-            ['character', 'Karakter', Feature::Attitude, 'guardian.students.character.index'],
+            ['schedule', 'Jadwal', Feature::LessonSchedule, 'guardian.students.schedule.index', 'belajar'],
+            ['assignments', 'Tugas & PR', Feature::Assignments, 'guardian.students.assignments.index', 'belajar'],
+            ['exams', 'Nilai ujian', Feature::Cbt, 'guardian.students.exams.index', 'belajar'],
+            ['report_cards', 'Rapor', Feature::ReportCards, 'guardian.students.report-cards.index', 'belajar'],
+            ['attendance', 'Presensi', Feature::Attendance, 'guardian.students.attendance.index', 'kehadiran_adab'],
+            ['leave', 'Ajukan izin', Feature::Attendance, 'guardian.students.leave.create', 'kehadiran_adab'],
+            ['quran', 'Hafalan', Feature::Quran, 'guardian.students.quran.index', 'kehadiran_adab'],
+            ['habits', 'Pembiasaan', Feature::Habits, 'guardian.students.habits.index', 'kehadiran_adab'],
+            ['behavior', 'Perilaku', Feature::Behavior, 'guardian.students.behavior.index', 'kehadiran_adab'],
+            ['character', 'Karakter', Feature::Attitude, 'guardian.students.character.index', 'kehadiran_adab'],
         ];
 
         $out = [];
 
-        foreach ($items as [$key, $label, $feature, $route]) {
+        foreach ($items as [$key, $label, $feature, $route, $group]) {
             if ($this->features->enabled($feature)) {
-                $out[] = ['key' => $key, 'label' => $label, 'href' => route($route, $param)];
+                $out[] = ['key' => $key, 'label' => $label, 'href' => route($route, $param), 'group' => $group];
             }
         }
 
         if (ServicesController::hasAny($student)) {
-            $out[] = ['key' => 'services', 'label' => 'Layanan', 'href' => route('guardian.students.services.index', $param)];
+            $out[] = ['key' => 'services', 'label' => 'Layanan', 'href' => route('guardian.students.services.index', $param), 'group' => 'sekolah'];
         }
 
         if (GuardianSummons::query()->where('student_id', $student->id)->exists()) {
-            $out[] = ['key' => 'summons', 'label' => 'Surat BK', 'href' => route('guardian.students.summons.index', $param)];
+            $out[] = ['key' => 'summons', 'label' => 'Surat BK', 'href' => route('guardian.students.summons.index', $param), 'group' => 'sekolah'];
         }
 
-        $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda')];
-        $out[] = ['key' => 'complaints', 'label' => 'Pengaduan', 'href' => route('guardian.complaints.index')];
+        $out[] = ['key' => 'agenda', 'label' => 'Agenda', 'href' => route('guardian.agenda'), 'group' => 'sekolah'];
+        $out[] = ['key' => 'complaints', 'label' => 'Pengaduan', 'href' => route('guardian.complaints.index'), 'group' => 'sekolah'];
 
         return $out;
     }

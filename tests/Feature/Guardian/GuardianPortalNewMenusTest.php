@@ -123,6 +123,51 @@ test('beranda wali memuat ringkasan uang anak sendiri ketika fitur keuangan & do
         );
 });
 
+test('kisi menu wali mengikuti urutan kelompok dan dompet tetap di kartu saldo', function (): void {
+    ['ownChild' => $ownChild, 'guardianUser' => $guardianUser] = setupGuardianPortalContext();
+
+    app(FeatureFlags::class)->update([
+        Feature::LessonSchedule->value => true,
+        Feature::Assignments->value => true,
+        Feature::Cbt->value => true,
+        Feature::ReportCards->value => true,
+        Feature::Attendance->value => true,
+        Feature::Quran->value => true,
+        Feature::Habits->value => true,
+        Feature::Behavior->value => true,
+        Feature::Attitude->value => true,
+        Feature::Wallet->value => true,
+    ], $guardianUser);
+
+    $this->actingAs($guardianUser)
+        ->get(route('guardian.home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('home.shortcuts', function ($shortcuts): bool {
+                $shortcuts = $shortcuts->all();
+
+                return array_map(
+                    fn (array $shortcut): array => [$shortcut['key'], $shortcut['group']],
+                    $shortcuts,
+                ) === [
+                    ['schedule', 'belajar'],
+                    ['assignments', 'belajar'],
+                    ['exams', 'belajar'],
+                    ['report_cards', 'belajar'],
+                    ['attendance', 'kehadiran_adab'],
+                    ['leave', 'kehadiran_adab'],
+                    ['quran', 'kehadiran_adab'],
+                    ['habits', 'kehadiran_adab'],
+                    ['behavior', 'kehadiran_adab'],
+                    ['character', 'kehadiran_adab'],
+                    ['agenda', 'sekolah'],
+                    ['complaints', 'sekolah'],
+                ] && ! in_array('wallet', array_column($shortcuts, 'key'), true);
+            })
+            ->where('home.money.wallet.href', route('guardian.students.wallet.index', ['student' => $ownChild->id]))
+        );
+});
+
 test('wali dapat melihat jadwal pelajaran anak sendiri dan mendapat 404 untuk anak lain', function (): void {
     ['unit' => $unit, 'classroom' => $classroom, 'ownChild' => $ownChild, 'otherChild' => $otherChild, 'guardianUser' => $guardianUser] = setupGuardianPortalContext();
 

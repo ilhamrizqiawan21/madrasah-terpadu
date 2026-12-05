@@ -121,8 +121,8 @@ export default function GuardianLayout({
 
     return (
         <div className="min-h-screen bg-background text-foreground">
-            <div className="mx-auto flex min-h-screen max-w-xl flex-col">
-                <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3">
+            <div className="mx-auto flex min-h-screen max-w-[1120px] flex-col">
+                <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3 lg:px-6">
                     <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                             <div className="truncate text-xs text-muted-foreground">
@@ -180,9 +180,40 @@ export default function GuardianLayout({
                             )}
                         </Link>
                     </div>
+
+                    <nav
+                        aria-label="Navigasi wali"
+                        className="mt-3 hidden items-center gap-1 lg:flex"
+                    >
+                        {navItems.map((item) => {
+                            const Icon = item.icon;
+
+                            return (
+                                <Link
+                                    key={item.key}
+                                    href={item.href}
+                                    aria-current={
+                                        item.active ? 'page' : undefined
+                                    }
+                                    className={cn(
+                                        'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                        item.active
+                                            ? 'bg-primary/10 font-semibold text-primary'
+                                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                                    )}
+                                >
+                                    <Icon
+                                        className="size-4"
+                                        strokeWidth={item.active ? 2 : 1.75}
+                                    />
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
+                    </nav>
                 </header>
 
-                <main className="flex-1 px-4 pt-4 pb-24">
+                <main className="flex-1 px-4 pt-4 pb-24 lg:px-6 lg:pb-8">
                     {requireChild &&
                     linkedChildren.length === 0 &&
                     ppdbChildren.length === 0 ? (
@@ -197,7 +228,7 @@ export default function GuardianLayout({
 
                 <nav
                     aria-label="Navigasi wali"
-                    className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card"
+                    className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card lg:hidden"
                 >
                     <div
                         className={cn(
