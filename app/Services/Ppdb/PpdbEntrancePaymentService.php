@@ -34,7 +34,7 @@ final class PpdbEntrancePaymentService
 {
     public const SOURCE = 'ppdb_entrance_fee';
 
-    public function __construct(private readonly AuditLogger $audit, private readonly CashLedgerService $ledger, private readonly CashBoxService $boxes, private readonly CashPostingService $cashPosting) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly CashLedgerService $ledger, private readonly CashBoxService $boxes, private readonly CashPostingService $cashPosting, private readonly PpdbReregistrationPolicy $reregistration) {}
 
     /**
      * @template T
@@ -66,7 +66,12 @@ final class PpdbEntrancePaymentService
         if ($applicant->wave->flow !== PpdbFlow::Staged || $applicant->wave->announced_at === null || $applicant->decision !== 'passed') {
             throw ValidationException::withMessages(['bill' => 'Uang pangkal hanya dapat dibayar setelah dinyatakan lulus.']);
         }
-        if ($bill->isOverdue() && $bill->late_approved_at === null) {
+        if ($applicant->wave->reregistration_final_on !== null) {
+            $reason = $this->reregistration->rejectionReason($applicant->wave, $bill, CarbonImmutable::now(PpdbInterviewCalendar::TIMEZONE));
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['bill' => $reason.'.']);
+            }
+        } elseif ($bill->isOverdue() && $bill->late_approved_at === null) {
             throw ValidationException::withMessages(['bill' => 'Pembayaran setelah tenggat memerlukan persetujuan panitia.']);
         }
     }
@@ -75,6 +80,9 @@ final class PpdbEntrancePaymentService
     {
         return $this->withLockedBill($bill, function (PpdbEntranceBill $locked, PpdbApplicant $applicant) use ($reason, $actor): PpdbEntranceBill {
             $this->authorize($applicant, $actor, true);
+            if ($applicant->wave->reregistration_final_on !== null) {
+                throw ValidationException::withMessages(['bill' => 'Pembayaran terlambat mengikuti kuota dan batas akhir daftar ulang.']);
+            }
             if (trim($reason) === '' || mb_strlen($reason) > 1000 || $locked->paid_at !== null) {
                 throw ValidationException::withMessages(['reason' => 'Alasan persetujuan wajib diisi, maksimal 1000 karakter, untuk tagihan belum lunas.']);
             }
@@ -96,10 +104,10 @@ final class PpdbEntrancePaymentService
     {
         return $this->withLockedBill($bill, function (PpdbEntranceBill $locked, PpdbApplicant $applicant) use ($cashBoxId, $actor): PpdbEntranceBill {
             $this->authorize($applicant, $actor);
-            $this->assertPayable($locked, $applicant);
             if ($locked->paid_at !== null) {
                 return $locked;
             }
+            $this->assertPayable($locked, $applicant);
             if (PaymentOrder::query()->where('ppdb_entrance_bill_id', $locked->id)->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)->where('status', PaymentOrderStatus::Paid->value)->exists()) {
                 throw ValidationException::withMessages(['bill' => 'Dana Midtrans sudah terkonfirmasi. Selesaikan rekonsiliasi sebelum menerima pembayaran baru.']);
             }
@@ -126,16 +134,30 @@ final class PpdbEntrancePaymentService
             if ($locked->paid_at !== null) {
                 return $locked->payment_order_id === $order->id ? 'duplicate' : 'overpaid';
             }
+            $paidAt = $this->gatewayPaidAt($order);
+            if ($applicant->wave->reregistration_final_on !== null) {
+                $reason = $applicant->disqualified_at !== null
+                    ? $applicant->disqualification_reason
+                    : $this->reregistration->rejectionReason($applicant->wave, $locked, $paidAt);
+                if ($reason === PpdbReregistrationPolicy::AFTER_DEADLINE) {
+                    return 'reregistration_final_deadline';
+                }
+                if ($reason === PpdbReregistrationPolicy::QUOTA_FULL) {
+                    return 'reregistration_quota_full';
+                }
+            }
             if ($applicant->disqualified_at !== null || $applicant->decision !== 'passed' || $applicant->wave->flow !== PpdbFlow::Staged || ! $applicant->wave->isAnnounced()) {
                 return 'needs_review';
             }
-            $paidAt = $this->gatewayPaidAt($order);
             if ($applicant->wave->hasAcademicYearStartedAt($paidAt)) {
+                if ($applicant->wave->reregistration_final_on !== null) {
+                    return 'reregistration_final_deadline';
+                }
                 $this->recordExpiredGatewayPayment($locked, $applicant, $order, $paidAt);
 
                 return 'expired_payment';
             }
-            if ($paidAt->gt($locked->due_at) && $locked->late_approved_at === null) {
+            if ($applicant->wave->reregistration_final_on === null && $paidAt->gt($locked->due_at) && $locked->late_approved_at === null) {
                 return 'late_payment';
             }
             $channel = MidtransChannel::fromStatus($order->last_status_payload ?? []);
@@ -200,6 +222,7 @@ final class PpdbEntrancePaymentService
         }
         $bill->forceFill(['paid_at' => $paidAt, 'cash_entry_id' => $entry->id, 'payment_order_id' => $order?->id, 'paid_by' => $actor?->id])->save();
         $this->audit->record('ppdb.entrance_paid', $bill, null, $bill->only(['amount', 'paid_at', 'cash_entry_id', 'payment_order_id', 'paid_by']), $actor?->id);
+        $this->reregistration->disqualifyLocked($applicant->wave);
         $title = $bill->spp_amount > 0 ? 'Daftar Ulang PPDB' : 'Uang Pangkal PPDB';
         app(PpdbPortalService::class)->notifyApplicantAndGuardian($applicant, new PpdbStatusNotification(
             "{$title} Lunas", $title.' sebesar '.Money::format($bill->amount).' telah lunas.',

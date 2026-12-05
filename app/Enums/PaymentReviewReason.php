@@ -15,6 +15,8 @@ enum PaymentReviewReason: string
     case Challenge = 'challenge';
     case LatePayment = 'late_payment';
     case AfterExpiry = 'after_expiry';
+    case PpdbQuotaFull = 'ppdb_quota_full';
+    case PpdbFinalDeadline = 'ppdb_final_deadline';
 
     public function label(): string
     {
@@ -25,6 +27,8 @@ enum PaymentReviewReason: string
             self::Challenge => 'Ditahan fraud check',
             self::LatePayment => 'Pembayaran melewati tenggat',
             self::AfterExpiry => 'Bayar setelah kedaluwarsa',
+            self::PpdbQuotaFull => 'PPDB: kuota terpenuhi',
+            self::PpdbFinalDeadline => 'PPDB: lewat batas akhir daftar ulang',
         };
     }
 }

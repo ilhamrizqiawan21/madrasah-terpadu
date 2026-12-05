@@ -71,6 +71,8 @@ type EntranceBillRow = {
     due_at: string;
     paid_at: string | null;
     is_overdue: boolean;
+    has_final_date: boolean;
+    payment_blocked_reason: string | null;
     late_approved_at: string | null;
     late_approval_reason: string | null;
 };
@@ -242,9 +244,15 @@ export default function PpdbCashier({
                             {formatDateTime(r.paid_at)}
                         </p>
                     </div>
+                ) : r.payment_blocked_reason ? (
+                    <p className="text-xs text-muted-foreground">
+                        {r.payment_blocked_reason}
+                    </p>
                 ) : (
                     <div className="flex flex-wrap justify-center gap-1.5">
-                        {r.is_overdue && !r.late_approved_at ? (
+                        {r.is_overdue &&
+                        !r.has_final_date &&
+                        !r.late_approved_at ? (
                             <Button
                                 size="sm"
                                 variant="outline"
@@ -259,7 +267,11 @@ export default function PpdbCashier({
                         ) : null}
                         <Button
                             size="sm"
-                            disabled={r.is_overdue && !r.late_approved_at}
+                            disabled={
+                                r.is_overdue &&
+                                !r.has_final_date &&
+                                !r.late_approved_at
+                            }
                             onClick={() => {
                                 const boxes = cashBoxesByUnit[r.unit_id] ?? [];
                                 const def =

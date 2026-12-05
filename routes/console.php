@@ -49,3 +49,8 @@ Schedule::command('payments:reconcile')
     ->dailyAt('01:00')
     ->timezone('Asia/Makassar')
     ->withoutOverlapping();
+
+Schedule::command('ppdb:disqualify-reregistration')
+    ->dailyAt('00:05')
+    ->timezone('Asia/Makassar')
+    ->withoutOverlapping();

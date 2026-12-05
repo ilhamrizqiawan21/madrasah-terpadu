@@ -6,6 +6,7 @@ import PpdbPortalController from '@/actions/App/Http/Controllers/Student/PpdbPor
 import { MoneyText } from '@/components/app/money-text';
 import { StatusBadge } from '@/components/app/status-badge';
 import { PpdbBillLines, type PpdbBillLine } from '@/components/ppdb/bill-lines';
+import { PpdbReregistrationWarning } from '@/components/ppdb/reregistration-warning';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { PortalApplicantHeader } from '@/layouts/student-portal-layout';
@@ -43,6 +44,8 @@ type EntranceBillRow = {
     due_at: string;
     paid_at: string | null;
     overdue: boolean;
+    late_reregistration: boolean;
+    final_deadline_passed: boolean;
 };
 
 type Props = {
@@ -210,7 +213,16 @@ export default function StudentPortalBilling({
                             className="mt-3"
                         />
 
-                        {entranceBill.overdue && !entranceBill.paid_at ? (
+                        {entranceBill.late_reregistration ||
+                        entranceBill.final_deadline_passed ? (
+                            <div className="mt-3">
+                                <PpdbReregistrationWarning
+                                    finalDeadlinePassed={
+                                        entranceBill.final_deadline_passed
+                                    }
+                                />
+                            </div>
+                        ) : entranceBill.overdue && !entranceBill.paid_at ? (
                             <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                                 Tenggat pembayaran telah lewat. Pembayaran baru
                                 memerlukan persetujuan panitia PPDB terlebih
@@ -218,7 +230,9 @@ export default function StudentPortalBilling({
                             </p>
                         ) : null}
 
-                        {!entranceBill.paid_at && formFee.gateway_enabled ? (
+                        {!entranceBill.paid_at &&
+                        !entranceBill.final_deadline_passed &&
+                        formFee.gateway_enabled ? (
                             <div className="mt-4 space-y-2">
                                 <Button
                                     type="button"

@@ -45,6 +45,7 @@ export type WaveDetail = {
     announcement_on: string | null;
     contact: string | null;
     reregistration_deadline: string | null;
+    reregistration_final_on: string | null;
     announced_at: string | null;
     public_status: PublicStatus;
     applicants_count: number;

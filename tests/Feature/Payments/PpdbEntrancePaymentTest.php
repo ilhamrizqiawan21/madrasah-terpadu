@@ -302,3 +302,88 @@ test('kasir dan webhook memakai total daftar ulang dan mencatat dua pos kas seka
         ->and(CashAccount::query()->findOrFail($spp->cash_account_id)->system_key)->toBe('fee_'.$fee->id)
         ->and($this->bill->fresh()->paid_at)->not->toBeNull();
 })->with([false, true]);
+
+test('gelombang dengan batas akhir menerima pembayaran terlambat bila masih ada kursi', function (bool $gateway): void {
+    $this->wave->forceFill(['reregistration_final_on' => '2027-03-10'])->save();
+    $this->travelTo($this->bill->due_at->addDay());
+
+    if ($gateway) {
+        entranceWebhook(entranceOrder());
+    } else {
+        $this->payments->payCash($this->bill, $this->cash->id, $this->admin);
+    }
+
+    expect($this->bill->fresh()->isPaid())->toBeTrue()
+        ->and($this->bill->fresh()->late_approved_at)->toBeNull()
+        ->and($this->applicant->fresh()->disqualified_at)->toBeNull();
+})->with([false, true]);
+
+function anotherEnrollmentBill(PpdbWave $wave, CarbonImmutable $due): PpdbEntranceBill
+{
+    $user = User::factory()->create();
+    $user->assignRole(Role::Student->value);
+    $applicant = PpdbApplicant::query()->forceCreate([
+        'unit_id' => $wave->unit_id, 'ppdb_wave_id' => $wave->id,
+        'registration_number' => 'ENT-'.$user->id, 'name' => 'Pendaftar lain', 'gender' => 'P',
+        'status' => PpdbApplicant::PAID, 'decision' => 'passed', 'user_id' => $user->id,
+    ]);
+
+    return $applicant->entranceBill()->create(['amount' => 2500000, 'issued_at' => now(), 'due_at' => $due]);
+}
+
+test('kursi pendaftar tepat waktu terlindungi saat penuh dan hanya pendaftar terlambat yang gugur', function (): void {
+    $this->wave->forceFill(['quota' => 1, 'reregistration_final_on' => '2027-03-10'])->save();
+    $late = anotherEnrollmentBill($this->wave, CarbonImmutable::now()->subDay());
+
+    expect(fn () => $this->payments->payCash($late, $this->cash->id, $this->admin))
+        ->toThrow(ValidationException::class, 'Kuota terpenuhi')
+        ->and(fn () => app(PaymentOrderService::class)->createForPpdbEntrance($late, $late->applicant->user))
+        ->toThrow(ValidationException::class, 'Kuota terpenuhi');
+
+    $this->artisan('ppdb:disqualify-reregistration')->expectsOutput('Pendaftaran gugur: 1')->assertSuccessful();
+    $this->artisan('ppdb:disqualify-reregistration')->expectsOutput('Pendaftaran gugur: 0')->assertSuccessful();
+
+    expect($this->applicant->fresh()->disqualified_at)->toBeNull()
+        ->and($late->applicant->fresh()->disqualification_reason)->toBe('Kuota terpenuhi')
+        ->and(AuditLog::where('action', 'ppdb.reregistration_disqualified')->count())->toBe(1);
+    $this->payments->payCash($this->bill, $this->cash->id, $this->admin);
+    expect($this->bill->fresh()->isPaid())->toBeTrue();
+});
+
+test('batas akhir tutup setelah akhir tanggal WITA dan menggugurkan semua yang belum lunas', function (): void {
+    $this->wave->forceFill(['reregistration_final_on' => '2027-03-10'])->save();
+    $late = anotherEnrollmentBill($this->wave, CarbonImmutable::parse('2027-03-15', 'Asia/Makassar'));
+    $this->travelTo(CarbonImmutable::parse('2027-03-10 23:59:59', 'Asia/Makassar'));
+    $this->payments->payCash($this->bill, $this->cash->id, $this->admin);
+
+    $this->travel(1)->seconds();
+    expect(fn () => $this->payments->payCash($late, $this->cash->id, $this->admin))
+        ->toThrow(ValidationException::class, 'Lewat batas akhir daftar ulang')
+        ->and(fn () => app(PaymentOrderService::class)->createForPpdbEntrance($late, $late->applicant->user))
+        ->toThrow(ValidationException::class, 'Lewat batas akhir daftar ulang');
+
+    $this->artisan('ppdb:disqualify-reregistration')->expectsOutput('Pendaftaran gugur: 1')->assertSuccessful();
+    expect($this->applicant->fresh()->disqualified_at)->toBeNull()
+        ->and($late->applicant->fresh()->disqualification_reason)->toBe('Lewat batas akhir daftar ulang');
+});
+
+test('dana Midtrans setelah kursi habis atau batas akhir masuk tinjauan pengembalian tanpa pelunasan', function (bool $full): void {
+    $this->wave->forceFill(['quota' => 1, 'reregistration_final_on' => '2027-03-10'])->save();
+    $order = entranceOrder();
+    if ($full) {
+        $winner = anotherEnrollmentBill($this->wave, $this->bill->due_at);
+        $this->travelTo($this->bill->due_at->addDay());
+        $this->payments->payCash($winner, $this->cash->id, $this->admin);
+        expect($this->applicant->fresh()->disqualification_reason)->toBe('Kuota terpenuhi');
+    } else {
+        $this->travelTo(CarbonImmutable::parse('2027-03-11 00:00:00', 'Asia/Makassar'));
+    }
+
+    entranceWebhook($order);
+    entranceWebhook($order);
+
+    expect($order->fresh()->status)->toBe(PaymentOrderStatus::Paid)
+        ->and($order->fresh()->review_reason)->toBe($full ? PaymentReviewReason::PpdbQuotaFull : PaymentReviewReason::PpdbFinalDeadline)
+        ->and($this->bill->fresh()->paid_at)->toBeNull()
+        ->and(CashEntry::query()->where('source_type', 'ppdb_entrance_fee')->where('source_id', $this->bill->id)->exists())->toBeFalse();
+})->with([true, false]);

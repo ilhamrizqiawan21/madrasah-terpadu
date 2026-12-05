@@ -397,6 +397,18 @@ final class MidtransNotificationProcessor
     private function settleEntranceFee(PaymentOrder $order): string
     {
         $outcome = app(PpdbEntrancePaymentService::class)->settleGateway($order);
+        $refundReason = match ($outcome) {
+            'reregistration_quota_full' => PaymentReviewReason::PpdbQuotaFull,
+            'reregistration_final_deadline' => PaymentReviewReason::PpdbFinalDeadline,
+            default => null,
+        };
+        if ($refundReason !== null) {
+            if ($order->review_reason !== $refundReason) {
+                $this->flagForReview($order, $refundReason, 'Dana daftar ulang terkonfirmasi. Tinjau pengembalian karena kuota terpenuhi atau batas akhir telah lewat.');
+            }
+
+            return 'paid_needs_review';
+        }
         if ($outcome === 'expired_payment') {
             $this->flagForReview($order, PaymentReviewReason::AfterExpiry, 'Pembayaran uang pangkal tercatat setelah pendaftaran kedaluwarsa. Panitia perlu menentukan tindak lanjut; tahap pendaftaran tidak dibuka kembali.');
 

@@ -28,6 +28,7 @@ use App\Services\Ppdb\PpdbEntranceBillService;
 use App\Services\Ppdb\PpdbPortalService;
 use App\Services\Ppdb\PpdbRequirementPreset;
 use App\Services\Ppdb\PpdbRequirementService;
+use App\Services\Ppdb\PpdbReregistrationPolicy;
 use App\Services\Ppdb\PpdbService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -124,6 +125,8 @@ class PpdbController extends Controller
 
     public function updateWave(Request $request, PpdbWave $wave): RedirectResponse
     {
+        abort_unless(UnitScope::allows($this->actor($request), $wave->unit_id), 403);
+
         $this->service->saveWave($wave, $this->waveData($request, $wave), $this->actor($request));
 
         return $this->done('Gelombang PPDB diperbarui.');
@@ -495,8 +498,10 @@ class PpdbController extends Controller
 
         $tz = AppTimezone::name();
 
+        $reregistration = app(PpdbReregistrationPolicy::class);
+        $now = CarbonImmutable::now($tz);
         $entranceBills = PpdbEntranceBill::query()
-            ->with(['applicant.unit:id,code', 'applicant.wave:id,name'])
+            ->with(['applicant.unit:id,code', 'applicant.wave:id,name,reregistration_final_on'])
             ->whereHas('applicant', function (Builder $q) use ($unitId, $search): void {
                 $q->when($unitId !== null, fn (Builder $u) => $u->where('unit_id', $unitId))
                     ->when($search !== '', fn (Builder $s) => $s->where(fn (Builder $w) => $w->where('name', 'like', "%{$search}%")->orWhere('registration_number', 'like', "%{$search}%")));
@@ -517,6 +522,10 @@ class PpdbController extends Controller
                 'due_at' => $b->due_at->setTimezone($tz)->toIso8601String(),
                 'paid_at' => $b->paid_at?->setTimezone($tz)->toIso8601String(),
                 'is_overdue' => $b->isOverdue(),
+                'has_final_date' => $b->applicant->wave->reregistration_final_on !== null,
+                'payment_blocked_reason' => $b->applicant->disqualified_at !== null
+                    ? ($b->applicant->disqualification_reason ?? 'Pendaftaran sudah gugur')
+                    : ($reregistration->pastFinalDate($b->applicant->wave, $now) ? PpdbReregistrationPolicy::AFTER_DEADLINE : null),
                 'late_approved_at' => $b->late_approved_at?->setTimezone($tz)->toIso8601String(),
                 'late_approval_reason' => $b->late_approval_reason,
             ])
@@ -697,6 +706,7 @@ class PpdbController extends Controller
             'announced_at' => $w->announced_at?->toIso8601String(),
             'show_scores' => $w->show_scores,
             'reregistration_deadline' => $w->reregistration_deadline?->toDateString(),
+            'reregistration_final_on' => $w->reregistration_final_on?->toDateString(),
             'public_status' => $w->publicStatus((int) $w->getAttribute('passed_count'), $today),
             'applicants_count' => (int) $w->getAttribute('applicants_count'), 'passed_count' => (int) $w->getAttribute('passed_count'),
             'pending_count' => (int) $w->getAttribute('pending_count'),
@@ -809,7 +819,7 @@ class PpdbController extends Controller
     }
 
     /**
-     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline: ?string, test_schedule: ?string, announcement_on: ?string, contact: ?string, reregistration_deadline: ?string, is_active: bool}
+     * @return array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline: ?string, test_schedule: ?string, announcement_on: ?string, contact: ?string, reregistration_deadline: ?string, reregistration_final_on?: ?string, is_active: bool}
      */
     private function waveData(Request $request, ?PpdbWave $wave = null): array
     {
@@ -828,6 +838,7 @@ class PpdbController extends Controller
             'announcement_on' => ['nullable', 'date_format:Y-m-d'],
             'contact' => ['nullable', 'string', 'max:150'],
             'reregistration_deadline' => ['nullable', 'date_format:Y-m-d'],
+            'reregistration_final_on' => ['nullable', 'date_format:Y-m-d'],
             'is_active' => ['required', Rule::in(['1', '0', 1, 0, true, false])],
             'min_age_years' => ['nullable', 'integer', 'min:0', 'max:25'],
             'min_age_extra_months' => ['nullable', 'integer', 'min:0', 'max:11'],
@@ -847,6 +858,9 @@ class PpdbController extends Controller
             'announcement_on' => $clean($data['announcement_on'] ?? null),
             'contact' => $clean($data['contact'] ?? null),
             'reregistration_deadline' => $clean($data['reregistration_deadline'] ?? null),
+            ...(array_key_exists('reregistration_final_on', $data)
+                ? ['reregistration_final_on' => $clean($data['reregistration_final_on'])]
+                : []),
             'is_active' => in_array($data['is_active'], ['1', 1, true], true),
             'min_age_months' => isset($data['min_age_years']) ? (int) $data['min_age_years'] * 12 + (int) ($data['min_age_extra_months'] ?? 0) : null,
             'max_age_months' => isset($data['max_age_years']) ? (int) $data['max_age_years'] * 12 + 11 : null,

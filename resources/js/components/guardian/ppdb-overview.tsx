@@ -1,9 +1,11 @@
 import { router } from '@inertiajs/react';
 import { Check, CreditCard } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import GuardianPpdbController from '@/actions/App/Http/Controllers/Guardian/PpdbController';
 import { StatusBadge } from '@/components/app/status-badge';
 import { PpdbBillLines, type PpdbBillLine } from '@/components/ppdb/bill-lines';
+import { PpdbReregistrationWarning } from '@/components/ppdb/reregistration-warning';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate, formatRupiah } from '@/lib/format';
@@ -18,6 +20,8 @@ export type GuardianPpdbBill = {
     due_at: string | null;
     overdue: boolean;
     can_pay: boolean;
+    late_reregistration?: boolean;
+    final_deadline_passed?: boolean;
     lines?: PpdbBillLine[];
 };
 
@@ -77,7 +81,14 @@ export function GuardianPpdbBills({
                 ? GuardianPpdbController.pay.url(item.id)
                 : GuardianPpdbController.payEntranceFee.url(item.id),
             {},
-            { onFinish: () => setPaying(null) },
+            {
+                onError: (errors) => {
+                    const message =
+                        errors.bill ?? errors.ppdb ?? errors.applicant;
+                    if (message) toast.error(message);
+                },
+                onFinish: () => setPaying(null),
+            },
         );
     };
 
@@ -147,11 +158,26 @@ export function GuardianPpdbBills({
                                         lines={bill.lines}
                                         className="w-full"
                                     />
+                                    {(bill.late_reregistration ||
+                                        bill.final_deadline_passed) &&
+                                    !item.disqualified ? (
+                                        <div className="w-full">
+                                            <PpdbReregistrationWarning
+                                                finalDeadlinePassed={
+                                                    bill.final_deadline_passed ??
+                                                    false
+                                                }
+                                            />
+                                        </div>
+                                    ) : null}
                                 </li>
                             ))}
                         </ul>
                     )}
-                    {item.bills.some((b) => !b.paid && !b.can_pay) &&
+                    {item.bills.some(
+                        (b) =>
+                            !b.paid && !b.can_pay && !b.final_deadline_passed,
+                    ) &&
                     !item.expired &&
                     !item.disqualified ? (
                         <p className="text-xs text-muted-foreground">

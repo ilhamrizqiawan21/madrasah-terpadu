@@ -40,6 +40,7 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $announced_at
  * @property bool $show_scores
  * @property CarbonImmutable|null $reregistration_deadline
+ * @property CarbonImmutable|null $reregistration_final_on
  * @property bool $is_active
  * @property PpdbFlow $flow
  * @property CarbonImmutable|null $selection_booking_deadline
@@ -53,7 +54,7 @@ use Illuminate\Validation\ValidationException;
 #[Fillable([
     'unit_id', 'academic_year_id', 'name', 'quota', 'form_fee', 'requirements',
     'opens_on', 'closes_on', 'verification_deadline', 'test_schedule', 'announcement_on', 'contact',
-    'announced_at', 'show_scores', 'reregistration_deadline', 'is_active',
+    'announced_at', 'show_scores', 'reregistration_deadline', 'reregistration_final_on', 'is_active',
     'flow', 'selection_booking_deadline', 'min_age_months', 'max_age_months',
 ])]
 class PpdbWave extends Model
@@ -102,6 +103,7 @@ class PpdbWave extends Model
             'announced_at' => 'immutable_datetime',
             'show_scores' => 'boolean',
             'reregistration_deadline' => 'immutable_date',
+            'reregistration_final_on' => 'immutable_date',
         ];
     }
 

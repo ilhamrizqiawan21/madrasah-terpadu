@@ -112,16 +112,24 @@ final class PpdbEntranceBillService
             return null;
         }
 
-        return $fresh->entranceBill()->first();
+        return $fresh->entranceBill()->first()?->setRelation('applicant', $fresh);
     }
 
-    /** @return array{id: int, amount: int, issued_at: string, due_at: string, paid_at: string|null, overdue: bool, lines: list<array{label: string, amount: int}>}|null */
+    /** @return array{id: int, amount: int, issued_at: string, due_at: string, paid_at: string|null, overdue: bool, lines: list<array{label: string, amount: int}>, late_reregistration: bool, final_deadline_passed: bool}|null */
     public function summaryForApplicant(PpdbApplicant $applicant, User $actor): ?array
     {
         $bill = $this->forApplicant($applicant, $actor);
 
-        return $bill === null ? null : [
+        if ($bill === null) {
+            return null;
+        }
+        $wave = $bill->applicant->wave;
+        $pastFinalDate = app(PpdbReregistrationPolicy::class)->pastFinalDate($wave, CarbonImmutable::now(PpdbInterviewCalendar::TIMEZONE));
+
+        return [
             'id' => $bill->id, 'amount' => $bill->amount, 'lines' => $bill->lines(), 'issued_at' => $bill->issued_at->toIso8601String(),
+            'late_reregistration' => $bill->isOverdue() && $wave->reregistration_final_on !== null,
+            'final_deadline_passed' => ! $bill->isPaid() && $pastFinalDate,
             'due_at' => $bill->due_at->toIso8601String(), 'paid_at' => $bill->paid_at?->toIso8601String(), 'overdue' => $bill->isOverdue(),
         ];
     }

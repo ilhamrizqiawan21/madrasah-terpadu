@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
@@ -21,9 +22,9 @@ $app->make(Kernel::class)->bootstrap();
 if (config('app.env') !== 'testing' || ! str_ends_with((string) DB::connection()->getDatabaseName(), '_testing')) {
     throw new RuntimeException('Worker hanya untuk database testing.');
 }
-Carbon::setTestNow(CarbonImmutable::parse('2027-01-10 10:00:00', 'Asia/Makassar'));
-Notification::fake();
 [$script, $mode, $billId, $actorId, $cashBoxId, $orderId, $barrier, $workerId] = $argv;
+Carbon::setTestNow(CarbonImmutable::parse(str_starts_with($mode, 'late_') ? '2027-02-11 10:00:00' : '2027-01-10 10:00:00', 'Asia/Makassar'));
+Notification::fake();
 $waitMs = 0.0;
 $delayed = false;
 DB::listen(static function (QueryExecuted $event) use (&$waitMs, &$delayed): void {
@@ -44,16 +45,26 @@ while (! is_file($barrier.'.go')) {
     usleep(10000);
 }
 try {
-    if ($mode === 'cash') {
+    $outcome = 'paid';
+    if (in_array($mode, ['cash', 'late_cash'], true)) {
         app(PpdbEntrancePaymentService::class)->payCash(PpdbEntranceBill::query()->findOrFail($billId), (int) $cashBoxId, User::query()->findOrFail($actorId));
     } else {
         Http::fake(['https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
             'transaction_status' => 'settlement', 'gross_amount' => '2500000.00', 'payment_type' => 'qris',
-            'settlement_time' => '2027-01-10 09:00:00',
+            'settlement_time' => $mode === 'late_gateway' ? '2027-02-11 09:00:00' : '2027-01-10 09:00:00',
         ])]);
-        app(PaymentReconciliationService::class)->reconcileOrder(PaymentOrder::query()->findOrFail($orderId));
+        $result = app(PaymentReconciliationService::class)->reconcileOrder(PaymentOrder::query()->findOrFail($orderId));
+        if ($result['result'] === 'paid_needs_review') {
+            $outcome = 'rejected';
+        }
     }
-    file_put_contents($barrier.'.'.$workerId.'.result', json_encode(['wait_ms' => $waitMs], JSON_THROW_ON_ERROR));
+    file_put_contents($barrier.'.'.$workerId.'.result', json_encode(['wait_ms' => $waitMs, 'outcome' => $outcome], JSON_THROW_ON_ERROR));
+} catch (ValidationException $e) {
+    if ($mode !== 'late_cash' || ! str_contains($e->getMessage(), 'gugur')) {
+        fwrite(STDERR, $e::class.': '.$e->getMessage()."\n");
+        exit(1);
+    }
+    file_put_contents($barrier.'.'.$workerId.'.result', json_encode(['wait_ms' => $waitMs, 'outcome' => 'rejected'], JSON_THROW_ON_ERROR));
 } catch (Throwable $e) {
     fwrite(STDERR, $e::class.': '.$e->getMessage()."\n");
     exit(1);

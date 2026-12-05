@@ -62,17 +62,20 @@ final class PpdbService
     ) {}
 
     /**
-     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline?: ?string, test_schedule?: ?string, announcement_on?: ?string, contact?: ?string, show_scores?: bool, reregistration_deadline?: ?string, is_active: bool, min_age_months?: ?int, max_age_months?: ?int}  $data
+     * @param  array{unit_id: int, academic_year_id: int, name: string, quota: int, form_fee: int, requirements: ?string, opens_on: ?string, closes_on: ?string, verification_deadline?: ?string, test_schedule?: ?string, announcement_on?: ?string, contact?: ?string, show_scores?: bool, reregistration_deadline?: ?string, reregistration_final_on?: ?string, is_active: bool, min_age_months?: ?int, max_age_months?: ?int}  $data
      */
     public function saveWave(?PpdbWave $wave, array $data, User $actor): PpdbWave
     {
         return DB::transaction(function () use ($wave, $data, $actor): PpdbWave {
+            if ($wave !== null) {
+                $wave = PpdbWave::query()->lockForUpdate()->findOrFail($wave->id);
+            }
             if ($wave !== null && $wave->applicants()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
                 throw ValidationException::withMessages(['unit_id' => 'Unit dan tahun ajaran tidak bisa diubah setelah ada pendaftar.']);
             }
             $fields = [
                 'name', 'quota', 'form_fee', 'opens_on', 'closes_on', 'verification_deadline',
-                'test_schedule', 'announcement_on', 'contact', 'show_scores', 'reregistration_deadline', 'is_active',
+                'test_schedule', 'announcement_on', 'contact', 'show_scores', 'reregistration_deadline', 'reregistration_final_on', 'is_active',
                 'min_age_months', 'max_age_months',
             ];
             $before = $wave?->only($fields);

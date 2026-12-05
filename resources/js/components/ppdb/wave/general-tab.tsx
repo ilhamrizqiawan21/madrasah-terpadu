@@ -38,6 +38,7 @@ export function GeneralTab({ wave }: { wave: WaveDetail }) {
         test_schedule: wave.test_schedule ?? '',
         announcement_on: wave.announcement_on ?? '',
         reregistration_deadline: wave.reregistration_deadline ?? '',
+        reregistration_final_on: wave.reregistration_final_on ?? '',
         contact: wave.contact ?? '',
         is_active: wave.is_active ? '1' : '0',
     });
@@ -183,6 +184,21 @@ export function GeneralTab({ wave }: { wave: WaveDetail }) {
                     </Field>
                 </div>
             </Panel>
+
+            {wave.flow === 'staged' && (
+                <Panel title="Daftar ulang">
+                    <div className="max-w-sm">
+                        <Field
+                            id="w-reregistration_final_on"
+                            label="Batas akhir daftar ulang (WITA)"
+                            hint="Pembayaran ditutup setelah tanggal ini. Setelah tenggat tagihan, pembayaran hanya diterima selama kuota masih tersedia."
+                            error={errors.reregistration_final_on}
+                        >
+                            {date('reregistration_final_on')}
+                        </Field>
+                    </div>
+                </Panel>
+            )}
 
             {wave.flow === 'legacy' ? (
                 <Panel title="Berkas dan jadwal (alur lama)">

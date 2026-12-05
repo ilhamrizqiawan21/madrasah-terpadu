@@ -62,7 +62,7 @@ final class PaymentReconciliationService
                 'after' => $locked->status->value,
                 'result' => $result,
             ];
-        });
+        }, attempts: $order->purpose === PaymentOrderPurpose::PpdbEntranceFee ? 3 : 1);
     }
 
     /**
