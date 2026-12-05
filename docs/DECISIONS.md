@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-059 — Rincian komponen uang pangkal per kelamin dan nominal SPP daftar ulang yang diketik panitia (Diterima pemilik 2026-12-05, permintaan klien)
+
+**Konteks:** klien meminta tab uang pangkal berbentuk daftar komponen (Uang Pembangunan, Seragam, Bangku, …) yang bisa ditambah, diubah, dan dihapus, dengan pilihan putra/putri dan total termasuk SPP bulan pertama (gambar WhatsApp 2026-12-05 12.11.50). Sebelumnya hanya satu nominal (opsional per kelamin) dan SPP mengikuti tarif jenis SPP.
+
+**Keputusan (jawaban pemilik):**
+
+1. Komponen disimpan per gelombang dan per kelamin di `ppdb_waves.entrance_components` (`{L: [...], P: [...]}`, nama + nominal positif, 1–20 baris per kelamin). Total per kelamin disalin ke `entrance_fee`/`entrance_fee_male`/`entrance_fee_female` sehingga penerbitan, cek siap, kuota, dan Midtrans tetap memakai jalur lama.
+2. **Satu pos kas** Uang Pangkal PPDB untuk semua komponen. Pencatatan kas, kunci, dan Midtrans (satu baris uang pangkal + satu baris SPP) tidak berubah.
+3. SPP bulan pertama tetap wajib terhubung ke jenis SPP unit (diperlukan untuk invoice SPP lunas saat konversi), tetapi nominalnya boleh diketik (`ppdb_waves.spp_amount`; kosong = tarif jenis SPP).
+4. Rincian komponen dibekukan ke `ppdb_entrance_bills.entrance_lines` saat tagihan terbit dan tampil per baris di tagihan siswa/wali. Tagihan lama tanpa rincian tampil sebagai satu baris "Uang pangkal".
+5. Pengaturan terkunci setelah pengumuman (sama seperti sebelumnya). `configureFee` nominal tunggal tetap ada dan menghapus rincian.
 ## ADR-058 — Dashboard PPDB dan pengaturan wawancara per gelombang (Diterima pemilik 2026-12-05, permintaan klien; mengubah ADR-057 butir 3)
 
 **Konteks:** Klien meminta satu layar ringkasan PPDB (gambar WhatsApp 12.17.57): angka pendaftar, kalender jadwal wawancara per minggu dengan kuota per jam, daftar peserta hari terpilih, dan menu cepat. Klien juga ingin jam, kuota, dan lama waktu memilih wawancara bisa diatur panitia, tidak terpaku pada angka di `config/ppdb.php` (ADR-057 butir 3). Dikerjakan pemilik bersama Claude di mesin lokal (`ce282b4`), ditinjau dan dipasang Claude di server.

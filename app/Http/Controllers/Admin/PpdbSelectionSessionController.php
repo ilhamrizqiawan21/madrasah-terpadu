@@ -54,16 +54,28 @@ final class PpdbSelectionSessionController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $data = $request->validate([
-            'entrance_fee' => ['required', 'integer', 'min:1'],
-            'entrance_fee_male' => ['nullable', 'integer', 'min:1'],
-            'entrance_fee_female' => ['nullable', 'integer', 'min:1'],
+            'components' => ['required', 'array:L,P'],
+            'components.L' => ['required', 'array', 'min:1', 'max:20'],
+            'components.P' => ['required', 'array', 'min:1', 'max:20'],
+            'components.*.*.name' => ['required', 'string', 'max:100'],
+            'components.*.*.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
             'spp_fee_type_id' => ['nullable', 'integer', 'min:1'],
+            'spp_amount' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
+        ], attributes: [
+            'components.*.*.name' => 'nama komponen',
+            'components.*.*.amount' => 'nominal komponen',
+            'spp_amount' => 'nominal SPP',
         ]);
 
-        $this->entranceBills->configureFee($wave, (int) $data['entrance_fee'], $actor,
-            isset($data['entrance_fee_male']) ? (int) $data['entrance_fee_male'] : null,
-            isset($data['entrance_fee_female']) ? (int) $data['entrance_fee_female'] : null,
-            isset($data['spp_fee_type_id']) ? (int) $data['spp_fee_type_id'] : null);
+        $components = [];
+        foreach (['L', 'P'] as $gender) {
+            $components[$gender] = array_values(array_map(static fn (array $line): array => [
+                'name' => (string) $line['name'], 'amount' => (int) $line['amount'],
+            ], $data['components'][$gender]));
+        }
+        $sppTypeId = isset($data['spp_fee_type_id']) ? (int) $data['spp_fee_type_id'] : null;
+        $this->entranceBills->configureComponents($wave, $components, $actor, $sppTypeId,
+            $sppTypeId !== null && isset($data['spp_amount']) ? (int) $data['spp_amount'] : null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Uang pangkal disimpan.']);
 

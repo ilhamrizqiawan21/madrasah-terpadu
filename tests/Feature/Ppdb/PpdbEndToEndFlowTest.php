@@ -47,7 +47,7 @@ test('alur PPDB bertahap berjalan runtut dari pendaftaran sampai menjadi siswa',
     ])->assertSessionHasNoErrors();
     $wave = PpdbWave::query()->sole();
     $this->actingAs($admin)->put(route('admin.ppdb.waves.flow.update', $wave), ['flow' => 'staged', 'selection_booking_deadline' => '2027-01-05 23:59'])->assertSessionHasNoErrors();
-    $this->actingAs($admin)->put(route('admin.ppdb.waves.entrance-fee.update', $wave), ['entrance_fee' => 2500000])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put(route('admin.ppdb.waves.entrance-fee.update', $wave), ['components' => ['L' => [['name' => 'Uang pangkal', 'amount' => 2500000]], 'P' => [['name' => 'Uang pangkal', 'amount' => 2500000]]]])->assertSessionHasNoErrors();
     $this->actingAs($admin)->post(route('admin.ppdb.waves.sessions.store', $wave), ['starts_at' => '2026-12-17 08:00', 'ends_at' => '2026-12-17 11:00', 'capacity' => 10, 'is_active' => true])->assertSessionHasNoErrors();
     $this->actingAs($admin)->put(route('admin.ppdb.waves.requirements.update', $wave), ['items' => [
         ['key' => 'nik', 'label' => 'NIK calon siswa', 'type' => 'text', 'is_required' => true, 'help_text' => null],

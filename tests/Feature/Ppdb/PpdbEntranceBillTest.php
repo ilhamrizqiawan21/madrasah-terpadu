@@ -271,3 +271,58 @@ test('tagihan membekukan jenis nominal dan periode SPP bulan pertama bersama uan
         ->and($bill->spp_amount)->toBe(350000)
         ->and($bill->spp_period->toDateString())->toBe('2030-07-01');
 });
+
+test('rincian komponen per kelamin dan nominal SPP ketikan panitia dibekukan ke tagihan', function (): void {
+    $fee = FeeType::factory()->create([
+        'unit_id' => $this->wave->unit_id, 'category' => FeeType::CATEGORY_SPP,
+        'name' => 'SPP MI', 'default_amount' => 350000,
+    ]);
+    $female = PpdbApplicant::query()->forceCreate([
+        'unit_id' => $this->wave->unit_id, 'ppdb_wave_id' => $this->wave->id,
+        'registration_number' => 'PANGKAL-P', 'name' => 'Pendaftar Putri', 'gender' => 'P',
+        'status' => PpdbApplicant::PAID, 'decision' => 'passed',
+    ]);
+
+    $this->actingAs($this->admin)->put(route('admin.ppdb.waves.entrance-fee.update', $this->wave), [
+        'components' => [
+            'L' => [['name' => ' Uang Pembangunan ', 'amount' => '2500000'], ['name' => 'Uang Seragam', 'amount' => 750000], ['name' => 'Uang Bangku', 'amount' => 250000]],
+            'P' => [['name' => 'Uang Pembangunan', 'amount' => 2500000], ['name' => 'Seragam Putri', 'amount' => 900000]],
+        ],
+        'spp_fee_type_id' => $fee->id,
+        'spp_amount' => 300000,
+    ])->assertSessionHasNoErrors();
+
+    $wave = $this->wave->fresh();
+    expect($wave->entrance_fee_male)->toBe(3500000)->and($wave->entrance_fee_female)->toBe(3400000)
+        ->and($wave->entrance_components['L'][0])->toBe(['name' => 'Uang Pembangunan', 'amount' => 2500000])
+        ->and($wave->spp_amount)->toBe(300000);
+    expect(AuditLog::query()->where('action', 'ppdb.entrance_fee_configured')->latest('id')->firstOrFail()->after)
+        ->toHaveKey('entrance_components');
+
+    $this->portal->announceWave($this->wave, false, null, $this->admin);
+    // Perubahan rincian sesudah terbit tidak menyentuh tagihan (pengaturan juga terkunci).
+    $this->actingAs($this->admin)->put(route('admin.ppdb.waves.entrance-fee.update', $this->wave), [
+        'components' => ['L' => [['name' => 'Lain', 'amount' => 1]], 'P' => [['name' => 'Lain', 'amount' => 1]]],
+    ])->assertSessionHasErrors('components');
+
+    $male = $this->applicant->entranceBill()->firstOrFail();
+    expect($male->amount)->toBe(3800000)->and($male->entrance_amount)->toBe(3500000)->and($male->spp_amount)->toBe(300000)
+        ->and($male->lines())->toBe([
+            ['label' => 'Uang Pembangunan', 'amount' => 2500000],
+            ['label' => 'Uang Seragam', 'amount' => 750000],
+            ['label' => 'Uang Bangku', 'amount' => 250000],
+            ['label' => 'SPP Juli 2030', 'amount' => 300000],
+        ]);
+    $bill = $female->entranceBill()->firstOrFail();
+    expect($bill->amount)->toBe(3700000)->and($bill->lines()[1])->toBe(['label' => 'Seragam Putri', 'amount' => 900000]);
+});
+
+test('rincian komponen menolak daftar kosong nama kosong dan nominal nonpositif', function (array $components, string $error): void {
+    $this->actingAs($this->admin)->put(route('admin.ppdb.waves.entrance-fee.update', $this->wave), ['components' => $components])
+        ->assertSessionHasErrors($error);
+    expect($this->wave->fresh()->entrance_components)->toBeNull();
+})->with([
+    'putri kosong' => [['L' => [['name' => 'Pangkal', 'amount' => 1000]], 'P' => []], 'components.P'],
+    'nama kosong' => [['L' => [['name' => '', 'amount' => 1000]], 'P' => [['name' => 'Pangkal', 'amount' => 1000]]], 'components.L.0.name'],
+    'nominal nol' => [['L' => [['name' => 'Pangkal', 'amount' => 0]], 'P' => [['name' => 'Pangkal', 'amount' => 1000]]], 'components.L.0.amount'],
+]);
