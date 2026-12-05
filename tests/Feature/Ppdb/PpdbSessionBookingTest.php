@@ -25,6 +25,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2027-01-01 09:00:00', 'Asia/Makassar'));
@@ -127,6 +128,30 @@ test('tenggat gelombang tidak menghalangi pilihan dalam jendela pribadi', functi
     $this->travelTo($this->wave->fresh()->selection_booking_deadline);
     $this->service->book($this->applicant, '2027-01-04', '09:00', $this->student);
     expect($this->applicant->fresh()->selection_session_id)->not->toBeNull();
+});
+
+test('beranda pendaftar mengirim lima hari dan rincian slot wawancara', function (): void {
+    $this->actingAs($this->student)->get(route('student.home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('student/portal/home')
+            ->where('selection.booking_open', true)
+            ->where('selection.locked', false)
+            ->where('selection.current_session', null)
+            ->has('selection.days', 5)
+            ->where('selection.days.0.date', '2027-01-04')
+            ->where('selection.days.0.slots.0', [
+                'time' => '08:00',
+                'starts_at' => '2027-01-04T08:00:00+08:00',
+                'ends_at' => '2027-01-04T09:00:00+08:00',
+                'capacity' => 2,
+                'booked_count' => 0,
+                'remaining' => 2,
+                'status' => 'available',
+                'bookable' => true,
+            ])
+            ->where('selection.days.4.date', '2027-01-08')
+            ->has('selection.days.4.slots', 3));
 });
 
 test('portal pendaftar memvalidasi jendela dan jam tetap serta mengunci pilihan', function (): void {
