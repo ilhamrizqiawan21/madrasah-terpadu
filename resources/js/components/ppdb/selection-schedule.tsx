@@ -8,19 +8,21 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 export type SelectionSessionOption = {
-    id: number;
+    time: string;
     starts_at: string;
     ends_at: string;
-    capacity: number | null;
+    capacity: number;
     booked_count: number;
     remaining: number;
+    status: 'available' | 'partial' | 'full';
     bookable: boolean;
 };
 
 /** Payload `PpdbPortalService::selectionBooking` (portal pendaftar dan portal wali). */
 export type SelectionPayload = {
     flow: string;
-    booking_deadline: string | null;
+    locked: boolean;
+    contact: string | null;
     booking_open: boolean;
     finished: boolean;
     form_paid: boolean;
@@ -29,7 +31,7 @@ export type SelectionPayload = {
     attendance: string;
     attendance_label: string;
     current_session: { id: number; starts_at: string; ends_at: string } | null;
-    available_sessions: SelectionSessionOption[];
+    days: { date: string; slots: SelectionSessionOption[] }[];
 };
 
 const WITA = 'Asia/Makassar';
@@ -55,19 +57,6 @@ export function formatWitaRange(startsAt: string, endsAt: string): string {
     return `${dateStr} · ${time(start)}–${time(end)} WITA`;
 }
 
-function formatDeadline(iso: string): string {
-    return `${new Intl.DateTimeFormat('id-ID', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: WITA,
-    }).format(new Date(iso))} WITA`;
-}
-
-/**
- * Jadwal tes dan wawancara PPDB bertahap: status, sesi terpilih, dan daftar sesi
- * yang bisa dipilih. Dipakai di beranda pendaftar dan kartu PPDB beranda wali;
- * server (`PpdbSelectionSessionService::book`) tetap penjaga aturannya.
- */
 export function SelectionSchedule({
     selection,
     bookUrl,
@@ -80,20 +69,20 @@ export function SelectionSchedule({
     /** `card` = panel mandiri (portal pendaftar); `inset` = bagian di dalam kartu wali. */
     variant?: 'card' | 'inset';
 }) {
-    const [bookingId, setBookingId] = useState<number | null>(null);
+    const [bookingId, setBookingId] = useState<string | null>(null);
     const [posted, setPosted] = useState(false);
     const { errors } = usePage<{ errors?: Record<string, string> }>().props;
     // Galat hanya untuk blok yang baru dikirim (kartu wali bisa lebih dari satu).
     const sessionError = posted
-        ? (errors?.selection_session_id ?? errors?.session ?? errors?.applicant)
+        ? (errors?.session ?? errors?.date ?? errors?.time ?? errors?.applicant)
         : undefined;
 
-    const book = (sessionId: number): void => {
-        setBookingId(sessionId);
+    const book = (date: string, slot: SelectionSessionOption): void => {
+        setBookingId(slot.starts_at);
         setPosted(true);
         router.post(
             bookUrl,
-            { selection_session_id: sessionId },
+            { date, time: slot.time },
             {
                 preserveScroll: true,
                 onSuccess: () => toast.success('Jadwal seleksi tersimpan.'),
@@ -186,84 +175,54 @@ export function SelectionSchedule({
                     ) : null}
 
                     {selection.booking_open ? (
-                        <div className="space-y-2">
-                            {selection.booking_deadline ? (
-                                <p className="text-xs text-muted-foreground">
-                                    {current
-                                        ? 'Bisa diganti sampai'
-                                        : 'Pilih paling lambat'}{' '}
-                                    {formatDeadline(selection.booking_deadline)}
-                                </p>
-                            ) : null}
-
-                            {selection.available_sessions.length === 0 ? (
-                                <p className="text-xs text-muted-foreground">
-                                    Panitia belum membuka jadwal.
-                                </p>
-                            ) : (
-                                <ul className="divide-y divide-border rounded-md border border-border">
-                                    {selection.available_sessions.map((ses) => {
-                                        const isSelected =
-                                            current?.id === ses.id;
-
-                                        return (
-                                            <li
-                                                key={ses.id}
-                                                className="flex items-center justify-between gap-3 p-2.5 text-xs"
-                                            >
-                                                <div className="min-w-0">
-                                                    <p className="font-medium text-foreground">
-                                                        {formatWitaRange(
-                                                            ses.starts_at,
-                                                            ses.ends_at,
-                                                        )}
-                                                    </p>
-                                                    <p className="text-muted-foreground tabular-nums">
-                                                        {ses.capacity === null
-                                                            ? 'Kuota belum diatur'
-                                                            : ses.bookable ||
-                                                                isSelected
-                                                              ? `Sisa ${ses.remaining} dari ${ses.capacity} kursi`
-                                                              : ses.remaining ===
-                                                                  0
-                                                                ? 'Kuota penuh'
-                                                                : 'Sudah dimulai'}
-                                                    </p>
-                                                </div>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant={
-                                                        isSelected
-                                                            ? 'secondary'
-                                                            : 'default'
-                                                    }
-                                                    disabled={
-                                                        isSelected ||
-                                                        !ses.bookable ||
-                                                        bookingId !== null
-                                                    }
-                                                    onClick={() => book(ses.id)}
-                                                >
-                                                    {bookingId === ses.id ? (
-                                                        <Spinner />
-                                                    ) : null}
-                                                    {isSelected
-                                                        ? 'Dipilih'
-                                                        : current
-                                                          ? 'Ganti'
-                                                          : 'Pilih'}
-                                                </Button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
+                        <ul className="divide-y divide-border rounded-md border border-border">
+                            {selection.days.flatMap(({ date, slots }) =>
+                                slots.map((slot) => (
+                                    <li
+                                        key={slot.starts_at}
+                                        className="flex items-center justify-between gap-3 p-2.5 text-xs"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="font-medium text-foreground">
+                                                {formatWitaRange(
+                                                    slot.starts_at,
+                                                    slot.ends_at,
+                                                )}
+                                            </p>
+                                            <p className="text-muted-foreground tabular-nums">
+                                                {slot.bookable
+                                                    ? `Sisa ${slot.remaining} dari ${slot.capacity} kursi`
+                                                    : slot.status === 'full'
+                                                      ? 'Kuota penuh'
+                                                      : 'Tidak tersedia'}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            className="min-h-11"
+                                            aria-label={`Pilih jadwal ${formatWitaRange(slot.starts_at, slot.ends_at)}`}
+                                            disabled={
+                                                !slot.bookable ||
+                                                bookingId !== null
+                                            }
+                                            onClick={() => book(date, slot)}
+                                        >
+                                            {bookingId === slot.starts_at ? (
+                                                <Spinner />
+                                            ) : null}
+                                            Pilih
+                                        </Button>
+                                    </li>
+                                )),
                             )}
-                        </div>
+                        </ul>
                     ) : selection.finished ? null : (
                         <p className="text-xs text-muted-foreground">
-                            Batas memilih jadwal sudah lewat. Hubungi panitia
-                            bila perlu pindah jadwal.
+                            {selection.locked
+                                ? 'Hubungi panitia untuk mengganti jadwal.'
+                                : 'Hubungi panitia untuk penjadwalan.'}{' '}
+                            {selection.contact}
                         </p>
                     )}
                 </div>

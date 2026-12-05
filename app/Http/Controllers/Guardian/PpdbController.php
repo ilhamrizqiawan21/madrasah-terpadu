@@ -7,12 +7,12 @@ namespace App\Http\Controllers\Guardian;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\PpdbFlow;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ppdb\BookPpdbInterviewRequest;
 use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
-use App\Models\PpdbSelectionSession;
 use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
@@ -97,15 +97,11 @@ class PpdbController extends Controller
         ]);
     }
 
-    /** Wali memilih atau mengganti jadwal seleksi anak; aturan sama dengan portal pendaftar. */
-    public function bookSession(Request $request, PpdbApplicant $applicant, PpdbSelectionSessionService $sessions): RedirectResponse
+    /** Wali memilih jadwal seleksi anak; aturan sama dengan portal pendaftar. */
+    public function bookSession(BookPpdbInterviewRequest $request, PpdbApplicant $applicant, PpdbSelectionSessionService $sessions): RedirectResponse
     {
-        $data = $request->validate([
-            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
-        ]);
-
-        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
-        $sessions->book($applicant, $session, $this->actor($request));
+        $data = $request->validated();
+        $sessions->book($applicant, (string) $data['date'], (string) $data['time'], $this->actor($request));
 
         return back()->with('success', "Jadwal seleksi {$applicant->name} tersimpan.");
     }

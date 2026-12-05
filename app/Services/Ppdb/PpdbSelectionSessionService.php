@@ -7,7 +7,6 @@ namespace App\Services\Ppdb;
 use App\Enums\Permission;
 use App\Enums\PpdbFlow;
 use App\Enums\SelectionAttendance;
-use App\Models\Guardian;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
@@ -18,13 +17,16 @@ use App\Support\AppTimezone;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class PpdbSelectionSessionService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly PpdbInterviewCalendar $calendar,
+    ) {}
 
     public function configureFlow(PpdbWave $wave, PpdbFlow $flow, ?CarbonImmutable $deadline, User $actor): PpdbWave
     {
@@ -157,24 +159,37 @@ final class PpdbSelectionSessionService
         });
     }
 
-    public function book(PpdbApplicant $applicant, PpdbSelectionSession $session, User $actor): PpdbApplicant
+    public function book(PpdbApplicant $applicant, string $date, string $time, User $actor): PpdbApplicant
     {
-        return $this->assign($applicant, $session, $actor, null);
+        return $this->assign($applicant, [$date, $time], $actor, null);
     }
 
-    public function reschedule(PpdbApplicant $applicant, PpdbSelectionSession $session, string $reason, User $actor): PpdbApplicant
+    /** @param  PpdbSelectionSession|array{string, string}  $slot */
+    public function place(PpdbApplicant $applicant, PpdbSelectionSession|array $slot, string $reason, User $actor): PpdbApplicant
+    {
+        return $this->assign($applicant, $slot, $actor, $this->validatedReason($reason), placing: true);
+    }
+
+    /** @param  PpdbSelectionSession|array{string, string}  $slot */
+    public function reschedule(PpdbApplicant $applicant, PpdbSelectionSession|array $slot, string $reason, User $actor): PpdbApplicant
+    {
+        return $this->assign($applicant, $slot, $actor, $this->validatedReason($reason));
+    }
+
+    private function validatedReason(string $reason): string
     {
         if (trim($reason) === '' || mb_strlen($reason) > 1000) {
-            throw ValidationException::withMessages(['reason' => 'Alasan penjadwalan ulang wajib diisi, maksimal 1000 karakter.']);
+            throw ValidationException::withMessages(['reason' => 'Alasan penjadwalan wajib diisi, maksimal 1000 karakter.']);
         }
 
-        return $this->assign($applicant, $session, $actor, trim($reason));
+        return trim($reason);
     }
 
-    private function assign(PpdbApplicant $applicant, PpdbSelectionSession $session, User $actor, ?string $reason): PpdbApplicant
+    /** @param  PpdbSelectionSession|array{string, string}  $slot */
+    private function assign(PpdbApplicant $applicant, PpdbSelectionSession|array $slot, User $actor, ?string $reason, bool $placing = false): PpdbApplicant
     {
-        return DB::transaction(function () use ($applicant, $session, $actor, $reason): PpdbApplicant {
-            // Satu kunci gelombang menyerialkan pemesanan, ganti sesi, perubahan kuota, dan gugur.
+        return DB::transaction(function () use ($applicant, $slot, $actor, $reason, $placing): PpdbApplicant {
+            // Kunci gelombang melindungi pembuatan slot dan pemakaian kursi sekaligus.
             $wave = PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
             $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
             $portal = app(PpdbPortalService::class);
@@ -182,27 +197,58 @@ final class PpdbSelectionSessionService
                 $this->authorize($wave, $actor);
             } else {
                 $portal->assertCanAccessApplicant($locked, $actor);
+                if ($locked->selection_session_id !== null) {
+                    throw ValidationException::withMessages(['session' => 'Jadwal sudah dipilih. Hubungi panitia untuk mengganti.']);
+                }
             }
             $wave->loadMissing('academicYear');
             if ($wave->hasAcademicYearStarted()) {
-                throw ValidationException::withMessages(['session' => 'Tahun ajaran sudah dimulai; sesi pendaftaran tidak dapat dipilih atau diubah.']);
+                throw ValidationException::withMessages(['session' => 'Tahun ajaran sudah dimulai. Jadwal seleksi tidak dapat dipilih atau diubah.']);
             }
             $this->assertEditable($locked, $wave);
+            if ($locked->status !== PpdbApplicant::PAID || ($reason === null && $locked->fee_paid_at === null)) {
+                throw ValidationException::withMessages(['session' => 'Jadwal seleksi hanya dapat dipilih setelah formulir lunas.']);
+            }
+            if ($placing && $locked->selection_session_id !== null) {
+                throw ValidationException::withMessages(['session' => 'Pendaftar sudah memiliki jadwal. Gunakan penjadwalan ulang.']);
+            }
+            if ($reason !== null && ! $placing && $locked->selection_session_id === null) {
+                throw ValidationException::withMessages(['session' => 'Penjadwalan ulang hanya untuk pendaftar yang sudah memiliki jadwal.']);
+            }
+
             $now = CarbonImmutable::now(AppTimezone::name());
-            if ($locked->status !== PpdbApplicant::PAID || ($reason === null && ($wave->selection_booking_deadline === null || $now->gte($wave->selection_booking_deadline)))) {
-                throw ValidationException::withMessages(['session' => 'Pemilihan sesi hanya setelah formulir lunas dan sebelum batas pilih sesi.']);
+            if (is_array($slot)) {
+                $startsAt = $this->calendar->startsAt($locked, $slot[0], $slot[1], $reason === null)
+                    ->setTimezone(AppTimezone::name());
+                if ($startsAt->lte($now)) {
+                    throw ValidationException::withMessages(['time' => 'Pilih jam wawancara yang belum dimulai.']);
+                }
+                $target = $this->findOrCreateSlot($wave, $startsAt, $actor);
+            } else {
+                $target = PpdbSelectionSession::query()->whereKey($slot->id)->lockForUpdate()->firstOrFail();
             }
-            if ($reason !== null && $locked->selection_session_id === null) {
-                throw ValidationException::withMessages(['session' => 'Penjadwalan ulang hanya untuk pendaftar yang sudah memilih sesi.']);
-            }
-            $target = PpdbSelectionSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             if ($target->ppdb_wave_id !== $wave->id || ! $target->is_active || $target->starts_at->lte($now) || $target->capacity === null) {
                 throw ValidationException::withMessages(['session' => 'Pilih sesi aktif berkuota yang belum dimulai pada gelombang ini.']);
             }
             if ($locked->selection_session_id === $target->id) {
                 return $locked;
             }
-            if (PpdbApplicant::query()->where('selection_session_id', $target->id)->whereNull('disqualified_at')->count() >= $target->capacity) {
+            $localStart = $target->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE);
+            $fixedHour = in_array($localStart->format('H:i:s'), array_map(
+                fn (string $time): string => $time.':00',
+                $this->calendar->hours($localStart),
+            ), true);
+            $capacity = $target->capacity;
+            $booked = PpdbApplicant::query()->whereNull('disqualified_at');
+            if ($fixedHour) {
+                $capacity = min($capacity, Config::integer('ppdb.interview.capacity'));
+                $booked->whereIn('selection_session_id', PpdbSelectionSession::query()
+                    ->select('id')->where('ppdb_wave_id', $wave->id)->where('starts_at', $target->starts_at));
+                $booked->whereKeyNot($locked->id);
+            } else {
+                $booked->where('selection_session_id', $target->id);
+            }
+            if ($booked->count() >= $capacity) {
                 throw ValidationException::withMessages(['session' => 'Kuota sesi sudah penuh. Pilih sesi lain.']);
             }
             $before = $locked->only(['selection_session_id', 'selection_booked_at', 'selection_attendance', 'selection_attended_at']);
@@ -210,7 +256,12 @@ final class PpdbSelectionSessionService
                 'selection_session_id' => $target->id, 'selection_booked_at' => $now,
                 'selection_attendance' => SelectionAttendance::Scheduled, 'selection_attended_at' => null,
             ])->save();
-            $this->audit->record($reason === null ? 'ppdb.session_booked' : 'ppdb.session_rescheduled', $locked, $before,
+            $action = match (true) {
+                $placing => 'ppdb.session_placed',
+                $reason !== null => 'ppdb.session_rescheduled',
+                default => 'ppdb.session_booked',
+            };
+            $this->audit->record($action, $locked, $before,
                 [...$locked->only(['selection_session_id', 'selection_booked_at', 'selection_attendance', 'selection_attended_at']), 'reason' => $reason], $actor->id);
             $portal->notifyApplicantAndGuardian($locked, new PpdbStatusNotification(
                 'Jadwal seleksi', 'Jadwal seleksi tercatat. Periksa jadwal di portal pendaftar.',
@@ -219,6 +270,29 @@ final class PpdbSelectionSessionService
 
             return $locked;
         });
+    }
+
+    private function findOrCreateSlot(PpdbWave $wave, CarbonImmutable $startsAt, User $actor): PpdbSelectionSession
+    {
+        $session = $wave->selectionSessions()->where('starts_at', $startsAt)
+            ->reorder()->orderByDesc('is_active')->orderBy('id')->lockForUpdate()->first()
+            ?? new PpdbSelectionSession;
+        $fields = ['ends_at', 'capacity'];
+        $before = $session->exists ? $session->only($fields) : null;
+        $session->fill([
+            'ppdb_wave_id' => $wave->id,
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->addMinutes(Config::integer('ppdb.interview.duration_minutes')),
+            'capacity' => Config::integer('ppdb.interview.capacity'),
+            'is_active' => $session->exists ? $session->is_active : true,
+        ]);
+
+        if ($session->isDirty()) {
+            $session->save();
+            $this->audit->record('ppdb.session_saved', $session, $before, $session->only($fields), $actor->id);
+        }
+
+        return $session;
     }
 
     public function recordAttendance(PpdbApplicant $applicant, SelectionAttendance $attendance, User $actor): PpdbApplicant
@@ -289,45 +363,5 @@ final class PpdbSelectionSessionService
         if ($applicant->ppdb_wave_id !== $wave->id || $applicant->unit_id !== $wave->unit_id || $wave->flow !== PpdbFlow::Staged || $wave->announced_at !== null || $applicant->status === PpdbApplicant::CONVERTED || $applicant->decision !== 'pending') {
             throw ValidationException::withMessages(['session' => 'Jadwal hanya dapat diubah pada alur bertahap sebelum penilaian dan pengumuman.']);
         }
-    }
-
-    public function disqualifyUnbooked(): int
-    {
-        $total = 0;
-        PpdbWave::query()->where('flow', PpdbFlow::Staged->value)
-            ->where('selection_booking_deadline', '<=', CarbonImmutable::now(AppTimezone::name()))
-            ->whereNull('announced_at')->orderBy('id')
-            ->chunkById(100, function ($waves) use (&$total): void {
-                foreach ($waves as $wave) {
-                    PpdbApplicant::query()->where('ppdb_wave_id', $wave->id)->whereNull('selection_session_id')
-                        ->whereNull('disqualified_at')->whereIn('status', [PpdbApplicant::REGISTERED, PpdbApplicant::PAID])
-                        ->orderBy('id')->chunkById(100, function ($applicants) use ($wave, &$total): void {
-                            $total += DB::transaction(function () use ($wave, $applicants): int {
-                                $lockedWave = PpdbWave::query()->whereKey($wave->id)->lockForUpdate()->firstOrFail();
-                                $now = CarbonImmutable::now(AppTimezone::name());
-                                if ($lockedWave->flow !== PpdbFlow::Staged || $lockedWave->announced_at !== null || $lockedWave->selection_booking_deadline === null || $lockedWave->selection_booking_deadline->gt($now)) {
-                                    return 0;
-                                }
-                                $eligible = PpdbApplicant::query()->with(['user', 'student.guardians.user'])
-                                    ->where('ppdb_wave_id', $lockedWave->id)->whereKey($applicants->modelKeys())->whereNull('selection_session_id')
-                                    ->whereNull('disqualified_at')->whereIn('status', [PpdbApplicant::REGISTERED, PpdbApplicant::PAID])
-                                    ->orderBy('id')->lockForUpdate()->get();
-                                $guardians = $eligible->isEmpty() ? new Collection : Guardian::query()->with('user')->get();
-                                foreach ($eligible as $applicant) {
-                                    $applicant->forceFill(['disqualified_at' => $now, 'disqualification_reason' => 'Tidak memilih sesi sampai batas waktu.'])->save();
-                                    $this->audit->record('ppdb.disqualified', $applicant, null, $applicant->only(['disqualified_at', 'disqualification_reason']));
-                                    app(PpdbPortalService::class)->notifyApplicantAndGuardian($applicant, new PpdbStatusNotification(
-                                        'Pendaftaran gugur', 'Batas pemilihan sesi sudah lewat. Periksa status pendaftaran di portal.',
-                                        route('student.home'), 'ppdb-disqualified-'.$applicant->id,
-                                    ), $guardians);
-                                }
-
-                                return $eligible->count();
-                            });
-                        });
-                }
-            });
-
-        return $total;
     }
 }

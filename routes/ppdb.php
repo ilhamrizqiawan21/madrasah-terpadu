@@ -43,6 +43,7 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('pendaftar/{applicant}/berkas', 'uploadApplicantDocument')->whereNumber('applicant')->name('applicants.documents.upload');
         Route::post('pendaftar/{applicant}/jawaban', [PpdbRequirementController::class, 'storeAnswers'])->whereNumber('applicant')->name('applicants.answers.store');
         Route::post('pendaftar/{applicant}/kehadiran', [PpdbSelectionSessionController::class, 'recordAttendance'])->whereNumber('applicant')->name('applicants.attendance.record');
+        Route::post('pendaftar/{applicant}/tempatkan-jadwal', [PpdbSelectionSessionController::class, 'place'])->whereNumber('applicant')->name('applicants.session.place');
         Route::post('pendaftar/{applicant}/jadwalkan-ulang', [PpdbSelectionSessionController::class, 'reschedule'])->whereNumber('applicant')->name('applicants.session.reschedule');
         Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
         Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');

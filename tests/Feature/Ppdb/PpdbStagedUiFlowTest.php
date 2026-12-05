@@ -75,8 +75,8 @@ test('rute sesi seleksi, konfigurasi alur, dan halaman portal/panitia bertahap m
 
     $this->actingAs($admin)
         ->post(route('admin.ppdb.waves.sessions.store', $wave), [
-            'starts_at' => '2027-01-16 08:00:00',
-            'ends_at' => '2027-01-16 10:00:00',
+            'starts_at' => '2027-01-15 08:00:00',
+            'ends_at' => '2027-01-15 10:00:00',
             'capacity' => 15,
         ])
         ->assertRedirect();
@@ -96,13 +96,14 @@ test('rute sesi seleksi, konfigurasi alur, dan halaman portal/panitia bertahap m
         'gender' => 'L',
         'registration_number' => 'PPDB-UI-01',
         'status' => PpdbApplicant::PAID,
+        'fee_paid_at' => now(),
         'decision' => 'pending',
         'user_id' => $studentUser->id,
     ])->save();
 
     // Siswa memilih sesi di portal Beranda
     $this->actingAs($studentUser)
-        ->post(route('student.portal.session.book'), ['selection_session_id' => $session->id])
+        ->post(route('student.portal.session.book'), ['date' => '2027-01-15', 'time' => '08:00'])
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

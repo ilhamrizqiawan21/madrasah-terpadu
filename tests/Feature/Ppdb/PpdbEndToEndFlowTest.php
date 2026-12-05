@@ -48,7 +48,7 @@ test('alur PPDB bertahap berjalan runtut dari pendaftaran sampai menjadi siswa',
     $wave = PpdbWave::query()->sole();
     $this->actingAs($admin)->put(route('admin.ppdb.waves.flow.update', $wave), ['flow' => 'staged', 'selection_booking_deadline' => '2027-01-05 23:59'])->assertSessionHasNoErrors();
     $this->actingAs($admin)->put(route('admin.ppdb.waves.entrance-fee.update', $wave), ['entrance_fee' => 2500000])->assertSessionHasNoErrors();
-    $this->actingAs($admin)->post(route('admin.ppdb.waves.sessions.store', $wave), ['starts_at' => '2027-01-08 08:00', 'ends_at' => '2027-01-08 11:00', 'capacity' => 10, 'is_active' => true])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('admin.ppdb.waves.sessions.store', $wave), ['starts_at' => '2026-12-17 08:00', 'ends_at' => '2026-12-17 11:00', 'capacity' => 10, 'is_active' => true])->assertSessionHasNoErrors();
     $this->actingAs($admin)->put(route('admin.ppdb.waves.requirements.update', $wave), ['items' => [
         ['key' => 'nik', 'label' => 'NIK calon siswa', 'type' => 'text', 'is_required' => true, 'help_text' => null],
         ['key' => 'kartu_keluarga', 'label' => 'Kartu Keluarga', 'type' => 'file', 'is_required' => true, 'help_text' => null],
@@ -67,7 +67,7 @@ test('alur PPDB bertahap berjalan runtut dari pendaftaran sampai menjadi siswa',
     expect($applicant->status)->toBe(PpdbApplicant::REGISTERED)->and($student->hasRole(RoleEnum::Student->value))->toBeTrue();
 
     // Belum bayar formulir: tidak bisa pilih sesi; berkas & pengumuman terkunci; wali melihat tagihan formulir.
-    $this->actingAs($student)->post(route('student.portal.session.book'), ['selection_session_id' => $session->id])->assertSessionHasErrors();
+    $this->actingAs($student)->post(route('student.portal.session.book'), ['date' => '2026-12-17', 'time' => '08:00'])->assertSessionHasErrors('session');
     $this->actingAs($student)->get(route('student.home'))->assertOk()->assertInertia(fn (Assert $p) => $p
         ->where('applicant.access.documents', false)->where('applicant.access.announcements', false));
     $this->actingAs($guardian)->get(route('guardian.billing'))->assertOk()->assertInertia(fn (Assert $p) => $p
@@ -77,15 +77,15 @@ test('alur PPDB bertahap berjalan runtut dari pendaftaran sampai menjadi siswa',
     $cashBox = app(CashBoxService::class)->defaultFor($this->unit->id, 'cash')->id;
     $this->actingAs($admin)->post(route('admin.ppdb.cashier.pay', $applicant), ['cash_box_id' => $cashBox])->assertSessionHasNoErrors();
 
-    // 4. Pilih sesi (sebelum batas).
-    $this->actingAs($student)->post(route('student.portal.session.book'), ['selection_session_id' => $session->id])->assertSessionHasNoErrors();
+    // 4. Pilih sesi pada hari terakhir jendela.
+    $this->actingAs($student)->post(route('student.portal.session.book'), ['date' => '2026-12-17', 'time' => '08:00'])->assertSessionHasNoErrors();
     expect($applicant->fresh()->selection_session_id)->toBe($session->id);
 
     // Kehadiran belum bisa dicatat sebelum sesi dimulai; pengumuman ditolak selama masih ada yang belum dinilai.
     $this->actingAs($admin)->post(route('admin.ppdb.applicants.attendance.record', $applicant), ['attendance' => 'present'])->assertSessionHasErrors();
 
     // 5. Seleksi & wawancara: hari sesi tiba, panitia mencatat hadir lalu menilai.
-    Carbon::setTestNow('2027-01-08 09:00:00');
+    Carbon::setTestNow('2026-12-17 09:00:00');
     $this->actingAs($admin)->post(route('admin.ppdb.applicants.attendance.record', $applicant), ['attendance' => 'present'])->assertSessionHasNoErrors();
     $this->actingAs($admin)->post(route('admin.ppdb.waves.announce', $wave), [])->assertSessionHasErrors();
     $this->actingAs($admin)->put(route('admin.ppdb.selection.score', $applicant), ['academic_score' => 85, 'interview_score' => 90, 'decision' => 'passed'])->assertSessionHasNoErrors();

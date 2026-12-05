@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\PpdbFlow;
 use App\Enums\SelectionAttendance;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ppdb\AssignPpdbInterviewRequest;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbSelectionSession;
 use App\Models\PpdbWave;
@@ -135,17 +136,27 @@ final class PpdbSelectionSessionController extends Controller
         return back();
     }
 
-    public function reschedule(Request $request, PpdbApplicant $applicant): RedirectResponse
+    public function place(AssignPpdbInterviewRequest $request, PpdbApplicant $applicant): RedirectResponse
     {
         /** @var User $actor */
         $actor = $request->user();
-        $data = $request->validate([
-            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
-            'reason' => ['required', 'string', 'max:500'],
-        ]);
+        $data = $request->validated();
+        $this->sessions->place($applicant, [(string) $data['date'], (string) $data['time']], (string) $data['reason'], $actor);
 
-        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
-        $this->sessions->reschedule($applicant, $session, (string) $data['reason'], $actor);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Jadwal pendaftar ditetapkan.']);
+
+        return back();
+    }
+
+    public function reschedule(AssignPpdbInterviewRequest $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $data = $request->validated();
+        $slot = isset($data['selection_session_id'])
+            ? PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id'])
+            : [(string) $data['date'], (string) $data['time']];
+        $this->sessions->reschedule($applicant, $slot, (string) $data['reason'], $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pendaftar dipindah ke jadwal baru.']);
 

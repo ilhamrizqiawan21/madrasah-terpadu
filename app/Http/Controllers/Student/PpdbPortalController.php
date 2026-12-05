@@ -8,6 +8,7 @@ use App\Enums\PaymentOrderPurpose;
 use App\Enums\PpdbFlow;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Ppdb\BookPpdbInterviewRequest;
 use App\Http\Requests\Ppdb\SavePpdbAnswersRequest;
 use App\Http\Requests\Student\UploadPpdbDocumentRequest;
 use App\Models\Invoice;
@@ -15,7 +16,6 @@ use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbApplicantDocument;
-use App\Models\PpdbSelectionSession;
 use App\Models\User;
 use App\Services\Payments\GatewayHealthService;
 use App\Services\Payments\MidtransClient;
@@ -47,15 +47,11 @@ class PpdbPortalController extends Controller
         private readonly PpdbPortalService $portal,
     ) {}
 
-    public function bookSession(Request $request, PpdbSelectionSessionService $sessions): RedirectResponse
+    public function bookSession(BookPpdbInterviewRequest $request, PpdbSelectionSessionService $sessions): RedirectResponse
     {
         $applicant = $this->requireApplicant($request);
-        $data = $request->validate([
-            'selection_session_id' => ['required', 'integer', 'exists:ppdb_selection_sessions,id'],
-        ]);
-
-        $session = PpdbSelectionSession::query()->findOrFail((int) $data['selection_session_id']);
-        $sessions->book($applicant, $session, $this->actor($request));
+        $data = $request->validated();
+        $sessions->book($applicant, (string) $data['date'], (string) $data['time'], $this->actor($request));
 
         return back()->with('success', 'Jadwal sesi seleksi berhasil dipilih.');
     }

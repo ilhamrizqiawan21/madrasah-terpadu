@@ -205,6 +205,7 @@ return [
         'classroom_id' => 'rombel',
         'current_password' => 'kata sandi saat ini',
         'date' => 'tanggal',
+        'time' => 'jam',
         'description' => 'deskripsi',
         'email' => 'email',
         'file' => 'berkas',

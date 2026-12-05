@@ -95,7 +95,7 @@ final class PpdbStagedDemoSeeder extends Seeder
             $this->useDefaultPasswords($applicant, $phone);
             $ppdb->pay($applicant, $cashBoxId, $actor);
             $session = PpdbSelectionSession::query()->findOrFail($sessionIds[$i % count($sessionIds)]);
-            app(PpdbSelectionSessionService::class)->book($applicant->fresh(), $session, $applicant->user()->firstOrFail());
+            app(PpdbSelectionSessionService::class)->place($applicant->fresh(), $session, 'Penempatan jadwal untuk uji klien', $actor);
             $applicants[] = [$applicant, $decision];
         }
 

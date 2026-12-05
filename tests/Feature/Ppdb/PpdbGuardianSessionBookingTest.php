@@ -37,7 +37,7 @@ beforeEach(function (): void {
     ]);
     $this->sessions = app(PpdbSelectionSessionService::class);
     $this->sessions->configureFlow($this->wave, PpdbFlow::Staged, CarbonImmutable::now()->addDays(10), $this->admin);
-    $start = CarbonImmutable::now()->addDays(4);
+    $start = CarbonImmutable::parse('2027-01-09 09:00', 'Asia/Makassar');
     $this->session = $this->sessions->save($this->wave, null, $start, $start->addHours(3), true, $this->admin, 5);
 
     $this->guardianUser = guardianSessionUser('081255550001');
@@ -61,7 +61,7 @@ function guardianSessionApplicant(PpdbWave $wave, string $parentPhone, string $s
     $applicant->forceFill([
         'unit_id' => $wave->unit_id, 'ppdb_wave_id' => $wave->id,
         'registration_number' => 'WALI-'.$student->id, 'name' => 'Anak Wali', 'gender' => 'L',
-        'status' => $status, 'user_id' => $student->id,
+        'status' => $status, 'user_id' => $student->id, 'fee_paid_at' => now(),
         'guardian_type' => 'father', 'parent_phone' => $parentPhone,
     ])->save();
 
@@ -70,19 +70,27 @@ function guardianSessionApplicant(PpdbWave $wave, string $parentPhone, string $s
 
 test('wali memilih jadwal seleksi anak dari portal wali dengan aturan dan audit yang sama', function (): void {
     $this->actingAs($this->guardianUser)
-        ->post(route('guardian.ppdb.session.book', $this->applicant), ['selection_session_id' => $this->session->id])
+        ->post(route('guardian.ppdb.session.book', $this->applicant), ['date' => '2027-01-05', 'time' => '09:00'])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
-    expect($this->applicant->fresh()->selection_session_id)->toBe($this->session->id)
+    $selected = $this->applicant->fresh()->selectionSession;
+    expect($selected->starts_at->toDateTimeString())->toBe('2027-01-05 09:00:00')
         ->and(AuditLog::query()->where('action', 'ppdb.session_booked')->where('user_id', $this->guardianUser->id)->exists())->toBeTrue();
+
+    $this->post(route('guardian.ppdb.session.book', $this->applicant), ['date' => '2027-01-06', 'time' => '09:00'])
+        ->assertSessionHasErrors(['session' => 'Jadwal sudah dipilih. Hubungi panitia untuk mengganti.']);
+    expect($this->applicant->fresh()->selection_session_id)->toBe($selected->id);
+    $this->get(route('guardian.home'))->assertInertia(fn (Assert $page) => $page
+        ->where('ppdbApplicants.0.selection.locked', true)
+        ->where('ppdbApplicants.0.selection.booking_open', false));
 });
 
 test('wali lain tidak dapat memilih jadwal untuk anak yang bukan miliknya', function (): void {
     $stranger = guardianSessionUser('081255550099');
 
     $this->actingAs($stranger)
-        ->post(route('guardian.ppdb.session.book', $this->applicant), ['selection_session_id' => $this->session->id])
+        ->post(route('guardian.ppdb.session.book', $this->applicant), ['date' => '2027-01-05', 'time' => '09:00'])
         ->assertNotFound();
 
     expect($this->applicant->fresh()->selection_session_id)->toBeNull();
@@ -92,7 +100,7 @@ test('wali ditolak memilih jadwal sebelum formulir lunas', function (): void {
     $unpaid = guardianSessionApplicant($this->wave, '081255550001', PpdbApplicant::REGISTERED);
 
     $this->actingAs($this->guardianUser)
-        ->post(route('guardian.ppdb.session.book', $unpaid), ['selection_session_id' => $this->session->id])
+        ->post(route('guardian.ppdb.session.book', $unpaid), ['date' => '2027-01-05', 'time' => '09:00'])
         ->assertSessionHasErrors('session');
 
     expect($unpaid->fresh()->selection_session_id)->toBeNull();
@@ -107,8 +115,12 @@ test('beranda wali memuat jadwal seleksi dan menyembunyikan slot berkas lama pad
             ->where('ppdbApplicants.0.requirements_unlocked', false)
             ->where('ppdbApplicants.0.slots', [])
             ->where('ppdbApplicants.0.selection.booking_open', true)
-            ->where('ppdbApplicants.0.selection.available_sessions.0.id', $this->session->id)
-            ->where('ppdbApplicants.0.selection.available_sessions.0.bookable', true));
+            ->where('ppdbApplicants.0.selection.days.0.date', '2027-01-04')
+            ->where('ppdbApplicants.0.selection.days.0.slots.0.status', 'available')
+            ->where('ppdbApplicants.0.selection.days.0.slots.0.bookable', true)
+            ->where('ppdbApplicants.0.selection.days.4.date', '2027-01-08')
+            ->has('ppdbApplicants.0.selection.days.4.slots', 3)
+            ->has('ppdbApplicants.0.selection.days', 5));
 });
 
 test('tautan notifikasi PPDB ke halaman siswa diarahkan ke halaman wali untuk akun wali', function (): void {

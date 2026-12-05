@@ -33,6 +33,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -50,6 +51,7 @@ final class PpdbPortalService
 
     public function __construct(
         private readonly AuditLogger $audit,
+        private readonly PpdbInterviewCalendar $calendar,
     ) {}
 
     public function applicantForStudentUser(User $user): ?PpdbApplicant
@@ -412,58 +414,72 @@ final class PpdbPortalService
         ];
     }
 
-    /**
-     * Jadwal seleksi gelombang bertahap untuk portal pendaftar dan portal wali: sesi yang
-     * tersedia, sesi terpilih, dan apakah pemilihan masih terbuka. Aturan pemesanan tetap
-     * dijaga PpdbSelectionSessionService::book; payload ini hanya untuk tampilan.
-     *
-     * @return array<string, mixed>|null
-     */
+    /** @return array<string, mixed>|null */
     public function selectionBooking(PpdbApplicant $applicant): ?array
     {
-        $applicant->loadMissing(['wave', 'selectionSession']);
+        $applicant->loadMissing(['wave.academicYear', 'selectionSession']);
         $wave = $applicant->wave;
         if ($wave->flow !== PpdbFlow::Staged) {
             return null;
         }
 
-        $now = CarbonImmutable::now(AppTimezone::name());
-        $deadline = $wave->selection_booking_deadline?->setTimezone(AppTimezone::name());
-        $bookingOpen = $applicant->isPaid()
+        $now = CarbonImmutable::now(PpdbInterviewCalendar::TIMEZONE);
+        $window = $this->calendar->window($applicant);
+        $lastDay = $window === [] ? null : $window[array_key_last($window)];
+        $capacity = Config::integer('ppdb.interview.capacity');
+        $duration = Config::integer('ppdb.interview.duration_minutes');
+        $sessions = $window === [] || $lastDay === null
+            ? new Collection
+            : $wave->selectionSessions()
+                ->whereBetween('starts_at', [
+                    $window[0]->setTimezone(AppTimezone::name()),
+                    $lastDay->endOfDay()->setTimezone(AppTimezone::name()),
+                ])
+                ->withCount(['applicants as booked_count' => fn ($query) => $query->whereNull('disqualified_at')])
+                ->get();
+        $sessionsByTime = $sessions->groupBy(
+            fn (PpdbSelectionSession $session): string => $session->starts_at->setTimezone(PpdbInterviewCalendar::TIMEZONE)->toDateTimeString(),
+        );
+
+        $days = [];
+        foreach ($window as $day) {
+            $slots = [];
+            foreach ($this->calendar->hours($day) as $time) {
+                $start = $day->setTimeFromTimeString($time);
+                $matches = $sessionsByTime->get($start->toDateTimeString());
+                $booked = (int) ($matches?->sum('booked_count') ?? 0);
+                $remaining = max(0, $capacity - $booked);
+                $slots[] = [
+                    'time' => $time,
+                    'starts_at' => $start->toIso8601String(),
+                    'ends_at' => $start->addMinutes($duration)->toIso8601String(),
+                    'capacity' => $capacity,
+                    'booked_count' => $booked,
+                    'remaining' => $remaining,
+                    'status' => $remaining === 0 ? 'full' : ($booked === 0 ? 'available' : 'partial'),
+                    'bookable' => $remaining > 0 && $start->gt($now) && ($matches === null || $matches->contains('is_active', true)),
+                ];
+            }
+            $days[] = ['date' => $day->toDateString(), 'slots' => $slots];
+        }
+
+        $current = $applicant->selectionSession;
+        $locked = $applicant->selection_session_id !== null;
+        $bookingOpen = ! $locked
+            && $applicant->status === PpdbApplicant::PAID
             && $applicant->disqualified_at === null
-            && $applicant->status !== PpdbApplicant::CONVERTED
             && $applicant->decision === 'pending'
             && $applicant->selection_attendance === SelectionAttendance::Scheduled
             && ! $wave->isAnnounced()
-            && $deadline !== null && $now->lt($deadline);
-
-        $sessions = $wave->selectionSessions()
-            ->withCount(['applicants as booked_count' => fn ($q) => $q->whereNull('disqualified_at')])
-            ->where('is_active', true)
-            ->get()
-            ->map(static function (PpdbSelectionSession $s): array {
-                $booked = (int) $s->getAttribute('booked_count');
-                $cap = $s->capacity;
-
-                return [
-                    'id' => $s->id,
-                    'starts_at' => $s->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
-                    'ends_at' => $s->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
-                    'capacity' => $cap,
-                    'booked_count' => $booked,
-                    'remaining' => $cap !== null ? max(0, $cap - $booked) : 0,
-                    'bookable' => $cap !== null && $booked < $cap && $s->starts_at->isFuture(),
-                ];
-            })
-            ->values()
-            ->all();
-
-        $current = $applicant->selectionSession;
+            && ! $wave->hasAcademicYearStarted()
+            && $lastDay !== null
+            && $now->lt($lastDay->setTimeFromTimeString((string) last($this->calendar->hours($lastDay))));
 
         return [
             'flow' => $wave->flow->value,
-            'booking_deadline' => $deadline?->toIso8601String(),
             'booking_open' => $bookingOpen,
+            'locked' => $locked,
+            'contact' => $wave->contact,
             // Jadwal ditampilkan sampai hasil diumumkan; sesudahnya yang penting tahap berikutnya.
             'finished' => $wave->isAnnounced() || $applicant->selection_attendance !== SelectionAttendance::Scheduled,
             'form_paid' => $applicant->isPaid(),
@@ -476,7 +492,7 @@ final class PpdbPortalService
                 'starts_at' => $current->starts_at->setTimezone(AppTimezone::name())->toIso8601String(),
                 'ends_at' => $current->ends_at->setTimezone(AppTimezone::name())->toIso8601String(),
             ] : null,
-            'available_sessions' => $sessions,
+            'days' => $days,
         ];
     }
 

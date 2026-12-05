@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Ppdb;
+
+use App\Models\PpdbApplicant;
+use App\Models\SchoolHoliday;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Validation\ValidationException;
+
+final class PpdbInterviewCalendar
+{
+    public const TIMEZONE = 'Asia/Makassar';
+
+    /** @return list<CarbonImmutable> */
+    public function window(PpdbApplicant $applicant): array
+    {
+        if ($applicant->fee_paid_at === null) {
+            return [];
+        }
+
+        $day = $applicant->fee_paid_at->setTimezone(self::TIMEZONE)->startOfDay()->addDay();
+        $holidays = $this->holidays($applicant->unit_id)
+            ->where('holiday_date', '>=', $day->toDateString())
+            ->pluck('holiday_date')
+            ->map(fn (CarbonImmutable $date): string => $date->toDateString())
+            ->flip();
+
+        $window = [];
+        $length = Config::integer('ppdb.interview.window_days');
+        for (; count($window) < $length; $day = $day->addDay()) {
+            if ($this->hours($day) !== [] && ! $holidays->has($day->toDateString())) {
+                $window[] = $day;
+            }
+        }
+
+        return $window;
+    }
+
+    /** @return list<string> */
+    public function hours(CarbonImmutable $day): array
+    {
+        /** @var array<int, list<string>> $hours */
+        $hours = Config::array('ppdb.interview.hours');
+
+        return $hours[$day->dayOfWeekIso] ?? [];
+    }
+
+    public function startsAt(PpdbApplicant $applicant, string $date, string $time, bool $selfService): CarbonImmutable
+    {
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, self::TIMEZONE);
+        if (! $day instanceof CarbonImmutable || $day->toDateString() !== $date || $this->hours($day) === []) {
+            throw ValidationException::withMessages(['date' => 'Pilih tanggal wawancara pada hari kerja.']);
+        }
+
+        if ($selfService) {
+            $inWindow = array_any($this->window($applicant), fn (CarbonImmutable $allowed): bool => $allowed->eq($day));
+            if (! $inWindow) {
+                throw ValidationException::withMessages(['date' => 'Tanggal wawancara harus berada dalam jendela pemilihan.']);
+            }
+        } elseif ($this->holidays($applicant->unit_id)->whereDate('holiday_date', $date)->exists()) {
+            throw ValidationException::withMessages(['date' => 'Tanggal wawancara tidak boleh pada hari libur.']);
+        }
+
+        if (! in_array($time, $this->hours($day), true)) {
+            throw ValidationException::withMessages(['time' => 'Pilih jam wawancara yang tersedia pada tanggal tersebut.']);
+        }
+
+        return $day->setTimeFromTimeString($time);
+    }
+
+    /** @return Builder<SchoolHoliday> */
+    private function holidays(int $unitId): Builder
+    {
+        return SchoolHoliday::query()->where('is_day_off', true)
+            ->where(fn (Builder $query) => $query->where('unit_id', $unitId)->orWhereNull('unit_id'));
+    }
+}
