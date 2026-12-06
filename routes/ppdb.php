@@ -18,10 +18,19 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         ->whereNumber('bill')->middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value)->name('entrance.pay');
     Route::post('uang-pangkal/{bill}/setujui-terlambat', [PpdbEntrancePaymentController::class, 'approveLate'])
         ->whereNumber('bill')->middleware('permission:'.Permission::StudentsManage->value)->name('entrance.approve-late');
-    Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
+    Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PpdbView->value)->group(function (): void {
         Route::get('pengaturan', 'waves')->name('waves.index');
-        Route::post('pengaturan', 'storeWave')->name('waves.store');
         Route::get('pengaturan/{wave}', 'showWave')->whereNumber('wave')->name('waves.show');
+        Route::get('pendaftar', 'applicants')->name('applicants.index');
+        Route::get('pendaftar/{applicant}/foto', 'photo')->whereNumber('applicant')->name('applicants.photo');
+        Route::get('pendaftar/{applicant}/berkas/{document}', 'document')->whereNumber(['applicant', 'document'])->scopeBindings()->name('applicants.document');
+        Route::get('dashboard', [PpdbSelectionScheduleController::class, 'dashboard'])->name('dashboard');
+        Route::get('jadwal-seleksi', [PpdbSelectionScheduleController::class, 'index'])->name('schedule.index');
+        Route::get('seleksi', 'selection')->name('selection.index');
+    });
+
+    Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
+        Route::post('pengaturan', 'storeWave')->name('waves.store');
         Route::put('pengaturan/{wave}', 'updateWave')->whereNumber('wave')->name('waves.update');
         Route::put('pengaturan/{wave}/alur', [PpdbSelectionSessionController::class, 'configureFlow'])->whereNumber('wave')->name('waves.flow.update');
         Route::put('pengaturan/{wave}/wawancara', [PpdbSelectionSessionController::class, 'configureInterview'])->whereNumber('wave')->name('waves.interview.update');
@@ -35,12 +44,9 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::delete('pengumuman/{announcement}', 'destroyAnnouncement')->whereNumber('announcement')->name('announcements.destroy');
         Route::delete('pengaturan/{wave}', 'destroyWave')->whereNumber('wave')->name('waves.destroy');
 
-        Route::get('pendaftar', 'applicants')->name('applicants.index');
         Route::post('pendaftar', 'storeApplicant')->name('applicants.store');
         Route::put('pendaftar/{applicant}', 'updateApplicant')->whereNumber('applicant')->name('applicants.update');
         Route::delete('pendaftar/{applicant}', 'destroyApplicant')->whereNumber('applicant')->name('applicants.destroy');
-        Route::get('pendaftar/{applicant}/foto', 'photo')->whereNumber('applicant')->name('applicants.photo');
-        Route::get('pendaftar/{applicant}/berkas/{document}', 'document')->whereNumber(['applicant', 'document'])->scopeBindings()->name('applicants.document');
         Route::post('pendaftar/{applicant}/berkas', 'uploadApplicantDocument')->whereNumber('applicant')->name('applicants.documents.upload');
         Route::post('pendaftar/{applicant}/jawaban', [PpdbRequirementController::class, 'storeAnswers'])->whereNumber('applicant')->name('applicants.answers.store');
         Route::post('pendaftar/{applicant}/kehadiran', [PpdbSelectionSessionController::class, 'recordAttendance'])->whereNumber('applicant')->name('applicants.attendance.record');
@@ -49,21 +55,21 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('berkas/{document}/verifikasi', 'reviewDocument')->whereNumber('document')->name('documents.review');
         Route::post('pendaftar/{applicant}/buat-akun', 'createAccount')->whereNumber('applicant')->name('applicants.account.create');
 
-        Route::get('dashboard', [PpdbSelectionScheduleController::class, 'dashboard'])->name('dashboard');
-        Route::get('jadwal-seleksi', [PpdbSelectionScheduleController::class, 'index'])->name('schedule.index');
         Route::post('jadwal-seleksi/kehadiran', [PpdbSelectionScheduleController::class, 'recordAttendance'])->name('schedule.attendance');
 
-        Route::get('seleksi', 'selection')->name('selection.index');
         Route::put('seleksi/{applicant}', 'score')->whereNumber('applicant')->name('selection.score');
         Route::post('seleksi/keputusan-massal', 'decideMany')->name('selection.decide-many');
         Route::post('seleksi/konversi', 'convert')->name('selection.convert');
     });
 
-    Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value)->group(function (): void {
+    Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value.'|'.Permission::PpdbView->value)->group(function (): void {
         Route::get('kasir', 'cashier')->name('cashier.index');
+        Route::get('kasir/{applicant}/kuitansi', 'receipt')->whereNumber('applicant')->name('cashier.receipt');
+    });
+
+    Route::middleware('permission:'.Permission::StudentsManage->value.'|'.Permission::PaymentsReceive->value)->group(function (): void {
         Route::post('kasir/{applicant}/bayar', 'pay')->whereNumber('applicant')->name('cashier.pay');
         Route::post('kasir/{applicant}/batal', 'cancelPayment')->whereNumber('applicant')->name('cashier.cancel');
-        Route::get('kasir/{applicant}/kuitansi', 'receipt')->whereNumber('applicant')->name('cashier.receipt');
     });
 
     Route::get('laporan', 'report')->middleware('permission:'.Permission::ReportsView->value)->name('report');

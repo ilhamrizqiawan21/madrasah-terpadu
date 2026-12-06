@@ -16,7 +16,8 @@ class GuardianPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->can(Permission::GuardiansManage->value);
+        return $actor->can(Permission::GuardiansManage->value)
+            || $actor->can(Permission::UsersView->value);
     }
 
     public function create(User $actor): bool

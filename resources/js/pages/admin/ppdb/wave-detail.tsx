@@ -21,6 +21,7 @@ import StaffLayout from '@/layouts/staff-layout';
 import { cn } from '@/lib/utils';
 
 type Props = {
+    canManage?: boolean;
     wave: WaveDetail;
     publicStatuses: Record<PublicStatus, string>;
     tab: string;
@@ -79,6 +80,7 @@ function SwitchFlowPanel({ wave }: { wave: WaveDetail }) {
 }
 
 export default function PpdbWaveDetail({
+    canManage = true,
     wave,
     publicStatuses,
     tab,
@@ -234,7 +236,13 @@ export default function PpdbWaveDetail({
                     </p>
                 ) : null}
 
-                <div key={`${wave.id}-${active.key}`}>{active.content}</div>
+                <fieldset
+                    key={`${wave.id}-${active.key}`}
+                    disabled={!canManage}
+                    className="min-w-0 space-y-4 border-0 p-0"
+                >
+                    {active.content}
+                </fieldset>
             </div>
         </StaffLayout>
     );

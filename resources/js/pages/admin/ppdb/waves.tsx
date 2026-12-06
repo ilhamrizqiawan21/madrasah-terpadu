@@ -25,6 +25,7 @@ type Contact = {
 };
 
 type Props = {
+    canManage?: boolean;
     waves: PaginatedResource<WaveDetail>;
     publicStatuses: Record<PublicStatus, string>;
     contact: Contact;
@@ -119,6 +120,7 @@ function ContactDialog({ contact }: { contact: Contact }) {
 }
 
 export default function PpdbWaves({
+    canManage = true,
     waves,
     publicStatuses,
     contact,
@@ -142,7 +144,10 @@ export default function PpdbWaves({
                     options: unitOptions,
                 },
             ]}
-            headerActions={<ContactDialog contact={contact} />}
+            canManage={canManage}
+            headerActions={
+                canManage ? <ContactDialog contact={contact} /> : null
+            }
             searchPlaceholder="Cari nama gelombang"
             detailUrl={(w) => PpdbController.showWave.url(w.id)}
             urls={{

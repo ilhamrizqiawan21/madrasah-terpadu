@@ -78,6 +78,7 @@ type EntranceBillRow = {
 };
 
 type Props = {
+    canManage?: boolean;
     unpaid: Unpaid[];
     payments: Payment[];
     entranceBills?: EntranceBillRow[];
@@ -87,6 +88,7 @@ type Props = {
 };
 
 export default function PpdbCashier({
+    canManage = true,
     unpaid,
     payments,
     entranceBills = [],
@@ -396,7 +398,7 @@ export default function PpdbCashier({
                             Kuitansi
                         </a>
                     </Button>
-                    {p.can_cancel && (
+                    {canManage && p.can_cancel && (
                         <Button
                             size="sm"
                             variant="outline"
@@ -456,7 +458,9 @@ export default function PpdbCashier({
                         Biaya formulir yang belum dibayar
                     </h2>
                     <DataTable
-                        columns={unpaidColumns}
+                        columns={unpaidColumns.filter(
+                            (col) => canManage || col.key !== 'actions',
+                        )}
                         data={unpaid}
                         rowKey={(r) => r.id}
                         empty={{
@@ -472,7 +476,9 @@ export default function PpdbCashier({
                         Tagihan daftar ulang calon siswa yang lulus
                     </h2>
                     <DataTable
-                        columns={entranceColumns}
+                        columns={entranceColumns.filter(
+                            (col) => canManage || col.key !== 'actions',
+                        )}
                         data={entranceBills}
                         rowKey={(r) => r.id}
                         empty={{

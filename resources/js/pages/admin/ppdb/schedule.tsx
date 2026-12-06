@@ -53,6 +53,7 @@ type Participant = {
 };
 
 type Props = {
+    canManage?: boolean;
     waves: Option[];
     units: Option[];
     filters: {
@@ -100,6 +101,7 @@ function attendanceVariant(
 }
 
 export default function PpdbSelectionSchedule({
+    canManage = true,
     waves,
     units,
     filters,
@@ -561,7 +563,7 @@ export default function PpdbSelectionSchedule({
                             </Button>
                         </div>
 
-                        {filters.tab === 'scheduled' && (
+                        {canManage && filters.tab === 'scheduled' && (
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                     type="button"
@@ -614,7 +616,12 @@ export default function PpdbSelectionSchedule({
                         )}
 
                         <DataTable
-                            columns={columns}
+                            columns={columns.filter(
+                                (col) =>
+                                    canManage ||
+                                    (col.key !== 'select' &&
+                                        col.key !== 'actions'),
+                            )}
                             data={participants}
                             loading={loading}
                             rowKey={(participant) => participant.id}

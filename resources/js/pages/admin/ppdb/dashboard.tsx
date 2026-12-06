@@ -97,6 +97,7 @@ type Filters = {
 };
 
 type Props = {
+    canManage?: boolean;
     years: Option[];
     waves: Option[];
     units: Option[];
@@ -199,6 +200,7 @@ function slotRows(
 }
 
 export default function PpdbDashboard({
+    canManage = true,
     years,
     waves,
     units,
@@ -383,7 +385,7 @@ export default function PpdbDashboard({
                             <Pencil />
                         </Link>
                     </IconAction>
-                    {p.can_reschedule && (
+                    {canManage && p.can_reschedule && (
                         <IconAction label={`Pindah jadwal ${p.name}`}>
                             <button type="button" onClick={() => openMove(p)}>
                                 <ArrowLeftRight />
@@ -727,21 +729,27 @@ export default function PpdbDashboard({
                     <div className="grid items-start gap-4 @4xl:grid-cols-2">
                         <Panel title="Menu cepat">
                             <div className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
-                                <QuickAction
-                                    icon={CalendarCog}
-                                    label="Atur jadwal & kuota"
-                                    onClick={openSettings}
-                                />
-                                <QuickAction
-                                    icon={CalendarCheck}
-                                    label={`Tempatkan peserta (${stats.unassigned})`}
-                                    href={`${PpdbSelectionScheduleController.index.url({ query: scheduleQuery })}#belum-memilih`}
-                                />
-                                <QuickAction
-                                    icon={ArrowLeftRight}
-                                    label="Pindah jadwal peserta"
-                                    onClick={() => focusById('peserta-search')}
-                                />
+                                {canManage && (
+                                    <>
+                                        <QuickAction
+                                            icon={CalendarCog}
+                                            label="Atur jadwal & kuota"
+                                            onClick={openSettings}
+                                        />
+                                        <QuickAction
+                                            icon={CalendarCheck}
+                                            label={`Tempatkan peserta (${stats.unassigned})`}
+                                            href={`${PpdbSelectionScheduleController.index.url({ query: scheduleQuery })}#belum-memilih`}
+                                        />
+                                        <QuickAction
+                                            icon={ArrowLeftRight}
+                                            label="Pindah jadwal peserta"
+                                            onClick={() =>
+                                                focusById('peserta-search')
+                                            }
+                                        />
+                                    </>
+                                )}
                                 <QuickAction
                                     icon={Download}
                                     label="Ekspor jadwal (Excel)"
@@ -772,7 +780,7 @@ export default function PpdbDashboard({
                             <Panel
                                 title="Pengaturan wawancara"
                                 action={
-                                    interviewWaves.length === 1 ? (
+                                    canManage && interviewWaves.length === 1 ? (
                                         <Button
                                             type="button"
                                             size="sm"

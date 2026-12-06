@@ -100,7 +100,9 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::CounselingManage,
             ],
             RoleEnum::UnitHead->value => [
+                PermissionEnum::UsersView,
                 PermissionEnum::StudentsView,
+                PermissionEnum::PpdbView,
                 PermissionEnum::TeachingModulesReview,
                 PermissionEnum::HelpdeskRespond,
                 PermissionEnum::StudentsReview,

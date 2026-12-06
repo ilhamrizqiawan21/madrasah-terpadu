@@ -1062,3 +1062,24 @@ Guru dapat menandai ujian sebagai tes STS atau SAS/SAT. Hasil final masuk nilai 
 ### Persetujuan perbaikan validasi pendukung (pemilik, 2026-12-04)
 
 Pemilik mengizinkan memperbaiki setup tes usang tanpa mengurangi assertion bisnis, kemudian secara eksplisit mengizinkan mengganti assertion panjang sandi dengan konstanta sandi bawaan (hash/audit/kebocoran tetap diuji), label komposisi menjadi SPP MI, serta mempertahankan total 7 jurnal dengan filter 6 Kas Tunai dan 1 Bank. Ini menyelaraskan tes dengan keputusan sebelumnya, bukan perubahan aturan produk baru.
+
+## ADR-065 — Akses baca-saja Kepala Unit untuk Pengguna dan PPDB (Usulan, 2026-12-06)
+
+**Status:** Usulan (menunggu persetujuan pemilik dan tinjauan Claude).
+
+### Konteks
+
+Kepala Unit (`unit_head`) perlu memantau data Guru & Staf, Orang Tua / Wali, serta seluruh tahapan PPDB di unitnya tanpa memiliki wewenang mengubah data, mengelola akun, atau menerima pembayaran. Sebelumnya, modul Guru & Staf, Wali, dan PPDB hanya memiliki izin tulis (`users.manage`, `guardians.manage`, `students.manage`).
+
+### Usulan keputusan
+
+1. Tambahkan dua izin baca-saja baru di `App\Enums\Permission` dan `App\Support\PermissionCatalog`:
+    - `users.view` (`Permission::UsersView`): melihat daftar Guru & Staf dan daftar Orang Tua / Wali dalam cakupan unitnya (`UnitScope::boundUnitId`), tanpa akses ke Peran & Hak Akses maupun Rapat.
+    - `ppdb.view` (`Permission::PpdbView`): melihat keenam layar PPDB (Dashboard PPDB, Pengaturan PPDB & detail gelombang, Data Pendaftar beserta foto/berkas, Pembayaran PPDB beserta kuitansi, Jadwal Seleksi, dan Seleksi & Penerimaan) dalam cakupan unitnya.
+2. Pisahkan rute baca (`GET`) dan rute tulis (`POST`/`PUT`/`PATCH`/`DELETE`) di `routes/users.php`, `routes/guardians.php`, dan `routes/ppdb.php`, serta perketat `UserPolicy`, `GuardianPolicy`, `PpdbController`, dan `Navigation` agar tombol/menu tulis tersembunyi dan rute tulis tetap mengembalikan `403`.
+3. **Data sensitif (default, menunggu konfirmasi pemilik):** pemegang `users.view` tanpa `users.manage` tidak menerima maupun mengekspor data sensitif kepegawaian (`base_salary`, `allowance`, `hourly_rate`, `nik`, `nuptk`, `address`, `birth_place`, `birth_date`); pemegang `users.view` tanpa `guardians.manage` tidak menerima maupun mengekspor `address` dan `family_card_number` wali.
+
+### Dampak
+
+- Setelah disetujui dan dipasang ke produksi, wajib menjalankan `php artisan db:seed --class=RolesAndPermissionsSeeder --force` agar izin baru terbuat dan terpasang pada peran `kepala_unit`.
+- Apabila pemilik memutuskan Kepala Unit boleh melihat gaji/NIK/NUPTK/alamat pegawai atau wali, aturan penyaringan di `StaffUserResource`, `GuardianResource`, `GuardianController`, dan tampilan terkait dapat dibuka atas konfirmasi tertulis.

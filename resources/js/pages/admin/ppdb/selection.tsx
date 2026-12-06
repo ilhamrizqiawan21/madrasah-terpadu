@@ -82,6 +82,7 @@ type Announcement = {
 };
 
 type Props = {
+    canManage?: boolean;
     waves: Option[];
     announcement: Announcement | null;
     applicants: PaginatedResource<Row>;
@@ -112,6 +113,7 @@ const decisionVariant: Record<string, StatusBadgeVariant> = {
 const NONE = 'none';
 
 export default function PpdbSelection({
+    canManage = true,
     applicants,
     waves,
     announcement,
@@ -455,53 +457,61 @@ export default function PpdbSelection({
                     actions={
                         <>
                             <ExportButtons current />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={!decideMode}
-                                onClick={() => openDecide('failed')}
-                            >
-                                <CircleX
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Tidak luluskan
-                                {decideMode ? ` (${selected.length})` : ''}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={!decideMode}
-                                onClick={() => openDecide('passed')}
-                            >
-                                <CircleCheck
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                Luluskan
-                                {decideMode ? ` (${selected.length})` : ''}
-                            </Button>
-                            {
-                                <Button
-                                    type="button"
-                                    disabled={!convertMode}
-                                    onClick={() => {
-                                        convertForm.clearErrors();
-                                        convertForm.setData(
-                                            'classroom_id',
-                                            NONE,
-                                        );
-                                        setConvertOpen(true);
-                                    }}
-                                >
-                                    <UserCheck
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                    Jadikan siswa
-                                    {convertMode ? ` (${selected.length})` : ''}
-                                </Button>
-                            }
+                            {canManage && (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!decideMode}
+                                        onClick={() => openDecide('failed')}
+                                    >
+                                        <CircleX
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Tidak luluskan
+                                        {decideMode
+                                            ? ` (${selected.length})`
+                                            : ''}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!decideMode}
+                                        onClick={() => openDecide('passed')}
+                                    >
+                                        <CircleCheck
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Luluskan
+                                        {decideMode
+                                            ? ` (${selected.length})`
+                                            : ''}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        disabled={!convertMode}
+                                        onClick={() => {
+                                            convertForm.clearErrors();
+                                            convertForm.setData(
+                                                'classroom_id',
+                                                NONE,
+                                            );
+                                            setConvertOpen(true);
+                                        }}
+                                    >
+                                        <UserCheck
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Jadikan siswa
+                                        {convertMode
+                                            ? ` (${selected.length})`
+                                            : ''}
+                                    </Button>
+                                </>
+                            )}
                         </>
                     }
                 />
@@ -571,27 +581,31 @@ export default function PpdbSelection({
                                 </p>
                             ) : null}
                         </div>
-                        <Button
-                            type="button"
-                            variant={
-                                announcement.announced ? 'outline' : 'default'
-                            }
-                            disabled={announcement.disabled_reason !== null}
-                            onClick={() => {
-                                announceForm.clearErrors();
-                                announceForm.setData({
-                                    show_scores: announcement.show_scores,
-                                    reregistration_deadline:
-                                        announcement.reregistration_deadline ??
-                                        '',
-                                });
-                                setAnnounceOpen(true);
-                            }}
-                        >
-                            {announcement.announced
-                                ? 'Ubah pengaturan hasil'
-                                : 'Umumkan hasil'}
-                        </Button>
+                        {canManage && (
+                            <Button
+                                type="button"
+                                variant={
+                                    announcement.announced
+                                        ? 'outline'
+                                        : 'default'
+                                }
+                                disabled={announcement.disabled_reason !== null}
+                                onClick={() => {
+                                    announceForm.clearErrors();
+                                    announceForm.setData({
+                                        show_scores: announcement.show_scores,
+                                        reregistration_deadline:
+                                            announcement.reregistration_deadline ??
+                                            '',
+                                    });
+                                    setAnnounceOpen(true);
+                                }}
+                            >
+                                {announcement.announced
+                                    ? 'Ubah pengaturan hasil'
+                                    : 'Umumkan hasil'}
+                            </Button>
+                        )}
                     </section>
                 ) : (
                     <p className="text-sm text-muted-foreground">
@@ -602,7 +616,11 @@ export default function PpdbSelection({
                 )}
 
                 <DataTable
-                    columns={columns}
+                    columns={columns.filter(
+                        (col) =>
+                            canManage ||
+                            (col.key !== 'select' && col.key !== 'actions'),
+                    )}
                     data={applicants.data}
                     rowKey={(r) => r.id}
                     pagination={{

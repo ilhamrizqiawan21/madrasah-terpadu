@@ -46,7 +46,7 @@ test('tamu diarahkan ke halaman login saat membuka daftar pengguna staf', functi
     $this->get(route('admin.users.index'))->assertRedirect(route('login'));
 });
 
-test('peran selain admin ditolak mengelola pengguna staf', function (RoleEnum $role): void {
+test('peran tanpa izin kelola maupun lihat ditolak mengakses pengguna staf', function (RoleEnum $role): void {
     $user = staffWithRole($role);
     $target = staffWithRole(RoleEnum::Teacher);
 
@@ -59,8 +59,36 @@ test('peran selain admin ditolak mengelola pengguna staf', function (RoleEnum $r
     RoleEnum::Treasurer,
     RoleEnum::Teacher,
     RoleEnum::Counselor,
-    RoleEnum::UnitHead,
 ]);
+
+test('kepala unit dapat memantau daftar staf secara baca-saja namun ditolak mengubah', function (): void {
+    $head = staffWithRole(RoleEnum::UnitHead);
+    $target = staffWithRole(RoleEnum::Teacher);
+
+    $this->actingAs($head)
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/users/index')
+            ->where('canManage', false)
+        );
+
+    $this->actingAs($head)
+        ->get(route('admin.guardians.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/guardians/index')
+            ->where('canManage', false)
+        );
+
+    $this->actingAs($head)->post(route('admin.users.store'), [])->assertForbidden();
+    $this->actingAs($head)->put(route('admin.users.update', $target), [])->assertForbidden();
+    $this->actingAs($head)->patch(route('admin.users.status.update', $target), ['is_active' => false])->assertForbidden();
+    $this->actingAs($head)->post(route('admin.users.password.reset', $target))->assertForbidden();
+    $this->actingAs($head)->post(route('admin.guardians.store'), [])->assertForbidden();
+    $this->actingAs($head)->get(route('admin.ppdb.dashboard'))->assertOk();
+    $this->actingAs($head)->post(route('admin.ppdb.waves.store'), [])->assertForbidden();
+});
 
 test('admin melihat daftar staf tanpa akun wali dan tanpa kolom sensitif', function (): void {
     $admin = staffAdmin();

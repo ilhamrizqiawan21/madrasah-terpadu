@@ -22,9 +22,10 @@ final class PermissionCatalog
     {
         return [
             ['label' => 'Pengguna', 'rows' => [
-                self::row('Guru & Staf', null, P::UsersManage),
+                self::row('Guru & Staf', P::UsersView, P::UsersManage),
                 self::row('Siswa', P::StudentsView, P::StudentsManage),
                 self::row('Orang Tua / Wali', null, P::GuardiansManage),
+                self::row('Penerimaan Siswa (PPDB)', P::PpdbView, null),
                 self::row('Tinjau kenaikan kelas & kelulusan', null, P::StudentsReview),
             ]],
             ['label' => 'Akademik', 'rows' => [

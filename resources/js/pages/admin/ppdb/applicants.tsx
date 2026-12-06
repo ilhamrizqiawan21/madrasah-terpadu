@@ -105,6 +105,7 @@ type Applicant = StagedApplicantItem & {
 };
 
 type Props = {
+    canManage?: boolean;
     applicants: PaginatedResource<Applicant>;
     filters: {
         unit_id: number | null;
@@ -161,6 +162,7 @@ type TextKey = Exclude<
 >;
 
 export default function PpdbApplicants({
+    canManage = true,
     applicants,
     filters,
     units,
@@ -489,17 +491,19 @@ export default function PpdbApplicants({
                                         />
                                         Cetak pendaftar
                                     </Button>
-                                    <Button
-                                        type="button"
-                                        onClick={openCreate}
-                                        disabled={waves.length === 0}
-                                    >
-                                        <UserPlus
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Tambah calon siswa
-                                    </Button>
+                                    {canManage && (
+                                        <Button
+                                            type="button"
+                                            onClick={openCreate}
+                                            disabled={waves.length === 0}
+                                        >
+                                            <UserPlus
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Tambah calon siswa
+                                        </Button>
+                                    )}
                                 </>
                             }
                         </>
@@ -559,7 +563,9 @@ export default function PpdbApplicants({
                 </div>
 
                 <DataTable
-                    columns={columns}
+                    columns={columns.filter(
+                        (col) => canManage || col.key !== 'actions',
+                    )}
                     data={applicants.data}
                     pagination={{
                         currentPage: applicants.meta.current_page,

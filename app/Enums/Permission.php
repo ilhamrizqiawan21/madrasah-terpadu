@@ -11,6 +11,7 @@ namespace App\Enums;
 enum Permission: string
 {
     case SettingsManage = 'settings.manage';
+    case UsersView = 'users.view';
     case UsersManage = 'users.manage';
     case UnitsManage = 'units.manage';
     case AcademicYearsManage = 'academic_years.manage';
@@ -25,6 +26,7 @@ enum Permission: string
     case WebsiteManage = 'website.manage';
     case StudentsView = 'students.view';
     case StudentsManage = 'students.manage';
+    case PpdbView = 'ppdb.view';
     case GuardiansManage = 'guardians.manage';
 
     case AttendanceView = 'attendance.view';
@@ -84,6 +86,7 @@ enum Permission: string
     {
         return match ($this) {
             self::SettingsManage => 'Kelola pengaturan',
+            self::UsersView => 'Lihat daftar guru, staf, dan wali',
             self::UsersManage => 'Kelola pengguna staf',
             self::UnitsManage => 'Kelola unit sekolah',
             self::AcademicYearsManage => 'Kelola tahun ajaran',
@@ -98,6 +101,7 @@ enum Permission: string
             self::WebsiteManage => 'Kelola situs sekolah',
             self::StudentsView => 'Lihat data siswa',
             self::StudentsManage => 'Kelola data siswa',
+            self::PpdbView => 'Pantau penerimaan siswa (PPDB)',
             self::GuardiansManage => 'Kelola data wali',
             self::AttendanceView => 'Lihat presensi',
             self::AttendanceScan => 'Scan presensi gerbang',

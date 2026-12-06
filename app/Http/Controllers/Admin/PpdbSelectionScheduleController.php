@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Enums\PpdbFlow;
 use App\Enums\SelectionAttendance;
 use App\Http\Controllers\Controller;
@@ -245,6 +246,7 @@ final class PpdbSelectionScheduleController extends Controller
         }
 
         return Inertia::render('admin/ppdb/schedule', [
+            'canManage' => $actor->can(Permission::StudentsManage->value),
             'waves' => $waves->map(fn (PpdbWave $wave): array => [
                 'value' => (string) $wave->id,
                 'label' => $wave->unit->code.' · '.$wave->name,
@@ -389,6 +391,7 @@ final class PpdbSelectionScheduleController extends Controller
             })->sortBy([['starts_at', 'asc'], ['registration_number', 'asc']]);
 
         return Inertia::render('admin/ppdb/dashboard', [
+            'canManage' => $actor->can(Permission::StudentsManage->value),
             'years' => $years->map(fn (AcademicYear $y): array => ['value' => (string) $y->id, 'label' => $y->name])->values()->all(),
             'waves' => $waves->map(fn (PpdbWave $wave): array => ['value' => (string) $wave->id, 'label' => $label($wave)])->values()->all(),
             'units' => UnitScope::unitOptions($actor, true),
