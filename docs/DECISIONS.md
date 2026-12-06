@@ -3,6 +3,29 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-064 — Reset data contoh dan migrasi data dari aplikasi lama (amaljayaberkah.id) ke produksi (Diterima pemilik 2026-12-06, permintaan klien)
+
+**Konteks.** Klien (via WhatsApp 2026-12-06) meminta: hapus semua data contoh di dikolaka.com; migrasi data dari amaljayaberkah.id **kecuali keuangan**; data SPP ikut tetapi **belum lunas**; data lama yang keliru bukan tanggung jawab kita (sekolah yang mengoreksi); landing page dikosongkan, klien mengisi sendiri. Pemilik menetapkan: akun `dikolaka`, `andihendra`, `akmal`, `admin.uji` dipertahankan; SPP "sampai input terakhir"; semua akun lain dan pendaftar PPDB dihapus. Aplikasi lama tetap **hanya baca** (LEGACY_DUPLICATION §2).
+
+**Temuan (2026-12-06, hanya GET).**
+
+1. `app:demo-purge` **tidak cukup**: `demo_records` hanya mencatat 9 dari 238 siswa, 25 dari 247 pengguna, 130 dari 2.934 tagihan. Reset harus berdaftar tabel eksplisit.
+2. Aplikasi lama menyajikan hampir semua menu sebagai JSON lewat `GET <path>?ajax=1` (108 dari 118 halaman). Potret segar disimpan di `~/legacy-import/segar-<tanggal>/` (izin 700, luar repo, di-`shred` setelah selesai). Berkas 2 Des lama dan tidak lengkap; tidak dipakai lagi.
+3. Importer yang ada (`legacy:import`, `-private`, `-finance`) tidak mencakup siswa, wali, riwayat rombel, tahfidz, dan lainnya; `-finance` memasukkan pembayaran dan buku kas sehingga **dilarang dijalankan** untuk tugas ini.
+4. Tagihan lama: 2.969 baris (1.902 belum, 36 sebagian, 1.031 lunas), jatuh tempo 2026-07-10 s.d. 2027-06-10, dibuat s.d. 2026-12-02. Jenis: SPP MI/RA/TPQ 2.800, Uang Pangkal 110, Formulir PPDB 18, sisanya tanpa master biaya.
+
+**Keputusan yang diusulkan.**
+
+1. **Reset** lewat perintah baru `app:reset-for-migration` (bukan `demo-purge`): daftar tabel hapus dan daftar tabel **dipertahankan** ditulis eksplisit; tes memastikan setiap tabel di skema masuk salah satu daftar. Dipertahankan: 4 akun di atas (+ peran/izin), `roles`, `permissions`, `units`, `surahs`, aturan poin, habit, fitur/pengaturan (Identitas, pembayaran, Midtrans), migrasi. Dikosongkan: siswa, wali, pegawai, akun lain, PPDB, akademik transaksi, absensi, hafalan, nilai, asrama, keuangan, dompet, kantin, konten website (halaman, berita, galeri, unduhan, menu, agenda). Wajib `--dry-run` dulu, konfirmasi ketik nama database, dan backup `pre-reset-*.sql.gz` terverifikasi.
+2. **Impor** lewat satu perintah `legacy:migrate` memakai potret JSON, berurutan dan idempoten (kunci = id/NIS lama), dalam satu transaksi per tahap, dengan `--dry-run` dan laporan rekonsiliasi (jumlah per tabel vs sumber). Tahap: master → pegawai → siswa + rombel + wali → akademik/tahfidz/absensi/asrama/ekskul → tagihan SPP.
+3. **Keuangan tidak diimpor**: tanpa pembayaran, buku kas, akun kas, saldo dompet, payroll, BOS, zakat, top-up, penjualan. **SPP** masuk sebagai tagihan `unpaid` bernominal penuh, `paid_amount = 0`, tanpa alokasi pembayaran, tanpa entri kas; tagihan lama yang lunas/sebagian ikut sebagai belum lunas (perintah klien). Rentang: seluruh SPP yang ada di aplikasi lama (s.d. input terakhir). Uang Pangkal dan Formulir PPDB **tidak** diimpor (bukan SPP) kecuali pemilik minta.
+4. **Tanpa efek samping**: selama impor antrean dan notifikasi (WhatsApp/email) dimatikan, penjadwal penerbitan SPP otomatis tidak boleh membuat tagihan ganda untuk periode yang sudah diimpor.
+5. **Akun baru** (pegawai, siswa, wali) memakai kata sandi awal bawaan (`InitialPassword`, sengaja tetap); daftar kredensial hanya ke berkas di luar repo.
+6. **Cut-off**: potret diambil sekali tepat sebelum impor; setelah itu aplikasi lama tidak dipakai menginput. Data yang keliru di sumber tidak dikoreksi oleh kita; catatan ini dikirim ke klien.
+7. Pelaksana: Codex di worktree (importer + reset + tes), Claude meninjau; pemasangan dan eksekusi di produksi lewat skrip yang dijalankan pemilik, urutan: backup → reset (dry-run lalu nyata) → impor (dry-run lalu nyata) → rekonsiliasi → cek halaman.
+
+**Diputuskan pemilik 2026-12-06.** (a) Uang Pangkal dan Formulir PPDB **tidak** diimpor. (b) Akun admin yang dipertahankan hanya `dikolaka`, `andihendra`, `akmal`, `admin.uji`; `audit.claude` dan lainnya dihapus. (c) Foto siswa/pegawai **dikosongkan** (tidak diunduh). (d) Kata sandi aplikasi lama (`amaljayaberkah.id`) adalah urusan sekolah, di luar lingkup kita. Identitas/Pengaturan sekolah tidak dikosongkan (hanya konten landing page). ADR berikutnya: ADR-065.
+
 ## ADR-063 — Merapikan akun siswa dan wali di setiap tahap, tanpa mengubah alur (Diterima pemilik 2026-12-05, dengan mockup `akun-siswa-wali.html`)
 
 **Konteks.** Pemilik menilai akun siswa dan wali "masih mentah". Claude meninjau 16 layar di HP 390 px dan desktop 1280 px memakai salinan data contoh (calon siswa belum bayar, terjadwal, lulus, daftar ulang lunas, siswa resmi, wali). Tidak ada galat, overflow, atau error konsol. **Pemilik menegaskan alur PPDB tidak boleh diubah** karena sudah sesuai keinginan klien; usulan ini hanya menyangkut tampilan dan menu.
