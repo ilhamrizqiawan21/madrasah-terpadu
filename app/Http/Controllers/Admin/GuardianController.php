@@ -22,6 +22,7 @@ use App\Support\Branding;
 use App\Support\PhoneNumber;
 use App\Support\SchoolContext;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,12 +49,18 @@ class GuardianController extends Controller
     {
         Gate::authorize('viewAny', Guardian::class);
 
+        $actor = $this->actor($request);
+        $canManage = $actor->can('create', Guardian::class);
+        $boundUnitId = UnitScope::boundUnitId($actor);
+
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']);
         $context = SchoolContext::resolve($request->session());
 
         // Bawaan saringan unit = unit di topbar; wali tampil bila punya anak di unit itu.
-        $unit = $units->first(fn (Unit $unit): bool => $unit->id === $request->integer('unit_id'))
-            ?? $units->first(fn (Unit $unit): bool => $unit->code === $context['unit']);
+        $unit = $boundUnitId !== null
+            ? $units->firstWhere('id', $boundUnitId)
+            : ($units->first(fn (Unit $unit): bool => $unit->id === $request->integer('unit_id'))
+                ?? $units->first(fn (Unit $unit): bool => $unit->code === $context['unit']));
         $yearId = $context['academicYearId'];
 
         $status = in_array($request->query('status'), self::STATUSES, true) ? (string) $request->query('status') : 'active';
@@ -75,27 +82,35 @@ class GuardianController extends Controller
                 'user',
                 fn (Builder $user) => $user->where('is_active', $status === 'active'),
             ))
-            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $inner) use ($search, $phoneSearch): void {
+            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $inner) use ($search, $phoneSearch, $canManage): void {
                 $inner->whereLike('name', "%{$search}%")
-                    ->orWhereLike('phone', '%'.($phoneSearch ?? $search).'%')
-                    ->orWhereLike('family_card_number', "%{$search}%")
-                    ->orWhereHas('students', fn (Builder $students) => $students
-                        ->whereLike('name', "%{$search}%")
-                        ->orWhereLike('nis', "%{$search}%"));
+                    ->orWhereLike('phone', '%'.($phoneSearch ?? $search).'%');
+                if ($canManage) {
+                    $inner->orWhereLike('family_card_number', "%{$search}%");
+                }
+                $inner->orWhereHas('students', fn (Builder $students) => $students
+                    ->whereLike('name', "%{$search}%")
+                    ->orWhereLike('nis', "%{$search}%"));
             }))
             ->orderBy('name')
             ->orderBy('id');
 
+        $exportHeaders = $canManage
+            ? ['No', 'Nama', 'Hubungan', 'Telepon', 'Alamat', 'Anak (rombel)', 'Akun']
+            : ['No', 'Nama', 'Hubungan', 'Telepon', 'Anak (rombel)', 'Akun'];
         $export = TableExport::respond(
             $request,
             'Daftar Orang Tua / Wali',
             ($unit->name ?? '').' · '.($status === 'active' ? 'Akun aktif' : ($status === 'inactive' ? 'Akun nonaktif' : 'Semua akun')),
-            ['No', 'Nama', 'Hubungan', 'Telepon', 'Alamat', 'Anak (rombel)', 'Akun'],
-            fn (): array => TableExport::numbered((clone $guardiansQuery)->get()->map(fn (Guardian $g): array => [
-                $g->name, $g->relation->label(), $g->phone, $g->address,
-                $g->students->map(fn ($s): string => $s->name.(($c = $s->enrollments->first()?->classroom?->name) ? " ({$c})" : ''))->implode(', '),
-                $g->user->is_active ? 'Aktif' : 'Nonaktif',
-            ])),
+            $exportHeaders,
+            fn (): array => TableExport::numbered((clone $guardiansQuery)->get()->map(function (Guardian $g) use ($canManage): array {
+                $children = $g->students->map(fn ($s): string => $s->name.(($c = $s->enrollments->first()?->classroom?->name) ? " ({$c})" : ''))->implode(', ');
+                $active = $g->user->is_active ? 'Aktif' : 'Nonaktif';
+
+                return $canManage
+                    ? [$g->name, $g->relation->label(), $g->phone, $g->address, $children, $active]
+                    : [$g->name, $g->relation->label(), $g->phone, $children, $active];
+            })),
         );
         if ($export !== null) {
             return $export;
@@ -125,6 +140,7 @@ class GuardianController extends Controller
             ])->values(),
             'relationOptions' => GuardianRelation::options(),
             'maxChildren' => GuardianRequest::MAX_CHILDREN,
+            'canManage' => $canManage,
             'canSendTestNotification' => $this->actor($request)->can('sendTestNotification', Guardian::class),
             // Kop "surat akun wali" yang dicetak dari browser.
             'letter' => [

@@ -18,6 +18,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Users\StaffUserService;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,12 +39,18 @@ class StaffUserController extends Controller
     {
         Gate::authorize('viewAny', User::class);
 
+        $actor = $request->user();
+        $canManage = $actor instanceof User && $actor->can('create', User::class);
         $search = trim((string) $request->query('search', ''));
         $role = (string) $request->query('role', '');
         $status = (string) $request->query('status', '');
-        $unitId = $request->integer('unit') ?: null;
+        $boundUnitId = $actor instanceof User ? UnitScope::boundUnitId($actor) : null;
+        $unitId = $boundUnitId ?? ($request->integer('unit') ?: null);
         $assignment = StaffAssignmentType::tryFrom((string) $request->query('assignment', ''));
         $sort = in_array($request->query('sort'), self::SORTABLE, true) ? (string) $request->query('sort') : 'name';
+        if (! $canManage && $sort === 'base_salary') {
+            $sort = 'name';
+        }
         $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
 
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
@@ -58,13 +65,17 @@ class StaffUserController extends Controller
                     ->where('is_active', true)
                     ->orderBy('name'),
             ])
-            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $inner) use ($search): void {
+            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $inner) use ($search, $canManage): void {
                 $inner->whereLike('name', "%{$search}%")
                     ->orWhereLike('username', "%{$search}%")
                     ->orWhereLike('phone', "%{$search}%")
-                    ->orWhereHas('staffProfile', fn (Builder $p) => $p->whereLike('nip', "%{$search}%")
-                        ->orWhereLike('nuptk', "%{$search}%")
-                        ->orWhereLike('nik', "%{$search}%"));
+                    ->orWhereHas('staffProfile', function (Builder $p) use ($search, $canManage): void {
+                        $p->whereLike('nip', "%{$search}%");
+                        if ($canManage) {
+                            $p->orWhereLike('nuptk', "%{$search}%")
+                                ->orWhereLike('nik', "%{$search}%");
+                        }
+                    });
             }))
             ->when(in_array($role, StaffUserService::staffRoleValues(), true), fn (Builder $query) => $query->role($role))
             ->when($unitId !== null, fn (Builder $query) => $query->whereHas('staffProfile', fn (Builder $p) => $p->where('unit_id', $unitId)))
@@ -104,6 +115,7 @@ class StaffUserController extends Controller
 
         return Inertia::render('admin/users/index', [
             'users' => StaffUserResource::collection($users),
+            'canManage' => $canManage,
             'filters' => [
                 'search' => $search,
                 'role' => $role,
@@ -279,7 +291,7 @@ class StaffUserController extends Controller
 
     public function photo(User $staffUser): StreamedResponse
     {
-        Gate::authorize('update', $staffUser);
+        Gate::authorize('view', $staffUser);
 
         $path = $staffUser->staffProfile?->photo_path;
         abort_if($path === null || ! Storage::disk('local')->exists($path), 404);

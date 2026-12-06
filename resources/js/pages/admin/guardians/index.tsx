@@ -109,6 +109,7 @@ type Props = {
     unitOptions: UnitOption[];
     relationOptions: { value: Relation; label: string }[];
     maxChildren: number;
+    canManage?: boolean;
     canSendTestNotification: boolean;
     letter: LetterIdentity;
 };
@@ -318,6 +319,7 @@ export default function GuardiansIndex({
     unitOptions,
     relationOptions,
     maxChildren,
+    canManage = true,
     canSendTestNotification,
     letter,
 }: Props) {
@@ -561,12 +563,12 @@ export default function GuardiansIndex({
 
     const hasFilters = filters.search !== '' || filters.status !== 'active';
 
-    const addButton = (
+    const addButton = canManage ? (
         <Button type="button" onClick={openCreate}>
             <UserPlus className="size-4" strokeWidth={1.75} />
             Tambah wali
         </Button>
-    );
+    ) : null;
 
     const emptyState = (): {
         title: string;
@@ -883,7 +885,12 @@ export default function GuardiansIndex({
                     />
                 ) : (
                     <DataTable
-                        columns={columns}
+                        columns={columns.filter(
+                            (col) =>
+                                canManage ||
+                                (col.key !== 'actions' &&
+                                    col.key !== 'family_card_number'),
+                        )}
                         data={guardians.data}
                         rowKey={(guardian) => guardian.id}
                         loading={loading}

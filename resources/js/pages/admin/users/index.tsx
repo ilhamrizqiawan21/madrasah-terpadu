@@ -77,6 +77,7 @@ type UnitOption = {
 
 type Props = {
     users: PaginatedResource<StaffUser>;
+    canManage?: boolean;
     filters: Filters;
     roleOptions: RoleOption[];
     unitOptions: UnitOption[];
@@ -152,6 +153,7 @@ function fullName(user: StaffUser): string {
 
 export default function StaffUsersIndex({
     users,
+    canManage = true,
     filters,
     roleOptions,
     unitOptions,
@@ -469,13 +471,17 @@ export default function StaffUsersIndex({
         },
         {
             key: 'ids',
-            label: 'NIP / NUPTK / NIK',
+            label: canManage ? 'NIP / NUPTK / NIK' : 'NIP',
             className: 'hidden @6xl:table-cell',
             render: (user) => (
                 <div className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                     <div>NIP: {user.profile?.nip ?? '—'}</div>
-                    <div>NUPTK: {user.profile?.nuptk ?? '—'}</div>
-                    <div>NIK: {user.profile?.nik ?? '—'}</div>
+                    {canManage && (
+                        <>
+                            <div>NUPTK: {user.profile?.nuptk ?? '—'}</div>
+                            <div>NIK: {user.profile?.nik ?? '—'}</div>
+                        </>
+                    )}
                 </div>
             ),
         },
@@ -659,13 +665,18 @@ export default function StaffUsersIndex({
                                         />
                                         Cetak daftar
                                     </Button>
-                                    <Button type="button" onClick={openCreate}>
-                                        <UserPlus
-                                            className="size-4"
-                                            strokeWidth={1.75}
-                                        />
-                                        Tambah pegawai
-                                    </Button>
+                                    {canManage && (
+                                        <Button
+                                            type="button"
+                                            onClick={openCreate}
+                                        >
+                                            <UserPlus
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                            Tambah pegawai
+                                        </Button>
+                                    )}
                                 </>
                             }
                         </>
@@ -822,7 +833,13 @@ export default function StaffUsersIndex({
                     />
                 ) : (
                     <DataTable
-                        columns={columns}
+                        columns={columns.filter(
+                            (col) =>
+                                canManage ||
+                                (col.key !== 'select' &&
+                                    col.key !== 'actions' &&
+                                    col.key !== 'base_salary'),
+                        )}
                         data={users.data}
                         rowKey={(user) => user.id}
                         loading={loading}

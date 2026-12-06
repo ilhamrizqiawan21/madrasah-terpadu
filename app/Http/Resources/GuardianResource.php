@@ -7,6 +7,7 @@ namespace App\Http\Resources;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\Users\StaffUserService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -25,6 +26,8 @@ class GuardianResource extends JsonResource
     public function toArray(Request $request): array
     {
         $staffRoles = StaffUserService::staffRoleValues();
+        $actor = $request->user();
+        $canManage = $actor instanceof User && $actor->can('create', Guardian::class);
 
         return [
             'id' => $this->id,
@@ -32,8 +35,8 @@ class GuardianResource extends JsonResource
             'phone' => $this->phone,
             'username' => $this->user->username,
             'relation' => ['value' => $this->relation->value, 'label' => $this->relation->label()],
-            'address' => $this->address,
-            'family_card_number' => $this->family_card_number,
+            'address' => $canManage ? $this->address : null,
+            'family_card_number' => $canManage ? $this->family_card_number : null,
             'email' => $this->user->email,
             'is_active' => $this->user->is_active,
             // Akun staf yang juga wali: kata sandi & status dikelola di Pengguna staf.

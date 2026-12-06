@@ -35,6 +35,8 @@ class StaffUserResource extends JsonResource
         $homerooms = $this->relationLoaded('homeroomClassrooms')
             ? $this->homeroomClassrooms->map(fn (Classroom $classroom): string => "{$classroom->unit->code} · {$classroom->name}")->values()->all()
             : [];
+        $actor = $request->user();
+        $canManage = $actor instanceof User && $actor->can('create', User::class);
 
         return [
             'id' => $this->id,
@@ -52,19 +54,19 @@ class StaffUserResource extends JsonResource
                 'position' => $profile->position,
                 'title_prefix' => $profile->title_prefix,
                 'title_suffix' => $profile->title_suffix,
-                'nik' => $profile->nik,
-                'nuptk' => $profile->nuptk,
+                'nik' => $canManage ? $profile->nik : null,
+                'nuptk' => $canManage ? $profile->nuptk : null,
                 'gender' => $profile->gender,
-                'birth_place' => $profile->birth_place,
-                'birth_date' => $profile->birth_date?->toDateString(),
-                'address' => $profile->address,
+                'birth_place' => $canManage ? $profile->birth_place : null,
+                'birth_date' => $canManage ? $profile->birth_date?->toDateString() : null,
+                'address' => $canManage ? $profile->address : null,
                 'assignment_type' => $profile->assignment_type?->value,
                 'assignment_label' => $profile->assignment_type?->label(),
                 'employment_status' => $profile->employment_status?->value,
                 'employment_label' => $profile->employment_status?->shortLabel(),
-                'base_salary' => $profile->base_salary,
-                'allowance' => $profile->allowance,
-                'hourly_rate' => $profile->hourly_rate,
+                'base_salary' => $canManage ? $profile->base_salary : null,
+                'allowance' => $canManage ? $profile->allowance : null,
+                'hourly_rate' => $canManage ? $profile->hourly_rate : null,
                 'photo_url' => $profile->photo_path !== null ? AppUrl::routePath('admin.users.photo', $this->id) : null,
             ] : null,
             'homeroom_classrooms' => $homerooms,
