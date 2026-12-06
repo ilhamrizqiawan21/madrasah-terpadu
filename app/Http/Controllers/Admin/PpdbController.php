@@ -70,7 +70,7 @@ class PpdbController extends Controller
     public function waves(Request $request, SettingsRepository $settings): Response
     {
         $today = $this->service->today();
-        $unitId = $request->integer('unit') ?: null;
+        $unitId = UnitScope::boundUnitId($this->actor($request)) ?? ($request->integer('unit') ?: null);
         $search = trim($request->string('search')->toString());
         $paginator = $this->waveQuery()
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
@@ -79,6 +79,7 @@ class PpdbController extends Controller
             ->paginate(25)->withQueryString();
 
         return Inertia::render('admin/ppdb/waves', [
+            'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'waves' => $this->page($paginator, fn (PpdbWave $w): array => $this->waveRow($w, $today)),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'contact' => [
@@ -98,12 +99,15 @@ class PpdbController extends Controller
     {
         abort_unless(UnitScope::allows($this->actor($request), $wave->unit_id), 403);
 
+        $canManage = $this->actor($request)->can(Permission::StudentsManage->value);
+
         return Inertia::render('admin/ppdb/wave-detail', [
+            'canManage' => $canManage,
             'wave' => $this->waveRow($this->waveQuery()->findOrFail($wave->id), $this->service->today()),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'tab' => $request->string('tab')->toString(),
             'interview' => $wave->interviewSettings(),
-            'canEditInterview' => $wave->flow === PpdbFlow::Staged && $wave->announced_at === null,
+            'canEditInterview' => $canManage && $wave->flow === PpdbFlow::Staged && $wave->announced_at === null,
             'sppTypes' => $bills->selectableSppTypes($wave->unit_id)->orderBy('name')
                 ->get(['id', 'name', 'default_amount'])
                 ->map(fn (FeeType $fee): array => ['id' => $fee->id, 'name' => $fee->name, 'amount' => $fee->default_amount])
@@ -252,6 +256,7 @@ class PpdbController extends Controller
             ->all();
 
         return Inertia::render('admin/ppdb/applicants', [
+            'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
             'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview, 'expired' => $expired === '1'],
             'units' => $this->unitOptions(),
@@ -290,8 +295,9 @@ class PpdbController extends Controller
         return $this->done('Data pendaftar dihapus.');
     }
 
-    public function photo(PpdbApplicant $applicant): StreamedResponse
+    public function photo(Request $request, PpdbApplicant $applicant): StreamedResponse
     {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
         abort_if($applicant->photo_path === null || ! Storage::disk('local')->exists($applicant->photo_path), 404);
 
         return Storage::disk('local')->response($applicant->photo_path, null, [
@@ -300,8 +306,9 @@ class PpdbController extends Controller
     }
 
     /** Berkas persyaratan dari formulir online (ADR-040). PDF dibuka di tab, gambar ditampilkan. */
-    public function document(PpdbApplicant $applicant, PpdbApplicantDocument $document): StreamedResponse
+    public function document(Request $request, PpdbApplicant $applicant, PpdbApplicantDocument $document): StreamedResponse
     {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
         abort_unless(Storage::disk('local')->exists($document->path), 404);
 
         return Storage::disk('local')->response($document->path, $document->original_name, [
@@ -429,6 +436,7 @@ class PpdbController extends Controller
         $activeYear = AcademicYear::query()->where('is_active', true)->value('id');
 
         return Inertia::render('admin/ppdb/selection', [
+            'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
             'filters' => ['unit_id' => $unitId, 'decision' => $decision, 'search' => $search, 'wave' => $waveId],
             'waves' => $waves->map(fn (PpdbWave $wave): array => ['value' => (string) $wave->id, 'label' => $wave->name])->all(),
@@ -552,7 +560,10 @@ class PpdbController extends Controller
             ->values()
             ->all();
 
+        $actor = $this->actor($request);
+
         return Inertia::render('admin/ppdb/cashier', [
+            'canManage' => $actor->can(Permission::StudentsManage->value) || $actor->can(Permission::PaymentsReceive->value),
             'unpaid' => $unpaid->map(fn (PpdbApplicant $a): array => [
                 'id' => $a->id, 'unit_id' => $a->unit_id, 'registration_number' => $a->registration_number, 'name' => $a->name,
                 'wave' => $a->wave->name, 'unit' => $a->unit->code, 'fee' => $a->wave->form_fee,
@@ -587,8 +598,9 @@ class PpdbController extends Controller
         return $this->done('Pembayaran formulir dibatalkan dan dicatat entri pembalik di Buku Kas.');
     }
 
-    public function receipt(PpdbApplicant $applicant, SettingsRepository $settings): HttpResponse
+    public function receipt(Request $request, PpdbApplicant $applicant, SettingsRepository $settings): HttpResponse
     {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
         abort_if($applicant->fee_paid_at === null, 404);
         $applicant->load(['wave.academicYear', 'unit', 'feeReceiver:id,name']);
         $identity = $settings->identity();
