@@ -36,6 +36,8 @@ export function Breadcrumbs({
                                             <BreadcrumbPage className="truncate">
                                                 {item.title}
                                             </BreadcrumbPage>
+                                        ) : item.href === '#' ? (
+                                            <span>{item.title}</span>
                                         ) : (
                                             <BreadcrumbLink asChild>
                                                 <Link href={item.href}>

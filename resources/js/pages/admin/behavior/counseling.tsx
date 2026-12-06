@@ -392,7 +392,7 @@ export default function Counseling(props: Props) {
     return (
         <StaffLayout
             breadcrumbs={[
-                { title: 'Kesiswaan', href: '#' },
+                { title: 'Kesiswaan & Asrama', href: '#' },
                 {
                     title: 'Catatan Konseling',
                     href: CounselingController.index.url(),

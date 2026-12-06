@@ -77,7 +77,8 @@ class MemorizationController extends Controller
             ->all();
 
         $requestedKind = $request->string('kind')->toString();
-        $initialKind = in_array($requestedKind, ['quran', 'hadith', 'prayer'], true) ? $requestedKind : 'quran';
+        $lockedKind = in_array($requestedKind, ['quran', 'hadith', 'prayer'], true) ? $requestedKind : null;
+        $initialKind = $lockedKind ?? 'quran';
 
         $recentRecords = MemorizationRecord::query()
             ->with(['student:id,nis,name', 'material:id,title'])
@@ -115,6 +116,7 @@ class MemorizationController extends Controller
             'today' => $today,
             'canRecord' => $actor->can(Permission::QuranRecord->value),
             'initialKind' => $initialKind,
+            'lockedKind' => $lockedKind,
         ]);
     }
 

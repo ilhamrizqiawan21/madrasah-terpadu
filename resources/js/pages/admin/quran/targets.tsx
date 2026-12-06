@@ -692,7 +692,7 @@ export default function MemorizationTargetsIndex({
 MemorizationTargetsIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             {
                 title: 'Target hafalan',
                 href: MemorizationTargetController.index.url(),

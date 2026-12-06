@@ -566,7 +566,7 @@ export default function HabitItemsIndex({
 HabitItemsIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             { title: 'Item pembiasaan', href: HabitItemController.index.url() },
         ]}
     >

@@ -602,7 +602,7 @@ export default function PibIndex({
 PibIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             { title: 'Praktik ibadah (PIB)', href: PibController.index.url() },
         ]}
     >

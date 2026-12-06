@@ -41,7 +41,7 @@ test('admin dapat melihat daftar surat al-quran', function (): void {
         );
 });
 
-test('hafalan hadits dan doa membuka halaman setoran dengan kind awal sesuai parameter', function (): void {
+test('hafalan hadits dan doa membuka halaman setoran dengan kind awal dan lockedKind sesuai parameter', function (): void {
     $admin = quranMenuUser(RoleEnum::Admin);
 
     $this->actingAs($admin)
@@ -50,6 +50,7 @@ test('hafalan hadits dan doa membuka halaman setoran dengan kind awal sesuai par
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/quran/index')
             ->where('initialKind', 'hadith')
+            ->where('lockedKind', 'hadith')
         );
 
     $this->actingAs($admin)
@@ -58,6 +59,36 @@ test('hafalan hadits dan doa membuka halaman setoran dengan kind awal sesuai par
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/quran/index')
             ->where('initialKind', 'prayer')
+            ->where('lockedKind', 'prayer')
+        );
+
+    $this->actingAs($admin)
+        ->get(route('admin.quran.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/quran/index')
+            ->where('initialKind', 'quran')
+            ->where('lockedKind', null)
+        );
+});
+
+test('daftar hadits dan daftar doa mengirim filter kind terpisah', function (): void {
+    $admin = quranMenuUser(RoleEnum::Admin);
+
+    $this->actingAs($admin)
+        ->get(route('admin.quran.materials.index', ['kind' => 'hadith']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/quran/materials')
+            ->where('filters.kind', 'hadith')
+        );
+
+    $this->actingAs($admin)
+        ->get(route('admin.quran.materials.index', ['kind' => 'prayer']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/quran/materials')
+            ->where('filters.kind', 'prayer')
         );
 });
 

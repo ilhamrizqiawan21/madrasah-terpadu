@@ -423,7 +423,7 @@ export default function HabitVerifyIndex({
 HabitVerifyIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             {
                 title: 'Verifikasi pembiasaan',
                 href: HabitVerificationController.index.url(),

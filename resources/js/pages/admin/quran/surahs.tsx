@@ -171,6 +171,8 @@ export default function SurahsIndex({ surahs, filters }: Props) {
                         to: surahs.meta.to,
                     }}
                     onPageChange={(page) => applyFilters({ page })}
+                    paginationPosition="both"
+                    alwaysShowPagination
                     empty={{
                         title: 'Surat tidak ditemukan',
                         description:

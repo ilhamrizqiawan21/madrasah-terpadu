@@ -69,18 +69,66 @@ type MaterialForm = {
 
 const ALL_UNITS = 'semua';
 
+type MaterialKind = 'hadith' | 'prayer';
+
+const KIND_META: Record<
+    MaterialKind,
+    {
+        pageTitle: string;
+        description: string;
+        addLabel: string;
+        createTitle: string;
+        editTitle: string;
+        emptyTitle: string;
+        emptyDescription: string;
+    }
+> = {
+    hadith: {
+        pageTitle: 'Daftar Hadits',
+        description:
+            'Master materi hafalan hadits pilihan untuk target dan setoran.',
+        addLabel: 'Tambah hadits',
+        createTitle: 'Tambah hadits',
+        editTitle: 'Ubah hadits',
+        emptyTitle: 'Belum ada materi hadits',
+        emptyDescription:
+            'Tambahkan materi hadits agar dapat dipilih pada target hafalan dan setoran.',
+    },
+    prayer: {
+        pageTitle: 'Daftar Doa',
+        description:
+            "Master materi hafalan do'a harian untuk target dan setoran.",
+        addLabel: 'Tambah doa',
+        createTitle: 'Tambah doa',
+        editTitle: 'Ubah doa',
+        emptyTitle: 'Belum ada materi doa',
+        emptyDescription:
+            "Tambahkan materi do'a agar dapat dipilih pada target hafalan dan setoran.",
+    },
+};
+
 export default function MemorizationMaterialsIndex({
     materials,
     units,
     filters,
     canManage,
 }: Props) {
+    const activeKind: MaterialKind | null =
+        filters.kind === 'hadith' || filters.kind === 'prayer'
+            ? filters.kind
+            : null;
+    const meta = activeKind ? KIND_META[activeKind] : null;
+    const pageTitle = meta?.pageTitle ?? 'Materi hadits & doa';
+    const pageDescription =
+        meta?.description ??
+        "Master materi hafalan hadits pilihan dan do'a harian untuk target dan setoran.";
+
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<MaterialRow | null>(null);
 
     const form = useForm<MaterialForm>({
         unit_id: ALL_UNITS,
-        kind: 'hadith',
+        kind: activeKind ?? 'hadith',
         title: '',
         arabic_text: '',
         latin_text: '',
@@ -112,7 +160,7 @@ export default function MemorizationMaterialsIndex({
         setEditing(null);
         form.setData({
             unit_id: ALL_UNITS,
-            kind: 'hadith',
+            kind: activeKind ?? 'hadith',
             title: '',
             arabic_text: '',
             latin_text: '',
@@ -235,18 +283,24 @@ export default function MemorizationMaterialsIndex({
                 </div>
             ),
         },
-        {
-            key: 'kind',
-            label: 'Jenis',
-            align: 'center',
-            render: (row) => (
-                <StatusBadge
-                    variant={row.kind === 'hadith' ? 'default' : 'muted'}
-                >
-                    {row.kind_label}
-                </StatusBadge>
-            ),
-        },
+        ...(activeKind === null
+            ? [
+                  {
+                      key: 'kind',
+                      label: 'Jenis',
+                      align: 'center' as const,
+                      render: (row: MaterialRow) => (
+                          <StatusBadge
+                              variant={
+                                  row.kind === 'hadith' ? 'default' : 'muted'
+                              }
+                          >
+                              {row.kind_label}
+                          </StatusBadge>
+                      ),
+                  },
+              ]
+            : []),
         {
             key: 'unit',
             label: 'Unit',
@@ -313,41 +367,55 @@ export default function MemorizationMaterialsIndex({
     ];
 
     return (
-        <>
-            <Head title="Materi hadits & doa" />
+        <StaffLayout
+            breadcrumbs={[
+                { title: 'Tahfidz & Ibadah', href: '#' },
+                {
+                    title: pageTitle,
+                    href: MemorizationMaterialController.index.url({
+                        query: activeKind ? { kind: activeKind } : undefined,
+                    }),
+                },
+            ]}
+        >
+            <Head title={pageTitle} />
             <div className="space-y-6">
                 <PageHeader
-                    title="Materi hadits & doa"
-                    description="Master materi hafalan hadits pilihan dan do'a harian untuk target dan setoran."
+                    title={pageTitle}
+                    description={pageDescription}
                     actions={
                         canManage ? (
                             <Button type="button" onClick={openCreate}>
                                 <Plus className="mr-2 h-4 w-4" />
-                                Tambah materi
+                                {meta?.addLabel ?? 'Tambah materi'}
                             </Button>
                         ) : null
                     }
                 />
 
                 <div className="flex flex-wrap items-center gap-3">
-                    <Select
-                        value={filters.kind || 'semua'}
-                        onValueChange={(v) =>
-                            visitFilters({ kind: v === 'semua' ? '' : v })
-                        }
-                    >
-                        <SelectTrigger
-                            className="w-[160px]"
-                            aria-label="Filter jenis"
+                    {activeKind === null ? (
+                        <Select
+                            value={filters.kind || 'semua'}
+                            onValueChange={(v) =>
+                                visitFilters({ kind: v === 'semua' ? '' : v })
+                            }
                         >
-                            <SelectValue placeholder="Semua jenis" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="semua">Semua jenis</SelectItem>
-                            <SelectItem value="hadith">Hadits</SelectItem>
-                            <SelectItem value="prayer">Do'a</SelectItem>
-                        </SelectContent>
-                    </Select>
+                            <SelectTrigger
+                                className="w-[160px]"
+                                aria-label="Filter jenis"
+                            >
+                                <SelectValue placeholder="Semua jenis" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="semua">
+                                    Semua jenis
+                                </SelectItem>
+                                <SelectItem value="hadith">Hadits</SelectItem>
+                                <SelectItem value="prayer">Do'a</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    ) : null}
 
                     <Select
                         value={filters.unit_id || ALL_UNITS}
@@ -387,9 +455,14 @@ export default function MemorizationMaterialsIndex({
                         to: materials.meta.to,
                     }}
                     onPageChange={(page) => visitFilters({}, page)}
+                    paginationPosition="both"
+                    alwaysShowPagination
                     empty={{
-                        title: 'Belum ada materi hadits atau doa',
+                        title:
+                            meta?.emptyTitle ??
+                            'Belum ada materi hadits atau doa',
                         description:
+                            meta?.emptyDescription ??
                             "Tambahkan materi hadits dan do'a agar dapat dipilih pada target hafalan dan setoran.",
                     }}
                 />
@@ -399,7 +472,9 @@ export default function MemorizationMaterialsIndex({
                 open={formOpen}
                 onOpenChange={setFormOpen}
                 title={
-                    editing ? 'Ubah materi hafalan' : 'Tambah materi hafalan'
+                    editing
+                        ? (meta?.editTitle ?? 'Ubah materi hafalan')
+                        : (meta?.createTitle ?? 'Tambah materi hafalan')
                 }
                 onSubmit={submitForm}
                 processing={form.processing}
@@ -407,29 +482,33 @@ export default function MemorizationMaterialsIndex({
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="mat-kind">Jenis</Label>
-                            <Select
-                                value={form.data.kind}
-                                onValueChange={(v) =>
-                                    form.setData(
-                                        'kind',
-                                        v as 'hadith' | 'prayer',
-                                    )
-                                }
-                            >
-                                <SelectTrigger id="mat-kind">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="hadith">
-                                        Hadits
-                                    </SelectItem>
-                                    <SelectItem value="prayer">Do'a</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <InputError message={form.errors.kind} />
-                        </div>
+                        {activeKind === null || editing ? (
+                            <div className="space-y-2">
+                                <Label htmlFor="mat-kind">Jenis</Label>
+                                <Select
+                                    value={form.data.kind}
+                                    onValueChange={(v) =>
+                                        form.setData(
+                                            'kind',
+                                            v as 'hadith' | 'prayer',
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger id="mat-kind">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="hadith">
+                                            Hadits
+                                        </SelectItem>
+                                        <SelectItem value="prayer">
+                                            Do'a
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <InputError message={form.errors.kind} />
+                            </div>
+                        ) : null}
 
                         <div className="space-y-2">
                             <Label htmlFor="mat-unit">Unit</Label>
@@ -563,20 +642,8 @@ export default function MemorizationMaterialsIndex({
                     </div>
                 </div>
             </FormDialog>
-        </>
+        </StaffLayout>
     );
 }
 
-MemorizationMaterialsIndex.layout = (page: ReactNode) => (
-    <StaffLayout
-        breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
-            {
-                title: 'Materi hadits & doa',
-                href: MemorizationMaterialController.index.url(),
-            },
-        ]}
-    >
-        {page}
-    </StaffLayout>
-);
+MemorizationMaterialsIndex.layout = (page: ReactNode) => page;

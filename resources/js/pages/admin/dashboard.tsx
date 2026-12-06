@@ -1821,38 +1821,40 @@ function FinanceSection({ finance }: { finance: FinanceDashboard }) {
                                 Data dompet kantin belum tersedia.
                             </p>
                         ) : (
-                            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Saldo mengendap
-                                    </dt>
-                                    <dd className="mt-0.5 font-semibold">
-                                        <MoneyText
-                                            amount={wallet.total_balance}
-                                        />
-                                    </dd>
-                                </div>
-                                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Top-up hari ini
-                                    </dt>
-                                    <dd className="mt-0.5 font-semibold">
-                                        <MoneyText
-                                            amount={wallet.topup_today}
-                                        />
-                                    </dd>
-                                </div>
-                                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-                                    <dt className="text-xs text-muted-foreground">
-                                        Top-up bulan ini
-                                    </dt>
-                                    <dd className="mt-0.5 font-semibold">
-                                        <MoneyText
-                                            amount={wallet.topup_month}
-                                        />
-                                    </dd>
-                                </div>
-                            </dl>
+                            <div className="@container">
+                                <dl className="grid grid-cols-2 gap-2.5 text-sm @[420px]:grid-cols-3">
+                                    <div className="col-span-2 min-w-0 rounded-lg border border-border bg-muted/30 px-3 py-2.5 @[420px]:col-span-1">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Saldo mengendap
+                                        </dt>
+                                        <dd className="mt-0.5 font-semibold">
+                                            <MoneyText
+                                                amount={wallet.total_balance}
+                                            />
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Top-up hari ini
+                                        </dt>
+                                        <dd className="mt-0.5 font-semibold">
+                                            <MoneyText
+                                                amount={wallet.topup_today}
+                                            />
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+                                        <dt className="text-xs text-muted-foreground">
+                                            Top-up bulan ini
+                                        </dt>
+                                        <dd className="mt-0.5 font-semibold">
+                                            <MoneyText
+                                                amount={wallet.topup_month}
+                                            />
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
                         )}
                     </DashboardPanel>
                 )}

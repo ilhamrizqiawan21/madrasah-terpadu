@@ -71,6 +71,7 @@ type Props<T extends Row> = {
     headerActions?: ReactNode;
     /** Halaman detail per baris. Bila diisi, tombol "Atur" menggantikan form ubah. */
     detailUrl?: (row: T) => string;
+    canManage?: boolean;
 };
 
 const ALL = 'semua';
@@ -96,6 +97,7 @@ export function MasterCrudPage<T extends Row>({
     emptyDescription,
     headerActions,
     detailUrl,
+    canManage = true,
 }: Props<T>) {
     const [search, setSearch] = useState(String(filters.search ?? ''));
     const [loading, setLoading] = useState(false);
@@ -155,48 +157,64 @@ export function MasterCrudPage<T extends Row>({
 
     const allColumns: DataTableColumn<T>[] = [
         ...columns,
-        {
-            key: 'actions',
-            label: 'Aksi',
-            align: 'center',
-            render: (row) => (
-                <div className="flex items-center justify-center gap-1">
-                    {detailUrl ? (
-                        <Button asChild size="sm" variant="outline">
-                            <Link href={detailUrl(row)}>Atur</Link>
-                        </Button>
-                    ) : null}
-                    <RowActions
-                        onEdit={detailUrl ? undefined : () => openEdit(row)}
-                        onDelete={() =>
-                            router.delete(urls.destroy(row.id), {
-                                preserveScroll: true,
-                                onStart: () => setDeletingId(row.id),
-                                onError: (errors) => {
-                                    toast.error(
-                                        Object.values(errors)[0] ||
-                                            `Data ${itemNoun} gagal dihapus. Silakan coba lagi.`,
-                                    );
-                                },
-                                onFinish: () => setDeletingId(null),
-                            })
-                        }
-                        deleting={deletingId === row.id}
-                        itemName={itemNoun}
-                        deleteTitle={`Hapus ${itemNoun}?`}
-                        deleteDescription={`Data ${itemNoun} ini dihapus permanen.`}
-                    />
-                </div>
-            ),
-        },
+        ...(canManage || detailUrl
+            ? [
+                  {
+                      key: 'actions',
+                      label: 'Aksi',
+                      align: 'center' as const,
+                      render: (row: T) => (
+                          <div className="flex items-center justify-center gap-1">
+                              {detailUrl ? (
+                                  <Button asChild size="sm" variant="outline">
+                                      <Link href={detailUrl(row)}>
+                                          {canManage ? 'Atur' : 'Lihat'}
+                                      </Link>
+                                  </Button>
+                              ) : null}
+                              {canManage ? (
+                                  <RowActions
+                                      onEdit={
+                                          detailUrl
+                                              ? undefined
+                                              : () => openEdit(row)
+                                      }
+                                      onDelete={() =>
+                                          router.delete(urls.destroy(row.id), {
+                                              preserveScroll: true,
+                                              onStart: () =>
+                                                  setDeletingId(row.id),
+                                              onError: (errors) => {
+                                                  toast.error(
+                                                      Object.values(
+                                                          errors,
+                                                      )[0] ||
+                                                          `Data ${itemNoun} gagal dihapus. Silakan coba lagi.`,
+                                                  );
+                                              },
+                                              onFinish: () =>
+                                                  setDeletingId(null),
+                                          })
+                                      }
+                                      deleting={deletingId === row.id}
+                                      itemName={itemNoun}
+                                      deleteTitle={`Hapus ${itemNoun}?`}
+                                      deleteDescription={`Data ${itemNoun} ini dihapus permanen.`}
+                                  />
+                              ) : null}
+                          </div>
+                      ),
+                  },
+              ]
+            : []),
     ];
 
-    const addButton = (
+    const addButton = canManage ? (
         <Button type="button" onClick={openCreate}>
             <Plus className="size-4" strokeWidth={1.75} />
             Tambah {itemNoun}
         </Button>
-    );
+    ) : null;
 
     return (
         <StaffLayout

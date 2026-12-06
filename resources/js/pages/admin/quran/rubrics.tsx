@@ -142,7 +142,7 @@ export default function RubricsIndex({ versions }: Props) {
 RubricsIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             { title: 'Rubrik hafalan', href: RubricController.index.url() },
         ]}
     >

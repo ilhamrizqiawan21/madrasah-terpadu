@@ -51,6 +51,8 @@ type DataTableProps<TData> = {
     onSortChange?: (key: string, direction: 'asc' | 'desc') => void;
     pagination?: DataTablePagination;
     onPageChange?: (page: number) => void;
+    paginationPosition?: 'bottom' | 'both';
+    alwaysShowPagination?: boolean;
 };
 
 /** Kolom aksi tetap terlihat di kanan saat tabel lebar digulir ke samping (layar sedang/kecil). */
@@ -109,6 +111,8 @@ export function DataTable<TData>({
     onSortChange,
     pagination,
     onPageChange,
+    paginationPosition = 'both',
+    alwaysShowPagination = false,
 }: DataTableProps<TData>) {
     const toggleSort = (key: string): void => {
         if (!onSortChange) {
@@ -130,8 +134,25 @@ export function DataTable<TData>({
         );
     }
 
+    const hasPagination = Boolean(
+        pagination &&
+        onPageChange &&
+        (alwaysShowPagination ? pagination.total > 0 : pagination.lastPage > 1),
+    );
+
     return (
         <div className="space-y-3">
+            {hasPagination &&
+                pagination &&
+                onPageChange &&
+                paginationPosition === 'both' && (
+                    <DataTablePaginationBar
+                        pagination={pagination}
+                        loading={loading}
+                        onPageChange={onPageChange}
+                    />
+                )}
+
             <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
                 <table className="w-full border-collapse text-sm">
                     <thead>
@@ -237,54 +258,61 @@ export function DataTable<TData>({
                 </table>
             </div>
 
-            {pagination && pagination.lastPage > 1 && onPageChange && (
-                <div className="flex flex-col items-center justify-between gap-2 text-sm text-muted-foreground sm:flex-row">
-                    <div className="tabular-nums">
-                        Menampilkan {pagination.from ?? 0}–{pagination.to ?? 0}{' '}
-                        dari {pagination.total} data
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={pagination.currentPage <= 1 || loading}
-                            onClick={() =>
-                                onPageChange(pagination.currentPage - 1)
-                            }
-                            aria-label="Halaman sebelumnya"
-                        >
-                            <ChevronLeft
-                                className="size-4"
-                                strokeWidth={1.75}
-                            />
-                            Sebelumnya
-                        </Button>
-                        <span className="px-2 tabular-nums">
-                            {pagination.currentPage} / {pagination.lastPage}
-                        </span>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={
-                                pagination.currentPage >= pagination.lastPage ||
-                                loading
-                            }
-                            onClick={() =>
-                                onPageChange(pagination.currentPage + 1)
-                            }
-                            aria-label="Halaman berikutnya"
-                        >
-                            Berikutnya
-                            <ChevronRight
-                                className="size-4"
-                                strokeWidth={1.75}
-                            />
-                        </Button>
-                    </div>
-                </div>
+            {hasPagination && pagination && onPageChange && (
+                <DataTablePaginationBar
+                    pagination={pagination}
+                    loading={loading}
+                    onPageChange={onPageChange}
+                />
             )}
+        </div>
+    );
+}
+
+function DataTablePaginationBar({
+    pagination,
+    loading,
+    onPageChange,
+}: {
+    pagination: DataTablePagination;
+    loading: boolean;
+    onPageChange: (page: number) => void;
+}) {
+    return (
+        <div className="flex flex-col items-center justify-between gap-2 text-sm text-muted-foreground sm:flex-row">
+            <div className="tabular-nums">
+                Menampilkan {pagination.from ?? 0}–{pagination.to ?? 0} dari{' '}
+                {pagination.total} data
+            </div>
+            <div className="flex items-center gap-1.5">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pagination.currentPage <= 1 || loading}
+                    onClick={() => onPageChange(pagination.currentPage - 1)}
+                    aria-label="Halaman sebelumnya"
+                >
+                    <ChevronLeft className="size-4" strokeWidth={1.75} />
+                    Sebelumnya
+                </Button>
+                <span className="px-2 tabular-nums">
+                    {pagination.currentPage} / {pagination.lastPage}
+                </span>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                        pagination.currentPage >= pagination.lastPage || loading
+                    }
+                    onClick={() => onPageChange(pagination.currentPage + 1)}
+                    aria-label="Halaman berikutnya"
+                >
+                    Berikutnya
+                    <ChevronRight className="size-4" strokeWidth={1.75} />
+                </Button>
+            </div>
         </div>
     );
 }

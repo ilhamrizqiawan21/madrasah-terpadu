@@ -218,7 +218,7 @@ export default function HabitRecapIndex({
 HabitRecapIndex.layout = (page: ReactNode) => (
     <StaffLayout
         breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
+            { title: 'Tahfidz & Ibadah', href: '#' },
             {
                 title: 'Rekap pembiasaan',
                 href: HabitRecapController.index.url(),

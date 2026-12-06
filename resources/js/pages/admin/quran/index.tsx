@@ -70,6 +70,28 @@ type Props = {
     today: string;
     canRecord: boolean;
     initialKind?: 'quran' | 'hadith' | 'prayer';
+    lockedKind?: 'quran' | 'hadith' | 'prayer' | null;
+};
+
+const LOCKED_KIND_META: Record<
+    'quran' | 'hadith' | 'prayer',
+    { title: string; description: string }
+> = {
+    quran: {
+        title: 'Setoran Tahfidz',
+        description:
+            "Catat setoran hafalan Al-Qur'an siswa dengan rubrik penilaian terukur.",
+    },
+    hadith: {
+        title: 'Hafalan Hadits',
+        description:
+            'Catat setoran hafalan hadits siswa dengan rubrik penilaian terukur.',
+    },
+    prayer: {
+        title: 'Hafalan Doa',
+        description:
+            "Catat setoran hafalan do'a siswa dengan rubrik penilaian terukur.",
+    },
 };
 
 export default function MemorizationIndex({
@@ -81,7 +103,13 @@ export default function MemorizationIndex({
     today,
     canRecord,
     initialKind = 'quran',
+    lockedKind = null,
 }: Props) {
+    const pageMeta = lockedKind ? LOCKED_KIND_META[lockedKind] : null;
+    const pageTitle = pageMeta?.title ?? 'Setoran hafalan';
+    const pageDescription =
+        pageMeta?.description ??
+        "Catat setoran Al-Qur'an, Hadits, dan Do'a dengan rubrik penilaian terukur.";
     const firstVersion = rubricVersions[0] ?? null;
 
     const form = useForm({
@@ -121,6 +149,14 @@ export default function MemorizationIndex({
     const [activeCriterionId, setActiveCriterionId] = useState<number | null>(
         deductionCriteria[0]?.id ?? null,
     );
+
+    useEffect(() => {
+        form.setData((prev) => ({
+            ...prev,
+            kind: initialKind,
+            memorization_material_id: '',
+        }));
+    }, [initialKind]);
 
     useEffect(() => {
         if (!selectedVersion) {
@@ -210,13 +246,20 @@ export default function MemorizationIndex({
     );
 
     return (
-        <>
-            <Head title="Setoran hafalan" />
+        <StaffLayout
+            breadcrumbs={[
+                { title: 'Tahfidz & Ibadah', href: '#' },
+                {
+                    title: pageTitle,
+                    href: MemorizationController.index.url({
+                        query: lockedKind ? { kind: lockedKind } : undefined,
+                    }),
+                },
+            ]}
+        >
+            <Head title={pageTitle} />
             <div className="space-y-6">
-                <PageHeader
-                    title="Setoran hafalan"
-                    description="Catat setoran Al-Qur'an, Hadits, dan Do'a dengan rubrik penilaian terukur."
-                />
+                <PageHeader title={pageTitle} description={pageDescription} />
 
                 {canRecord ? (
                     rubricVersions.length === 0 ? (
@@ -299,38 +342,42 @@ export default function MemorizationIndex({
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="mem-kind">
-                                        Jenis hafalan
-                                    </Label>
-                                    <Select
-                                        value={form.data.kind}
-                                        onValueChange={(v) =>
-                                            form.setData(
-                                                'kind',
-                                                v as
-                                                    | 'quran'
-                                                    | 'hadith'
-                                                    | 'prayer',
-                                            )
-                                        }
-                                    >
-                                        <SelectTrigger id="mem-kind">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="quran">
-                                                Al-Qur'an
-                                            </SelectItem>
-                                            <SelectItem value="hadith">
-                                                Hadits
-                                            </SelectItem>
-                                            <SelectItem value="prayer">
-                                                Do'a
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+                                {lockedKind === null ? (
+                                    <div className="space-y-2">
+                                        <Label htmlFor="mem-kind">
+                                            Jenis hafalan
+                                        </Label>
+                                        <Select
+                                            value={form.data.kind}
+                                            onValueChange={(v) =>
+                                                form.setData((prev) => ({
+                                                    ...prev,
+                                                    kind: v as
+                                                        | 'quran'
+                                                        | 'hadith'
+                                                        | 'prayer',
+                                                    memorization_material_id:
+                                                        '',
+                                                }))
+                                            }
+                                        >
+                                            <SelectTrigger id="mem-kind">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="quran">
+                                                    Al-Qur'an
+                                                </SelectItem>
+                                                <SelectItem value="hadith">
+                                                    Hadits
+                                                </SelectItem>
+                                                <SelectItem value="prayer">
+                                                    Do'a
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                ) : null}
 
                                 {form.data.kind === 'quran' ? (
                                     <>
@@ -363,7 +410,9 @@ export default function MemorizationIndex({
                                             </Select>
                                         </div>
 
-                                        <div className="space-y-2 sm:col-span-2">
+                                        <div
+                                            className={`space-y-2 ${lockedKind === null ? 'sm:col-span-2' : 'sm:col-span-3'}`}
+                                        >
                                             <Label>
                                                 Surah & ayat (awal → akhir)
                                             </Label>
@@ -429,7 +478,9 @@ export default function MemorizationIndex({
                                         </div>
                                     </>
                                 ) : (
-                                    <div className="space-y-2 sm:col-span-3">
+                                    <div
+                                        className={`space-y-2 ${lockedKind === null ? 'sm:col-span-3' : 'sm:col-span-4'}`}
+                                    >
                                         <Label htmlFor="mem-material">
                                             Materi
                                         </Label>
@@ -585,20 +636,8 @@ export default function MemorizationIndex({
                     )}
                 </section>
             </div>
-        </>
+        </StaffLayout>
     );
 }
 
-MemorizationIndex.layout = (page: ReactNode) => (
-    <StaffLayout
-        breadcrumbs={[
-            { title: 'Kesiswaan & Asrama', href: '#' },
-            {
-                title: 'Setoran hafalan',
-                href: MemorizationController.index.url(),
-            },
-        ]}
-    >
-        {page}
-    </StaffLayout>
-);
+MemorizationIndex.layout = (page: ReactNode) => page;
