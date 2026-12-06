@@ -47,3 +47,6 @@ yarn-error.log
 /.demo-accounts.local.md
 
 /my-playwright/
+
+# Catatan biaya klien: simpan di luar repo
+/docs/BIAYA.md
