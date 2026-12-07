@@ -53,6 +53,7 @@ class RolesAndPermissionsSeeder extends Seeder
             RoleEnum::Treasurer->value => [
                 PermissionEnum::StudentsView,
                 PermissionEnum::FeeTypesManage,
+                PermissionEnum::SiblingsView,
                 PermissionEnum::InvoicesView,
                 PermissionEnum::InvoicesIssue,
                 PermissionEnum::InvoicesAdjust,
@@ -108,6 +109,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::StudentsReview,
                 PermissionEnum::CounselingView,
                 PermissionEnum::AttendanceView,
+                PermissionEnum::SiblingsView,
                 PermissionEnum::InvoicesView,
                 PermissionEnum::BehaviorView,
                 PermissionEnum::QuranView,
@@ -122,6 +124,7 @@ class RolesAndPermissionsSeeder extends Seeder
             RoleEnum::FoundationAdvisor->value => [
                 PermissionEnum::StudentsView,
                 PermissionEnum::AttendanceView,
+                PermissionEnum::SiblingsView,
                 PermissionEnum::InvoicesView,
                 PermissionEnum::CashBookView,
                 PermissionEnum::BehaviorView,

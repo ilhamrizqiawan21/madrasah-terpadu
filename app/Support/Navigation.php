@@ -370,6 +370,7 @@ final class Navigation
                     ['label' => 'Tagihan', 'route' => 'admin.invoices.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
                     ['label' => 'Data SPP', 'route' => 'admin.spp-data.index', 'permission' => $finance, 'feature' => Feature::Billing],
                     ['label' => 'Kartu SPP', 'route' => 'admin.spp-cards.index', 'permission' => $finance, 'feature' => Feature::Billing, 'not_for' => [Role::UnitHead->value]],
+                    ['label' => 'Siswa Bersaudara', 'route' => 'admin.siblings.index', 'permission' => Permission::SiblingsView->value, 'feature' => Feature::Billing],
                     ['label' => 'Bukti Transfer', 'route' => 'admin.transfer-proofs.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Billing],
                     ['label' => 'Pembayaran Online', 'route' => 'admin.online-payments.index', 'permission' => Permission::PaymentsReconcile->value, 'feature' => Feature::Midtrans],
                 ],

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\InvoiceAdjustmentController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\OnlinePaymentController;
 use App\Http\Controllers\Admin\OpeningBalanceController;
+use App\Http\Controllers\Admin\SiblingFamilyController;
 use App\Http\Controllers\Admin\SppCardController;
 use App\Http\Controllers\Admin\SppDataController;
 use App\Http\Controllers\Admin\StudentDiscountController;
@@ -72,6 +73,13 @@ Route::prefix('keuangan')->group(function (): void {
             Route::get('kartu-spp', 'index')->name('spp-cards.index');
             Route::get('kartu-spp/{student}/pdf', 'pdf')->whereNumber('student')->name('spp-cards.pdf');
             Route::get('kartu-spp/rekap/pdf', 'recapPdf')->name('spp-cards.recap');
+        });
+
+    Route::controller(SiblingFamilyController::class)
+        ->middleware(['permission:'.Permission::SiblingsView->value, 'feature:'.Feature::Billing->value])
+        ->group(function (): void {
+            Route::get('siswa-bersaudara', 'index')->name('siblings.index');
+            Route::get('siswa-bersaudara/{guardian}', 'show')->whereNumber('guardian')->name('siblings.show');
         });
 
     Route::get('data-spp', [SppDataController::class, 'index'])

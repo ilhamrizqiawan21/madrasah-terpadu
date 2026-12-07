@@ -40,6 +40,7 @@ enum Permission: string
     case CalendarManage = 'calendar.manage';
 
     case FeeTypesManage = 'fee_types.manage';
+    case SiblingsView = 'siblings.view';
     case InvoicesView = 'invoices.view';
     case InvoicesIssue = 'invoices.issue';
     case InvoicesAdjust = 'invoices.adjust';
@@ -113,6 +114,7 @@ enum Permission: string
             self::CounselingView => 'Lihat catatan konseling (rahasia)',
             self::CalendarManage => 'Ubah kalender sekolah',
             self::FeeTypesManage => 'Kelola jenis tagihan',
+            self::SiblingsView => 'Lihat daftar siswa bersaudara',
             self::InvoicesView => 'Lihat tagihan',
             self::InvoicesIssue => 'Terbitkan tagihan',
             self::InvoicesAdjust => 'Sesuaikan atau batalkan tagihan',

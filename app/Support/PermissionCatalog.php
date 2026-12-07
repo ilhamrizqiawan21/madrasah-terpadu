@@ -72,6 +72,7 @@ final class PermissionCatalog
             ]],
             ['label' => 'Keuangan Siswa', 'rows' => [
                 self::row('Jenis & tarif biaya, diskon', null, P::FeeTypesManage),
+                self::row('Daftar siswa bersaudara', P::SiblingsView, null),
                 self::row('Tagihan', P::InvoicesView, P::InvoicesIssue),
                 self::row('Penyesuaian & pembatalan tagihan', null, P::InvoicesAdjust),
                 self::row('Kasir sekolah', null, P::PaymentsReceive),
