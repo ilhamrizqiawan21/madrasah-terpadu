@@ -130,7 +130,7 @@ final class PaymentReconciliationService
             /** @var PaymentOrder $locked */
             $locked = PaymentOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->purpose === PaymentOrderPurpose::PpdbEntranceFee && $locked->review_reason === PaymentReviewReason::LatePayment && PpdbEntranceBill::query()->whereKey($locked->ppdb_entrance_bill_id)->whereNull('paid_at')->exists()) {
+            if ($locked->purpose === PaymentOrderPurpose::PpdbEntranceFee && $locked->review_reason === PaymentReviewReason::LatePayment && PpdbEntranceBill::query()->whereKey($locked->ppdb_entrance_bill_id)->whereNull('paid_at')->whereNull('voided_at')->exists()) {
                 throw ValidationException::withMessages(['order' => 'Persetujuan panitia dan rekonsiliasi pelunasan harus selesai sebelum tinjauan ditutup.']);
             }
             if ($locked->review_reason === null || $locked->reviewed_at !== null) {

@@ -69,6 +69,7 @@ use Illuminate\Validation\ValidationException;
  * @property string|null $disqualification_reason
  * @property-read PpdbSelectionSession|null $selectionSession
  * @property-read PpdbEntranceBill|null $entranceBill
+ * @property-read Collection<int, PpdbEntranceBill> $entranceBills
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PpdbApplicantDocument> $documents
@@ -254,6 +255,12 @@ class PpdbApplicant extends Model
     /** @return HasOne<PpdbEntranceBill, $this> */
     public function entranceBill(): HasOne
     {
-        return $this->hasOne(PpdbEntranceBill::class, 'ppdb_applicant_id');
+        return $this->hasOne(PpdbEntranceBill::class, 'ppdb_applicant_id')->whereNull('voided_at');
+    }
+
+    /** @return HasMany<PpdbEntranceBill, $this> */
+    public function entranceBills(): HasMany
+    {
+        return $this->hasMany(PpdbEntranceBill::class, 'ppdb_applicant_id')->orderBy('id');
     }
 }

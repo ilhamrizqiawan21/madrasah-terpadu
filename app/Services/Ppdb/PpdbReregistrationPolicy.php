@@ -129,6 +129,7 @@ final class PpdbReregistrationPolicy
             ->join('ppdb_entrance_bills', 'ppdb_entrance_bills.ppdb_applicant_id', '=', 'ppdb_applicants.id')
             ->where('ppdb_applicants.ppdb_wave_id', $wave->id)
             ->where('ppdb_applicants.decision', 'passed')
-            ->whereNull('ppdb_applicants.disqualified_at');
+            ->whereNull('ppdb_applicants.disqualified_at')
+            ->whereNull('ppdb_entrance_bills.voided_at');
     }
 }
