@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-068 — Riwayat pembayaran PPDB tampil di Kartu SPP siswa (Diterima pemilik 2026-12-07, permintaan klien)
+
+**Konteks:** Klien menguji alur PPDB RA 2027/2028 sampai siswa masuk kelas, lalu membuka Kartu SPP siswa (andi, RA-0002): biaya pendaftaran dan uang pangkal tidak tampil, sehingga riwayat terasa terpotong. Penyebab: biaya formulir tersimpan di `ppdb_applicants` (`fee_amount`, `fee_paid_at`) dan uang pangkal di `ppdb_entrance_bills` (rincian `entrance_lines`), keduanya sudah tercatat di Buku Kas. Kartu SPP hanya membaca `invoices`/`payments`. Konversi hanya membuat invoice SPP bulan pertama (dilewati bila gelombang memilih "Tanpa SPP bulan pertama").
+
+**Keputusan (saran Claude, disetujui pemilik):**
+
+1. Kartu SPP (halaman `InvoiceController::studentCard` dan PDF `SppCardController::pdf`) menampilkan bagian **"Pembayaran saat pendaftaran (PPDB)"**: biaya formulir (nominal, tanggal, cara bayar, nomor order Midtrans bila online) dan tiap tagihan uang pangkal per komponen (rincian beku ADR-059, termasuk tagihan yang dibatalkan ADR-067 dengan tanda "Dibatalkan").
+2. **Hanya membaca** (`PpdbStudentPaymentHistory`), dicari lewat `ppdb_applicants.student_id`. Tidak membuat invoice/payment baru, tanpa migrasi, sehingga Buku Kas tidak terhitung ganda.
+3. **Ringkasan kartu (Total tagihan / Terbayar / Sisa) tidak ikut menghitung** pembayaran PPDB, agar tetap cocok dengan Daftar Tagihan dan Data SPP (T-2001). Bagian PPDB diberi keterangan bahwa nominalnya di luar total tersebut.
+4. Pembayaran PPDB tidak punya nomor kuitansi; acuan yang ditampilkan adalah nomor pendaftaran, plus nomor order Midtrans bila dibayar online.
+
 ## ADR-067 — Koreksi pendaftar PPDB setelah diluluskan: batalkan tagihan daftar ulang, terbit ulang, dan hapus pendaftar uji (Diterima pemilik 2026-12-06 sebagai arahan; rincian teknis menunggu tinjauan Claude)
 
 ### Konteks (pemeriksaan Claude pada RA-0001, produksi, hanya-baca)

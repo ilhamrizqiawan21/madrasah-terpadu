@@ -19,6 +19,7 @@ use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Billing\BulkPaymentService;
+use App\Services\Ppdb\PpdbStudentPaymentHistory;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
 use App\Support\AppTimezone;
@@ -240,7 +241,7 @@ class SppCardController extends Controller
         ];
     }
 
-    public function pdf(Student $student): HttpResponse
+    public function pdf(Student $student, PpdbStudentPaymentHistory $ppdbHistory): HttpResponse
     {
         Gate::authorize('viewAny', Invoice::class);
         $student->load('unit:id,name');
@@ -265,6 +266,24 @@ class SppCardController extends Controller
 
         $payments = Payment::query()->where('student_id', $student->id)->orderBy('paid_at')->get();
 
+        $date = static fn (?string $iso): string => $iso === null ? '-' : CarbonImmutable::parse($iso)->timezone(AppTimezone::name())->format('d/m/Y');
+        $ppdbRows = [];
+        foreach ($ppdbHistory->forStudent($student) as $h) {
+            if ($h['fee'] !== null) {
+                $ppdbRows[] = ['Biaya formulir pendaftaran · '.$h['registration_number'], $date($h['fee']['paid_at']), $h['fee']['method'],
+                    Money::format($h['fee']['amount']), $h['fee']['reference'] ?? 'Lunas'];
+            }
+            foreach ($h['entrance_bills'] as $b) {
+                $lines = implode('; ', array_map(static fn (array $l): string => $l['label'].' '.Money::format($l['amount']), $b['lines']));
+                $ppdbRows[] = ['Uang pangkal · '.$h['registration_number'].' ('.$lines.')', $date($b['paid_at']), $b['method'] ?? '-',
+                    Money::format($b['amount']), match (true) {
+                        $b['voided'] => 'Dibatalkan'.($b['void_reason'] !== null ? ': '.$b['void_reason'] : ''),
+                        $b['paid_at'] !== null => $b['reference'] ?? 'Lunas',
+                        default => 'Belum lunas',
+                    }];
+            }
+        }
+
         $pdf = Pdf::loadView('pdf.spp-card', [
             'foundationName' => $identity['foundation_name'] ?: $identity['app_name'],
             'address' => $identity['address'],
@@ -274,6 +293,7 @@ class SppCardController extends Controller
                 $p->paid_at->timezone(AppTimezone::name())->format('d/m/Y'), $p->receipt_number, $p->method->label(),
                 Money::format($p->amount), $p->reversed_at !== null ? 'Dibatalkan: '.$p->reversal_reason : 'Sah',
             ])->all(),
+            'ppdb' => $ppdbRows,
             'billed' => Money::format($billed), 'paid' => Money::format($paid), 'remaining' => Money::format(max(0, $billed - $paid)),
             'printedAt' => CarbonImmutable::now(AppTimezone::name())->translatedFormat('d F Y H.i').' WITA',
         ])->setPaper('a4');

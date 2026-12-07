@@ -35,6 +35,30 @@ type StudentInvoiceRow = {
     is_overdue: boolean;
 };
 
+type PpdbHistory = {
+    registration_number: string;
+    wave_name: string;
+    fee: {
+        amount: number;
+        paid_at: string;
+        method: string;
+        reference: string | null;
+    } | null;
+    entrance_bills: {
+        id: number;
+        lines: { label: string; amount: number }[];
+        amount: number;
+        includes_spp: boolean;
+        issued_at: string;
+        due_at: string;
+        paid_at: string | null;
+        method: string | null;
+        reference: string | null;
+        voided: boolean;
+        void_reason: string | null;
+    }[];
+};
+
 type Props = {
     student: {
         id: number;
@@ -57,6 +81,7 @@ type Props = {
         reversed: boolean;
         reversal_reason: string | null;
     }[];
+    ppdb: PpdbHistory[];
 };
 
 export default function StudentBillingCardPage({
@@ -64,6 +89,7 @@ export default function StudentBillingCardPage({
     summary,
     invoices,
     payments,
+    ppdb,
 }: Props) {
     return (
         <StaffLayout
@@ -309,8 +335,143 @@ export default function StudentBillingCardPage({
                         </ul>
                     )}
                 </section>
+
+                {ppdb.length > 0 && <PpdbHistorySection history={ppdb} />}
             </div>
         </StaffLayout>
+    );
+}
+
+/** ADR-068: biaya formulir + uang pangkal PPDB, terpisah dari ringkasan tagihan di atas. */
+function PpdbHistorySection({ history }: { history: PpdbHistory[] }) {
+    return (
+        <section className="space-y-2">
+            <div>
+                <h2 className="text-base font-semibold">
+                    Pembayaran saat pendaftaran (PPDB)
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                    Tidak termasuk dalam total tagihan di atas. Pembayaran ini
+                    sudah tercatat di Buku Kas saat pendaftaran.
+                </p>
+            </div>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card shadow-xs">
+                {history.map((h) => (
+                    <PpdbApplicantRows key={h.registration_number} h={h} />
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function PpdbApplicantRows({ h }: { h: PpdbHistory }) {
+    return (
+        <>
+            {h.fee && (
+                <li className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                    <div className="min-w-48 flex-1">
+                        <div className="font-medium">
+                            Biaya formulir pendaftaran
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                            <span className="tabular-nums">
+                                {h.registration_number}
+                            </span>{' '}
+                            · {h.wave_name} ·{' '}
+                            <DateText value={h.fee.paid_at} mode="datetime" /> ·{' '}
+                            {h.fee.method}
+                            {h.fee.reference && (
+                                <span className="tabular-nums">
+                                    {' '}
+                                    · {h.fee.reference}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <StatusBadge variant="success">Lunas</StatusBadge>
+                    <MoneyText
+                        amount={h.fee.amount}
+                        className="font-semibold"
+                    />
+                </li>
+            )}
+            {h.entrance_bills.map((b) => (
+                <li key={b.id} className="space-y-2 px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-48 flex-1">
+                            <div className="font-medium">Uang pangkal</div>
+                            <div className="text-xs text-muted-foreground">
+                                <span className="tabular-nums">
+                                    {h.registration_number}
+                                </span>{' '}
+                                · {h.wave_name} ·{' '}
+                                {b.paid_at ? (
+                                    <>
+                                        <DateText
+                                            value={b.paid_at}
+                                            mode="datetime"
+                                        />{' '}
+                                        · {b.method}
+                                    </>
+                                ) : (
+                                    <>
+                                        Jatuh tempo{' '}
+                                        <DateText value={b.due_at} />
+                                    </>
+                                )}
+                                {b.reference && (
+                                    <span className="tabular-nums">
+                                        {' '}
+                                        · {b.reference}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                        {b.voided ? (
+                            <StatusBadge variant="destructive">
+                                Dibatalkan
+                                {b.void_reason ? `: ${b.void_reason}` : ''}
+                            </StatusBadge>
+                        ) : (
+                            <StatusBadge
+                                variant={b.paid_at ? 'success' : 'warning'}
+                            >
+                                {b.paid_at ? 'Lunas' : 'Belum lunas'}
+                            </StatusBadge>
+                        )}
+                        <MoneyText
+                            amount={b.amount}
+                            className={
+                                b.voided
+                                    ? 'text-muted-foreground line-through'
+                                    : 'font-semibold'
+                            }
+                        />
+                    </div>
+                    <table className="w-full text-xs text-muted-foreground">
+                        <tbody>
+                            {b.lines.map((l, i) => (
+                                <tr key={i}>
+                                    <td className="py-0.5 pr-3 tabular-nums">
+                                        {i + 1}.
+                                    </td>
+                                    <td className="w-full py-0.5">{l.label}</td>
+                                    <td className="py-0.5 text-right tabular-nums">
+                                        <MoneyText amount={l.amount} />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    {b.includes_spp && !b.voided && (
+                        <p className="text-xs text-muted-foreground">
+                            SPP bulan pertama di rincian ini juga tampil sebagai
+                            tagihan SPP lunas di atas; dibayar satu kali.
+                        </p>
+                    )}
+                </li>
+            ))}
+        </>
     );
 }
 

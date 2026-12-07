@@ -48,5 +48,19 @@
         </tbody>
     </table>
 
+    @if(! empty($ppdb))
+        {{-- ADR-068: pembayaran saat pendaftaran (PPDB), di luar ringkasan tagihan di atas. --}}
+        <div class="bold" style="margin: 12px 0 4px;">Pembayaran saat pendaftaran (PPDB)</div>
+        <table class="grid">
+            <thead><tr><th style="width: 22px;">No</th><th>Uraian</th><th>Tanggal bayar</th><th>Metode</th><th>Nominal</th><th>Keterangan</th></tr></thead>
+            <tbody>
+                @foreach($ppdb as $i => $r)
+                    <tr><td class="no">{{ $i + 1 }}</td><td>{{ $r[0] }}</td><td>{{ $r[1] }}</td><td>{{ $r[2] }}</td><td class="num">{{ $r[3] }}</td><td>{{ $r[4] }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+        <div class="muted" style="margin-top: 2px; font-size: 9px;">Tidak termasuk dalam total tagihan di atas. Pembayaran sudah tercatat di Buku Kas saat pendaftaran.</div>
+    @endif
+
     @include('pdf.partials.signature', ['kop' => $kop, 'signTitle' => 'Bendahara', 'signName' => ''])
 @endsection

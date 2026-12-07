@@ -17,6 +17,7 @@ use App\Models\PaymentAllocation;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Ppdb\PpdbStudentPaymentHistory;
 use App\Support\Money;
 use App\Support\TableExport;
 use Illuminate\Database\Eloquent\Builder;
@@ -290,7 +291,7 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function studentCard(Request $request, Student $student): Response
+    public function studentCard(Request $request, Student $student, PpdbStudentPaymentHistory $ppdbHistory): Response
     {
         Gate::authorize('viewAny', Invoice::class);
 
@@ -351,6 +352,8 @@ class InvoiceController extends Controller
                     'method' => $p->method->label(), 'amount' => $p->amount,
                     'reversed' => $p->reversed_at !== null, 'reversal_reason' => $p->reversal_reason,
                 ])->values()->all(),
+            // ADR-068: riwayat biaya formulir + uang pangkal PPDB, terpisah dari ringkasan tagihan.
+            'ppdb' => $ppdbHistory->forStudent($student),
         ]);
     }
 }
