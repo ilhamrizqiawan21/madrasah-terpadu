@@ -258,10 +258,14 @@ export default function StudentPortalAnnouncements({
                     ) : (
                         <ul className="divide-y divide-border">
                             {announcements.map((item) => (
-                                <li key={item.id} className="py-2.5 text-sm">
-                                    <p className="font-medium">{item.title}</p>
+                                <li key={item.id} className="py-3 text-sm">
+                                    <p className="font-semibold">
+                                        {item.title}
+                                    </p>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {formatDate(item.published_at)} ·{' '}
+                                        {formatDate(item.published_at)}
+                                    </p>
+                                    <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-foreground/90">
                                         {item.body}
                                     </p>
                                 </li>
