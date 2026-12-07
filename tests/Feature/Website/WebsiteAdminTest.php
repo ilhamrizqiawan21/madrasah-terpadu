@@ -64,6 +64,12 @@ test('halaman: blok dibersihkan, slug cadangan & ganda ditolak, foto blok tersim
     expect(WebsitePage::query()->count())->toBe(1);
 });
 
+test('pratinjau beranda memakai templat beranda tanpa galat', function (): void {
+    $this->actingAs($this->admin)->post(route('admin.website.pages.preview'), ['title' => 'Beranda', 'home' => true, 'blocks' => [['type' => 'heading', 'text' => 'Pratinjau beranda', 'level' => 'h2']]])
+        ->assertOk()->assertSee('Pratinjau beranda');
+    expect(WebsitePage::query()->count())->toBe(0);
+});
+
 test('berita: sampul jadi webp, draf tidak tampil, terbit sekarang tampil; galeri YouTube; unduhan; SEO masuk ke head situs', function (): void {
     $this->actingAs($this->admin)->post(route('admin.website.posts.store'), [
         'title' => 'Pembagian Rapor', 'category' => 'announcement', 'body' => 'Isi pengumuman.', 'publish' => 'draft',

@@ -94,7 +94,7 @@ class WebsitePageController extends WebsiteAdminController
             'meta' => ['title' => $page->title, 'description' => null]];
 
         $html = $request->boolean('home')
-            ? view('site.home', $shared + ['blocks' => $page->blocks, 'today' => $site->today(), 'facts' => $site->facts(), 'posts' => collect(), 'events' => collect(), 'photos' => collect(), 'downloads' => collect()])->render()
+            ? view('site.home', $shared + ['blocks' => $page->blocks, 'today' => $site->today(), 'facts' => $site->facts(), 'posts' => collect(), 'events' => collect(), 'photos' => collect(), 'downloads' => collect(), 'ppdbWaves' => $site->openPpdbWaves()])->render()
             : view('site.page', $shared + ['page' => $page])->render();
 
         return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'X-Robots-Tag' => 'noindex']);
