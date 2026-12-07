@@ -314,34 +314,13 @@ final class PpdbService
                 ->lockForUpdate()
                 ->get();
 
-            if ($locked->status === PpdbApplicant::CONVERTED || $locked->student_id !== null) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah menjadi siswa tidak dapat dihapus.']);
-            }
-
-            $hasPaidBill = $bills->contains(static fn (PpdbEntranceBill $b): bool => $b->paid_at !== null || $b->cash_entry_id !== null || $b->payment_order_id !== null);
-            $hasPaidOrder = $orders->contains(static fn (PaymentOrder $o): bool => $o->status === PaymentOrderStatus::Paid);
-            $hasPaidFee = $locked->fee_paid_at !== null
-                || ($locked->status === PpdbApplicant::PAID && $locked->fee_amount > 0)
-                || $locked->fee_received_by !== null;
-
-            $billIds = $bills->pluck('id')->all();
-            $hasActiveFeeCash = CashEntry::query()
-                ->where('source_type', self::SOURCE)
-                ->where('source_id', $locked->id)
-                ->whereNull('reverses_entry_id')
-                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
-                ->exists();
-            $hasActiveEntranceCash = $billIds !== [] && CashEntry::query()
-                ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
-                ->whereIn('source_id', $billIds)
-                ->whereNull('reverses_entry_id')
-                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
-                ->exists();
-
-            if ($hasPaidBill || $hasPaidOrder || $hasPaidFee || $hasActiveFeeCash || $hasActiveEntranceCash) {
-                throw ValidationException::withMessages([
-                    'applicant' => 'Pendaftar sudah memiliki pembayaran atau uang masuk yang diterima sehingga tidak dapat dihapus. Gunakan opsi Gugurkan atau lakukan tinjauan keuangan terlebih dahulu.',
-                ]);
+            $blocked = $this->archiveBlockedReasonWithCollections(
+                $locked,
+                $bills,
+                $orders,
+            );
+            if ($blocked !== null) {
+                throw ValidationException::withMessages(['applicant' => $blocked]);
             }
 
             $entranceBillService = app(PpdbEntranceBillService::class);
@@ -787,36 +766,9 @@ final class PpdbService
                 throw ValidationException::withMessages(['reason' => 'Alasan pengembalian keputusan wajib diisi (maksimal 1000 karakter).']);
             }
 
-            $locked->assertNotDisqualified();
-            if ($locked->status === PpdbApplicant::CONVERTED) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah menjadi siswa tidak dapat dikembalikan ke "Belum dinilai".']);
-            }
-
-            if ($wave->flow !== PpdbFlow::Staged || $wave->isAnnounced()) {
-                throw ValidationException::withMessages(['applicant' => 'Hasil gelombang ini diumumkan serentak; keputusan tidak dapat dikembalikan per pendaftar.']);
-            }
-
-            if ($locked->entranceBill()->exists()) {
-                throw ValidationException::withMessages(['applicant' => 'Batalkan tagihan daftar ulang yang aktif terlebih dahulu sebelum mengembalikan keputusan.']);
-            }
-
-            $hasBlockingOrder = $locked->paymentOrders()
-                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
-                ->whereIn('status', [PaymentOrderStatus::Pending->value, PaymentOrderStatus::Paid->value])
-                ->exists();
-            if ($hasBlockingOrder) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar masih memiliki order pembayaran uang pangkal berstatus menunggu atau lunas.']);
-            }
-
-            $hasPaidBill = $locked->entranceBills()->whereNotNull('paid_at')->exists();
-            $hasActiveCash = CashEntry::query()
-                ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
-                ->whereIn('source_id', $locked->entranceBills()->select('id'))
-                ->whereNull('reverses_entry_id')
-                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
-                ->exists();
-            if ($hasPaidBill || $hasActiveCash) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar sudah memiliki pembayaran uang pangkal sehingga keputusan tidak dapat dikembalikan.']);
+            $blocked = $this->resetDecisionBlockedReason($locked);
+            if ($blocked !== null) {
+                throw ValidationException::withMessages(['applicant' => $blocked]);
             }
 
             if ($locked->decision === 'pending' && $locked->result_announced_at === null) {
@@ -845,6 +797,115 @@ final class PpdbService
 
             return $locked;
         });
+    }
+
+    /**
+     * Hitung alasan mengapa keputusan pendaftar tidak dapat dikembalikan ke Belum dinilai (satu sumber kebenaran server & UI).
+     */
+    public function resetDecisionBlockedReason(PpdbApplicant $applicant, bool $forUi = false, ?bool $hasActiveEntranceCash = null): ?string
+    {
+        if ($applicant->disqualified_at !== null) {
+            return 'Pendaftaran ini sudah gugur. Silakan membuat pendaftaran baru.';
+        }
+
+        if ($applicant->status === PpdbApplicant::CONVERTED) {
+            return 'Pendaftar yang sudah menjadi siswa tidak dapat dikembalikan ke "Belum dinilai".';
+        }
+
+        $applicant->loadMissing('wave');
+        if ($applicant->wave->flow !== PpdbFlow::Staged || $applicant->wave->isAnnounced()) {
+            return 'Hasil gelombang ini diumumkan serentak; keputusan tidak dapat dikembalikan per pendaftar.';
+        }
+
+        $hasActiveBill = $applicant->relationLoaded('entranceBill')
+            ? $applicant->entranceBill !== null
+            : $applicant->entranceBill()->exists();
+        if ($hasActiveBill) {
+            return 'Batalkan tagihan daftar ulang yang aktif terlebih dahulu sebelum mengembalikan keputusan.';
+        }
+
+        $hasBlockingOrder = $applicant->relationLoaded('paymentOrders')
+            ? $applicant->paymentOrders->contains(static fn (PaymentOrder $o): bool => $o->purpose === PaymentOrderPurpose::PpdbEntranceFee
+                && in_array($o->status, [PaymentOrderStatus::Pending, PaymentOrderStatus::Paid], true))
+            : $applicant->paymentOrders()
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->whereIn('status', [PaymentOrderStatus::Pending->value, PaymentOrderStatus::Paid->value])
+                ->exists();
+        if ($hasBlockingOrder) {
+            return 'Pendaftar masih memiliki order pembayaran uang pangkal berstatus menunggu atau lunas.';
+        }
+
+        $bills = $applicant->relationLoaded('entranceBills') ? $applicant->entranceBills : $applicant->entranceBills()->get();
+        $hasPaidBill = $bills->contains(static fn (PpdbEntranceBill $b): bool => $b->paid_at !== null);
+        $billIds = $bills->pluck('id')->all();
+        $activeEntranceCash = $hasActiveEntranceCash ?? ($billIds !== [] && CashEntry::query()
+            ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+            ->whereIn('source_id', $billIds)
+            ->whereNull('reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+            ->exists());
+        if ($hasPaidBill || $activeEntranceCash) {
+            return 'Pendaftar sudah memiliki pembayaran uang pangkal sehingga keputusan tidak dapat dikembalikan.';
+        }
+
+        if ($forUi && $applicant->decision === 'pending' && $applicant->result_announced_at === null) {
+            return 'Keputusan pendaftar saat ini masih Belum dinilai.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Hitung alasan mengapa pendaftar tidak dapat diarsipkan (satu sumber kebenaran server & UI).
+     */
+    public function archiveBlockedReason(PpdbApplicant $applicant, ?bool $hasActiveFeeCash = null, ?bool $hasActiveEntranceCash = null): ?string
+    {
+        $bills = $applicant->relationLoaded('entranceBills') ? $applicant->entranceBills : $applicant->entranceBills()->get();
+        $orders = $applicant->relationLoaded('paymentOrders') ? $applicant->paymentOrders : $applicant->paymentOrders()->get();
+
+        return $this->archiveBlockedReasonWithCollections($applicant, $bills, $orders, $hasActiveFeeCash, $hasActiveEntranceCash);
+    }
+
+    /**
+     * @param  Collection<int, PpdbEntranceBill>  $bills
+     * @param  Collection<int, PaymentOrder>  $orders
+     */
+    private function archiveBlockedReasonWithCollections(
+        PpdbApplicant $applicant,
+        Collection $bills,
+        Collection $orders,
+        ?bool $hasActiveFeeCash = null,
+        ?bool $hasActiveEntranceCash = null,
+    ): ?string {
+        if ($applicant->status === PpdbApplicant::CONVERTED || $applicant->student_id !== null) {
+            return 'Pendaftar yang sudah menjadi siswa tidak dapat dihapus.';
+        }
+
+        $hasPaidBill = $bills->contains(static fn (PpdbEntranceBill $b): bool => $b->paid_at !== null || $b->cash_entry_id !== null || $b->payment_order_id !== null);
+        $hasPaidOrder = $orders->contains(static fn (PaymentOrder $o): bool => $o->status === PaymentOrderStatus::Paid);
+        $hasPaidFee = $applicant->fee_paid_at !== null
+            || ($applicant->status === PpdbApplicant::PAID && $applicant->fee_amount > 0)
+            || $applicant->fee_received_by !== null;
+
+        $billIds = $bills->pluck('id')->all();
+        $activeFeeCash = $hasActiveFeeCash ?? CashEntry::query()
+            ->where('source_type', self::SOURCE)
+            ->where('source_id', $applicant->id)
+            ->whereNull('reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+            ->exists();
+        $activeEntranceCash = $hasActiveEntranceCash ?? ($billIds !== [] && CashEntry::query()
+            ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+            ->whereIn('source_id', $billIds)
+            ->whereNull('reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+            ->exists());
+
+        if ($hasPaidBill || $hasPaidOrder || $hasPaidFee || $activeFeeCash || $activeEntranceCash) {
+            return 'Pendaftar sudah memiliki pembayaran atau uang masuk yang diterima sehingga tidak dapat dihapus. Gunakan opsi Gugurkan atau lakukan tinjauan keuangan terlebih dahulu.';
+        }
+
+        return null;
     }
 
     /**

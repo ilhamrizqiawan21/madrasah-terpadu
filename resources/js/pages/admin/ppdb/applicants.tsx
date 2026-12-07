@@ -1,5 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
+    Ban,
     CalendarClock,
     Check,
     ChevronDown,
@@ -7,6 +8,9 @@ import {
     KeyRound,
     Pencil,
     Printer,
+    RefreshCw,
+    RotateCcw,
+    Trash2,
     Upload,
     UserPlus,
     X,
@@ -14,6 +18,11 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PpdbController from '@/actions/App/Http/Controllers/Admin/PpdbController';
+import type {
+    CorrectionApplicant,
+    CorrectionTarget,
+} from '@/components/ppdb/applicant-correction-dialog';
+import { ApplicantCorrectionDialog } from '@/components/ppdb/applicant-correction-dialog';
 import type { StagedApplicantItem } from '@/components/ppdb/staged-applicant-dialog';
 import { StagedApplicantDialog } from '@/components/ppdb/staged-applicant-dialog';
 import { CameraCapture } from '@/components/app/camera-capture';
@@ -24,7 +33,6 @@ import { FilterSelect } from '@/components/app/filter-select';
 import { FormDialog } from '@/components/app/form-dialog';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
-import { RowActions } from '@/components/app/row-actions';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { StudentSearch } from '@/components/app/student-search';
@@ -42,6 +50,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -53,6 +62,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
@@ -60,49 +74,50 @@ import { formatNumber } from '@/lib/format';
 
 type Option = { value: string; label: string };
 
-type Applicant = StagedApplicantItem & {
-    unit_id: number;
-    source: 'office' | 'online';
-    nisn: string | null;
-    gender: string;
-    birth_place: string | null;
-    birth_date: string | null;
-    religion: string | null;
-    family_card_number: string | null;
-    address: string | null;
-    father_name: string | null;
-    father_occupation: string | null;
-    mother_name: string | null;
-    mother_occupation: string | null;
-    parent_phone: string | null;
-    guardian_type: 'father' | 'mother' | 'other';
-    guardian_name: string | null;
-    guardian_relation: string | null;
-    guardian_phone: string | null;
-    sibling_student_ids: string[];
-    status_label: string;
-    stage: { label: string; tone: StatusBadgeVariant };
-    expired: boolean;
-    unit: string;
-    photo_url: string | null;
-    has_account: boolean;
-    account_username: string | null;
-    wave_slots: { key: number; label: string; required: boolean }[];
-    pending_docs_count: number;
-    documents: {
-        id: number;
-        requirement: string | null;
-        name: string;
-        size: number;
-        status: 'pending' | 'accepted' | 'revision';
+type Applicant = StagedApplicantItem &
+    CorrectionApplicant & {
+        unit_id: number;
+        source: 'office' | 'online';
+        nisn: string | null;
+        gender: string;
+        birth_place: string | null;
+        birth_date: string | null;
+        religion: string | null;
+        family_card_number: string | null;
+        address: string | null;
+        father_name: string | null;
+        father_occupation: string | null;
+        mother_name: string | null;
+        mother_occupation: string | null;
+        parent_phone: string | null;
+        guardian_type: 'father' | 'mother' | 'other';
+        guardian_name: string | null;
+        guardian_relation: string | null;
+        guardian_phone: string | null;
+        sibling_student_ids: string[];
         status_label: string;
-        review_note: string | null;
-        url: string;
-    }[];
-    student_nis: string | null;
-    whatsapp: string | null;
-    guardian_display: string | null;
-};
+        stage: { label: string; tone: StatusBadgeVariant };
+        expired: boolean;
+        unit: string;
+        photo_url: string | null;
+        has_account: boolean;
+        account_username: string | null;
+        wave_slots: { key: number; label: string; required: boolean }[];
+        pending_docs_count: number;
+        documents: {
+            id: number;
+            requirement: string | null;
+            name: string;
+            size: number;
+            status: 'pending' | 'accepted' | 'revision';
+            status_label: string;
+            review_note: string | null;
+            url: string;
+        }[];
+        student_nis: string | null;
+        whatsapp: string | null;
+        guardian_display: string | null;
+    };
 
 type Props = {
     canManage?: boolean;
@@ -178,6 +193,7 @@ export default function PpdbApplicants({
     const [stagedApplicantId, setStagedApplicantId] = useState<number | null>(
         null,
     );
+    const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
     const [revisionDocId, setRevisionDocId] = useState<number | null>(null);
     const [revisionNote, setRevisionNote] = useState('');
     const [siblingQuery, setSiblingQuery] = useState('');
@@ -399,7 +415,7 @@ export default function PpdbApplicants({
                                     <ChevronDown className="size-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
+                            <DropdownMenuContent align="end" className="w-72">
                                 <DropdownMenuItem onSelect={() => openEdit(a)}>
                                     <Pencil />
                                     Ubah data pendaftar
@@ -436,24 +452,96 @@ export default function PpdbApplicants({
                                         Buat akun pendaftar
                                     </DropdownMenuItem>
                                 ) : null}
+                                <DropdownMenuSeparator />
+                                <CorrectionMenuItem
+                                    icon={Ban}
+                                    label="Batalkan tagihan daftar ulang"
+                                    allowed={a.can_void_bill}
+                                    blockedReason={a.void_bill_blocked_reason}
+                                    onSelect={() =>
+                                        setCorrection({
+                                            kind: 'void_bill',
+                                            applicant: a,
+                                        })
+                                    }
+                                />
+                                <CorrectionMenuItem
+                                    icon={RefreshCw}
+                                    label="Terbitkan ulang tagihan"
+                                    allowed={a.can_reissue_bill}
+                                    blockedReason={
+                                        a.reissue_bill_blocked_reason
+                                    }
+                                    onSelect={() =>
+                                        setCorrection({
+                                            kind: 'reissue_bill',
+                                            applicant: a,
+                                        })
+                                    }
+                                />
+                                <CorrectionMenuItem
+                                    icon={RotateCcw}
+                                    label="Kembalikan ke Belum dinilai"
+                                    allowed={a.can_reset_decision}
+                                    blockedReason={
+                                        a.reset_decision_blocked_reason
+                                    }
+                                    onSelect={() =>
+                                        setCorrection({
+                                            kind: 'reset_decision',
+                                            applicant: a,
+                                        })
+                                    }
+                                />
+                                <CorrectionMenuItem
+                                    icon={Trash2}
+                                    label="Hapus pendaftar"
+                                    allowed={a.can_archive}
+                                    blockedReason={a.archive_blocked_reason}
+                                    onSelect={() =>
+                                        setCorrection({
+                                            kind: 'archive',
+                                            applicant: a,
+                                        })
+                                    }
+                                />
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <RowActions
-                            itemName={a.name}
-                            onDelete={
-                                a.status === 'registered'
-                                    ? () =>
-                                          router.delete(
-                                              PpdbController.destroyApplicant.url(
-                                                  a.id,
-                                              ),
-                                              { preserveScroll: true },
-                                          )
-                                    : undefined
-                            }
-                            deleteTitle="Hapus data pendaftar?"
-                            deleteDescription={`${a.name} dihapus dari daftar pendaftar PPDB.`}
-                        />
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Hapus pendaftar ${a.name}`}
+                                    aria-disabled={!a.can_archive}
+                                    className={
+                                        a.can_archive
+                                            ? 'text-destructive hover:text-destructive'
+                                            : 'cursor-not-allowed text-muted-foreground opacity-55'
+                                    }
+                                    onClick={() => {
+                                        if (a.can_archive) {
+                                            setCorrection({
+                                                kind: 'archive',
+                                                applicant: a,
+                                            });
+                                        }
+                                    }}
+                                >
+                                    <Trash2
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                                {a.can_archive
+                                    ? 'Hapus pendaftar (arsipkan)'
+                                    : (a.archive_blocked_reason ??
+                                      'Pendaftar tidak dapat dihapus.')}
+                            </TooltipContent>
+                        </Tooltip>
                     </div>
                 ),
         },
@@ -1213,6 +1301,10 @@ export default function PpdbApplicants({
                 }
                 onClose={() => setStagedApplicantId(null)}
             />
+            <ApplicantCorrectionDialog
+                target={correction}
+                onClose={() => setCorrection(null)}
+            />
         </StaffLayout>
     );
 }
@@ -1262,6 +1354,48 @@ function SimpleSelect({
 }
 
 PpdbApplicants.layout = (page: ReactNode) => page;
+
+function CorrectionMenuItem({
+    icon: Icon,
+    label,
+    allowed,
+    blockedReason,
+    onSelect,
+}: {
+    icon: typeof Ban;
+    label: string;
+    allowed: boolean;
+    blockedReason: string | null;
+    onSelect: () => void;
+}) {
+    return (
+        <DropdownMenuItem
+            aria-disabled={!allowed}
+            className={
+                allowed
+                    ? 'items-start'
+                    : 'cursor-not-allowed items-start opacity-70 focus:bg-muted/60'
+            }
+            onSelect={(event) => {
+                if (!allowed) {
+                    event.preventDefault();
+                    return;
+                }
+                onSelect();
+            }}
+        >
+            <Icon className="mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+                <div className="font-medium">{label}</div>
+                {!allowed && blockedReason ? (
+                    <p className="mt-0.5 text-xs leading-snug whitespace-normal text-muted-foreground">
+                        {blockedReason}
+                    </p>
+                ) : null}
+            </div>
+        </DropdownMenuItem>
+    );
+}
 
 function formatFileSize(bytes: number): string {
     return bytes >= 1048576

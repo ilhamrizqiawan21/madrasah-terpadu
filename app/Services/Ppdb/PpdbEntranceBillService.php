@@ -212,6 +212,107 @@ final class PpdbEntranceBillService
             throw ValidationException::withMessages(['bill' => 'Atur uang pangkal gelombang terlebih dahulu.']);
         }
 
+        return $this->buildReissuePreview($bill, $wave, $applicant);
+    }
+
+    /**
+     * Hitung alasan mengapa tagihan daftar ulang tidak dapat dibatalkan (satu sumber kebenaran server & UI).
+     */
+    public function voidBlockedReason(PpdbApplicant $applicant, ?PpdbEntranceBill $bill, ?bool $hasActiveCash = null): ?string
+    {
+        if ($bill === null || $bill->isVoided()) {
+            return 'Pendaftar tidak memiliki tagihan daftar ulang aktif.';
+        }
+
+        if ($applicant->status === PpdbApplicant::CONVERTED) {
+            return 'Tagihan pendaftar yang sudah menjadi siswa tidak dapat dibatalkan.';
+        }
+
+        if ($bill->paid_at !== null || $bill->cash_entry_id !== null || $bill->payment_order_id !== null) {
+            return 'Tagihan daftar ulang yang sudah dibayar tidak dapat dibatalkan.';
+        }
+
+        $activeCash = $hasActiveCash ?? CashEntry::query()
+            ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+            ->where('source_id', $bill->id)
+            ->whereNull('reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+            ->exists();
+        if ($activeCash) {
+            return 'Tagihan memiliki entri kas aktif sehingga tidak dapat dibatalkan.';
+        }
+
+        $hasPaidOrder = $applicant->relationLoaded('paymentOrders')
+            ? $applicant->paymentOrders->contains(static fn (PaymentOrder $o): bool => $o->purpose === PaymentOrderPurpose::PpdbEntranceFee
+                && $o->ppdb_entrance_bill_id === $bill->id
+                && $o->status === PaymentOrderStatus::Paid)
+            : PaymentOrder::query()
+                ->where('ppdb_entrance_bill_id', $bill->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->where('status', PaymentOrderStatus::Paid->value)
+                ->exists();
+        if ($hasPaidOrder) {
+            return 'Tagihan memiliki order pembayaran berstatus lunas sehingga tidak dapat dibatalkan.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Hitung alasan mengapa tagihan daftar ulang tidak dapat diterbitkan ulang (satu sumber kebenaran server & UI).
+     */
+    public function reissueBlockedReason(PpdbApplicant $applicant, ?PpdbEntranceBill $bill, ?bool $hasActiveCash = null): ?string
+    {
+        $voidReason = $this->voidBlockedReason($applicant, $bill, $hasActiveCash);
+        if ($voidReason !== null) {
+            return $voidReason;
+        }
+
+        $applicant->loadMissing('wave.academicYear');
+        $wave = $applicant->wave;
+
+        if ($wave->flow !== PpdbFlow::Staged || $applicant->decision !== 'passed' || $applicant->disqualified_at !== null) {
+            return 'Tagihan hanya dapat diterbitkan ulang untuk pendaftar berstatus lulus dan aktif.';
+        }
+
+        if ($wave->hasAcademicYearStarted()) {
+            return 'Tagihan tidak dapat diterbitkan ulang setelah tahun ajaran dimulai.';
+        }
+
+        if ($wave->entrance_fee === null) {
+            return 'Atur uang pangkal gelombang terlebih dahulu.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Pratinjau nominal terbit ulang untuk UI tanpa melempar eksepsi saat belum memenuhi syarat.
+     *
+     * @return array{current_amount: int, new_amount: int, difference: int, due_at: string}|null
+     */
+    public function previewReissueSummary(PpdbApplicant $applicant, ?PpdbEntranceBill $bill): ?array
+    {
+        if ($bill === null || $this->reissueBlockedReason($applicant, $bill, false) !== null) {
+            return null;
+        }
+
+        $applicant->loadMissing(['wave.academicYear']);
+        $preview = $this->buildReissuePreview($bill, $applicant->wave, $applicant);
+
+        return [
+            'current_amount' => $preview['current_amount'],
+            'new_amount' => $preview['new_amount'],
+            'difference' => $preview['difference'],
+            'due_at' => $preview['due_at'],
+        ];
+    }
+
+    /**
+     * @return array{current_amount: int, current_lines: list<array{label: string, amount: int}>, new_amount: int, new_lines: list<array{label: string, amount: int}>, difference: int, due_at: string}
+     */
+    private function buildReissuePreview(PpdbEntranceBill $bill, PpdbWave $wave, PpdbApplicant $applicant): array
+    {
         $spp = $wave->spp_fee_type_id !== null
             ? $this->selectableSppTypes($wave->unit_id)->find($wave->spp_fee_type_id)
             : null;
@@ -268,17 +369,9 @@ final class PpdbEntranceBillService
                 throw ValidationException::withMessages(['bill' => 'Tagihan daftar ulang ini sudah dibatalkan.']);
             }
 
-            if ($wave->flow !== PpdbFlow::Staged || $applicant->decision !== 'passed' || $applicant->disqualified_at !== null) {
-                throw ValidationException::withMessages(['bill' => 'Tagihan hanya dapat diterbitkan ulang untuk pendaftar berstatus lulus dan aktif.']);
-            }
-
-            $wave->loadMissing('academicYear');
-            if ($wave->hasAcademicYearStarted()) {
-                throw ValidationException::withMessages(['bill' => 'Tagihan tidak dapat diterbitkan ulang setelah tahun ajaran dimulai.']);
-            }
-
-            if ($wave->entrance_fee === null) {
-                throw ValidationException::withMessages(['bill' => 'Atur uang pangkal gelombang terlebih dahulu.']);
+            $blocked = $this->reissueBlockedReason($applicant, $locked);
+            if ($blocked !== null) {
+                throw ValidationException::withMessages(['bill' => $blocked]);
             }
 
             $this->voidLockedBill($applicant, $locked, $orders, $reason, $actor);
@@ -299,32 +392,14 @@ final class PpdbEntranceBillService
             throw ValidationException::withMessages(['reason' => 'Alasan pembatalan wajib diisi (maksimal 1000 karakter).']);
         }
 
-        if ($applicant->status === PpdbApplicant::CONVERTED) {
-            throw ValidationException::withMessages(['bill' => 'Tagihan pendaftar yang sudah menjadi siswa tidak dapat dibatalkan.']);
-        }
-
         if ($locked->isVoided()) {
             return $locked;
         }
 
-        if ($locked->paid_at !== null || $locked->cash_entry_id !== null || $locked->payment_order_id !== null) {
-            throw ValidationException::withMessages(['bill' => 'Tagihan daftar ulang yang sudah dibayar tidak dapat dibatalkan.']);
-        }
-
-        $hasActiveCash = CashEntry::query()
-            ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
-            ->where('source_id', $locked->id)
-            ->whereNull('reverses_entry_id')
-            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
-            ->exists();
-        if ($hasActiveCash) {
-            throw ValidationException::withMessages(['bill' => 'Tagihan memiliki entri kas aktif sehingga tidak dapat dibatalkan.']);
-        }
-
-        foreach ($orders as $order) {
-            if ($order->status === PaymentOrderStatus::Paid) {
-                throw ValidationException::withMessages(['bill' => 'Tagihan memiliki order pembayaran berstatus lunas sehingga tidak dapat dibatalkan.']);
-            }
+        $applicant->setRelation('paymentOrders', $orders);
+        $blocked = $this->voidBlockedReason($applicant, $locked);
+        if ($blocked !== null) {
+            throw ValidationException::withMessages(['bill' => $blocked]);
         }
 
         foreach ($orders as $order) {

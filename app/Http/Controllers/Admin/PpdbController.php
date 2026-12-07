@@ -11,6 +11,7 @@ use App\Enums\PpdbFlow;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\CashEntry;
 use App\Models\Classroom;
 use App\Models\FeeType;
 use App\Models\PpdbAnnouncement;
@@ -42,12 +43,14 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -239,6 +242,7 @@ class PpdbController extends Controller
         }
 
         $paginator = (clone $base)->orderByDesc('id')->paginate(25)->withQueryString();
+        [$activeFeeCashIds, $activeEntranceCashBillIds] = $this->activeCashLookups($paginator->getCollection());
 
         $waves = PpdbWave::query()->with(['unit:id,code', 'academicYear:id,name'])->where('is_active', true)
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))->orderBy('unit_id')->orderBy('name')->get();
@@ -257,7 +261,7 @@ class PpdbController extends Controller
 
         return Inertia::render('admin/ppdb/applicants', [
             'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
-            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
+            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a, $activeFeeCashIds, $activeEntranceCashBillIds)),
             'filters' => ['unit_id' => $unitId, 'status' => $status, 'gender' => $gender, 'search' => $search, 'needs_doc_review' => $needsDocReview, 'expired' => $expired === '1'],
             'units' => $this->unitOptions(),
             'waves' => $waves->map(fn (PpdbWave $w): array => [
@@ -290,6 +294,8 @@ class PpdbController extends Controller
 
     public function destroyApplicant(Request $request, PpdbApplicant $applicant): RedirectResponse
     {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
+
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:1000'],
         ], [], [
@@ -299,6 +305,65 @@ class PpdbController extends Controller
         $this->service->deleteApplicant($applicant, (string) $data['reason'], $this->actor($request));
 
         return $this->done('Data pendaftar diarsipkan.');
+    }
+
+    public function voidEntranceBill(Request $request, PpdbApplicant $applicant, PpdbEntranceBillService $entranceBills): RedirectResponse
+    {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [], [
+            'reason' => 'alasan pembatalan',
+        ]);
+
+        $bill = $applicant->entranceBill;
+        if ($bill === null) {
+            throw ValidationException::withMessages([
+                'bill' => $entranceBills->voidBlockedReason($applicant, null) ?? 'Pendaftar tidak memiliki tagihan daftar ulang aktif.',
+            ]);
+        }
+
+        $entranceBills->voidBill($bill, (string) $data['reason'], $this->actor($request));
+
+        return $this->done('Tagihan daftar ulang dibatalkan.');
+    }
+
+    public function reissueEntranceBill(Request $request, PpdbApplicant $applicant, PpdbEntranceBillService $entranceBills): RedirectResponse
+    {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [], [
+            'reason' => 'alasan penerbitan ulang',
+        ]);
+
+        $bill = $applicant->entranceBill;
+        if ($bill === null) {
+            throw ValidationException::withMessages([
+                'bill' => $entranceBills->reissueBlockedReason($applicant, null) ?? 'Pendaftar tidak memiliki tagihan daftar ulang aktif.',
+            ]);
+        }
+
+        $entranceBills->reissueBill($bill, (string) $data['reason'], $this->actor($request));
+
+        return $this->done('Tagihan daftar ulang diterbitkan ulang.');
+    }
+
+    public function resetApplicantDecision(Request $request, PpdbApplicant $applicant): RedirectResponse
+    {
+        abort_unless(UnitScope::allows($this->actor($request), $applicant->unit_id), 403);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [], [
+            'reason' => 'alasan pengembalian keputusan',
+        ]);
+
+        $this->service->resetDecision($applicant, (string) $data['reason'], $this->actor($request));
+
+        return $this->done('Keputusan seleksi dikembalikan ke Belum dinilai.');
     }
 
     public function photo(Request $request, PpdbApplicant $applicant): StreamedResponse
@@ -438,12 +503,13 @@ class PpdbController extends Controller
         }
 
         $paginator = (clone $base)->paginate(50)->withQueryString();
+        [$activeFeeCashIds, $activeEntranceCashBillIds] = $this->activeCashLookups($paginator->getCollection());
 
         $activeYear = AcademicYear::query()->where('is_active', true)->value('id');
 
         return Inertia::render('admin/ppdb/selection', [
             'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
-            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a)),
+            'applicants' => $this->page($paginator, fn (PpdbApplicant $a): array => $this->applicantRow($a, $activeFeeCashIds, $activeEntranceCashBillIds)),
             'filters' => ['unit_id' => $unitId, 'decision' => $decision, 'search' => $search, 'wave' => $waveId],
             'waves' => $waves->map(fn (PpdbWave $wave): array => ['value' => (string) $wave->id, 'label' => $wave->name])->all(),
             'announcement' => $announcement,
@@ -786,7 +852,7 @@ class PpdbController extends Controller
     {
         return PpdbApplicant::query()->with([
             'unit:id,code',
-            'wave:id,name,academic_year_id,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version',
+            'wave:id,unit_id,name,academic_year_id,form_fee,requirements,flow,announced_at,reregistration_deadline,requirement_version,entrance_fee,entrance_fee_male,entrance_fee_female,entrance_components,spp_fee_type_id,spp_amount',
             'wave.academicYear:id,starts_on',
             'student:id,nis',
             'user:id,username',
@@ -794,6 +860,8 @@ class PpdbController extends Controller
             'answers',
             'selectionSession',
             'entranceBill',
+            'entranceBills',
+            'paymentOrders',
         ])
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
@@ -802,19 +870,80 @@ class PpdbController extends Controller
     }
 
     /**
+     * @param  Collection<int, PpdbApplicant>  $applicants
+     * @return array{0: array<int, true>, 1: array<int, true>}
+     */
+    private function activeCashLookups(Collection $applicants): array
+    {
+        $applicantIds = $applicants->pluck('id')->all();
+        $billIds = $applicants->flatMap(static fn (PpdbApplicant $a) => $a->entranceBills->pluck('id'))->all();
+
+        $activeFeeCashIds = $applicantIds === [] ? [] : array_fill_keys(
+            array_map('intval', CashEntry::query()
+                ->where('source_type', PpdbService::SOURCE)
+                ->whereIn('source_id', $applicantIds)
+                ->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->pluck('source_id')
+                ->all()),
+            true,
+        );
+
+        $activeEntranceCashBillIds = $billIds === [] ? [] : array_fill_keys(
+            array_map('intval', CashEntry::query()
+                ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+                ->whereIn('source_id', $billIds)
+                ->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->pluck('source_id')
+                ->all()),
+            true,
+        );
+
+        return [$activeFeeCashIds, $activeEntranceCashBillIds];
+    }
+
+    /**
+     * @param  array<int, true>|null  $activeFeeCashIds
+     * @param  array<int, true>|null  $activeEntranceCashBillIds
      * @return array<string, mixed>
      */
-    private function applicantRow(PpdbApplicant $a): array
+    private function applicantRow(PpdbApplicant $a, ?array $activeFeeCashIds = null, ?array $activeEntranceCashBillIds = null): array
     {
         $tz = AppTimezone::name();
         $isStaged = $a->wave->flow === PpdbFlow::Staged;
         $reqSummary = $isStaged ? app(PpdbRequirementService::class)->summaryForApplicant($a) : null;
+        $entranceBills = app(PpdbEntranceBillService::class);
+
+        $activeBill = $a->entranceBill;
+        $hasActiveBillCash = $activeEntranceCashBillIds !== null
+            ? ($activeBill !== null && isset($activeEntranceCashBillIds[$activeBill->id]))
+            : null;
+        $hasAnyActiveEntranceCash = $activeEntranceCashBillIds !== null
+            ? $a->entranceBills->contains(static fn (PpdbEntranceBill $b): bool => isset($activeEntranceCashBillIds[$b->id]))
+            : null;
+        $hasActiveFeeCash = $activeFeeCashIds !== null ? isset($activeFeeCashIds[$a->id]) : null;
+
+        $voidReason = $entranceBills->voidBlockedReason($a, $activeBill, $hasActiveBillCash);
+        $reissueReason = $entranceBills->reissueBlockedReason($a, $activeBill, $hasActiveBillCash);
+        $reissuePreview = $reissueReason === null ? $entranceBills->previewReissueSummary($a, $activeBill) : null;
+        $resetReason = $this->service->resetDecisionBlockedReason($a, forUi: true, hasActiveEntranceCash: $hasAnyActiveEntranceCash);
+        $archiveReason = $this->service->archiveBlockedReason($a, $hasActiveFeeCash, $hasAnyActiveEntranceCash);
 
         return [
             ...$a->only(['id', 'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'religion',
                 'family_card_number', 'address', 'father_name', 'father_occupation', 'mother_name', 'mother_occupation', 'parent_phone',
                 'guardian_type', 'guardian_name', 'guardian_relation', 'guardian_phone', 'status', 'academic_score', 'interview_score',
                 'decision', 'decision_note', 'fee_amount', 'source']),
+            'can_void_bill' => $voidReason === null,
+            'void_bill_blocked_reason' => $voidReason,
+            'can_reissue_bill' => $reissueReason === null,
+            'reissue_bill_blocked_reason' => $reissueReason,
+            'reissue_preview' => $reissuePreview,
+            'can_reset_decision' => $resetReason === null,
+            'reset_decision_blocked_reason' => $resetReason,
+            'can_archive' => $archiveReason === null,
+            'archive_blocked_reason' => $archiveReason,
             'flow' => $a->wave->flow->value,
             'academic_year_id' => $a->wave->academic_year_id,
             'selection_session_id' => $a->selection_session_id,

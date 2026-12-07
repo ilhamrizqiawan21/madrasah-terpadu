@@ -47,6 +47,9 @@ Route::prefix('ppdb')->name('ppdb.')->controller(PpdbController::class)->group(f
         Route::post('pendaftar', 'storeApplicant')->name('applicants.store');
         Route::put('pendaftar/{applicant}', 'updateApplicant')->whereNumber('applicant')->name('applicants.update');
         Route::delete('pendaftar/{applicant}', 'destroyApplicant')->whereNumber('applicant')->name('applicants.destroy');
+        Route::post('pendaftar/{applicant}/batalkan-tagihan', 'voidEntranceBill')->whereNumber('applicant')->name('applicants.entrance-bill.void');
+        Route::post('pendaftar/{applicant}/terbitkan-ulang-tagihan', 'reissueEntranceBill')->whereNumber('applicant')->name('applicants.entrance-bill.reissue');
+        Route::post('pendaftar/{applicant}/kembalikan-keputusan', 'resetApplicantDecision')->whereNumber('applicant')->name('applicants.decision.reset');
         Route::post('pendaftar/{applicant}/berkas', 'uploadApplicantDocument')->whereNumber('applicant')->name('applicants.documents.upload');
         Route::post('pendaftar/{applicant}/jawaban', [PpdbRequirementController::class, 'storeAnswers'])->whereNumber('applicant')->name('applicants.answers.store');
         Route::post('pendaftar/{applicant}/kehadiran', [PpdbSelectionSessionController::class, 'recordAttendance'])->whereNumber('applicant')->name('applicants.attendance.record');
