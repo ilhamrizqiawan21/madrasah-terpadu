@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,11 +32,15 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable $due_date
  * @property InvoiceStatus $status
  * @property string|null $cancelled_reason
+ * @property Carbon|null $deleted_at
+ * @property int|null $deleted_by
+ * @property string|null $delete_reason
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Student $student
  * @property-read FeeType $feeType
  * @property-read BillingRun|null $billingRun
+ * @property-read User|null $deletedBy
  */
 #[Fillable([
     'student_id',
@@ -49,6 +54,8 @@ use Illuminate\Support\Carbon;
     'due_date',
     'status',
     'cancelled_reason',
+    'deleted_by',
+    'delete_reason',
 ])]
 class Invoice extends Model
 {
@@ -56,6 +63,8 @@ class Invoice extends Model
 
     /** @use HasFactory<InvoiceFactory> */
     use HasFactory;
+
+    use SoftDeletes;
 
     /**
      * @return array<string, string>
@@ -103,5 +112,13 @@ class Invoice extends Model
     public function adjustments(): HasMany
     {
         return $this->hasMany(InvoiceAdjustment::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function deletedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 }

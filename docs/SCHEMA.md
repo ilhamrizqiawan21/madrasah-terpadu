@@ -162,12 +162,12 @@ _Syarat ujian (ADR-016): lihat `exam_periods`, `exam_period_requirements`, `exam
 `fee_type_id`, `target_type string` (`unit|grade|classroom|students`), `target_payload json` (id terpilih), `period_from date null`, `period_to date null`, `due_day tinyint null` / `due_date date null`,
 `amount bigint`, `created_by`, `invoice_count int`, `total_amount bigint`, `created_at`.
 
-### `invoices` (T-602)
+### `invoices` (T-602, ADR-070)
 
 `student_id`, `fee_type_id`, `billing_run_id null`, `period date null` (tanggal 1 bulan tagihan; null untuk `once`), `description`, `amount bigint` (nominal awal), `adjustment_total bigint default 0`,
-`paid_total bigint default 0`, `due_date date`, `status string` (`unpaid|partial|paid|cancelled`), `cancelled_reason null`, timestamps.
-**Unik (`student_id`,`fee_type_id`,`period`)** — mencegah tagihan ganda (untuk `once`, `period` = tanggal terbit dinormalisasi ke tahun ajaran; lihat T-602).
-Indeks (`status`,`due_date`), (`student_id`,`status`). Sisa = `amount - adjustment_total - paid_total` (dihitung, tidak disimpan).
+`paid_total bigint default 0`, `due_date date`, `status string` (`unpaid|partial|paid|cancelled`), `cancelled_reason null`, `deleted_at null`, `deleted_by → users null`, `delete_reason text null`, `active_period date virtual` (`CASE WHEN deleted_at IS NULL THEN period ELSE NULL END`), timestamps.
+**Unik (`student_id`,`fee_type_id`,`active_period`)** — mencegah tagihan aktif ganda sekaligus mengizinkan penerbitan ulang bila tagihan lama berada di recycle bin (`deleted_at IS NOT NULL`).
+Indeks (`status`,`due_date`), (`student_id`,`status`), (`deleted_at`). Sisa = `amount - adjustment_total - paid_total` (dihitung, tidak disimpan).
 
 ### `invoice_adjustments` (T-604) — append-only
 

@@ -3,6 +3,17 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-070 — Soft delete & Recycle Bin tagihan siswa (Diterima pemilik 2026-12-07, permintaan klien)
+
+**Konteks:** Klien ingin menghapus tagihan SPP yang salah nominal lalu menerbitkan ulang periode yang sama dengan tarif baru. Sebelumnya `invoices` tidak memiliki soft delete dan indeks unik `(student_id, fee_type_id, period)` mengunci periode termasuk untuk tagihan yang sudah berstatus `Dibatalkan`.
+
+**Keputusan:**
+
+1. Tambah `SoftDeletes` pada `invoices` (`deleted_at`, `deleted_by`, `delete_reason`, serta kolom virtual generated `active_period = CASE WHEN deleted_at IS NULL THEN period ELSE NULL END`). Indeks unik diganti ke `(student_id, fee_type_id, active_period)` agar tagihan terhapus membebaskan periode untuk diterbitkan ulang lewat `BillingRunService`, sementara jejak audit tetap tersimpan.
+2. **Syarat hapus (`InvoiceDeletionService::softDelete`):** hanya untuk tagihan yang belum memiliki pembayaran (`paid_total === 0`, bukan `paid`/`partial`, tidak ada `payment_allocations`), tidak punya `payment_orders` `pending`/`paid`, tidak punya `transfer_proofs` `pending`/`approved`, dan bukan tagihan `cooperative_sales`. Baik status `unpaid` maupun `cancelled` boleh dihapus ke recycle bin bila memenuhi syarat di atas. Wajib alasan dan tercatat di `AuditLogger` (`invoice.soft_deleted`).
+3. **Pulihkan (`restore`):** hanya bila untuk `(student_id, fee_type_id, period)` belum ada tagihan aktif lain; jika periode sudah diterbitkan ulang, restore ditolak. Dicatat di `AuditLogger` (`invoice.restored`).
+4. **UI & izin:** memakai izin `invoices.adjust`; aksi hapus tersedia pada Daftar Tagihan, Detail Tagihan, dan Kartu SPP dengan alasan wajib + penjelasan alasan terblokir bila tidak memenuhi syarat; tab **Tempat Sampah** di Daftar Tagihan menampilkan tagihan terhapus beserta aksi Pulihkan.
+
 ## ADR-069 — Sifat jenis tagihan "Tahunan" (Diterima pemilik 2026-12-07, masukan guru lewat klien)
 
 **Konteks:** Guru menyatakan Montesori RA dan Outing Class RA dibayar setiap tahun, tetapi berlabel "(Sekali)" di Jenis Tagihan dan menu Terbitkan Tagihan. Di kode, sifat `once` sudah ditagih per tahun ajaran aktif (periode = `starts_on` tahun ajaran, deskripsi memakai nama tahun ajaran, unik per siswa + jenis + periode), jadi hitungannya benar; yang menyesatkan adalah namanya.
