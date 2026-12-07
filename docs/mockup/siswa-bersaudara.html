@@ -9,13 +9,21 @@
             :root {
                 --primary: oklch(0.42 0.08 165);
                 --primary-foreground: oklch(0.98 0.005 85);
-                --background: color-mix(in oklch, var(--primary) 4%, oklch(0.985 0 none));
+                --background: color-mix(
+                    in oklch,
+                    var(--primary) 4%,
+                    oklch(0.985 0 none)
+                );
                 --foreground: oklch(0.22 0.02 160);
                 --card: oklch(1 0 0);
                 --muted: oklch(0.955 0.006 85);
                 --muted-foreground: oklch(0.48 0.015 160);
                 --border: oklch(0.9 0.008 85);
-                --table-header: color-mix(in oklab, var(--primary) 8%, var(--card));
+                --table-header: color-mix(
+                    in oklab,
+                    var(--primary) 8%,
+                    var(--card)
+                );
                 --success: oklch(0.55 0.12 150);
                 --warning: oklch(0.68 0.14 70);
                 --tint-yellow: oklch(0.95 0.05 85);
@@ -26,19 +34,37 @@
                 --tint-purple-fg: oklch(0.45 0.12 300);
                 --radius: 8px;
             }
-            * { box-sizing: border-box; }
+            * {
+                box-sizing: border-box;
+            }
             body {
                 margin: 0;
                 padding: 24px;
-                font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+                font-family:
+                    'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
                 font-size: 14px;
                 color: var(--foreground);
                 background: #ece9e2;
             }
-            h1 { font-size: 18px; margin: 0 0 4px; }
-            .lead { color: var(--muted-foreground); margin: 0 0 24px; max-width: 760px; }
-            .frame-title { font-weight: 600; margin: 32px 0 8px; }
-            .frame-note { color: var(--muted-foreground); font-size: 13px; margin: 0 0 8px; max-width: 760px; }
+            h1 {
+                font-size: 18px;
+                margin: 0 0 4px;
+            }
+            .lead {
+                color: var(--muted-foreground);
+                margin: 0 0 24px;
+                max-width: 760px;
+            }
+            .frame-title {
+                font-weight: 600;
+                margin: 32px 0 8px;
+            }
+            .frame-note {
+                color: var(--muted-foreground);
+                font-size: 13px;
+                margin: 0 0 8px;
+                max-width: 760px;
+            }
             .screen {
                 background: var(--background);
                 border: 1px solid var(--border);
@@ -46,70 +72,246 @@
                 max-width: 1180px;
                 padding: 20px;
             }
-            .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-            .page-head h2 { font-size: 20px; margin: 0 0 2px; }
-            .page-head p { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+            .page-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 16px;
+                margin-bottom: 16px;
+            }
+            .page-head h2 {
+                font-size: 20px;
+                margin: 0 0 2px;
+            }
+            .page-head p {
+                margin: 0;
+                color: var(--muted-foreground);
+                font-size: 13px;
+            }
             .btn {
-                display: inline-flex; align-items: center; height: 36px; padding: 0 14px;
-                border-radius: var(--radius); border: 1px solid var(--border); background: var(--card);
-                font: inherit; font-weight: 500; color: var(--foreground);
+                display: inline-flex;
+                align-items: center;
+                height: 36px;
+                padding: 0 14px;
+                border-radius: var(--radius);
+                border: 1px solid var(--border);
+                background: var(--card);
+                font: inherit;
+                font-weight: 500;
+                color: var(--foreground);
             }
-            .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-            .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
-            .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
-            .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
-            .stat span { color: var(--muted-foreground); font-size: 12px; }
-            .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+            .btn.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+                border-color: var(--primary);
+            }
+            .stats {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+                margin-bottom: 16px;
+            }
+            .stat {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 12px 14px;
+            }
+            .stat b {
+                display: block;
+                font-size: 22px;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat span {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 12px;
+            }
             .input {
-                height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
-                background: var(--card); color: var(--muted-foreground); display: inline-flex; align-items: center;
+                height: 36px;
+                padding: 0 12px;
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                background: var(--card);
+                color: var(--muted-foreground);
+                display: inline-flex;
+                align-items: center;
             }
-            .input.grow { flex: 1; min-width: 220px; }
-            .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-            table { width: 100%; border-collapse: collapse; }
-            th { background: var(--table-header); text-align: left; font-weight: 600; font-size: 12px; padding: 10px 12px; }
-            td { padding: 10px 12px; border-top: 1px solid var(--border); vertical-align: top; }
-            .num { font-variant-numeric: tabular-nums; text-align: right; }
-            .muted { color: var(--muted-foreground); font-size: 12px; }
-            .kids { display: grid; gap: 4px; }
-            .kid { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+            .input.grow {
+                flex: 1;
+                min-width: 220px;
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            th {
+                background: var(--table-header);
+                text-align: left;
+                font-weight: 600;
+                font-size: 12px;
+                padding: 10px 12px;
+            }
+            td {
+                padding: 10px 12px;
+                border-top: 1px solid var(--border);
+                vertical-align: top;
+            }
+            .num {
+                font-variant-numeric: tabular-nums;
+                text-align: right;
+            }
+            .muted {
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .kids {
+                display: grid;
+                gap: 4px;
+            }
+            .kid {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
             .rank {
-                width: 22px; height: 22px; border-radius: 999px; background: var(--muted); display: inline-flex;
-                align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none;
+                width: 22px;
+                height: 22px;
+                border-radius: 999px;
+                background: var(--muted);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 12px;
+                font-weight: 600;
+                flex: none;
             }
-            .badge { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
-            .b-ok { background: var(--tint-teal); color: var(--tint-teal-fg); }
-            .b-warn { background: var(--tint-yellow); color: var(--tint-yellow-fg); }
-            .b-off { background: var(--muted); color: var(--muted-foreground); }
-            .b-unit { background: var(--tint-purple); color: var(--tint-purple-fg); }
-            .pager { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; }
-            .grid2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
-            .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
-            .panel h3 { font-size: 14px; margin: 0 0 10px; }
-            dl { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin: 0; }
-            dt { color: var(--muted-foreground); }
-            dd { margin: 0; }
-            .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
-            .tab { padding: 8px 12px; color: var(--muted-foreground); }
-            .tab.on { color: var(--foreground); font-weight: 600; border-bottom: 2px solid var(--primary); margin-bottom: -1px; }
-            .note { background: var(--tint-yellow); color: var(--tint-yellow-fg); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; margin-top: 12px; }
+            .badge {
+                display: inline-flex;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            .b-ok {
+                background: var(--tint-teal);
+                color: var(--tint-teal-fg);
+            }
+            .b-warn {
+                background: var(--tint-yellow);
+                color: var(--tint-yellow-fg);
+            }
+            .b-off {
+                background: var(--muted);
+                color: var(--muted-foreground);
+            }
+            .b-unit {
+                background: var(--tint-purple);
+                color: var(--tint-purple-fg);
+            }
+            .pager {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 12px;
+                border-top: 1px solid var(--border);
+                color: var(--muted-foreground);
+                font-size: 12px;
+            }
+            .grid2 {
+                display: grid;
+                grid-template-columns: 1.2fr 1fr;
+                gap: 16px;
+            }
+            .panel {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 16px;
+            }
+            .panel h3 {
+                font-size: 14px;
+                margin: 0 0 10px;
+            }
+            dl {
+                display: grid;
+                grid-template-columns: 130px 1fr;
+                gap: 6px 12px;
+                margin: 0;
+            }
+            dt {
+                color: var(--muted-foreground);
+            }
+            dd {
+                margin: 0;
+            }
+            .tabs {
+                display: flex;
+                gap: 4px;
+                border-bottom: 1px solid var(--border);
+                margin-bottom: 16px;
+            }
+            .tab {
+                padding: 8px 12px;
+                color: var(--muted-foreground);
+            }
+            .tab.on {
+                color: var(--foreground);
+                font-weight: 600;
+                border-bottom: 2px solid var(--primary);
+                margin-bottom: -1px;
+            }
+            .note {
+                background: var(--tint-yellow);
+                color: var(--tint-yellow-fg);
+                border-radius: var(--radius);
+                padding: 10px 12px;
+                font-size: 13px;
+                margin-top: 12px;
+            }
             @media (max-width: 800px) {
-                .stats { grid-template-columns: repeat(2, 1fr); }
-                .grid2 { grid-template-columns: 1fr; }
-                .col-hide { display: none; }
+                .stats {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+                .grid2 {
+                    grid-template-columns: 1fr;
+                }
+                .col-hide {
+                    display: none;
+                }
             }
         </style>
     </head>
     <body>
         <h1>Siswa Bersaudara — mockup ADR-066 (Usulan)</h1>
         <p class="lead">
-            Data contoh fiktif. Keluarga = siswa aktif yang berbagi wali. Urutan anak dihitung server dari tanggal lahir (tertua = anak ke-1).
-            Besaran diskon pada S3 hanya ilustrasi; angka resmi menunggu keputusan yayasan.
+            Data contoh fiktif. Keluarga = siswa aktif yang berbagi wali. Urutan
+            anak dihitung server dari tanggal lahir (tertua = anak ke-1).
+            Besaran diskon pada S3 hanya ilustrasi; angka resmi menunggu
+            keputusan yayasan.
         </p>
 
         <!-- S1 -->
-        <div class="frame-title">S1 — Daftar keluarga (Keuangan Siswa › Siswa Bersaudara) · T-2428</div>
-        <p class="frame-note">Baca-saja. Satu baris per keluarga; anak-anak ditumpuk di dalam sel agar keluarga 4 anak tetap satu baris. Di HP kolom HP/unit disembunyikan dan baris menjadi kartu.</p>
+        <div class="frame-title">
+            S1 — Daftar keluarga (Keuangan Siswa › Siswa Bersaudara) · T-2428
+        </div>
+        <p class="frame-note">
+            Baca-saja. Satu baris per keluarga; anak-anak ditumpuk di dalam sel
+            agar keluarga 4 anak tetap satu baris. Di HP kolom HP/unit
+            disembunyikan dan baris menjadi kartu.
+        </p>
         <div class="screen">
             <div class="page-head">
                 <div>
@@ -119,13 +321,21 @@
                 <span class="btn">Ekspor</span>
             </div>
             <div class="stats">
-                <div class="stat"><b>43</b><span>Keluarga bersaudara</span></div>
-                <div class="stat"><b>96</b><span>Siswa dalam keluarga</span></div>
+                <div class="stat">
+                    <b>43</b><span>Keluarga bersaudara</span>
+                </div>
+                <div class="stat">
+                    <b>96</b><span>Siswa dalam keluarga</span>
+                </div>
                 <div class="stat"><b>7</b><span>Keluarga 4 anak</span></div>
-                <div class="stat"><b>15</b><span>Siswa belum punya wali</span></div>
+                <div class="stat">
+                    <b>15</b><span>Siswa belum punya wali</span>
+                </div>
             </div>
             <div class="toolbar">
-                <span class="input grow">Cari nama wali, HP, atau nama anak</span>
+                <span class="input grow"
+                    >Cari nama wali, HP, atau nama anak</span
+                >
                 <span class="input">Unit: Semua</span>
                 <span class="input">Jumlah anak: Semua</span>
                 <span class="input">Diskon: Semua</span>
@@ -143,59 +353,127 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>Ahmad Fauzi<div class="muted">Ayah</div></td>
+                            <td>
+                                Ahmad Fauzi
+                                <div class="muted">Ayah</div>
+                            </td>
                             <td class="col-hide">0812-0000-0001</td>
                             <td class="num">4</td>
                             <td>
                                 <div class="kids">
-                                    <div class="kid"><span class="rank">1</span> Aisyah <span class="badge b-unit">MTs</span> <span class="muted">VIII-A</span></div>
-                                    <div class="kid"><span class="rank">2</span> Bilal <span class="badge b-unit">MI</span> <span class="muted">VI-B</span></div>
-                                    <div class="kid"><span class="rank">3</span> Chaerul <span class="badge b-unit">MI</span> <span class="muted">IV-A</span></div>
-                                    <div class="kid"><span class="rank">4</span> Dzakiyah <span class="badge b-unit">MI</span> <span class="muted">II-A</span></div>
+                                    <div class="kid">
+                                        <span class="rank">1</span> Aisyah
+                                        <span class="badge b-unit">MTs</span>
+                                        <span class="muted">VIII-A</span>
+                                    </div>
+                                    <div class="kid">
+                                        <span class="rank">2</span> Bilal
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">VI-B</span>
+                                    </div>
+                                    <div class="kid">
+                                        <span class="rank">3</span> Chaerul
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">IV-A</span>
+                                    </div>
+                                    <div class="kid">
+                                        <span class="rank">4</span> Dzakiyah
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">II-A</span>
+                                    </div>
                                 </div>
                             </td>
                             <td>
                                 <div class="kids">
-                                    <span class="muted">Anak ke-1: tidak ada</span>
-                                    <span class="badge b-ok">Anak ke-2 terpasang</span>
-                                    <span class="badge b-ok">Anak ke-3 terpasang</span>
-                                    <span class="badge b-ok">Anak ke-4 terpasang</span>
+                                    <span class="muted"
+                                        >Anak ke-1: tidak ada</span
+                                    >
+                                    <span class="badge b-ok"
+                                        >Anak ke-2 terpasang</span
+                                    >
+                                    <span class="badge b-ok"
+                                        >Anak ke-3 terpasang</span
+                                    >
+                                    <span class="badge b-ok"
+                                        >Anak ke-4 terpasang</span
+                                    >
                                 </div>
                             </td>
                         </tr>
                         <tr>
-                            <td>Siti Rahmah<div class="muted">Ibu</div></td>
+                            <td>
+                                Siti Rahmah
+                                <div class="muted">Ibu</div>
+                            </td>
                             <td class="col-hide">0812-0000-0002</td>
                             <td class="num">2</td>
                             <td>
                                 <div class="kids">
-                                    <div class="kid"><span class="rank">1</span> Eka <span class="badge b-unit">MI</span> <span class="muted">V-A</span></div>
-                                    <div class="kid"><span class="rank">?</span> Farhan <span class="badge b-unit">MI</span> <span class="muted">III-A</span> <span class="badge b-warn">Tanggal lahir kosong</span></div>
+                                    <div class="kid">
+                                        <span class="rank">1</span> Eka
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">V-A</span>
+                                    </div>
+                                    <div class="kid">
+                                        <span class="rank">?</span> Farhan
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">III-A</span>
+                                        <span class="badge b-warn"
+                                            >Tanggal lahir kosong</span
+                                        >
+                                    </div>
                                 </div>
                             </td>
-                            <td><span class="badge b-warn">Perlu dilengkapi</span></td>
+                            <td>
+                                <span class="badge b-warn"
+                                    >Perlu dilengkapi</span
+                                >
+                            </td>
                         </tr>
                         <tr>
-                            <td>Hasan Basri<div class="muted">Ayah</div></td>
+                            <td>
+                                Hasan Basri
+                                <div class="muted">Ayah</div>
+                            </td>
                             <td class="col-hide">0812-0000-0003</td>
                             <td class="num">2</td>
                             <td>
                                 <div class="kids">
-                                    <div class="kid"><span class="rank">1</span> Gita <span class="badge b-unit">MTs</span> <span class="muted">VII-A</span></div>
-                                    <div class="kid"><span class="rank">2</span> Hilmi <span class="badge b-unit">MI</span> <span class="muted">I-A</span></div>
+                                    <div class="kid">
+                                        <span class="rank">1</span> Gita
+                                        <span class="badge b-unit">MTs</span>
+                                        <span class="muted">VII-A</span>
+                                    </div>
+                                    <div class="kid">
+                                        <span class="rank">2</span> Hilmi
+                                        <span class="badge b-unit">MI</span>
+                                        <span class="muted">I-A</span>
+                                    </div>
                                 </div>
                             </td>
-                            <td><span class="badge b-off">Aturan belum aktif</span></td>
+                            <td>
+                                <span class="badge b-off"
+                                    >Aturan belum aktif</span
+                                >
+                            </td>
                         </tr>
                     </tbody>
                 </table>
-                <div class="pager"><span>1–20 dari 43 keluarga</span><span>‹ 1 2 3 ›</span></div>
+                <div class="pager">
+                    <span>1–20 dari 43 keluarga</span><span>‹ 1 2 3 ›</span>
+                </div>
             </div>
         </div>
 
         <!-- S2 -->
-        <div class="frame-title">S2 — Detail keluarga (klik baris) · T-2428</div>
-        <p class="frame-note">Memperlihatkan dasar urutan dan status tagihan tiap anak. Tombol ke profil siswa dan ke Diskon &amp; Beasiswa untuk diskon manual. Tidak ada aksi ubah di sini.</p>
+        <div class="frame-title">
+            S2 — Detail keluarga (klik baris) · T-2428
+        </div>
+        <p class="frame-note">
+            Memperlihatkan dasar urutan dan status tagihan tiap anak. Tombol ke
+            profil siswa dan ke Diskon &amp; Beasiswa untuk diskon manual. Tidak
+            ada aksi ubah di sini.
+        </p>
         <div class="screen">
             <div class="page-head">
                 <div>
@@ -208,32 +486,93 @@
                 <div class="card">
                     <table>
                         <thead>
-                            <tr><th>#</th><th>Anak</th><th>Tgl lahir</th><th>Potongan SPP</th><th class="num">Tunggakan</th></tr>
+                            <tr>
+                                <th>#</th>
+                                <th>Anak</th>
+                                <th>Tgl lahir</th>
+                                <th>Potongan SPP</th>
+                                <th class="num">Tunggakan</th>
+                            </tr>
                         </thead>
                         <tbody>
-                            <tr><td><span class="rank">1</span></td><td>Aisyah<div class="muted">MTs · VIII-A</div></td><td>12 Mar 2012</td><td class="muted">—</td><td class="num">Rp 0</td></tr>
-                            <tr><td><span class="rank">2</span></td><td>Bilal<div class="muted">MI · VI-B</div></td><td>03 Jun 2014</td><td><span class="badge b-ok">Saudara 10%</span></td><td class="num">Rp 270.000</td></tr>
-                            <tr><td><span class="rank">3</span></td><td>Chaerul<div class="muted">MI · IV-A</div></td><td>21 Sep 2016</td><td><span class="badge b-ok">Saudara 15%</span></td><td class="num">Rp 255.000</td></tr>
-                            <tr><td><span class="rank">4</span></td><td>Dzakiyah<div class="muted">MI · II-A</div></td><td>08 Jan 2019</td><td><span class="badge b-ok">Saudara 15%</span></td><td class="num">Rp 255.000</td></tr>
+                            <tr>
+                                <td><span class="rank">1</span></td>
+                                <td>
+                                    Aisyah
+                                    <div class="muted">MTs · VIII-A</div>
+                                </td>
+                                <td>12 Mar 2012</td>
+                                <td class="muted">—</td>
+                                <td class="num">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td><span class="rank">2</span></td>
+                                <td>
+                                    Bilal
+                                    <div class="muted">MI · VI-B</div>
+                                </td>
+                                <td>03 Jun 2014</td>
+                                <td>
+                                    <span class="badge b-ok">Saudara 10%</span>
+                                </td>
+                                <td class="num">Rp 270.000</td>
+                            </tr>
+                            <tr>
+                                <td><span class="rank">3</span></td>
+                                <td>
+                                    Chaerul
+                                    <div class="muted">MI · IV-A</div>
+                                </td>
+                                <td>21 Sep 2016</td>
+                                <td>
+                                    <span class="badge b-ok">Saudara 15%</span>
+                                </td>
+                                <td class="num">Rp 255.000</td>
+                            </tr>
+                            <tr>
+                                <td><span class="rank">4</span></td>
+                                <td>
+                                    Dzakiyah
+                                    <div class="muted">MI · II-A</div>
+                                </td>
+                                <td>08 Jan 2019</td>
+                                <td>
+                                    <span class="badge b-ok">Saudara 15%</span>
+                                </td>
+                                <td class="num">Rp 255.000</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="panel">
                     <h3>Cara urutan dihitung</h3>
                     <dl>
-                        <dt>Dasar</dt><dd>Tanggal lahir, tertua = anak ke-1</dd>
-                        <dt>Dihitung</dt><dd>Siswa berstatus aktif saja</dd>
-                        <dt>Bila saudara keluar</dt><dd>Urutan dihitung ulang pada tagihan berikutnya</dd>
-                        <dt>Tagihan lama</dt><dd>Tidak berubah otomatis</dd>
+                        <dt>Dasar</dt>
+                        <dd>Tanggal lahir, tertua = anak ke-1</dd>
+                        <dt>Dihitung</dt>
+                        <dd>Siswa berstatus aktif saja</dd>
+                        <dt>Bila saudara keluar</dt>
+                        <dd>Urutan dihitung ulang pada tagihan berikutnya</dd>
+                        <dt>Tagihan lama</dt>
+                        <dd>Tidak berubah otomatis</dd>
                     </dl>
-                    <div class="note">Contoh angka diskon di atas hanya ilustrasi sampai yayasan menetapkan besarannya.</div>
+                    <div class="note">
+                        Contoh angka diskon di atas hanya ilustrasi sampai
+                        yayasan menetapkan besarannya.
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- S3 -->
-        <div class="frame-title">S3 — Aturan Saudara (Diskon &amp; Beasiswa › tab baru) · T-2429</div>
-        <p class="frame-note">Bawaan: tidak ada aturan, jadi tidak ada diskon. Aturan baru wajib melewati pratinjau dampak sebelum disimpan aktif. Izin sama dengan halaman diskon.</p>
+        <div class="frame-title">
+            S3 — Aturan Saudara (Diskon &amp; Beasiswa › tab baru) · T-2429
+        </div>
+        <p class="frame-note">
+            Bawaan: tidak ada aturan, jadi tidak ada diskon. Aturan baru wajib
+            melewati pratinjau dampak sebelum disimpan aktif. Izin sama dengan
+            halaman diskon.
+        </p>
         <div class="screen">
             <div class="page-head">
                 <div>
@@ -242,30 +581,67 @@
                 </div>
                 <span class="btn primary">Tambah aturan</span>
             </div>
-            <div class="tabs"><span class="tab">Per siswa</span><span class="tab on">Aturan Saudara</span></div>
+            <div class="tabs">
+                <span class="tab">Per siswa</span
+                ><span class="tab on">Aturan Saudara</span>
+            </div>
             <div class="grid2">
                 <div class="card">
                     <table>
                         <thead>
-                            <tr><th>Jenis tagihan</th><th>Mulai anak ke</th><th>Potongan</th><th>Berlaku</th><th>Status</th></tr>
+                            <tr>
+                                <th>Jenis tagihan</th>
+                                <th>Mulai anak ke</th>
+                                <th>Potongan</th>
+                                <th>Berlaku</th>
+                                <th>Status</th>
+                            </tr>
                         </thead>
                         <tbody>
-                            <tr><td>SPP</td><td>2</td><td>10%</td><td>Jul 2026 – seterusnya</td><td><span class="badge b-off">Nonaktif</span></td></tr>
-                            <tr><td>SPP</td><td>3</td><td>15%</td><td>Jul 2026 – seterusnya</td><td><span class="badge b-off">Nonaktif</span></td></tr>
+                            <tr>
+                                <td>SPP</td>
+                                <td>2</td>
+                                <td>10%</td>
+                                <td>Jul 2026 – seterusnya</td>
+                                <td>
+                                    <span class="badge b-off">Nonaktif</span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>SPP</td>
+                                <td>3</td>
+                                <td>15%</td>
+                                <td>Jul 2026 – seterusnya</td>
+                                <td>
+                                    <span class="badge b-off">Nonaktif</span>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
-                    <div class="pager"><span>Contoh ilustrasi, bukan keputusan yayasan</span></div>
+                    <div class="pager">
+                        <span>Contoh ilustrasi, bukan keputusan yayasan</span>
+                    </div>
                 </div>
                 <div class="panel">
                     <h3>Pratinjau dampak</h3>
                     <dl>
-                        <dt>Siswa terkena</dt><dd>53 anak di 43 keluarga</dd>
-                        <dt>Potongan / bulan</dt><dd>Rp 3.850.000</dd>
-                        <dt>Tanpa tgl lahir</dt><dd>2 siswa tidak ikut</dd>
-                        <dt>Tagihan terbit</dt><dd>Hanya tagihan baru</dd>
+                        <dt>Siswa terkena</dt>
+                        <dd>53 anak di 43 keluarga</dd>
+                        <dt>Potongan / bulan</dt>
+                        <dd>Rp 3.850.000</dd>
+                        <dt>Tanpa tgl lahir</dt>
+                        <dd>2 siswa tidak ikut</dd>
+                        <dt>Tagihan terbit</dt>
+                        <dd>Hanya tagihan baru</dd>
                     </dl>
-                    <div class="note">Mengaktifkan aturan tidak mengubah tagihan yang sudah terbit.</div>
-                    <p style="margin: 12px 0 0"><span class="btn primary">Aktifkan aturan</span> <span class="btn">Batal</span></p>
+                    <div class="note">
+                        Mengaktifkan aturan tidak mengubah tagihan yang sudah
+                        terbit.
+                    </div>
+                    <p style="margin: 12px 0 0">
+                        <span class="btn primary">Aktifkan aturan</span>
+                        <span class="btn">Batal</span>
+                    </p>
                 </div>
             </div>
         </div>

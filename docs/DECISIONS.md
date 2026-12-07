@@ -8,6 +8,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 ### Konteks (pemeriksaan Claude pada RA-0001, produksi, hanya-baca)
 
 Pendaftar yang sudah diluluskan lalu ditagih daftar ulang tidak punya jalur koreksi:
+
 - Nominal SPP/uang pangkal **dibekukan ke `ppdb_entrance_bills`** saat terbit (ADR-059). Mengubah pengaturan gelombang tidak mengubah tagihan yang sudah ada (tagihan SPP 500.000, gelombang kini 250.000). Tidak ada aksi batalkan/terbit ulang.
 - `PpdbService::deleteApplicant` menolak bila pendaftar punya `payment_orders` (riwayat order harus tersimpan) dan tidak memeriksa tagihan; FK `ppdb_entrance_bills.ppdb_applicant_id` bersifat `restrictOnDelete`. Pendaftar uji dengan satu order pending tidak bisa dihapus walau biaya formulir sudah dibatalkan.
 - ADR-060 melarang keputusan kembali ke "Belum dinilai" setelah diumumkan; `score()` juga menolak ubah keputusan bila ada order uang pangkal.
@@ -23,6 +24,7 @@ Pendaftar yang sudah diluluskan lalu ditagih daftar ulang tidak punya jalur kore
 6. **Tidak berlaku** untuk pendaftar yang sudah dikonversi menjadi siswa, dan tidak mengubah alur pendaftar normal.
 
 ### Dampak
+
 - Migrasi aditif (`ppdb_entrance_bills`: `voided_at`, `voided_by`, `void_reason`; `ppdb_applicants`: `deleted_at`, `deleted_by`, `delete_reason`). Backup sebelum pasang (aturan produksi).
 - Menyentuh uang dan data keuangan: risiko T; **Claude meninjau setiap tugas**; baca `docs/PAYMENTS.md` penuh.
 - Uji wajib: tagihan batal tidak terhitung di `whereDoesntHave`; terbit ulang idempoten dan tidak ganda; webhook untuk order yang sudah dibatalkan; order paid menolak batal/hapus; hapus lalu daftar ulang nomor HP yang sama; kuota gelombang tidak menghitung arsip; lintas unit (`UnitScope`); portal wali/siswa tidak lagi menampilkan pendaftar arsip.
@@ -41,7 +43,7 @@ Pendaftar yang sudah diluluskan lalu ditagih daftar ulang tidak punya jalur kore
 ### Usulan keputusan
 
 1. **Definisi keluarga = siswa yang berbagi wali.** Tidak ada tabel "keluarga" baru dan tidak ada isian manual saudara. Bila satu siswa tertaut ke dua wali (ayah, ibu), keluarga digabung (komponen terhubung) agar tidak terpecah dua. Hanya siswa berstatus **aktif** dihitung; mutasi/DO/lulus tidak ikut dan tidak menggeser urutan.
-2. **Urutan anak** dihitung server, bukan diisi manual: tertua = anak ke-1 menurut `birth_date` (seri: `id` terkecil). Siswa tanpa tanggal lahir ditandai "perlu dilengkapi" dan **tidak** mendapat diskon otomatis sampai dilengkapi. *(Alternatif untuk pemilik: urutan menurut masuk yayasan; lihat pertanyaan terbuka.)*
+2. **Urutan anak** dihitung server, bukan diisi manual: tertua = anak ke-1 menurut `birth_date` (seri: `id` terkecil). Siswa tanpa tanggal lahir ditandai "perlu dilengkapi" dan **tidak** mendapat diskon otomatis sampai dilengkapi. _(Alternatif untuk pemilik: urutan menurut masuk yayasan; lihat pertanyaan terbuka.)_
 3. **Menu baru "Siswa Bersaudara"** di grup Keuangan Siswa (izin baru `siblings.view`, baca-saja untuk Kepala Unit dan Bendahara dalam cakupan unitnya; `UnitScope`): satu baris per keluarga (wali, HP, jumlah anak aktif, anak-anaknya: nama, unit, kelas, urutan, status diskon). Pencarian, saringan (jumlah anak, unit, diskon belum terpasang, data tidak lengkap), paginasi, ekspor. Wali tanpa anak tidak tampil; kartu ringkasan menunjuk "siswa belum punya wali" (tautan ke perbaikan data).
 4. **Aturan diskon saudara otomatis** (tabel baru `sibling_discount_rules`): per jenis tagihan, mulai dari anak ke-N, jenis `percent|fixed`, nilai, masa berlaku, aktif/nonaktif, alasan. Dihitung **saat tagihan terbit** (`BillingRunService`), tidak menyalin baris ke `student_discounts` (agar ikut berubah bila saudara keluar). Dicatat sebagai `InvoiceAdjustment` bertipe diskon dengan alasan "Potongan saudara (anak ke-N)". Bergabung dengan diskon manual di bawah batas nilai tagihan yang sudah ada (tidak pernah melebihi 100%); diskon manual tidak diubah.
 5. **Tidak berlaku mundur.** Tagihan yang sudah terbit (±2.758 SPP belum lunas hasil migrasi ADR-064) **tidak diubah otomatis**. Bila yayasan ingin, tersedia aksi terpisah "Terapkan ke tagihan belum lunas" dengan pratinjau jumlah/nominal dan konfirmasi, hanya untuk tagihan **tanpa pembayaran**, idempoten (tidak menambah potongan dua kali), diaudit. Aksi ini baru dibuat setelah pemilik menyetujui.
