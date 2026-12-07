@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Ppdb;
 
+use App\Enums\PaymentOrderPurpose;
+use App\Enums\PaymentOrderStatus;
 use App\Enums\Permission;
 use App\Enums\PpdbFlow;
+use App\Models\CashEntry;
 use App\Models\FeeType;
+use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
 use App\Models\PpdbEntranceBill;
 use App\Models\PpdbWave;
@@ -17,6 +21,7 @@ use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -166,9 +171,200 @@ final class PpdbEntranceBillService
         return $wave->spp_fee_type_id !== null ? $this->selectSpp($wave->unit_id, $wave->spp_fee_type_id) : null;
     }
 
-    /** Rincian uang pangkal (ADR-059) dan SPP bulan pertama dibekukan ke tagihan saat terbit. */
-    private function createBill(PpdbWave $wave, PpdbApplicant $applicant, ?FeeType $spp, CarbonImmutable $due, User $actor): PpdbEntranceBill
+    /**
+     * Batalkan tagihan daftar ulang yang belum dibayar dan tanpa uang masuk (ADR-067 butir 1).
+     * Urutan kunci: wave → applicant → bill → order.
+     */
+    public function voidBill(PpdbEntranceBill $bill, string $reason, User $actor): PpdbEntranceBill
     {
+        $owner = PpdbEntranceBill::query()->findOrFail($bill->id)->applicant()->firstOrFail();
+
+        return DB::transaction(function () use ($bill, $owner, $reason, $actor): PpdbEntranceBill {
+            $wave = PpdbWave::query()->whereKey($owner->ppdb_wave_id)->lockForUpdate()->firstOrFail();
+            $applicant = PpdbApplicant::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbEntranceBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
+            $orders = PaymentOrder::query()
+                ->where('ppdb_entrance_bill_id', $locked->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $this->authorize($wave, $actor);
+
+            return $this->voidLockedBill($applicant, $locked, $orders, $reason, $actor);
+        });
+    }
+
+    /**
+     * Pratinjau selisih nominal sebelum menerbitkan ulang tagihan daftar ulang (ADR-067 butir 2).
+     *
+     * @return array{current_amount: int, current_lines: list<array{label: string, amount: int}>, new_amount: int, new_lines: list<array{label: string, amount: int}>, difference: int, due_at: string}
+     */
+    public function previewReissue(PpdbEntranceBill $bill, User $actor): array
+    {
+        $bill->loadMissing(['applicant.wave.academicYear']);
+        $applicant = $bill->applicant;
+        $wave = $applicant->wave;
+        $this->authorize($wave, $actor);
+
+        if ($wave->entrance_fee === null) {
+            throw ValidationException::withMessages(['bill' => 'Atur uang pangkal gelombang terlebih dahulu.']);
+        }
+
+        $spp = $wave->spp_fee_type_id !== null
+            ? $this->selectableSppTypes($wave->unit_id)->find($wave->spp_fee_type_id)
+            : null;
+        $payload = $this->resolveBillPayload($wave, $applicant, $spp);
+
+        $previewLines = $payload['entrance_lines'] === null
+            ? [['label' => 'Uang pangkal', 'amount' => $payload['entrance_amount']]]
+            : array_map(static fn (array $line): array => ['label' => $line['name'], 'amount' => $line['amount']], $payload['entrance_lines']);
+
+        if ($payload['spp_period'] !== null) {
+            $previewLines[] = [
+                'label' => 'SPP '.CarbonImmutable::parse($payload['spp_period'])->settings(['locale' => 'id'])->translatedFormat('F Y'),
+                'amount' => $payload['spp_amount'],
+            ];
+        }
+
+        return [
+            'current_amount' => $bill->amount,
+            'current_lines' => $bill->lines(),
+            'new_amount' => $payload['amount'],
+            'new_lines' => $previewLines,
+            'difference' => $payload['amount'] - $bill->amount,
+            'due_at' => $bill->due_at->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Terbitkan ulang tagihan daftar ulang memakai pengaturan gelombang saat ini dan tenggat lama (ADR-067 butir 2).
+     * Satu transaksi; pada gagal, tagihan lama tetap utuh. Idempoten bila dipanggil ulang pada tagihan yang sudah diganti.
+     */
+    public function reissueBill(PpdbEntranceBill $bill, string $reason, User $actor): PpdbEntranceBill
+    {
+        $owner = PpdbEntranceBill::query()->findOrFail($bill->id)->applicant()->firstOrFail();
+
+        return DB::transaction(function () use ($bill, $owner, $reason, $actor): PpdbEntranceBill {
+            $wave = PpdbWave::query()->whereKey($owner->ppdb_wave_id)->lockForUpdate()->firstOrFail();
+            $applicant = PpdbApplicant::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbEntranceBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
+            $orders = PaymentOrder::query()
+                ->where('ppdb_entrance_bill_id', $locked->id)
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $this->authorize($wave, $actor);
+
+            if ($locked->isVoided()) {
+                $existingActive = $applicant->entranceBill()->first();
+                if ($existingActive !== null) {
+                    return $existingActive;
+                }
+
+                throw ValidationException::withMessages(['bill' => 'Tagihan daftar ulang ini sudah dibatalkan.']);
+            }
+
+            if ($wave->flow !== PpdbFlow::Staged || $applicant->decision !== 'passed' || $applicant->disqualified_at !== null) {
+                throw ValidationException::withMessages(['bill' => 'Tagihan hanya dapat diterbitkan ulang untuk pendaftar berstatus lulus dan aktif.']);
+            }
+
+            $wave->loadMissing('academicYear');
+            if ($wave->hasAcademicYearStarted()) {
+                throw ValidationException::withMessages(['bill' => 'Tagihan tidak dapat diterbitkan ulang setelah tahun ajaran dimulai.']);
+            }
+
+            if ($wave->entrance_fee === null) {
+                throw ValidationException::withMessages(['bill' => 'Atur uang pangkal gelombang terlebih dahulu.']);
+            }
+
+            $this->voidLockedBill($applicant, $locked, $orders, $reason, $actor);
+
+            return $this->createBill($wave, $applicant, $this->sppFor($wave), $locked->due_at, $actor);
+        });
+    }
+
+    /**
+     * @param  Collection<int, PaymentOrder>  $orders
+     */
+    private function voidLockedBill(PpdbApplicant $applicant, PpdbEntranceBill $locked, Collection $orders, string $reason, User $actor): PpdbEntranceBill
+    {
+        $trimmed = trim($reason);
+        if ($trimmed === '' || mb_strlen($trimmed) > 1000) {
+            throw ValidationException::withMessages(['reason' => 'Alasan pembatalan wajib diisi (maksimal 1000 karakter).']);
+        }
+
+        if ($applicant->status === PpdbApplicant::CONVERTED) {
+            throw ValidationException::withMessages(['bill' => 'Tagihan pendaftar yang sudah menjadi siswa tidak dapat dibatalkan.']);
+        }
+
+        if ($locked->isVoided()) {
+            return $locked;
+        }
+
+        if ($locked->paid_at !== null || $locked->cash_entry_id !== null || $locked->payment_order_id !== null) {
+            throw ValidationException::withMessages(['bill' => 'Tagihan daftar ulang yang sudah dibayar tidak dapat dibatalkan.']);
+        }
+
+        $hasActiveCash = CashEntry::query()
+            ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+            ->where('source_id', $locked->id)
+            ->whereNull('reverses_entry_id')
+            ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+            ->exists();
+        if ($hasActiveCash) {
+            throw ValidationException::withMessages(['bill' => 'Tagihan memiliki entri kas aktif sehingga tidak dapat dibatalkan.']);
+        }
+
+        foreach ($orders as $order) {
+            if ($order->status === PaymentOrderStatus::Paid) {
+                throw ValidationException::withMessages(['bill' => 'Tagihan memiliki order pembayaran berstatus lunas sehingga tidak dapat dibatalkan.']);
+            }
+        }
+
+        foreach ($orders as $order) {
+            if ($order->status === PaymentOrderStatus::Pending) {
+                $order->forceFill(['status' => PaymentOrderStatus::Cancelled])->save();
+                $this->audit->record(
+                    'payment_order.cancelled',
+                    $order,
+                    ['status' => PaymentOrderStatus::Pending->value],
+                    [
+                        'status' => PaymentOrderStatus::Cancelled->value,
+                        'reason' => $trimmed,
+                        'ppdb_entrance_bill_id' => $locked->id,
+                    ],
+                    $actor->id,
+                );
+            }
+        }
+
+        $locked->forceFill([
+            'voided_at' => CarbonImmutable::now(AppTimezone::name()),
+            'voided_by' => $actor->id,
+            'void_reason' => $trimmed,
+        ])->save();
+
+        $this->audit->record(
+            'ppdb.entrance_bill_voided',
+            $locked,
+            null,
+            $locked->only(['ppdb_applicant_id', 'amount', 'voided_at', 'voided_by', 'void_reason']),
+            $actor->id,
+        );
+
+        return $locked;
+    }
+
+    /**
+     * @return array{amount: int, entrance_amount: int, entrance_lines: list<array{name: string, amount: int}>|null, spp_fee_type_id: int|null, spp_amount: int, spp_period: string|null}
+     */
+    private function resolveBillPayload(PpdbWave $wave, PpdbApplicant $applicant, ?FeeType $spp): array
+    {
+        $wave->loadMissing('academicYear');
         $sppPeriod = $spp !== null ? $wave->academicYear->starts_on->toImmutable()->startOfMonth()->toDateString() : null;
         $sppAmount = $spp === null ? 0 : ($wave->spp_amount ?? $spp->default_amount);
         $entranceAmount = (match ($applicant->gender) {
@@ -180,15 +376,30 @@ final class PpdbEntranceBillService
         if ($lines !== null) {
             $entranceAmount = array_sum(array_column($lines, 'amount'));
         }
-        $bill = PpdbEntranceBill::query()->create([
-            'ppdb_applicant_id' => $applicant->id,
-            'amount' => $entranceAmount + $sppAmount,
-            'entrance_amount' => $entranceAmount,
+
+        return [
+            'amount' => (int) $entranceAmount + $sppAmount,
+            'entrance_amount' => (int) $entranceAmount,
             'entrance_lines' => $lines,
             'spp_fee_type_id' => $spp?->id,
             'spp_amount' => $sppAmount,
             'spp_period' => $sppPeriod,
-            'issued_at' => CarbonImmutable::now(AppTimezone::name()), 'due_at' => $due,
+        ];
+    }
+
+    /** Rincian uang pangkal (ADR-059) dan SPP bulan pertama dibekukan ke tagihan saat terbit. */
+    private function createBill(PpdbWave $wave, PpdbApplicant $applicant, ?FeeType $spp, CarbonImmutable $due, User $actor): PpdbEntranceBill
+    {
+        if ($applicant->entranceBill()->exists()) {
+            throw ValidationException::withMessages(['bill' => 'Pendaftar sudah memiliki tagihan daftar ulang aktif.']);
+        }
+
+        $payload = $this->resolveBillPayload($wave, $applicant, $spp);
+        $bill = PpdbEntranceBill::query()->create([
+            'ppdb_applicant_id' => $applicant->id,
+            ...$payload,
+            'issued_at' => CarbonImmutable::now(AppTimezone::name()),
+            'due_at' => $due,
         ]);
         $this->audit->record('ppdb.entrance_bill_issued', $bill, null, $bill->only(['ppdb_applicant_id', 'amount', 'entrance_amount', 'entrance_lines', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at']), $actor->id);
 

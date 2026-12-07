@@ -47,7 +47,7 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 
 **P-36 Koreksi pendaftar PPDB** (ADR-067, arahan pemilik 2026-12-06). Pelaksana: **Gemini di worktree** `/var/www/madrasah-terpadu-wt/<tugas>`; tinjau Claude tiap tugas; **tidak boleh checkout/build di folder produksi**. Kasus nyata: RA-0001 (id 22, produksi) tidak bisa dihapus/dikoreksi. Urutan: T-2431 → T-2432 → T-2433 → T-2434.
 
-- [ ] **T-2431 Batalkan & terbit ulang tagihan daftar ulang** (risiko T, uang) — migrasi kolom `voided_*`, `voidBill`/`reissueBill`, cakupan tagihan aktif, audit, tes (lihat ADR-067 butir 1–2 dan daftar uji).
+- [x] **T-2431 Batalkan & terbit ulang tagihan daftar ulang** (risiko T, uang) — migrasi kolom `voided_*`, `voidBill`/`reissueBill`, cakupan tagihan aktif, audit, tes (lihat ADR-067 butir 1–2 dan daftar uji).
 - [ ] **T-2432 Kembalikan keputusan ke Belum dinilai** (risiko T) — `resetDecision` (butir 3), pengecualian ADR-060 terbatas.
 - [ ] **T-2433 Hapus pendaftar = arsip** (risiko T) — `SoftDeletes` + migrasi, `deleteApplicant` baru (butir 4), kuota/daftar/laporan tidak menghitung arsip.
 - [ ] **T-2434 UI aksi koreksi** (risiko S) — butir 5, dialog + alasan wajib + penjelasan bila tidak bisa; Playwright 360/1280; `## Design Gate`. Tanpa mockup baru: pakai pola menu aksi/dialog yang sudah ada di Data Pendaftar.

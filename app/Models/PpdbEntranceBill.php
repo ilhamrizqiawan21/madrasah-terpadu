@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,7 +30,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $late_approved_at
  * @property int|null $late_approved_by
  * @property string|null $late_approval_reason
+ * @property CarbonImmutable|null $voided_at
+ * @property int|null $voided_by
+ * @property string|null $void_reason
  * @property-read PpdbApplicant $applicant
+ * @property-read User|null $voidedBy
  */
 #[Fillable(['ppdb_applicant_id', 'amount', 'entrance_amount', 'entrance_lines', 'spp_fee_type_id', 'spp_amount', 'spp_period', 'issued_at', 'due_at'])]
 class PpdbEntranceBill extends Model
@@ -46,6 +51,7 @@ class PpdbEntranceBill extends Model
             'spp_period' => 'immutable_date', 'issued_at' => 'immutable_datetime',
             'due_at' => 'immutable_datetime', 'paid_at' => 'immutable_datetime',
             'late_approved_at' => 'immutable_datetime',
+            'voided_at' => 'immutable_datetime',
         ];
     }
 
@@ -53,6 +59,21 @@ class PpdbEntranceBill extends Model
     public function applicant(): BelongsTo
     {
         return $this->belongsTo(PpdbApplicant::class, 'ppdb_applicant_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('voided_at');
     }
 
     /** @return BelongsTo<FeeType, $this> */
@@ -88,8 +109,13 @@ class PpdbEntranceBill extends Model
         return $this->paid_at !== null;
     }
 
+    public function isVoided(): bool
+    {
+        return $this->voided_at !== null;
+    }
+
     public function isOverdue(): bool
     {
-        return $this->paid_at === null && CarbonImmutable::now(AppTimezone::name())->gt($this->due_at);
+        return $this->voided_at === null && $this->paid_at === null && CarbonImmutable::now(AppTimezone::name())->gt($this->due_at);
     }
 }

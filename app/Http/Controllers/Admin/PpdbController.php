@@ -529,6 +529,7 @@ class PpdbController extends Controller
         $reregistration = app(PpdbReregistrationPolicy::class);
         $now = CarbonImmutable::now($tz);
         $entranceBills = PpdbEntranceBill::query()
+            ->active()
             ->with(['applicant.unit:id,code', 'applicant.wave:id,name,reregistration_final_on'])
             ->whereHas('applicant', function (Builder $q) use ($unitId, $search): void {
                 $q->when($unitId !== null, fn (Builder $u) => $u->where('unit_id', $unitId))

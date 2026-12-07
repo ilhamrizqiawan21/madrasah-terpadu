@@ -61,6 +61,9 @@ final class PpdbEntrancePaymentService
 
     public function assertPayable(PpdbEntranceBill $bill, PpdbApplicant $applicant): void
     {
+        if ($bill->isVoided()) {
+            throw ValidationException::withMessages(['bill' => 'Tagihan daftar ulang sudah dibatalkan.']);
+        }
         $applicant->assertNotDisqualified();
         $applicant->assertNotExpired();
         if ($applicant->wave->flow !== PpdbFlow::Staged || ! $applicant->isResultAnnounced() || $applicant->decision !== 'passed') {
@@ -83,8 +86,8 @@ final class PpdbEntrancePaymentService
             if ($applicant->wave->reregistration_final_on !== null) {
                 throw ValidationException::withMessages(['bill' => 'Pembayaran terlambat mengikuti kuota dan batas akhir daftar ulang.']);
             }
-            if (trim($reason) === '' || mb_strlen($reason) > 1000 || $locked->paid_at !== null) {
-                throw ValidationException::withMessages(['reason' => 'Alasan persetujuan wajib diisi, maksimal 1000 karakter, untuk tagihan belum lunas.']);
+            if (trim($reason) === '' || mb_strlen($reason) > 1000 || $locked->paid_at !== null || $locked->isVoided()) {
+                throw ValidationException::withMessages(['reason' => 'Alasan persetujuan wajib diisi, maksimal 1000 karakter, untuk tagihan aktif belum lunas.']);
             }
             $applicant->assertNotDisqualified();
             if ($applicant->decision !== 'passed' || ! $applicant->isResultAnnounced()) {
@@ -133,6 +136,9 @@ final class PpdbEntrancePaymentService
         return $this->withLockedBill($bill, function (PpdbEntranceBill $locked, PpdbApplicant $applicant) use ($order): string {
             if ($locked->paid_at !== null) {
                 return $locked->payment_order_id === $order->id ? 'duplicate' : 'overpaid';
+            }
+            if ($locked->isVoided()) {
+                return 'overpaid';
             }
             $paidAt = $this->gatewayPaidAt($order);
             if ($applicant->wave->reregistration_final_on !== null) {
