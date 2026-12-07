@@ -1,0 +1,12 @@
+[
+    {
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "com.dikolaka.madrasah",
+            "sha256_cert_fingerprints": [
+                "E0:1D:19:22:87:E2:C6:F3:43:63:46:1B:02:C1:2B:05:A5:43:38:1D:4C:1D:1D:6A:C6:95:92:1F:62:87:C6:1F"
+            ]
+        }
+    }
+]
