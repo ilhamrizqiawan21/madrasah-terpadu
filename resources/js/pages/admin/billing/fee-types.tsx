@@ -36,7 +36,7 @@ type FeeTypeRow = {
     unit_name: string;
     name: string;
     category: string;
-    recurrence: 'monthly' | 'once';
+    recurrence: 'monthly' | 'once' | 'yearly';
     recurrence_label: string;
     default_amount: number;
     is_active: boolean;
@@ -64,7 +64,7 @@ type FeeTypeForm = {
     unit_id: string;
     name: string;
     category: string;
-    recurrence: 'monthly' | 'once';
+    recurrence: 'monthly' | 'once' | 'yearly';
     default_amount: string;
 };
 
@@ -337,7 +337,7 @@ export default function FeeTypesIndex({
                     icon={Tags}
                     accent="teal"
                     title="Jenis tagihan"
-                    description="Master pos tagihan per unit, sifat bulanan atau sekali, dan nominal bawaan."
+                    description="Master pos tagihan per unit, sifat bulanan, tahunan, atau sekali, dan nominal bawaan."
                     actions={
                         canManage ? (
                             <Button onClick={openCreate}>

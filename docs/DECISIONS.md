@@ -3,6 +3,16 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-069 — Sifat jenis tagihan "Tahunan" (Diterima pemilik 2026-12-07, masukan guru lewat klien)
+
+**Konteks:** Guru menyatakan Montesori RA dan Outing Class RA dibayar setiap tahun, tetapi berlabel "(Sekali)" di Jenis Tagihan dan menu Terbitkan Tagihan. Di kode, sifat `once` sudah ditagih per tahun ajaran aktif (periode = `starts_on` tahun ajaran, deskripsi memakai nama tahun ajaran, unik per siswa + jenis + periode), jadi hitungannya benar; yang menyesatkan adalah namanya.
+
+**Keputusan:**
+
+1. Tambah nilai `yearly` ("Tahunan") pada `FeeRecurrence`. Perilakunya **identik** dengan `once` yang berlaku sekarang (`usesAcademicYearPeriod()`): satu tagihan per siswa per tahun ajaran aktif, tahun ajaran baru boleh terbit lagi. Tanpa migrasi (kolom `recurrence` string); tagihan yang sudah terbit tidak berubah.
+2. `once` ("Sekali") tidak diubah perilakunya. Catatan terbuka, **tidak dikerjakan**: `once` juga ditagih ulang bila tahun ajaran berganti (mis. Uang Pangkal), kecuali sudah lunas lewat PPDB; menguncinya "sekali seumur siswa" butuh keputusan pemilik tersendiri.
+3. Data: ubah sifat Montesori RA dan Outing Class RA menjadi Tahunan lewat menu Jenis Tagihan (aman, tanpa dampak ke tagihan lama).
+
 ## ADR-068 — Riwayat pembayaran PPDB tampil di Kartu SPP siswa (Diterima pemilik 2026-12-07, permintaan klien)
 
 **Konteks:** Klien menguji alur PPDB RA 2027/2028 sampai siswa masuk kelas, lalu membuka Kartu SPP siswa (andi, RA-0002): biaya pendaftaran dan uang pangkal tidak tampil, sehingga riwayat terasa terpotong. Penyebab: biaya formulir tersimpan di `ppdb_applicants` (`fee_amount`, `fee_paid_at`) dan uang pangkal di `ppdb_entrance_bills` (rincian `entrance_lines`), keduanya sudah tercatat di Buku Kas. Kartu SPP hanya membaca `invoices`/`payments`. Konversi hanya membuat invoice SPP bulan pertama (dilewati bila gelombang memilih "Tanpa SPP bulan pertama").

@@ -213,6 +213,42 @@ test('terbit ulang tidak menggandakan tagihan dan tagihan sekali memakai tanggal
     expect(Invoice::query()->count())->toBe(1);
 });
 
+test('jenis tagihan Tahunan terbit satu kali per tahun ajaran aktif dan terbit lagi di tahun ajaran berikutnya', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    enableBillingForRun($admin);
+
+    $ra = Unit::factory()->create(['code' => 'RA']);
+    $year = AcademicYear::factory()->active()->create(['name' => '2026/2027', 'starts_on' => '2026-07-13', 'ends_on' => '2027-06-20']);
+    $student = Student::factory()->create(['unit_id' => $ra->id, 'status' => StudentStatus::Active]);
+    $fee = FeeType::factory()->create(['unit_id' => $ra->id, 'name' => 'Montesori RA', 'recurrence' => 'yearly', 'default_amount' => 800000]);
+
+    $payload = [
+        'fee_type_id' => $fee->id,
+        'target_type' => BillingTargetType::Students->value,
+        'student_ids' => [$student->id],
+        'due_mode' => 'date',
+        'due_date' => '2026-08-01',
+        'default_amount' => 800000,
+    ];
+
+    $this->actingAs($admin)->post(route('admin.billing-runs.store'), $payload)->assertRedirect();
+    $this->actingAs($admin)->post(route('admin.billing-runs.store'), $payload)->assertRedirect();
+
+    $invoice = Invoice::query()->firstOrFail();
+    expect(Invoice::query()->count())->toBe(1)
+        ->and($invoice->period?->toDateString())->toBe('2026-07-13')
+        ->and($invoice->description)->toBe('Montesori RA — 2026/2027');
+
+    // Tahun ajaran berikutnya diaktifkan: tagihan tahun baru boleh terbit, tagihan lama tetap.
+    $year->update(['is_active' => false]);
+    AcademicYear::factory()->active()->create(['name' => '2027/2028', 'starts_on' => '2027-07-12', 'ends_on' => '2028-06-20']);
+    $this->actingAs($admin)->post(route('admin.billing-runs.store'), $payload)->assertRedirect();
+
+    expect(Invoice::query()->count())->toBe(2)
+        ->and(Invoice::query()->orderByDesc('id')->first()?->description)->toBe('Montesori RA — 2027/2028');
+});
+
 test('penerbitan tagihan idempoten di MariaDB', function (): void {
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);

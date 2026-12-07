@@ -31,7 +31,7 @@ type FeeTypeOption = {
     unit_id: number | null;
     name: string;
     category: string;
-    recurrence: 'monthly' | 'once';
+    recurrence: 'monthly' | 'once' | 'yearly';
     default_amount: number;
 };
 
@@ -373,7 +373,9 @@ export default function BillingIssuePage({
                                                 {ft.name} (
                                                 {ft.recurrence === 'monthly'
                                                     ? 'Bulanan'
-                                                    : 'Sekali'}
+                                                    : ft.recurrence === 'yearly'
+                                                      ? 'Tahunan'
+                                                      : 'Sekali'}
                                                 )
                                             </SelectItem>
                                         ))}
@@ -584,8 +586,8 @@ export default function BillingIssuePage({
                                 </>
                             ) : (
                                 <div className="rounded-md border border-border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground md:col-span-2">
-                                    Tagihan sekali terbit memakai periode mulai
-                                    tahun ajaran aktif:{' '}
+                                    Tagihan sekali atau tahunan memakai periode
+                                    mulai tahun ajaran aktif:{' '}
                                     <strong className="text-foreground">
                                         {activeYear?.label ??
                                             'Belum ada tahun ajaran aktif'}

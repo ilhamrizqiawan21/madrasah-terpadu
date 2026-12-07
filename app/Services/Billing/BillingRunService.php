@@ -7,7 +7,6 @@ namespace App\Services\Billing;
 use App\Domain\Billing\BillingPeriod;
 use App\Domain\Billing\InvoiceStatusResolver;
 use App\Enums\BillingTargetType;
-use App\Enums\FeeRecurrence;
 use App\Enums\InvoiceAdjustmentType;
 use App\Enums\InvoiceStatus;
 use App\Enums\StudentStatus;
@@ -151,7 +150,7 @@ final class BillingRunService
                     'nis' => $student->nis,
                     'classroom_name' => $classroomName,
                     'period' => $periodDate,
-                    'period_label' => $feeType->recurrence === FeeRecurrence::Once
+                    'period_label' => $feeType->recurrence->usesAcademicYearPeriod()
                         ? ($activeYear !== null ? $activeYear->name : $periodDate)
                         : $period->translatedFormat('M Y'),
                     'description' => $description,
@@ -458,10 +457,10 @@ final class BillingRunService
         $feeType = FeeType::query()->findOrFail((int) $data['fee_type_id']);
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
 
-        if ($feeType->recurrence === FeeRecurrence::Once) {
+        if ($feeType->recurrence->usesAcademicYearPeriod()) {
             if ($activeYear === null) {
                 throw ValidationException::withMessages([
-                    'fee_type_id' => 'Aktifkan tahun ajaran terlebih dahulu sebelum menerbitkan tagihan sekali.',
+                    'fee_type_id' => 'Aktifkan tahun ajaran terlebih dahulu sebelum menerbitkan tagihan sekali atau tahunan.',
                 ]);
             }
 

@@ -78,7 +78,7 @@ final class BillingPeriod
         CarbonImmutable $period,
         ?string $academicYearName = null,
     ): string {
-        if ($recurrence === FeeRecurrence::Once) {
+        if ($recurrence->usesAcademicYearPeriod()) {
             return $academicYearName !== null && $academicYearName !== ''
                 ? "{$feeTypeName} — {$academicYearName}"
                 : $feeTypeName;
