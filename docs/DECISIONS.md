@@ -3,6 +3,66 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-067 — Koreksi pendaftar PPDB setelah diluluskan: batalkan tagihan daftar ulang, terbit ulang, dan hapus pendaftar uji (Diterima pemilik 2026-12-06 sebagai arahan; rincian teknis menunggu tinjauan Claude)
+
+### Konteks (pemeriksaan Claude pada RA-0001, produksi, hanya-baca)
+
+Pendaftar yang sudah diluluskan lalu ditagih daftar ulang tidak punya jalur koreksi:
+- Nominal SPP/uang pangkal **dibekukan ke `ppdb_entrance_bills`** saat terbit (ADR-059). Mengubah pengaturan gelombang tidak mengubah tagihan yang sudah ada (tagihan SPP 500.000, gelombang kini 250.000). Tidak ada aksi batalkan/terbit ulang.
+- `PpdbService::deleteApplicant` menolak bila pendaftar punya `payment_orders` (riwayat order harus tersimpan) dan tidak memeriksa tagihan; FK `ppdb_entrance_bills.ppdb_applicant_id` bersifat `restrictOnDelete`. Pendaftar uji dengan satu order pending tidak bisa dihapus walau biaya formulir sudah dibatalkan.
+- ADR-060 melarang keputusan kembali ke "Belum dinilai" setelah diumumkan; `score()` juga menolak ubah keputusan bila ada order uang pangkal.
+- `PpdbApplicant` belum memakai SoftDeletes.
+
+### Keputusan
+
+1. **Batalkan tagihan daftar ulang** (`PpdbEntranceBillService::voidBill`): hanya bila `paid_at` kosong **dan** tidak ada pembayaran/entri kas aktif terkait (`ppdb_entrance_payments`, order berstatus `paid`). Alasan wajib. Order `ppdb_entrance_fee` berstatus pending dibatalkan (`cancelled`) di transaksi yang sama. Baris tagihan **tidak dihapus**: tambah kolom `voided_at`, `voided_by`, `void_reason`; tagihan batal tidak dihitung sebagai tagihan aktif (relasi `entranceBill` dan `whereDoesntHave('entranceBill')` memakai cakupan "tidak batal"), dan batas unik satu-tagihan-aktif-per-pendaftar dijaga. Audit `ppdb.entrance_bill_voided`. Order pending yang sudah dikirim ke Midtrans: ikuti urutan kunci `wave → applicant → bill → order` dan aturan webhook di `docs/PAYMENTS.md`; dana yang sempat masuk tetap diperlakukan sebagai overpaid/ditinjau, tidak diabaikan.
+2. **Terbitkan ulang tagihan** (`reissueBill`): batalkan lalu terbitkan lagi memakai pengaturan gelombang saat ini (SPP, rincian uang pangkal per kelamin), tenggat baru = tenggat tagihan lama (bukan reset). Tampilkan pratinjau selisih nominal sebelum konfirmasi. Hanya untuk tagihan belum dibayar. Hanya satu transaksi; pada gagal, tagihan lama tetap utuh.
+3. **Kembalikan keputusan ke "Belum dinilai"** (`PpdbService::resetDecision`, pengecualian terbatas ADR-060): hanya bila pendaftar tidak punya tagihan aktif, tidak ada order uang pangkal pending/paid, dan tidak ada pembayaran. Alasan wajib. Mengosongkan `decision` dan `result_announced_at`; pendaftar tidak lagi terlihat lulus di portal. Audit `ppdb.decision_reset`. Bila belum diumumkan, perilaku lama tidak berubah.
+4. **Hapus pendaftar = arsip (soft delete), bukan hapus permanen.** Tambah `SoftDeletes` pada `PpdbApplicant` (migrasi `deleted_at`, `deleted_by`, `delete_reason`). `deleteApplicant` diganti: izinkan bila belum jadi siswa (`CONVERTED` ditolak) dan **tidak ada uang yang benar-benar diterima**: tidak ada tagihan daftar ulang terbayar, tidak ada order `paid`, dan biaya formulir sudah dibatalkan (kas sudah dibalik) atau memang tidak pernah dibayar. Tagihan aktif dan order pending dibatalkan otomatis di transaksi yang sama (butir 1), alasan wajib, riwayat order/tagihan tetap tersimpan. Akun login pendaftar/wali dari pendaftaran dinonaktifkan (bukan `forceDelete` bila akun itu dipakai tautan lain; tetap hapus bila yatim seperti sekarang). Setelah diarsipkan: tidak muncul di daftar, kuota, jadwal seleksi, laporan; nomor pendaftaran tidak dipakai ulang. Pendaftar dengan uang diterima tetap tidak bisa dihapus: pesan menunjuk "Gugurkan" atau tinjauan keuangan.
+5. **UI** (Data Pendaftar › menu aksi per baris, dan halaman pendaftar): aksi "Batalkan tagihan daftar ulang", "Terbitkan ulang tagihan", "Kembalikan ke Belum dinilai", "Hapus pendaftar", masing-masing dialog konfirmasi dengan alasan wajib, tampil hanya bila syarat server terpenuhi; bila tidak, tampilkan **alasan** kenapa tidak bisa (bukan tombol mati tanpa penjelasan). Izin: `ppdb.manage` dan `UnitScope` seperti aksi pendaftar lain. Tidak memakai peringatan merah berlebihan; teks konfirmasi menyebut dampaknya.
+6. **Tidak berlaku** untuk pendaftar yang sudah dikonversi menjadi siswa, dan tidak mengubah alur pendaftar normal.
+
+### Dampak
+- Migrasi aditif (`ppdb_entrance_bills`: `voided_at`, `voided_by`, `void_reason`; `ppdb_applicants`: `deleted_at`, `deleted_by`, `delete_reason`). Backup sebelum pasang (aturan produksi).
+- Menyentuh uang dan data keuangan: risiko T; **Claude meninjau setiap tugas**; baca `docs/PAYMENTS.md` penuh.
+- Uji wajib: tagihan batal tidak terhitung di `whereDoesntHave`; terbit ulang idempoten dan tidak ganda; webhook untuk order yang sudah dibatalkan; order paid menolak batal/hapus; hapus lalu daftar ulang nomor HP yang sama; kuota gelombang tidak menghitung arsip; lintas unit (`UnitScope`); portal wali/siswa tidak lagi menampilkan pendaftar arsip.
+
+## ADR-066 — Siswa Bersaudara: daftar keluarga dan diskon saudara otomatis (Usulan, 2026-12-06, permintaan klien)
+
+**Status:** Usulan (menunggu keputusan pemilik; besaran diskon menunggu yayasan). Pelaksana kode: **Gemini**; tinjau wajib Claude (menyentuh uang). Mockup: `docs/mockup/siswa-bersaudara.html`.
+
+### Konteks (hasil pemeriksaan Claude 2026-12-06, produksi, hanya-baca)
+
+- Saudara sudah **terhubung lewat wali yang sama** (`guardian_student`; satu nomor HP = satu akun wali = banyak anak). 179 wali, 238 siswa; 43 keluarga ≥2 anak (33 dua, 3 tiga, 7 empat). 15 siswa belum punya wali; 16 wali belum punya anak.
+- Profil siswa menampilkan panel "Saudara di yayasan" (`StudentProfileService::siblings`, maks 10). Isian PPDB `sibling_student_ids` hanya catatan, tidak dipakai di mana pun.
+- Diskon hanya `student_discounts` (manual per siswa per jenis tagihan, persen/nominal, masa berlaku; diterapkan `BillingRunService` sebagai `InvoiceAdjustment` saat terbit tagihan). Produksi: 0 diskon. Tidak ada aturan otomatis dan tidak ada menu daftar keluarga.
+- Klien meminta: (1) cara menghubungkan saudara untuk fasilitas diskon, (2) menu daftar siswa bersaudara untuk pelacakan (sampai 4 anak), (3) kejelasan dashboard wali dan nomor HP.
+
+### Usulan keputusan
+
+1. **Definisi keluarga = siswa yang berbagi wali.** Tidak ada tabel "keluarga" baru dan tidak ada isian manual saudara. Bila satu siswa tertaut ke dua wali (ayah, ibu), keluarga digabung (komponen terhubung) agar tidak terpecah dua. Hanya siswa berstatus **aktif** dihitung; mutasi/DO/lulus tidak ikut dan tidak menggeser urutan.
+2. **Urutan anak** dihitung server, bukan diisi manual: tertua = anak ke-1 menurut `birth_date` (seri: `id` terkecil). Siswa tanpa tanggal lahir ditandai "perlu dilengkapi" dan **tidak** mendapat diskon otomatis sampai dilengkapi. *(Alternatif untuk pemilik: urutan menurut masuk yayasan; lihat pertanyaan terbuka.)*
+3. **Menu baru "Siswa Bersaudara"** di grup Keuangan Siswa (izin baru `siblings.view`, baca-saja untuk Kepala Unit dan Bendahara dalam cakupan unitnya; `UnitScope`): satu baris per keluarga (wali, HP, jumlah anak aktif, anak-anaknya: nama, unit, kelas, urutan, status diskon). Pencarian, saringan (jumlah anak, unit, diskon belum terpasang, data tidak lengkap), paginasi, ekspor. Wali tanpa anak tidak tampil; kartu ringkasan menunjuk "siswa belum punya wali" (tautan ke perbaikan data).
+4. **Aturan diskon saudara otomatis** (tabel baru `sibling_discount_rules`): per jenis tagihan, mulai dari anak ke-N, jenis `percent|fixed`, nilai, masa berlaku, aktif/nonaktif, alasan. Dihitung **saat tagihan terbit** (`BillingRunService`), tidak menyalin baris ke `student_discounts` (agar ikut berubah bila saudara keluar). Dicatat sebagai `InvoiceAdjustment` bertipe diskon dengan alasan "Potongan saudara (anak ke-N)". Bergabung dengan diskon manual di bawah batas nilai tagihan yang sudah ada (tidak pernah melebihi 100%); diskon manual tidak diubah.
+5. **Tidak berlaku mundur.** Tagihan yang sudah terbit (±2.758 SPP belum lunas hasil migrasi ADR-064) **tidak diubah otomatis**. Bila yayasan ingin, tersedia aksi terpisah "Terapkan ke tagihan belum lunas" dengan pratinjau jumlah/nominal dan konfirmasi, hanya untuk tagihan **tanpa pembayaran**, idempoten (tidak menambah potongan dua kali), diaudit. Aksi ini baru dibuat setelah pemilik menyetujui.
+6. **Halaman aturan** di Diskon & Beasiswa (tab baru "Aturan Saudara"), izin `fee_types.manage` seperti halaman diskon. Tampilkan pratinjau dampak (berapa siswa terkena, total potongan per bulan) sebelum aturan diaktifkan.
+7. **Wali dan nomor HP: tidak ada perubahan perilaku.** Satu HP = satu akun wali = banyak anak, pindah anak lewat pemilih anak. Tambahan kecil: portal wali menampilkan potongan saudara pada rincian tagihan lewat alasan penyesuaian yang sudah ada (tanpa menu baru).
+
+### Dampak data dan risiko
+
+- Migrasi aditif: `sibling_discount_rules`, izin baru (`siblings.view`) lewat `RolesAndPermissionsSeeder` + `permission:cache-reset` saat dipasang. Tanpa perubahan tabel siswa/wali.
+- **Menyentuh uang (risiko T).** Wajib baca `docs/PAYMENTS.md` penuh sebelum kode. Uji: urutan anak (kembar/seri), saudara keluar, tanpa tanggal lahir, aturan + diskon manual bersamaan (batas 100%), penerbitan ulang idempoten, lintas unit, cakupan unit pada menu, ekspor.
+- Aturan nonaktif secara bawaan; tidak ada diskon berlaku sampai pemilik/yayasan mengisinya.
+
+### Pertanyaan terbuka (perlu jawaban yayasan/pemilik sebelum T-2429)
+
+1. Besaran: anak ke-2, ke-3, ke-4 dapat berapa (persen atau nominal)? Anak ke-1 tanpa potongan?
+2. Berlaku untuk jenis tagihan apa saja (SPP saja, atau Uang Pangkal/lainnya)?
+3. Urutan anak menurut tanggal lahir (usulan) atau menurut urutan masuk yayasan?
+4. Saudara yang bersekolah lintas unit (MI + MTs + pesantren) dihitung satu keluarga untuk diskon?
+5. Aksi "terapkan ke tagihan belum lunas" (butir 5): perlu atau cukup berlaku untuk tagihan baru?
+6. Wali tidak punya anak (16) dan siswa tanpa wali (15): dibersihkan oleh admin sebelum aturan diaktifkan?
+
 ## ADR-064 — Reset data contoh dan migrasi data dari aplikasi lama (amaljayaberkah.id) ke produksi (Diterima pemilik 2026-12-06, permintaan klien)
 
 **Konteks.** Klien (via WhatsApp 2026-12-06) meminta: hapus semua data contoh di dikolaka.com; migrasi data dari amaljayaberkah.id **kecuali keuangan**; data SPP ikut tetapi **belum lunas**; data lama yang keliru bukan tanggung jawab kita (sekolah yang mengoreksi); landing page dikosongkan, klien mengisi sendiri. Pemilik menetapkan: akun `dikolaka`, `andihendra`, `akmal`, `admin.uji` dipertahankan; SPP "sampai input terakhir"; semua akun lain dan pendaftar PPDB dihapus. Aplikasi lama tetap **hanya baca** (LEGACY_DUPLICATION §2).
