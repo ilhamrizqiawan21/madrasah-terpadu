@@ -416,7 +416,7 @@ export default function SiblingFamiliesIndex({
                         }
                     >
                         <SelectTrigger
-                            className="w-44 bg-card"
+                            className="w-48 bg-card"
                             aria-label="Filter jumlah anak"
                         >
                             <SelectValue placeholder="Jumlah anak: Semua" />

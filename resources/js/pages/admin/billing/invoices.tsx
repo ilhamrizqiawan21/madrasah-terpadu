@@ -1,9 +1,18 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { BadgeCheck, Hourglass, Plus, ReceiptText } from 'lucide-react';
+import {
+    BadgeCheck,
+    Hourglass,
+    Plus,
+    ReceiptText,
+    RotateCcw,
+    Trash2,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import BillingRunController from '@/actions/App/Http/Controllers/Admin/BillingRunController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
+import type { InvoiceDialogTarget } from '@/components/billing/invoice-delete-dialog';
+import { InvoiceDeleteDialog } from '@/components/billing/invoice-delete-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { DateInput } from '@/components/app/date-input';
@@ -51,6 +60,13 @@ type InvoiceRow = {
     status: 'unpaid' | 'partial' | 'paid' | 'cancelled';
     status_label: string;
     is_overdue: boolean;
+    deleted_at: string | null;
+    deleted_by_name: string | null;
+    delete_reason: string | null;
+    can_delete: boolean;
+    delete_blocked_reason: string | null;
+    can_restore: boolean;
+    restore_blocked_reason: string | null;
 };
 
 type Filters = {
@@ -76,7 +92,10 @@ type Props = {
     feeTypes: { id: number; name: string }[];
     statuses: { value: string; label: string }[];
     filters: Filters;
+    showingTrashed: boolean;
+    trashedCount: number;
     canIssue: boolean;
+    canAdjust: boolean;
 };
 
 const ALL_VALUE = 'semua';
@@ -106,13 +125,25 @@ export default function InvoicesIndex({
     feeTypes,
     statuses,
     filters,
+    showingTrashed,
+    trashedCount,
     canIssue,
+    canAdjust,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
+    const [dialogMode, setDialogMode] = useState<'delete' | 'restore'>(
+        'delete',
+    );
+    const [dialogTarget, setDialogTarget] =
+        useState<InvoiceDialogTarget | null>(null);
 
-    function visitFilters(next: Partial<Filters>, page?: number) {
+    function visitFilters(
+        next: Partial<Filters> & { trashed?: boolean },
+        page?: number,
+    ) {
+        const trashed = next.trashed ?? showingTrashed;
         const merged = {
             search,
             unit_id: filters.unit_id,
@@ -136,6 +167,7 @@ export default function InvoicesIndex({
                     period: merged.period || undefined,
                     due_from: merged.due_from || undefined,
                     due_to: merged.due_to || undefined,
+                    trashed: trashed ? '1' : undefined,
                     page: page && page > 1 ? page : undefined,
                 },
             }),
@@ -182,6 +214,15 @@ export default function InvoicesIndex({
                     <div className="text-xs text-muted-foreground">
                         {row.fee_type_name}
                     </div>
+                    {row.deleted_at && (
+                        <div className="mt-1 text-xs text-destructive">
+                            Dihapus{' '}
+                            {row.deleted_by_name
+                                ? `oleh ${row.deleted_by_name}`
+                                : ''}
+                            {row.delete_reason ? `: ${row.delete_reason}` : ''}
+                        </div>
+                    )}
                 </div>
             ),
         },
@@ -256,6 +297,83 @@ export default function InvoicesIndex({
                         </TooltipTrigger>
                         <TooltipContent>Kartu tagihan siswa</TooltipContent>
                     </Tooltip>
+                    {canAdjust && !showingTrashed && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="inline-flex">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled={!row.can_delete}
+                                        aria-label={`Hapus ${row.description}`}
+                                        className="text-destructive hover:text-destructive disabled:opacity-40"
+                                        onClick={() => {
+                                            setDialogMode('delete');
+                                            setDialogTarget({
+                                                id: row.id,
+                                                description: row.description,
+                                                studentName: row.student_name,
+                                                amount:
+                                                    row.amount -
+                                                    row.adjustment_total,
+                                            });
+                                        }}
+                                    >
+                                        <Trash2
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                    </Button>
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                {row.can_delete
+                                    ? 'Hapus ke Tempat Sampah'
+                                    : (row.delete_blocked_reason ??
+                                      'Tidak dapat dihapus')}
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
+                    {canAdjust && showingTrashed && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="inline-flex">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled={!row.can_restore}
+                                        aria-label={`Pulihkan ${row.description}`}
+                                        className="text-primary hover:text-primary disabled:opacity-40"
+                                        onClick={() => {
+                                            setDialogMode('restore');
+                                            setDialogTarget({
+                                                id: row.id,
+                                                description: row.description,
+                                                studentName: row.student_name,
+                                                amount:
+                                                    row.amount -
+                                                    row.adjustment_total,
+                                                deleteReason: row.delete_reason,
+                                            });
+                                        }}
+                                    >
+                                        <RotateCcw
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                    </Button>
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                {row.can_restore
+                                    ? 'Pulihkan tagihan'
+                                    : (row.restore_blocked_reason ??
+                                      'Tidak dapat dipulihkan')}
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
                 </RowActions>
             ),
         },
@@ -309,26 +427,53 @@ export default function InvoicesIndex({
                     }
                 />
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <StatTile
-                        label="Total tagihan (aktif)"
-                        amount={summary.total_billed}
-                        icon={ReceiptText}
-                        accent="violet"
-                    />
-                    <StatTile
-                        label="Sudah terbayar"
-                        amount={summary.total_paid}
-                        icon={BadgeCheck}
-                        accent="teal"
-                    />
-                    <StatTile
-                        label="Sisa piutang"
-                        amount={summary.total_remaining}
-                        icon={Hourglass}
-                        accent="amber"
-                    />
+                <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+                    <Button
+                        type="button"
+                        variant={!showingTrashed ? 'default' : 'ghost'}
+                        size="sm"
+                        onClick={() => visitFilters({ trashed: false }, 1)}
+                    >
+                        Tagihan aktif
+                    </Button>
+                    <Button
+                        type="button"
+                        variant={showingTrashed ? 'default' : 'ghost'}
+                        size="sm"
+                        onClick={() => visitFilters({ trashed: true }, 1)}
+                    >
+                        <Trash2 className="size-3.5" strokeWidth={1.75} />
+                        Tempat Sampah
+                        {trashedCount > 0 && (
+                            <span className="ml-1 rounded-full bg-background/20 px-1.5 py-0.5 text-xs tabular-nums">
+                                {trashedCount}
+                            </span>
+                        )}
+                    </Button>
                 </div>
+
+                {!showingTrashed && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <StatTile
+                            label="Total tagihan (aktif)"
+                            amount={summary.total_billed}
+                            icon={ReceiptText}
+                            accent="violet"
+                        />
+                        <StatTile
+                            label="Sudah terbayar"
+                            amount={summary.total_paid}
+                            icon={BadgeCheck}
+                            accent="teal"
+                        />
+                        <StatTile
+                            label="Sisa piutang"
+                            amount={summary.total_remaining}
+                            icon={Hourglass}
+                            accent="amber"
+                        />
+                    </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3">
                     <form
@@ -546,14 +691,20 @@ export default function InvoicesIndex({
                         }}
                         onPageChange={(page) => visitFilters({}, page)}
                         empty={{
-                            title: hasActiveFilters
-                                ? 'Tidak ada tagihan yang cocok'
-                                : 'Belum ada tagihan',
-                            description: hasActiveFilters
-                                ? 'Ubah filter atau kata kunci pencarian untuk melihat tagihan lainnya.'
-                                : 'Terbitkan tagihan siswa melalui tombol Terbitkan tagihan di atas.',
+                            title: showingTrashed
+                                ? 'Tempat sampah kosong'
+                                : hasActiveFilters
+                                  ? 'Tidak ada tagihan yang cocok'
+                                  : 'Belum ada tagihan',
+                            description: showingTrashed
+                                ? 'Tagihan yang dihapus sementara akan muncul di sini dan dapat dipulihkan jika periode belum diterbitkan ulang.'
+                                : hasActiveFilters
+                                  ? 'Ubah filter atau kata kunci pencarian untuk melihat tagihan lainnya.'
+                                  : 'Terbitkan tagihan siswa melalui tombol Terbitkan tagihan di atas.',
                             action:
-                                !hasActiveFilters && canIssue ? (
+                                !showingTrashed &&
+                                !hasActiveFilters &&
+                                canIssue ? (
                                     <Button asChild>
                                         <Link
                                             href={BillingRunController.create.url()}
@@ -566,6 +717,12 @@ export default function InvoicesIndex({
                     />
                 )}
             </div>
+
+            <InvoiceDeleteDialog
+                mode={dialogMode}
+                target={dialogTarget}
+                onClose={() => setDialogTarget(null)}
+            />
         </StaffLayout>
     );
 }

@@ -50,6 +50,129 @@ final class InvoiceDeletionService
         ];
     }
 
+    /**
+     * Evaluasi massal bebas N+1 untuk daftar tagihan dan Kartu SPP.
+     *
+     * @param  iterable<int, Invoice>  $invoices
+     * @return array<int, array{
+     *   can_delete: bool,
+     *   delete_blocked_reason: string|null,
+     *   can_restore: bool,
+     *   restore_blocked_reason: string|null
+     * }>
+     */
+    public function eligibilityMap(iterable $invoices): array
+    {
+        $items = [];
+        $activeIds = [];
+        $trashedInvoices = [];
+
+        foreach ($invoices as $invoice) {
+            $items[$invoice->id] = $invoice;
+            if ($invoice->trashed()) {
+                $trashedInvoices[] = $invoice;
+            } else {
+                $activeIds[] = $invoice->id;
+            }
+        }
+
+        if ($items === []) {
+            return [];
+        }
+
+        $allocationIds = $activeIds === [] ? [] : array_flip(
+            PaymentAllocation::query()->whereIn('invoice_id', $activeIds)->distinct()->pluck('invoice_id')->map(intval(...))->all(),
+        );
+
+        $orderIds = $activeIds === [] ? [] : array_flip(
+            PaymentOrderItem::query()
+                ->whereIn('invoice_id', $activeIds)
+                ->whereHas('order', static fn ($q) => $q->whereIn('status', [
+                    PaymentOrderStatus::Pending->value,
+                    PaymentOrderStatus::Paid->value,
+                ]))
+                ->distinct()
+                ->pluck('invoice_id')
+                ->filter()
+                ->map(intval(...))
+                ->all(),
+        );
+
+        $proofIds = $activeIds === [] ? [] : array_flip(
+            TransferProof::query()
+                ->whereIn('invoice_id', $activeIds)
+                ->whereIn('status', [
+                    TransferProofStatus::Pending->value,
+                    TransferProofStatus::Approved->value,
+                ])
+                ->distinct()
+                ->pluck('invoice_id')
+                ->map(intval(...))
+                ->all(),
+        );
+
+        $coopIds = $activeIds === [] ? [] : array_flip(
+            CooperativeSale::query()->whereIn('invoice_id', $activeIds)->distinct()->pluck('invoice_id')->filter()->map(intval(...))->all(),
+        );
+
+        $activeConflicts = [];
+        if ($trashedInvoices !== []) {
+            $studentIds = array_values(array_unique(array_map(static fn (Invoice $i): int => $i->student_id, $trashedInvoices)));
+            $feeTypeIds = array_values(array_unique(array_map(static fn (Invoice $i): int => $i->fee_type_id, $trashedInvoices)));
+
+            $existing = Invoice::query()
+                ->whereIn('student_id', $studentIds)
+                ->whereIn('fee_type_id', $feeTypeIds)
+                ->whereNotNull('period')
+                ->get(['student_id', 'fee_type_id', 'period']);
+
+            foreach ($existing as $row) {
+                if ($row->period !== null) {
+                    $activeConflicts["{$row->student_id}:{$row->fee_type_id}:{$row->period->toDateString()}"] = true;
+                }
+            }
+        }
+
+        $map = [];
+        foreach ($items as $id => $invoice) {
+            if ($invoice->trashed()) {
+                $periodKey = $invoice->period !== null
+                    ? "{$invoice->student_id}:{$invoice->fee_type_id}:{$invoice->period->toDateString()}"
+                    : null;
+                $restoreBlocked = ($periodKey !== null && isset($activeConflicts[$periodKey]))
+                    ? 'Tidak dapat memulihkan karena tagihan aktif untuk siswa, jenis tagihan, dan periode yang sama sudah ada.'
+                    : null;
+
+                $map[$id] = [
+                    'can_delete' => false,
+                    'delete_blocked_reason' => 'Tagihan ini sudah berada di tempat sampah.',
+                    'can_restore' => $restoreBlocked === null,
+                    'restore_blocked_reason' => $restoreBlocked,
+                ];
+
+                continue;
+            }
+
+            $deleteBlocked = match (true) {
+                $invoice->paid_total > 0 || in_array($invoice->status, [InvoiceStatus::Paid, InvoiceStatus::Partial], true) => 'Tagihan yang sudah memiliki pembayaran tidak dapat dihapus.',
+                isset($allocationIds[$id]) => 'Tagihan yang memiliki riwayat alokasi pembayaran tidak dapat dihapus.',
+                isset($orderIds[$id]) => 'Tagihan sedang menunggu atau sudah dibayar melalui pembayaran online Midtrans.',
+                isset($proofIds[$id]) => 'Tagihan memiliki bukti transfer yang sedang ditinjau atau sudah disetujui.',
+                isset($coopIds[$id]) => 'Tagihan dari transaksi koperasi tidak dapat dihapus dari menu tagihan.',
+                default => null,
+            };
+
+            $map[$id] = [
+                'can_delete' => $deleteBlocked === null,
+                'delete_blocked_reason' => $deleteBlocked,
+                'can_restore' => false,
+                'restore_blocked_reason' => 'Tagihan ini masih aktif.',
+            ];
+        }
+
+        return $map;
+    }
+
     public function softDelete(User $actor, Invoice $invoice, string $reason): Invoice
     {
         $cleanReason = trim($reason);

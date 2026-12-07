@@ -1,9 +1,18 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Ban, ReceiptText, SlidersHorizontal } from 'lucide-react';
+import {
+    ArrowLeft,
+    Ban,
+    ReceiptText,
+    RotateCcw,
+    SlidersHorizontal,
+    Trash2,
+} from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import InvoiceAdjustmentController from '@/actions/App/Http/Controllers/Admin/InvoiceAdjustmentController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
+import type { InvoiceDialogTarget } from '@/components/billing/invoice-delete-dialog';
+import { InvoiceDeleteDialog } from '@/components/billing/invoice-delete-dialog';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
@@ -21,6 +30,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 
@@ -64,6 +78,15 @@ type Props = {
         cancelled_reason: string | null;
         is_overdue: boolean;
         created_at: string;
+        deleted_at: string | null;
+        deleted_by_name: string | null;
+        delete_reason: string | null;
+    };
+    eligibility: {
+        can_delete: boolean;
+        delete_blocked_reason: string | null;
+        can_restore: boolean;
+        restore_blocked_reason: string | null;
     };
     adjustments: AdjustmentRow[];
     payments: PaymentRow[];
@@ -73,6 +96,7 @@ type Props = {
 
 export default function InvoiceShowPage({
     invoice,
+    eligibility,
     adjustments,
     payments,
     adjustmentTypes,
@@ -80,6 +104,10 @@ export default function InvoiceShowPage({
 }: Props) {
     const [adjustOpen, setAdjustOpen] = useState(false);
     const [cancelOpen, setCancelOpen] = useState(false);
+    const [trashMode, setTrashMode] = useState<'delete' | 'restore'>('delete');
+    const [trashTarget, setTrashTarget] = useState<InvoiceDialogTarget | null>(
+        null,
+    );
 
     const adjustForm = useForm({
         type: adjustmentTypes[0]?.value ?? 'discount',
@@ -117,11 +145,19 @@ export default function InvoiceShowPage({
         });
     }
 
+    const isTrashed = invoice.deleted_at !== null;
+
     const canBeAdjusted =
-        canAdjust && invoice.status !== 'cancelled' && invoice.remaining > 0;
+        canAdjust &&
+        !isTrashed &&
+        invoice.status !== 'cancelled' &&
+        invoice.remaining > 0;
 
     const canBeCancelled =
-        canAdjust && invoice.status !== 'cancelled' && invoice.paid_total === 0;
+        canAdjust &&
+        !isTrashed &&
+        invoice.status !== 'cancelled' &&
+        invoice.paid_total === 0;
 
     return (
         <StaffLayout
@@ -199,9 +235,123 @@ export default function InvoiceShowPage({
                                     Batalkan tagihan
                                 </Button>
                             )}
+                            {canAdjust && !isTrashed && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span className="inline-flex">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                disabled={
+                                                    !eligibility.can_delete
+                                                }
+                                                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                                                onClick={() => {
+                                                    setTrashMode('delete');
+                                                    setTrashTarget({
+                                                        id: invoice.id,
+                                                        description:
+                                                            invoice.description,
+                                                        studentName:
+                                                            invoice.student_name,
+                                                        amount:
+                                                            invoice.amount -
+                                                            invoice.adjustment_total,
+                                                    });
+                                                }}
+                                            >
+                                                <Trash2
+                                                    className="size-4"
+                                                    strokeWidth={1.75}
+                                                />
+                                                Hapus
+                                            </Button>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        {eligibility.can_delete
+                                            ? 'Hapus ke Tempat Sampah agar periode bisa diterbitkan ulang'
+                                            : (eligibility.delete_blocked_reason ??
+                                              'Tidak dapat dihapus')}
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
+                            {canAdjust && isTrashed && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span className="inline-flex">
+                                            <Button
+                                                type="button"
+                                                disabled={
+                                                    !eligibility.can_restore
+                                                }
+                                                onClick={() => {
+                                                    setTrashMode('restore');
+                                                    setTrashTarget({
+                                                        id: invoice.id,
+                                                        description:
+                                                            invoice.description,
+                                                        studentName:
+                                                            invoice.student_name,
+                                                        amount:
+                                                            invoice.amount -
+                                                            invoice.adjustment_total,
+                                                        deleteReason:
+                                                            invoice.delete_reason,
+                                                    });
+                                                }}
+                                            >
+                                                <RotateCcw
+                                                    className="size-4"
+                                                    strokeWidth={1.75}
+                                                />
+                                                Pulihkan tagihan
+                                            </Button>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        {eligibility.can_restore
+                                            ? 'Pulihkan tagihan dari Tempat Sampah'
+                                            : (eligibility.restore_blocked_reason ??
+                                              'Tidak dapat dipulihkan')}
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
                         </div>
                     }
                 />
+
+                {isTrashed && (
+                    <div
+                        role="status"
+                        className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
+                    >
+                        <div className="font-semibold">
+                            Tagihan berada di Tempat Sampah
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Dihapus pada{' '}
+                            {invoice.deleted_at && (
+                                <DateText
+                                    value={invoice.deleted_at}
+                                    mode="datetime"
+                                />
+                            )}
+                            {invoice.deleted_by_name
+                                ? ` oleh ${invoice.deleted_by_name}`
+                                : ''}
+                            {invoice.delete_reason
+                                ? ` · Alasan: ${invoice.delete_reason}`
+                                : ''}
+                        </p>
+                        {!eligibility.can_restore &&
+                            eligibility.restore_blocked_reason && (
+                                <p className="mt-1 text-xs font-medium text-destructive">
+                                    {eligibility.restore_blocked_reason}
+                                </p>
+                            )}
+                    </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-lg border border-border bg-card p-4">
@@ -501,6 +651,12 @@ export default function InvoiceShowPage({
                     <InputError message={cancelForm.errors.reason} />
                 </div>
             </FormDialog>
+
+            <InvoiceDeleteDialog
+                mode={trashMode}
+                target={trashTarget}
+                onClose={() => setTrashTarget(null)}
+            />
         </StaffLayout>
     );
 }

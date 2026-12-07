@@ -63,7 +63,7 @@ Route::prefix('keuangan')->group(function (): void {
         ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
         ->group(function (): void {
             Route::get('tagihan', 'index')->name('invoices.index');
-            Route::get('tagihan/{invoice}', 'show')->name('invoices.show');
+            Route::get('tagihan/{invoice}', 'show')->withTrashed()->name('invoices.show');
             Route::get('siswa/{student}/tagihan', 'studentCard')->name('students.invoices');
         });
 
@@ -95,6 +95,8 @@ Route::prefix('keuangan')->group(function (): void {
         ->group(function (): void {
             Route::post('tagihan/{invoice}/penyesuaian', 'store')->name('invoices.adjust');
             Route::post('tagihan/{invoice}/batalkan', 'cancel')->name('invoices.cancel');
+            Route::delete('tagihan/{invoice}', 'destroy')->name('invoices.destroy');
+            Route::post('tagihan/{invoice}/pulihkan', 'restore')->withTrashed()->name('invoices.restore');
         });
 
     Route::controller(CashierController::class)

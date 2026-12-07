@@ -29,4 +29,14 @@ class InvoicePolicy
     {
         return $user->can(Permission::InvoicesAdjust->value);
     }
+
+    public function delete(User $user, Invoice $invoice): bool
+    {
+        return $user->can(Permission::InvoicesAdjust->value);
+    }
+
+    public function restore(User $user, Invoice $invoice): bool
+    {
+        return $user->can(Permission::InvoicesAdjust->value);
+    }
 }

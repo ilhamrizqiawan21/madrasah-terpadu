@@ -28,7 +28,7 @@ beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-function createAdminActor(): User
+function siblingTestAdminActor(): User
 {
     $user = User::factory()->create(['is_active' => true]);
     $user->assignRole(Role::Admin->value);
@@ -36,7 +36,7 @@ function createAdminActor(): User
     return $user;
 }
 
-function linkGuardianToStudent(Guardian $guardian, Student $student, GuardianRelation $relation = GuardianRelation::Father, bool $primary = false): void
+function siblingTestLinkGuardian(Guardian $guardian, Student $student, GuardianRelation $relation = GuardianRelation::Father, bool $primary = false): void
 {
     $guardian->students()->attach($student->id, [
         'relation' => $relation->value,
@@ -58,7 +58,7 @@ test('keluarga dengan satu anak aktif tidak masuk daftar bersaudara sedangkan du
         'birth_date' => '2015-01-01',
         'status' => StudentStatus::Active,
     ]);
-    linkGuardianToStudent($singleGuardian, $onlyChild, GuardianRelation::Father, true);
+    siblingTestLinkGuardian($singleGuardian, $onlyChild, GuardianRelation::Father, true);
 
     // 4 anak (termasuk dua anak lahir pada tanggal yang sama -> seri id terkecil lebih dulu)
     $parent4 = Guardian::factory()->create(['name' => 'Ahmad Fauzi', 'phone' => '081200000001']);
@@ -68,7 +68,7 @@ test('keluarga dengan satu anak aktif tidak masuk daftar bersaudara sedangkan du
     $c4 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Dzakiyah', 'birth_date' => '2016-09-21', 'status' => StudentStatus::Active]);
     // Pastikan c3 dibuat lebih dulu dari c4 sehingga c3.id < c4.id -> c3 rank 3, c4 rank 4
     foreach ([$c4, $c2, $c3, $c1] as $student) {
-        linkGuardianToStudent($parent4, $student, GuardianRelation::Father, true);
+        siblingTestLinkGuardian($parent4, $student, GuardianRelation::Father, true);
     }
 
     Enrollment::query()->create(['student_id' => $c1->id, 'classroom_id' => $classA->id, 'academic_year_id' => $year->id]);
@@ -78,23 +78,23 @@ test('keluarga dengan satu anak aktif tidak masuk daftar bersaudara sedangkan du
     $parent2 = Guardian::factory()->create(['name' => 'Budi Santoso', 'phone' => '081200000002']);
     $b1 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Eka', 'birth_date' => '2013-02-01', 'status' => StudentStatus::Active]);
     $b2 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Fajar', 'birth_date' => '2017-05-10', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($parent2, $b1, GuardianRelation::Father, true);
-    linkGuardianToStudent($parent2, $b2, GuardianRelation::Father, true);
+    siblingTestLinkGuardian($parent2, $b1, GuardianRelation::Father, true);
+    siblingTestLinkGuardian($parent2, $b2, GuardianRelation::Father, true);
 
     // 3 anak
     $parent3 = Guardian::factory()->create(['name' => 'Citra Dewi', 'phone' => '081200000003']);
     $d1 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Gita', 'birth_date' => '2011-04-04', 'status' => StudentStatus::Active]);
     $d2 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Hana', 'birth_date' => '2014-08-08', 'status' => StudentStatus::Active]);
     $d3 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Ilham', 'birth_date' => '2018-12-12', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($parent3, $d1, GuardianRelation::Mother, true);
-    linkGuardianToStudent($parent3, $d2, GuardianRelation::Mother, true);
-    linkGuardianToStudent($parent3, $d3, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($parent3, $d1, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($parent3, $d2, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($parent3, $d3, GuardianRelation::Mother, true);
 
     // 1 siswa belum punya wali
     Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Tanpa Wali', 'status' => StudentStatus::Active]);
 
     $service = app(SiblingFamilyService::class);
-    $result = $service->list(createAdminActor());
+    $result = $service->list(siblingTestAdminActor());
 
     expect($result['summary']['family_count'])->toBe(3)
         ->and($result['summary']['student_count'])->toBe(9)
@@ -122,13 +122,13 @@ test('dua wali yang menautkan anak tumpang tindih digabung menjadi satu komponen
     $c = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Anak Tiga', 'birth_date' => '2017-01-01', 'status' => StudentStatus::Active]);
 
     // Ayah terhubung ke a & b; Ibu terhubung ke b & c -> komponen terhubung tunggal (a, b, c)
-    linkGuardianToStudent($father, $a, GuardianRelation::Father, true);
-    linkGuardianToStudent($father, $b, GuardianRelation::Father, true);
-    linkGuardianToStudent($mother, $b, GuardianRelation::Mother, false);
-    linkGuardianToStudent($mother, $c, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($father, $a, GuardianRelation::Father, true);
+    siblingTestLinkGuardian($father, $b, GuardianRelation::Father, true);
+    siblingTestLinkGuardian($mother, $b, GuardianRelation::Mother, false);
+    siblingTestLinkGuardian($mother, $c, GuardianRelation::Mother, true);
 
     $service = app(SiblingFamilyService::class);
-    $actor = createAdminActor();
+    $actor = siblingTestAdminActor();
     $result = $service->list($actor);
 
     expect($result['summary']['family_count'])->toBe(1)
@@ -157,18 +157,18 @@ test('saudara yang sudah keluar tidak dihitung aktif dan tidak menggeser urutan 
     $active2 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Adik Kedua', 'birth_date' => '2016-01-01', 'status' => StudentStatus::Active]);
 
     foreach ([$graduated, $transferred, $active1, $active2] as $student) {
-        linkGuardianToStudent($guardian, $student);
+        siblingTestLinkGuardian($guardian, $student);
     }
 
     // Keluarga yang tinggal 1 aktif + 1 keluar tidak lagi masuk daftar bersaudara
     $oneActiveGuardian = Guardian::factory()->create(['name' => 'Wali Satu Aktif']);
     $dropped = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Keluar DO', 'birth_date' => '2013-01-01', 'status' => StudentStatus::Inactive]);
     $soleActive = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Tinggal Satu', 'birth_date' => '2015-01-01', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($oneActiveGuardian, $dropped);
-    linkGuardianToStudent($oneActiveGuardian, $soleActive);
+    siblingTestLinkGuardian($oneActiveGuardian, $dropped);
+    siblingTestLinkGuardian($oneActiveGuardian, $soleActive);
 
     $service = app(SiblingFamilyService::class);
-    $result = $service->list(createAdminActor());
+    $result = $service->list(siblingTestAdminActor());
 
     expect($result['summary']['family_count'])->toBe(1);
     $family = $result['families']['data'][0];
@@ -183,11 +183,11 @@ test('siswa tanpa tanggal lahir ditandai perlu dilengkapi dan tidak mendapat nom
     $withBirth = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Eka', 'birth_date' => '2015-04-10', 'status' => StudentStatus::Active]);
     $withoutBirth = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Farhan', 'birth_date' => null, 'status' => StudentStatus::Active]);
 
-    linkGuardianToStudent($guardian, $withBirth, GuardianRelation::Mother, true);
-    linkGuardianToStudent($guardian, $withoutBirth, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($guardian, $withBirth, GuardianRelation::Mother, true);
+    siblingTestLinkGuardian($guardian, $withoutBirth, GuardianRelation::Mother, true);
 
     $service = app(SiblingFamilyService::class);
-    $result = $service->list(createAdminActor());
+    $result = $service->list(siblingTestAdminActor());
 
     $family = $result['families']['data'][0];
     expect($family['has_incomplete_data'])->toBeTrue()
@@ -208,15 +208,15 @@ test('cakupan unit menampilkan keluarga lintas unit bagi kepala unit terkait dan
     $crossGuardian = Guardian::factory()->create(['name' => 'Keluarga Lintas']);
     $mtsChild = Student::factory()->create(['unit_id' => $mts->id, 'name' => 'Gita MTs', 'birth_date' => '2012-01-01', 'status' => StudentStatus::Active]);
     $miChild = Student::factory()->create(['unit_id' => $mi->id, 'name' => 'Hilmi MI', 'birth_date' => '2016-01-01', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($crossGuardian, $mtsChild);
-    linkGuardianToStudent($crossGuardian, $miChild);
+    siblingTestLinkGuardian($crossGuardian, $mtsChild);
+    siblingTestLinkGuardian($crossGuardian, $miChild);
 
     // Keluarga khusus TPQ
     $tpqGuardian = Guardian::factory()->create(['name' => 'Keluarga TPQ']);
     $tpq1 = Student::factory()->create(['unit_id' => $tpq->id, 'name' => 'T1', 'birth_date' => '2017-01-01', 'status' => StudentStatus::Active]);
     $tpq2 = Student::factory()->create(['unit_id' => $tpq->id, 'name' => 'T2', 'birth_date' => '2019-01-01', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($tpqGuardian, $tpq1);
-    linkGuardianToStudent($tpqGuardian, $tpq2);
+    siblingTestLinkGuardian($tpqGuardian, $tpq1);
+    siblingTestLinkGuardian($tpqGuardian, $tpq2);
 
     // Siswa tanpa wali di TPQ
     Student::factory()->create(['unit_id' => $tpq->id, 'name' => 'Yatim TPQ', 'status' => StudentStatus::Active]);
@@ -259,12 +259,12 @@ test('cakupan unit menampilkan keluarga lintas unit bagi kepala unit terkait dan
 
 test('detail keluarga menampilkan ringkasan diskon manual aktif dan total tunggakan tagihan terbuka', function (): void {
     $unit = Unit::factory()->create(['code' => 'MI']);
-    $actor = createAdminActor();
+    $actor = siblingTestAdminActor();
     $guardian = Guardian::factory()->create(['name' => 'Wali Tagihan']);
     $c1 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Kakak', 'birth_date' => '2013-01-01', 'status' => StudentStatus::Active]);
     $c2 = Student::factory()->create(['unit_id' => $unit->id, 'name' => 'Adik', 'birth_date' => '2016-01-01', 'status' => StudentStatus::Active]);
-    linkGuardianToStudent($guardian, $c1);
-    linkGuardianToStudent($guardian, $c2);
+    siblingTestLinkGuardian($guardian, $c1);
+    siblingTestLinkGuardian($guardian, $c2);
 
     $spp = FeeType::factory()->create(['unit_id' => $unit->id, 'name' => 'SPP MI', 'category' => FeeType::CATEGORY_SPP]);
     StudentDiscount::query()->create([

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\InvoiceAdjustmentType;
 use App\Enums\InvoiceStatus;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -17,6 +18,7 @@ use App\Models\PaymentAllocation;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Billing\InvoiceDeletionService;
 use App\Services\Ppdb\PpdbStudentPaymentHistory;
 use App\Support\Money;
 use App\Support\TableExport;
@@ -30,7 +32,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class InvoiceController extends Controller
 {
-    public function index(Request $request): Response|SymfonyResponse
+    public function index(Request $request, InvoiceDeletionService $deletion): Response|SymfonyResponse
     {
         Gate::authorize('viewAny', Invoice::class);
 
@@ -42,15 +44,17 @@ class InvoiceController extends Controller
         $period = $request->string('period')->toString();
         $dueFrom = $request->string('due_from')->toString();
         $dueTo = $request->string('due_to')->toString();
+        $showingTrashed = $request->boolean('trashed');
 
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
         $todayWita = now()->timezone('Asia/Makassar')->toDateString();
 
-        $query = Invoice::query()
+        $query = ($showingTrashed ? Invoice::onlyTrashed() : Invoice::query())
             ->with([
                 'student:id,unit_id,nis,name',
                 'student.unit:id,code,name',
                 'feeType:id,name,category',
+                ...($showingTrashed ? ['deletedBy:id,name'] : []),
             ])
             ->when($search !== '', function (Builder $q) use ($search): void {
                 $q->whereHas('student', function (Builder $sq) use ($search): void {
@@ -107,15 +111,24 @@ class InvoiceController extends Controller
         }
 
         $invoices = $query
+            ->when($showingTrashed, fn (Builder $q) => $q->orderByDesc('deleted_at'))
             ->orderBy('due_date')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
+        $eligibilityMap = $deletion->eligibilityMap($invoices->getCollection());
+
         $items = $invoices->getCollection()
-            ->map(function (Invoice $invoice) use ($todayWita): array {
+            ->map(function (Invoice $invoice) use ($todayWita, $eligibilityMap, $showingTrashed): array {
                 $isOverdue = in_array($invoice->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true)
                     && $invoice->due_date->toDateString() < $todayWita;
+                $eligibility = $eligibilityMap[$invoice->id] ?? [
+                    'can_delete' => false,
+                    'delete_blocked_reason' => null,
+                    'can_restore' => false,
+                    'restore_blocked_reason' => null,
+                ];
 
                 return [
                     'id' => $invoice->id,
@@ -134,6 +147,13 @@ class InvoiceController extends Controller
                     'status' => $invoice->status->value,
                     'status_label' => $invoice->status->label(),
                     'is_overdue' => $isOverdue,
+                    'deleted_at' => $invoice->deleted_at?->timezone('Asia/Makassar')->toIso8601String(),
+                    'deleted_by_name' => $showingTrashed ? $invoice->deletedBy?->name : null,
+                    'delete_reason' => $invoice->delete_reason,
+                    'can_delete' => $eligibility['can_delete'],
+                    'delete_blocked_reason' => $eligibility['delete_blocked_reason'],
+                    'can_restore' => $eligibility['can_restore'],
+                    'restore_blocked_reason' => $eligibility['restore_blocked_reason'],
                 ];
             })
             ->values()
@@ -187,15 +207,18 @@ class InvoiceController extends Controller
                 'due_from' => $dueFrom,
                 'due_to' => $dueTo,
             ],
+            'showingTrashed' => $showingTrashed,
+            'trashedCount' => Invoice::onlyTrashed()->count(),
             'canIssue' => $user instanceof User && $user->can('issue', Invoice::class),
+            'canAdjust' => $user instanceof User && $user->can(Permission::InvoicesAdjust->value),
         ]);
     }
 
-    public function show(Request $request, Invoice $invoice): Response
+    public function show(Request $request, Invoice $invoice, InvoiceDeletionService $deletion): Response
     {
         Gate::authorize('view', $invoice);
 
-        $invoice->load(['student.unit:id,code,name', 'feeType:id,name,category']);
+        $invoice->load(['student.unit:id,code,name', 'feeType:id,name,category', 'deletedBy:id,name']);
         $todayWita = now()->timezone('Asia/Makassar')->toDateString();
         $isOverdue = in_array($invoice->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true)
             && $invoice->due_date->toDateString() < $todayWita;
@@ -280,7 +303,11 @@ class InvoiceController extends Controller
                 'cancelled_reason' => $invoice->cancelled_reason,
                 'is_overdue' => $isOverdue,
                 'created_at' => $invoice->created_at->toIso8601String(),
+                'deleted_at' => $invoice->deleted_at?->timezone('Asia/Makassar')->toIso8601String(),
+                'deleted_by_name' => $invoice->deletedBy?->name,
+                'delete_reason' => $invoice->delete_reason,
             ],
+            'eligibility' => $deletion->eligibility($invoice),
             'adjustments' => $adjustments,
             'payments' => $payments,
             'adjustmentTypes' => array_map(
@@ -291,7 +318,7 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function studentCard(Request $request, Student $student, PpdbStudentPaymentHistory $ppdbHistory): Response
+    public function studentCard(Request $request, Student $student, PpdbStudentPaymentHistory $ppdbHistory, InvoiceDeletionService $deletion): Response
     {
         Gate::authorize('viewAny', Invoice::class);
 
@@ -305,10 +332,11 @@ class InvoiceController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $eligibilityMap = $deletion->eligibilityMap($invoices);
         $totalBilled = 0;
         $totalPaid = 0;
 
-        $rows = $invoices->map(function (Invoice $invoice) use ($todayWita, &$totalBilled, &$totalPaid): array {
+        $rows = $invoices->map(function (Invoice $invoice) use ($todayWita, &$totalBilled, &$totalPaid, $eligibilityMap): array {
             if ($invoice->status !== InvoiceStatus::Cancelled) {
                 $totalBilled += max(0, $invoice->amount - $invoice->adjustment_total);
                 $totalPaid += $invoice->paid_total;
@@ -316,6 +344,10 @@ class InvoiceController extends Controller
 
             $isOverdue = in_array($invoice->status, [InvoiceStatus::Unpaid, InvoiceStatus::Partial], true)
                 && $invoice->due_date->toDateString() < $todayWita;
+            $eligibility = $eligibilityMap[$invoice->id] ?? [
+                'can_delete' => false,
+                'delete_blocked_reason' => null,
+            ];
 
             return [
                 'id' => $invoice->id,
@@ -329,8 +361,12 @@ class InvoiceController extends Controller
                 'status' => $invoice->status->value,
                 'status_label' => $invoice->status->label(),
                 'is_overdue' => $isOverdue,
+                'can_delete' => $eligibility['can_delete'],
+                'delete_blocked_reason' => $eligibility['delete_blocked_reason'],
             ];
         })->values()->all();
+
+        $user = $request->user();
 
         return Inertia::render('admin/billing/student-card', [
             'student' => [
@@ -354,6 +390,8 @@ class InvoiceController extends Controller
                 ])->values()->all(),
             // ADR-068: riwayat biaya formulir + uang pangkal PPDB, terpisah dari ringkasan tagihan.
             'ppdb' => $ppdbHistory->forStudent($student),
+            'canAdjust' => $user instanceof User && $user->can(Permission::InvoicesAdjust->value),
+            'trashedCount' => Invoice::onlyTrashed()->where('student_id', $student->id)->count(),
         ]);
     }
 }

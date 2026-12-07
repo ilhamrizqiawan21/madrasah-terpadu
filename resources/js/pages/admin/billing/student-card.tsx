@@ -7,17 +7,26 @@ import {
     IdCard,
     Printer,
     ReceiptText,
+    Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import SppCardController from '@/actions/App/Http/Controllers/Admin/SppCardController';
 import ReceiptController from '@/actions/App/Http/Controllers/Billing/ReceiptController';
+import type { InvoiceDialogTarget } from '@/components/billing/invoice-delete-dialog';
+import { InvoiceDeleteDialog } from '@/components/billing/invoice-delete-dialog';
 import { DateText } from '@/components/app/date-text';
 import { EmptyState } from '@/components/app/empty-state';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { StatTile } from '@/components/app/stat-tile';
 import StaffLayout from '@/layouts/staff-layout';
 
@@ -33,6 +42,8 @@ type StudentInvoiceRow = {
     status: string;
     status_label: string;
     is_overdue: boolean;
+    can_delete: boolean;
+    delete_blocked_reason: string | null;
 };
 
 type PpdbHistory = {
@@ -82,6 +93,8 @@ type Props = {
         reversal_reason: string | null;
     }[];
     ppdb: PpdbHistory[];
+    canAdjust: boolean;
+    trashedCount: number;
 };
 
 export default function StudentBillingCardPage({
@@ -90,7 +103,12 @@ export default function StudentBillingCardPage({
     invoices,
     payments,
     ppdb,
+    canAdjust,
+    trashedCount,
 }: Props) {
+    const [deleteTarget, setDeleteTarget] =
+        useState<InvoiceDialogTarget | null>(null);
+
     return (
         <StaffLayout
             breadcrumbs={[
@@ -124,6 +142,24 @@ export default function StudentBillingCardPage({
                                     Kembali
                                 </Link>
                             </Button>
+                            {trashedCount > 0 && (
+                                <Button variant="outline" asChild>
+                                    <Link
+                                        href={InvoiceController.index.url({
+                                            query: {
+                                                trashed: '1',
+                                                search: student.nis,
+                                            },
+                                        })}
+                                    >
+                                        <Trash2
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Tempat Sampah ({trashedCount})
+                                    </Link>
+                                </Button>
+                            )}
                             <Button asChild>
                                 <a
                                     href={SppCardController.pdf.url(student.id)}
@@ -246,23 +282,79 @@ export default function StudentBillingCardPage({
                                             </StatusBadge>
                                         </td>
                                         <td className="px-3 py-2 text-center">
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                asChild
-                                                aria-label={`Lihat ${inv.description}`}
-                                            >
-                                                <Link
-                                                    href={InvoiceController.show.url(
-                                                        inv.id,
-                                                    )}
-                                                >
-                                                    <Eye
-                                                        className="size-4"
-                                                        strokeWidth={1.75}
-                                                    />
-                                                </Link>
-                                            </Button>
+                                            <div className="inline-flex items-center justify-center gap-1">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            asChild
+                                                            aria-label={`Lihat ${inv.description}`}
+                                                        >
+                                                            <Link
+                                                                href={InvoiceController.show.url(
+                                                                    inv.id,
+                                                                )}
+                                                            >
+                                                                <Eye
+                                                                    className="size-4"
+                                                                    strokeWidth={
+                                                                        1.75
+                                                                    }
+                                                                />
+                                                            </Link>
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        Lihat detail
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                                {canAdjust && (
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <span className="inline-flex">
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    disabled={
+                                                                        !inv.can_delete
+                                                                    }
+                                                                    aria-label={`Hapus ${inv.description}`}
+                                                                    className="text-destructive hover:text-destructive disabled:opacity-40"
+                                                                    onClick={() =>
+                                                                        setDeleteTarget(
+                                                                            {
+                                                                                id: inv.id,
+                                                                                description:
+                                                                                    inv.description,
+                                                                                studentName:
+                                                                                    student.name,
+                                                                                amount:
+                                                                                    inv.amount -
+                                                                                    inv.adjustment_total,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Trash2
+                                                                        className="size-4"
+                                                                        strokeWidth={
+                                                                            1.75
+                                                                        }
+                                                                    />
+                                                                </Button>
+                                                            </span>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            {inv.can_delete
+                                                                ? 'Hapus ke Tempat Sampah'
+                                                                : (inv.delete_blocked_reason ??
+                                                                  'Tidak dapat dihapus')}
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -338,6 +430,12 @@ export default function StudentBillingCardPage({
 
                 {ppdb.length > 0 && <PpdbHistorySection history={ppdb} />}
             </div>
+
+            <InvoiceDeleteDialog
+                mode="delete"
+                target={deleteTarget}
+                onClose={() => setDeleteTarget(null)}
+            />
         </StaffLayout>
     );
 }
