@@ -9,6 +9,7 @@ use App\Enums\GuardianRelation;
 use App\Enums\NotificationCategory;
 use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
+use App\Enums\Permission;
 use App\Enums\PpdbFlow;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
@@ -581,6 +582,87 @@ final class PpdbService
                     tagKey: "ppdb-decision-changed-{$locked->id}",
                 ));
             }
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Kembalikan keputusan seleksi ke "Belum dinilai" (pengecualian terbatas ADR-060, ADR-067 butir 3).
+     * Hanya diizinkan bila tidak ada tagihan daftar ulang aktif, order uang pangkal pending/paid,
+     * maupun pembayaran uang pangkal. Mengikuti urutan kunci wave → applicant.
+     */
+    public function resetDecision(PpdbApplicant $applicant, string $reason, User $actor): PpdbApplicant
+    {
+        return DB::transaction(function () use ($applicant, $reason, $actor): PpdbApplicant {
+            $wave = PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked->setRelation('wave', $wave);
+
+            if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $locked->unit_id)) {
+                throw new AuthorizationException('Anda tidak berhak mengubah keputusan pendaftar di unit ini.');
+            }
+
+            $trimmed = trim($reason);
+            if ($trimmed === '' || mb_strlen($trimmed) > 1000) {
+                throw ValidationException::withMessages(['reason' => 'Alasan pengembalian keputusan wajib diisi (maksimal 1000 karakter).']);
+            }
+
+            $locked->assertNotDisqualified();
+            if ($locked->status === PpdbApplicant::CONVERTED) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah menjadi siswa tidak dapat dikembalikan ke "Belum dinilai".']);
+            }
+
+            if ($wave->flow !== PpdbFlow::Staged || $wave->isAnnounced()) {
+                throw ValidationException::withMessages(['applicant' => 'Hasil gelombang ini diumumkan serentak; keputusan tidak dapat dikembalikan per pendaftar.']);
+            }
+
+            if ($locked->entranceBill()->exists()) {
+                throw ValidationException::withMessages(['applicant' => 'Batalkan tagihan daftar ulang yang aktif terlebih dahulu sebelum mengembalikan keputusan.']);
+            }
+
+            $hasBlockingOrder = $locked->paymentOrders()
+                ->where('purpose', PaymentOrderPurpose::PpdbEntranceFee->value)
+                ->whereIn('status', [PaymentOrderStatus::Pending->value, PaymentOrderStatus::Paid->value])
+                ->exists();
+            if ($hasBlockingOrder) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar masih memiliki order pembayaran uang pangkal berstatus menunggu atau lunas.']);
+            }
+
+            $hasPaidBill = $locked->entranceBills()->whereNotNull('paid_at')->exists();
+            $hasActiveCash = CashEntry::query()
+                ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+                ->whereIn('source_id', $locked->entranceBills()->select('id'))
+                ->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->exists();
+            if ($hasPaidBill || $hasActiveCash) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar sudah memiliki pembayaran uang pangkal sehingga keputusan tidak dapat dikembalikan.']);
+            }
+
+            if ($locked->decision === 'pending' && $locked->result_announced_at === null) {
+                return $locked;
+            }
+
+            $before = $locked->only(['decision', 'result_announced_at', 'decision_note']);
+            $locked->forceFill([
+                'decision' => 'pending',
+                'result_announced_at' => null,
+                'decision_note' => null,
+            ])->save();
+
+            $this->audit->record(
+                'ppdb.decision_reset',
+                $locked,
+                $before,
+                [
+                    'decision' => 'pending',
+                    'result_announced_at' => null,
+                    'decision_note' => null,
+                    'reason' => $trimmed,
+                ],
+                $actor->id,
+            );
 
             return $locked;
         });
