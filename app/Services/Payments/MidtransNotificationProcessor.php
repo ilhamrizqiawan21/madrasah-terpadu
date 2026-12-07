@@ -109,11 +109,11 @@ final class MidtransNotificationProcessor
                 $applicantId = PpdbEntranceBill::query()->whereKey($meta->ppdb_entrance_bill_id)->value('ppdb_applicant_id');
             }
             if ($applicantId !== null) {
-                $waveId = PpdbApplicant::query()->whereKey($applicantId)->value('ppdb_wave_id');
+                $waveId = PpdbApplicant::withTrashed()->whereKey($applicantId)->value('ppdb_wave_id');
                 if ($waveId !== null) {
                     PpdbWave::query()->whereKey($waveId)->lockForUpdate()->first();
                 }
-                PpdbApplicant::query()->whereKey($applicantId)->lockForUpdate()->first();
+                PpdbApplicant::withTrashed()->whereKey($applicantId)->lockForUpdate()->first();
             }
             if ($meta->ppdb_entrance_bill_id !== null) {
                 PpdbEntranceBill::query()->whereKey($meta->ppdb_entrance_bill_id)->lockForUpdate()->first();
@@ -370,15 +370,15 @@ final class MidtransNotificationProcessor
 
     private function settlePpdbFee(PaymentOrder $order): string
     {
-        $order->loadMissing('ppdbApplicant');
+        $applicant = $order->ppdbApplicant()->withTrashed()->first();
 
-        if ($order->ppdbApplicant === null) {
+        if ($applicant === null) {
             $this->flagForReview($order, PaymentReviewReason::NeedsReview, 'Data pendaftar PPDB tidak ditemukan.');
 
             return 'paid_needs_review';
         }
 
-        $outcome = $this->ppdb->payByGateway($order->ppdbApplicant, $order);
+        $outcome = $this->ppdb->payByGateway($applicant, $order);
 
         if ($outcome === 'expired_payment') {
             $this->flagForReview($order, PaymentReviewReason::AfterExpiry, 'Pembayaran formulir tercatat setelah pendaftaran kedaluwarsa. Panitia perlu menentukan tindak lanjut; tahap pendaftaran tidak dibuka kembali.');

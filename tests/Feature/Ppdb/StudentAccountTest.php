@@ -136,19 +136,27 @@ test('konversi menautkan akun siswa ke data siswa dan beranda menampilkan NIS da
         ->where('student.classroom', '1-A'));
 });
 
-test('menghapus pendaftar yang belum membayar ikut menghapus akun siswanya', function (): void {
+test('mengarsipkan pendaftar yang belum membayar menonaktifkan dan melepaskan akun siswanya tanpa forceDelete', function (): void {
     $result = registerOnlineApplicant(['name' => 'Calon Hapus']);
     $this->wave->update(['form_fee' => 100000]);
     $admin = User::factory()->create();
     $admin->assignRole(RoleEnum::Admin->value);
-    PpdbApplicant::query()->sole()->forceFill(['status' => PpdbApplicant::REGISTERED])->save();
+    $applicant = PpdbApplicant::query()->sole();
+    $applicant->forceFill(['status' => PpdbApplicant::REGISTERED])->save();
+    $userId = $applicant->user_id;
 
-    app(PpdbService::class)->deleteApplicant(PpdbApplicant::query()->sole(), $admin);
+    app(PpdbService::class)->deleteApplicant($applicant, 'Pendaftar membatalkan pendaftaran', $admin);
 
-    expect(User::withTrashed()->where('username', PpdbService::studentUsername($result['registration_number']))->exists())->toBeFalse();
+    $archived = PpdbApplicant::withTrashed()->whereKey($applicant->id)->sole();
+    $studentUser = User::withTrashed()->whereKey($userId)->sole();
+
+    expect($archived->trashed())->toBeTrue()
+        ->and($archived->user_id)->toBeNull()
+        ->and($studentUser->is_active)->toBeFalse()
+        ->and($studentUser->username)->toBeNull();
 });
 
-test('pendaftar dengan order pembayaran tidak dapat dihapus dan order tetap tersimpan', function (): void {
+test('pendaftar dengan order pembayaran lunas tidak dapat diarsipkan dan order tetap tersimpan', function (): void {
     $result = registerOnlineApplicant(['name' => 'Calon Dengan Order']);
     $applicant = PpdbApplicant::query()->sole();
     $this->wave->update(['form_fee' => 100000]);
@@ -158,10 +166,10 @@ test('pendaftar dengan order pembayaran tidak dapat dihapus dan order tetap ters
     $order = PaymentOrder::query()->create([
         'order_id' => 'PPD-DELETE-TEST', 'purpose' => PaymentOrderPurpose::PpdbFee,
         'ppdb_applicant_id' => $applicant->id, 'gross_amount' => 100000,
-        'status' => PaymentOrderStatus::Pending, 'expires_at' => now()->addDay(),
+        'status' => PaymentOrderStatus::Paid, 'expires_at' => now()->addDay(), 'paid_at' => now(),
     ]);
 
-    expect(fn () => app(PpdbService::class)->deleteApplicant($applicant, $admin))
+    expect(fn () => app(PpdbService::class)->deleteApplicant($applicant, 'Alasan sah', $admin))
         ->toThrow(ValidationException::class);
 
     expect(PpdbApplicant::query()->whereKey($applicant->id)->exists())->toBeTrue()

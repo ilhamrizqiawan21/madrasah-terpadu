@@ -17,9 +17,12 @@ use App\Exceptions\GuardianAccountException;
 use App\Models\CashBox;
 use App\Models\CashEntry;
 use App\Models\Classroom;
+use App\Models\Guardian;
 use App\Models\PaymentOrder;
 use App\Models\PpdbApplicant;
+use App\Models\PpdbEntranceBill;
 use App\Models\PpdbWave;
+use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PpdbStatusNotification;
@@ -73,7 +76,7 @@ final class PpdbService
             if ($wave !== null) {
                 $wave = PpdbWave::query()->lockForUpdate()->findOrFail($wave->id);
             }
-            if ($wave !== null && $wave->applicants()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
+            if ($wave !== null && $wave->applicants()->withTrashed()->exists() && ($wave->unit_id !== $data['unit_id'] || $wave->academic_year_id !== $data['academic_year_id'])) {
                 throw ValidationException::withMessages(['unit_id' => 'Unit dan tahun ajaran tidak bisa diubah setelah ada pendaftar.']);
             }
             $fields = [
@@ -128,7 +131,7 @@ final class PpdbService
 
     public function deleteWave(PpdbWave $wave, User $actor): void
     {
-        if ($wave->applicants()->exists()) {
+        if ($wave->applicants()->withTrashed()->exists()) {
             throw ValidationException::withMessages(['wave' => 'Gelombang sudah memiliki pendaftar sehingga tidak dapat dihapus. Tutup gelombang untuk menghentikan pendaftaran baru.']);
         }
         $this->audit->record('ppdb.wave_deleted', $wave, $wave->only(['name', 'unit_id']), null, $actor->id);
@@ -276,31 +279,207 @@ final class PpdbService
         }
     }
 
-    public function deleteApplicant(PpdbApplicant $applicant, User $actor): void
+    /**
+     * Arsipkan pendaftar (soft delete, ADR-067 butir 4). Hanya diizinkan bila belum menjadi siswa
+     * dan tidak ada uang yang benar-benar diterima. Tagihan aktif dan order pending dibatalkan otomatis;
+     * riwayat tagihan/order dan berkas di disk tetap tersimpan.
+     */
+    public function deleteApplicant(PpdbApplicant $applicant, string $reason, User $actor): void
     {
-        $files = DB::transaction(function () use ($applicant, $actor): array {
-            $locked = PpdbApplicant::query()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
-            $locked->assertNotDisqualified();
-            if ($locked->status !== PpdbApplicant::REGISTERED || $locked->fee_paid_at !== null) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah membayar atau sudah jadi siswa tidak bisa dihapus.']);
-            }
-            if ($locked->paymentOrders()->exists()) {
-                throw ValidationException::withMessages(['applicant' => 'Pendaftar memiliki order pembayaran dan tidak dapat dihapus. Riwayat order harus tetap tersimpan.']);
+        DB::transaction(function () use ($applicant, $reason, $actor): void {
+            PpdbWave::query()->whereKey($applicant->ppdb_wave_id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbApplicant::withTrashed()->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+
+            if (! $actor->can(Permission::StudentsManage->value) || ! UnitScope::allows($actor, $locked->unit_id)) {
+                throw new AuthorizationException('Anda tidak berhak menghapus pendaftar di unit ini.');
             }
 
-            $files = [...($locked->photo_path !== null ? [$locked->photo_path] : []), ...$locked->documents()->pluck('path')->all()];
-            $this->audit->record('ppdb.applicant_deleted', $locked, ['registration_number' => $locked->registration_number, 'name' => $locked->name], null, $actor->id);
-            $userId = $locked->user_id;
+            $trimmed = trim($reason);
+            if ($trimmed === '' || mb_strlen($trimmed) > 1000) {
+                throw ValidationException::withMessages(['reason' => 'Alasan penghapusan pendaftar wajib diisi (maksimal 1000 karakter).']);
+            }
+
+            if ($locked->trashed()) {
+                return;
+            }
+
+            $bills = PpdbEntranceBill::query()
+                ->where('ppdb_applicant_id', $locked->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $orders = PaymentOrder::query()
+                ->where('ppdb_applicant_id', $locked->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($locked->status === PpdbApplicant::CONVERTED || $locked->student_id !== null) {
+                throw ValidationException::withMessages(['applicant' => 'Pendaftar yang sudah menjadi siswa tidak dapat dihapus.']);
+            }
+
+            $hasPaidBill = $bills->contains(static fn (PpdbEntranceBill $b): bool => $b->paid_at !== null || $b->cash_entry_id !== null || $b->payment_order_id !== null);
+            $hasPaidOrder = $orders->contains(static fn (PaymentOrder $o): bool => $o->status === PaymentOrderStatus::Paid);
+            $hasPaidFee = $locked->fee_paid_at !== null
+                || ($locked->status === PpdbApplicant::PAID && $locked->fee_amount > 0)
+                || $locked->fee_received_by !== null;
+
+            $billIds = $bills->pluck('id')->all();
+            $hasActiveFeeCash = CashEntry::query()
+                ->where('source_type', self::SOURCE)
+                ->where('source_id', $locked->id)
+                ->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->exists();
+            $hasActiveEntranceCash = $billIds !== [] && CashEntry::query()
+                ->whereIn('source_type', ['ppdb_entrance_fee', 'ppdb_first_month_spp'])
+                ->whereIn('source_id', $billIds)
+                ->whereNull('reverses_entry_id')
+                ->whereNotExists(fn ($q) => $q->from('cash_entries as r')->whereColumn('r.reverses_entry_id', 'cash_entries.id'))
+                ->exists();
+
+            if ($hasPaidBill || $hasPaidOrder || $hasPaidFee || $hasActiveFeeCash || $hasActiveEntranceCash) {
+                throw ValidationException::withMessages([
+                    'applicant' => 'Pendaftar sudah memiliki pembayaran atau uang masuk yang diterima sehingga tidak dapat dihapus. Gunakan opsi Gugurkan atau lakukan tinjauan keuangan terlebih dahulu.',
+                ]);
+            }
+
+            $entranceBillService = app(PpdbEntranceBillService::class);
+            $voidedOrderIds = [];
+            foreach ($bills as $bill) {
+                if (! $bill->isVoided()) {
+                    $billOrders = $orders->filter(static fn (PaymentOrder $o): bool => $o->purpose === PaymentOrderPurpose::PpdbEntranceFee && $o->ppdb_entrance_bill_id === $bill->id)->values();
+                    $entranceBillService->voidLockedBill($locked, $bill, $billOrders, $trimmed, $actor);
+                    foreach ($billOrders as $bo) {
+                        $voidedOrderIds[$bo->id] = true;
+                    }
+                }
+            }
+
+            foreach ($orders as $order) {
+                if ($order->status === PaymentOrderStatus::Pending && ! isset($voidedOrderIds[$order->id])) {
+                    $order->forceFill(['status' => PaymentOrderStatus::Cancelled])->save();
+                    $this->audit->record(
+                        'payment_order.cancelled',
+                        $order,
+                        ['status' => PaymentOrderStatus::Pending->value],
+                        [
+                            'status' => PaymentOrderStatus::Cancelled->value,
+                            'reason' => $trimmed,
+                            'ppdb_applicant_id' => $locked->id,
+                        ],
+                        $actor->id,
+                    );
+                }
+            }
+
+            $studentUserId = $locked->user_id;
+            if ($studentUserId !== null) {
+                $locked->forceFill(['user_id' => null])->save();
+                $this->deactivateOrphanApplicantUser($studentUserId, $locked->id);
+            }
+
+            $this->deactivateOrphanGuardianAccount($locked, $studentUserId);
+
+            $before = [
+                'registration_number' => $locked->registration_number,
+                'name' => $locked->name,
+                'status' => $locked->status,
+                'decision' => $locked->decision,
+            ];
+            $locked->forceFill([
+                'deleted_by' => $actor->id,
+                'delete_reason' => $trimmed,
+            ])->save();
             $locked->delete();
-            // Akun siswa dari pendaftaran (ADR-047) ikut dihapus agar nomor pendaftaran tidak menyisakan akun yatim.
-            if ($userId !== null) {
-                User::withTrashed()->whereKey($userId)->forceDelete();
-            }
 
-            return $files;
+            $this->audit->record(
+                'ppdb.applicant_archived',
+                $locked,
+                $before,
+                [
+                    'deleted_at' => $locked->deleted_at?->toIso8601String(),
+                    'deleted_by' => $actor->id,
+                    'delete_reason' => $trimmed,
+                ],
+                $actor->id,
+            );
         });
+    }
 
-        Storage::disk('local')->delete($files);
+    private function deactivateOrphanApplicantUser(int $userId, int $applicantId): void
+    {
+        $user = User::withTrashed()->whereKey($userId)->lockForUpdate()->first();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $usedElsewhere = Student::withTrashed()->where('user_id', $user->id)->exists()
+            || Guardian::withTrashed()->where('user_id', $user->id)->exists()
+            || StaffProfile::query()->where('user_id', $user->id)->exists()
+            || PpdbApplicant::withTrashed()->where('id', '!=', $applicantId)->where('user_id', $user->id)->exists()
+            || $user->roles()->where('name', '!=', Role::Student->value)->exists();
+
+        if ($usedElsewhere) {
+            return;
+        }
+
+        $user->forceFill([
+            'is_active' => false,
+            'username' => null,
+            'phone' => null,
+            'email' => null,
+        ])->save();
+    }
+
+    private function deactivateOrphanGuardianAccount(PpdbApplicant $archivedApplicant, ?int $alreadyHandledUserId): void
+    {
+        $phone = self::normalizedGuardianPhone($archivedApplicant);
+        if ($phone === null) {
+            return;
+        }
+
+        $guardianUser = User::withTrashed()
+            ->where(fn (Builder $q) => $q->where('phone', $phone)->orWhere('username', $phone))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
+
+        if (! $guardianUser instanceof User || $guardianUser->id === $alreadyHandledUserId) {
+            return;
+        }
+
+        $guardian = $guardianUser->guardian()->withTrashed()->first();
+        $hasOtherApplicant = PpdbApplicant::query()
+            ->where('id', '!=', $archivedApplicant->id)
+            ->whereNull('student_id')
+            ->where(fn (Builder $q) => $q->whereNotNull('parent_phone')->orWhereNotNull('guardian_phone'))
+            ->get(['id', 'guardian_type', 'parent_phone', 'guardian_phone'])
+            ->contains(static fn (PpdbApplicant $other): bool => self::normalizedGuardianPhone($other) === $phone);
+
+        $usedElsewhere = StaffProfile::query()->where('user_id', $guardianUser->id)->exists()
+            || $guardianUser->roles()->where('name', '!=', Role::Guardian->value)->exists()
+            || $hasOtherApplicant
+            || ($guardian !== null && (
+                DB::table('guardian_student')->where('guardian_id', $guardian->id)->exists()
+                || PaymentOrder::query()->where('guardian_id', $guardian->id)->exists()
+                || DB::table('transfer_proofs')->where('guardian_id', $guardian->id)->exists()
+            ));
+
+        if ($usedElsewhere) {
+            return;
+        }
+
+        $guardianUser->forceFill([
+            'is_active' => false,
+            'username' => null,
+            'phone' => null,
+            'email' => null,
+        ])->save();
+
+        if ($guardian !== null && ! $guardian->trashed()) {
+            $guardian->delete();
+        }
     }
 
     /**
@@ -384,7 +563,7 @@ final class PpdbService
     public function payByGateway(PpdbApplicant $applicant, PaymentOrder $order): string
     {
         return DB::transaction(function () use ($applicant, $order): string {
-            $locked = PpdbApplicant::query()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
+            $locked = PpdbApplicant::withTrashed()->with('wave')->whereKey($applicant->id)->lockForUpdate()->firstOrFail();
 
             $alreadyRecorded = CashEntry::query()
                 ->where('source_type', self::SOURCE)
@@ -396,7 +575,7 @@ final class PpdbService
                 return 'duplicate';
             }
 
-            if ($locked->status !== PpdbApplicant::REGISTERED) {
+            if ($locked->trashed() || $locked->status !== PpdbApplicant::REGISTERED) {
                 return 'overpaid';
             }
 
@@ -884,14 +1063,14 @@ final class PpdbService
     private function nextNumber(PpdbWave $wave): string
     {
         $prefix = mb_strtoupper($wave->unit->code).'-';
-        $last = PpdbApplicant::query()->where('registration_number', 'like', $prefix.'%')->lockForUpdate()
+        $last = PpdbApplicant::withTrashed()->where('registration_number', 'like', $prefix.'%')->lockForUpdate()
             ->pluck('registration_number')
             ->map(fn (string $n): int => (int) substr($n, strlen($prefix)))
             ->max() ?? 0;
 
         do {
             $candidate = $prefix.str_pad((string) ++$last, 4, '0', STR_PAD_LEFT);
-        } while (PpdbApplicant::query()->where('registration_number', $candidate)->exists() || Student::query()->where('nis', $candidate)->exists()
+        } while (PpdbApplicant::withTrashed()->where('registration_number', $candidate)->exists() || Student::query()->where('nis', $candidate)->exists()
             || User::withTrashed()->where('username', self::studentUsername($candidate))->exists());
 
         return $candidate;

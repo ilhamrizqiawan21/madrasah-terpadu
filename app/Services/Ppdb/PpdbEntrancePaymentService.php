@@ -44,11 +44,12 @@ final class PpdbEntrancePaymentService
      */
     public function withLockedBill(PpdbEntranceBill $bill, Closure $action): mixed
     {
-        $owner = PpdbEntranceBill::query()->findOrFail($bill->id)->applicant()->firstOrFail();
+        $lockedBillMeta = PpdbEntranceBill::query()->findOrFail($bill->id);
+        $owner = PpdbApplicant::withTrashed()->findOrFail($lockedBillMeta->ppdb_applicant_id);
 
         return DB::transaction(function () use ($bill, $owner, $action): mixed {
             $wave = PpdbWave::query()->whereKey($owner->ppdb_wave_id)->lockForUpdate()->firstOrFail();
-            $applicant = PpdbApplicant::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
+            $applicant = PpdbApplicant::withTrashed()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
             $locked = PpdbEntranceBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
             if ($applicant->ppdb_wave_id !== $wave->id || $applicant->unit_id !== $wave->unit_id || $locked->ppdb_applicant_id !== $applicant->id) {
                 throw ValidationException::withMessages(['bill' => 'Tagihan tidak cocok dengan pendaftaran.']);

@@ -288,9 +288,11 @@ final class PpdbEntranceBillService
     }
 
     /**
+     * Batalkan tagihan yang sudah dikunci (pemanggil wajib memegang kunci wave → applicant → bill → order dan izin).
+     *
      * @param  Collection<int, PaymentOrder>  $orders
      */
-    private function voidLockedBill(PpdbApplicant $applicant, PpdbEntranceBill $locked, Collection $orders, string $reason, User $actor): PpdbEntranceBill
+    public function voidLockedBill(PpdbApplicant $applicant, PpdbEntranceBill $locked, Collection $orders, string $reason, User $actor): PpdbEntranceBill
     {
         $trimmed = trim($reason);
         if ($trimmed === '' || mb_strlen($trimmed) > 1000) {

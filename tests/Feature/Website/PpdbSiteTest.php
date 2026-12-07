@@ -184,9 +184,11 @@ test('berkas persyaratan: tersimpan privat, dibuka admin, terikat pendaftarnya, 
     auth()->logout();
     $this->get(route('admin.ppdb.applicants.document', [$applicant, $docs[0]]))->assertRedirect(route('login'));
 
-    $this->actingAs($admin)->delete(route('admin.ppdb.applicants.destroy', $applicant))->assertSessionHasNoErrors();
-    expect(PpdbApplicantDocument::query()->count())->toBe(1);
-    Storage::disk('local')->assertMissing($docs->pluck('path')->all());
+    $this->actingAs($admin)->delete(route('admin.ppdb.applicants.destroy', $applicant), ['reason' => 'Data uji coba'])->assertSessionHasNoErrors();
+    expect(PpdbApplicant::query()->whereKey($applicant->id)->exists())->toBeFalse()
+        ->and(PpdbApplicant::withTrashed()->whereKey($applicant->id)->first()?->trashed())->toBeTrue()
+        ->and(PpdbApplicantDocument::query()->count())->toBe(3);
+    Storage::disk('local')->assertExists($docs->pluck('path')->all());
 });
 
 test('berkas persyaratan ditolak: slot wajib kosong, jenis bukan PDF/JPG/PNG, atau lebih dari 5 MB', function (): void {

@@ -263,7 +263,7 @@ test('pendaftar gugur ditolak dari penilaian konversi pembayaran baru dan pemesa
     $this->applicant->forceFill(['status' => PpdbApplicant::REGISTERED])->save();
     expect(fn () => app(PpdbService::class)->pay($this->applicant, 1, $this->admin))->toThrow(ValidationException::class);
     expect(fn () => app(PaymentOrderService::class)->createForPpdb($this->applicant))->toThrow(ValidationException::class);
-    expect(fn () => app(PpdbService::class)->deleteApplicant($this->applicant, $this->admin))->toThrow(ValidationException::class);
+    expect(fn () => app(PpdbService::class)->deleteApplicant($this->applicant, 'Alasan uji', $this->admin))->toThrow(ValidationException::class);
 });
 
 test('reschedule tetap mematuhi kuota dan mencatat alasan serta pilihan sebelumnya', function (): void {

@@ -290,9 +290,15 @@ class PpdbController extends Controller
 
     public function destroyApplicant(Request $request, PpdbApplicant $applicant): RedirectResponse
     {
-        $this->service->deleteApplicant($applicant, $this->actor($request));
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [], [
+            'reason' => 'alasan penghapusan',
+        ]);
 
-        return $this->done('Data pendaftar dihapus.');
+        $this->service->deleteApplicant($applicant, (string) $data['reason'], $this->actor($request));
+
+        return $this->done('Data pendaftar diarsipkan.');
     }
 
     public function photo(Request $request, PpdbApplicant $applicant): StreamedResponse

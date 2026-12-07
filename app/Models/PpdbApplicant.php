@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -67,6 +68,9 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $disqualified_at
  * @property CarbonImmutable|null $result_announced_at
  * @property string|null $disqualification_reason
+ * @property CarbonImmutable|null $deleted_at
+ * @property int|null $deleted_by
+ * @property string|null $delete_reason
  * @property-read PpdbSelectionSession|null $selectionSession
  * @property-read PpdbEntranceBill|null $entranceBill
  * @property-read Collection<int, PpdbEntranceBill> $entranceBills
@@ -80,6 +84,7 @@ use Illuminate\Validation\ValidationException;
  * @property-read Student|null $student
  * @property-read User|null $user
  * @property-read User|null $feeReceiver
+ * @property-read User|null $deletedBy
  */
 #[Fillable([
     'unit_id', 'ppdb_wave_id', 'registration_number', 'nisn', 'name', 'gender', 'birth_place', 'birth_date', 'religion',
@@ -88,7 +93,7 @@ use Illuminate\Validation\ValidationException;
 ])]
 class PpdbApplicant extends Model
 {
-    use BelongsToStudent;
+    use BelongsToStudent, SoftDeletes;
 
     public const REGISTERED = 'registered';
 
@@ -138,6 +143,7 @@ class PpdbApplicant extends Model
             'fee_amount' => 'integer',
             'academic_score' => 'integer',
             'interview_score' => 'integer',
+            'deleted_at' => 'immutable_datetime',
         ];
     }
 
@@ -195,6 +201,14 @@ class PpdbApplicant extends Model
     public function feeReceiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'fee_received_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function deletedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     public function average(): ?float
