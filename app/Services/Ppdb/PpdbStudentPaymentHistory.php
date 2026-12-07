@@ -48,7 +48,7 @@ final class PpdbStudentPaymentHistory
             ->where('status', PaymentOrderStatus::Paid->value)
             ->get(['id', 'order_id', 'purpose', 'ppdb_applicant_id', 'ppdb_entrance_bill_id', 'payment_type']);
 
-        return $applicants->map(function (PpdbApplicant $a) use ($orders): array {
+        $history = $applicants->map(function (PpdbApplicant $a) use ($orders): array {
             $feeOrder = $orders->first(fn (PaymentOrder $o): bool => $o->ppdb_applicant_id === $a->id && $o->purpose === PaymentOrderPurpose::PpdbFee);
 
             return [
@@ -60,7 +60,7 @@ final class PpdbStudentPaymentHistory
                     'method' => $feeOrder !== null ? self::onlineLabel($feeOrder) : 'Tunai di kantor',
                     'reference' => $feeOrder?->order_id,
                 ],
-                'entrance_bills' => $a->entranceBills->map(function (PpdbEntranceBill $b) use ($orders): array {
+                'entrance_bills' => array_values($a->entranceBills->map(function (PpdbEntranceBill $b) use ($orders): array {
                     $order = $b->payment_order_id === null ? null : $orders->firstWhere('id', $b->payment_order_id);
 
                     return [
@@ -76,9 +76,11 @@ final class PpdbStudentPaymentHistory
                         'voided' => $b->isVoided(),
                         'void_reason' => $b->void_reason,
                     ];
-                })->values()->all(),
+                })->all()),
             ];
-        })->values()->all();
+        })->all();
+
+        return array_values($history);
     }
 
     private static function onlineLabel(PaymentOrder $order): string
