@@ -67,7 +67,7 @@ final class StaffAttendanceService
 
             $attendance->forceFill([
                 'status' => $data['status'],
-                'source' => 'manual',
+                'source' => (! $isNew && $attendance->source === 'gate') ? 'gate' : 'manual',
                 'check_in_at' => $checkIn,
                 'check_out_at' => $checkOut,
                 'note' => isset($data['note']) && trim($data['note']) !== '' ? trim($data['note']) : null,
@@ -83,6 +83,8 @@ final class StaffAttendanceService
                     'user_id' => $staff->id,
                     'work_date' => $workDate,
                     'status' => $attendance->status,
+                    'source' => $attendance->source,
+                    'verified' => true,
                 ],
                 $actor->id,
             );

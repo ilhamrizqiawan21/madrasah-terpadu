@@ -18,6 +18,7 @@ use App\Models\StaffAttendance;
 use App\Models\Subject;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Users\StaffUserService;
 use App\Support\AppTimezone;
 use App\Support\Money;
 use App\Support\TableExport;
@@ -166,7 +167,7 @@ class OperationalReportController extends Controller
         $search = trim($request->string('search')->toString());
 
         $staffUsers = User::query()
-            ->whereHas('roles', fn (Builder $q) => $q->whereIn('name', ['admin', 'kepala_unit', 'guru', 'bendahara', 'kasir', 'bk']))
+            ->whereHas('roles', fn (Builder $q) => $q->whereIn('name', StaffUserService::staffRoleValues()))
             ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('name')
             ->get(['id', 'name', 'username']);
@@ -174,14 +175,18 @@ class OperationalReportController extends Controller
         $records = StaffAttendance::query()
             ->whereDate('work_date', '>=', $dateFrom)
             ->whereDate('work_date', '<=', $dateTo)
-            ->get(['user_id', 'status']);
+            ->get(['user_id', 'status', 'verified_at']);
 
         $grouped = [];
+        $unverifiedByUser = [];
         foreach ($records as $r) {
             $grouped[$r->user_id][$r->status] = ($grouped[$r->user_id][$r->status] ?? 0) + 1;
+            if ($r->verified_at === null) {
+                $unverifiedByUser[$r->user_id] = ($unverifiedByUser[$r->user_id] ?? 0) + 1;
+            }
         }
 
-        $totals = ['present' => 0, 'late' => 0, 'leave' => 0, 'sick' => 0, 'absent' => 0];
+        $totals = ['present' => 0, 'late' => 0, 'leave' => 0, 'sick' => 0, 'absent' => 0, 'unverified' => 0];
         $rows = [];
 
         foreach ($staffUsers as $u) {
@@ -191,12 +196,14 @@ class OperationalReportController extends Controller
             $leave = $counts['leave'] ?? 0;
             $sick = $counts['sick'] ?? 0;
             $absent = $counts['absent'] ?? 0;
+            $unverified = $unverifiedByUser[$u->id] ?? 0;
 
             $totals['present'] += $present;
             $totals['late'] += $late;
             $totals['leave'] += $leave;
             $totals['sick'] += $sick;
             $totals['absent'] += $absent;
+            $totals['unverified'] += $unverified;
 
             $rows[] = [
                 'id' => $u->id,
@@ -207,20 +214,44 @@ class OperationalReportController extends Controller
                 'leave' => $leave,
                 'sick' => $sick,
                 'absent' => $absent,
+                'unverified' => $unverified,
                 'total' => $present + $late + $leave + $sick + $absent,
             ];
         }
 
+        $totalAll = $totals['present'] + $totals['late'] + $totals['leave'] + $totals['sick'] + $totals['absent'];
         $export = TableExport::respond(
             $request,
             'Rekap Absensi Pegawai',
             'Periode '.CarbonImmutable::parse($dateFrom)->format('d/m/Y').' – '.CarbonImmutable::parse($dateTo)->format('d/m/Y'),
-            ['No', 'Nama pegawai', 'Username', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Total'],
+            ['No', 'Nama pegawai', 'Username', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Belum dicek', 'Total'],
             fn (): array => TableExport::numbered(array_map(fn (array $r): array => [
-                $r['name'], $r['username'], $r['present'], $r['late'], $r['leave'], $r['sick'], $r['absent'], $r['total'],
+                $r['name'],
+                $r['username'],
+                $r['present'],
+                $r['late'],
+                $r['leave'],
+                $r['sick'],
+                $r['absent'],
+                $r['unverified'] > 0 ? "{$r['unverified']} belum dicek" : '0',
+                $r['total'],
             ], $rows)),
             'portrait',
-            footer: fn (): array => ['', 'Jumlah', '', $totals['present'], $totals['late'], $totals['leave'], $totals['sick'], $totals['absent'], array_sum($totals)],
+            summary: $totals['unverified'] > 0
+                ? ['Belum dicek' => "{$totals['unverified']} catatan gerbang belum dicek (belum masuk hitungan potongan gaji)."]
+                : [],
+            footer: fn (): array => [
+                '',
+                'Jumlah',
+                '',
+                $totals['present'],
+                $totals['late'],
+                $totals['leave'],
+                $totals['sick'],
+                $totals['absent'],
+                $totals['unverified'] > 0 ? "{$totals['unverified']} belum dicek" : '0',
+                $totalAll,
+            ],
         );
         if ($export !== null) {
             return $export;

@@ -19,6 +19,7 @@ Route::middleware('feature:'.Feature::StaffAttendance->value)
             ->group(function (): void {
                 Route::get('pegawai', 'index')->name('staff-attendance.index');
                 Route::post('pegawai', 'store')->name('staff-attendance.store');
+                Route::post('pegawai/tandai-dicek', 'verify')->name('staff-attendance.verify');
             });
 
         Route::controller(StaffLeaveRequestController::class)->group(function (): void {

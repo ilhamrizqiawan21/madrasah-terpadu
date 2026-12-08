@@ -112,6 +112,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * @return HasMany<StaffAttendance, $this>
+     */
+    public function staffAttendances(): HasMany
+    {
+        return $this->hasMany(StaffAttendance::class);
+    }
+
+    /**
      * Kartu RFID aktif milik pegawai (maksimal satu kartu aktif per pegawai).
      *
      * @return HasOne<StaffCard, $this>
