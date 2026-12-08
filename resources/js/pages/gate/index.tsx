@@ -1057,7 +1057,7 @@ export default function GateIndex({
 
             {/* Panel operator: masukan scanner + riwayat */}
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
-                <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-5">
+                <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-5">
                     <h2 className="text-sm font-semibold">Panel petugas</h2>
                     <form
                         onSubmit={handleFormSubmit}
@@ -1075,7 +1075,7 @@ export default function GateIndex({
                             aria-label="Token kartu QR atau UID RFID"
                             autoComplete="off"
                             disabled={submitting}
-                            className="h-12 min-w-56 flex-1 text-base"
+                            className="h-12 min-w-0 flex-1 text-base sm:min-w-56"
                         />
                         <Button
                             type="submit"
@@ -1140,7 +1140,7 @@ export default function GateIndex({
                     )}
                 </div>
 
-                <section className="rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-7">
+                <section className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs lg:col-span-7">
                     <h2 className="mb-3 text-sm font-semibold">
                         Scan terakhir hari ini
                     </h2>
@@ -1161,7 +1161,7 @@ export default function GateIndex({
                                             `${item.kind ?? 'student'}-${item.id}`
                                         }
                                         className={cn(
-                                            'flex items-center gap-3 rounded-xl border border-border p-2',
+                                            'flex min-w-0 items-center gap-3 rounded-xl border border-border p-2',
                                             index === 0 &&
                                                 'bg-muted/60 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in motion-safe:slide-in-from-top-2',
                                         )}
@@ -1445,11 +1445,14 @@ function ScanResultPopup({
                 )}
                 <p className="mt-4 text-lg font-semibold">{title}</p>
                 {body && <p className="mt-1 text-base opacity-90">{body}</p>}
-                {staff && !linkable && (
-                    <p className="mt-2 inline-flex rounded-full bg-black/5 px-3 py-1 text-sm font-semibold">
-                        Status: {outcome.message}
-                    </p>
-                )}
+                {staff &&
+                    !linkable &&
+                    outcome.code !== 'inactive_staff' &&
+                    outcome.code !== 'blocked_by_admin_status' && (
+                        <p className="mt-2 inline-flex rounded-full bg-black/5 px-3 py-1 text-sm font-semibold">
+                            Status: {outcome.message}
+                        </p>
+                    )}
                 {outcome.time_label !== '-' && !linkable && (
                     <p className="mt-3 text-3xl font-bold tabular-nums">
                         {outcome.time_label} WITA
