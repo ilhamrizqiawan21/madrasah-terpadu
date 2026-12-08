@@ -21,11 +21,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
@@ -224,9 +219,31 @@ export default function StaffCardsIndex({
                             {staffInitials(row.name)}
                         </span>
                     )}
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                         <div className="font-medium text-foreground">
                             {row.name}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums lg:hidden">
+                            {row.nip ? `NIP ${row.nip} · ` : ''}
+                            {row.unit ?? 'Yayasan'}
+                        </div>
+                        <div className="sm:hidden">
+                            {row.rfid_status === 'active' &&
+                            row.rfid_issued_at ? (
+                                <StatusBadge variant="success">
+                                    RFID Aktif ({row.rfid_issued_at})
+                                </StatusBadge>
+                            ) : row.rfid_status === 'revoked' ? (
+                                <StatusBadge variant="warning">
+                                    {row.rfid_revoked_at
+                                        ? `Dicabut (${row.rfid_revoked_at})`
+                                        : 'Dicabut'}
+                                </StatusBadge>
+                            ) : (
+                                <StatusBadge variant="muted">
+                                    Belum ada
+                                </StatusBadge>
+                            )}
                         </div>
                         {!row.is_active && (
                             <StatusBadge variant="muted">Nonaktif</StatusBadge>
@@ -238,6 +255,7 @@ export default function StaffCardsIndex({
         {
             key: 'nip',
             label: 'NIP',
+            className: 'hidden lg:table-cell',
             render: (row) => (
                 <span className="text-sm text-foreground tabular-nums">
                     {row.nip ?? '—'}
@@ -248,6 +266,7 @@ export default function StaffCardsIndex({
             key: 'position',
             label: 'Jabatan',
             align: 'left',
+            className: 'hidden lg:table-cell',
             render: (row) => (
                 <span className="text-sm text-foreground">
                     {row.position ?? '—'}
@@ -257,6 +276,7 @@ export default function StaffCardsIndex({
         {
             key: 'unit',
             label: 'Unit',
+            className: 'hidden md:table-cell',
             render: (row) => (
                 <span className="text-sm font-medium text-foreground">
                     {row.unit ?? 'Yayasan'}
@@ -267,6 +287,7 @@ export default function StaffCardsIndex({
             key: 'card',
             label: 'Kartu RFID',
             align: 'center',
+            className: 'hidden sm:table-cell',
             render: (row) => {
                 if (row.rfid_status === 'active' && row.rfid_issued_at) {
                     return (
@@ -294,32 +315,23 @@ export default function StaffCardsIndex({
             label: 'Aksi',
             align: 'center',
             render: (row) => (
-                <div className="inline-flex items-center justify-center gap-1">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={
-                                    row.rfid_status === 'active'
-                                        ? `Ganti RFID ${row.name}`
-                                        : `Daftarkan RFID ${row.name}`
-                                }
-                                onClick={() => setRegisterTarget(row)}
-                            >
-                                <CreditCard
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {row.rfid_status === 'active'
-                                ? 'Ganti kartu RFID'
-                                : 'Daftarkan kartu RFID'}
-                        </TooltipContent>
-                    </Tooltip>
+                <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                            row.rfid_status === 'active' ? 'outline' : 'default'
+                        }
+                        aria-label={
+                            row.rfid_status === 'active'
+                                ? `Ganti RFID ${row.name}`
+                                : `Daftarkan RFID ${row.name}`
+                        }
+                        onClick={() => setRegisterTarget(row)}
+                    >
+                        <CreditCard className="size-3.5" strokeWidth={1.75} />
+                        {row.rfid_status === 'active' ? 'Ganti' : 'Daftar'}
+                    </Button>
 
                     <form
                         method="POST"
@@ -327,71 +339,45 @@ export default function StaffCardsIndex({
                         target="_blank"
                     >
                         <input type="hidden" name="_token" value={csrfToken} />
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="submit"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Cetak kartu ${row.name}`}
-                                >
-                                    <Printer
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Cetak kartu (PDF)</TooltipContent>
-                        </Tooltip>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="soft"
+                            aria-label={`Cetak kartu ${row.name}`}
+                        >
+                            <Printer className="size-3.5" strokeWidth={1.75} />
+                            Cetak
+                        </Button>
                     </form>
 
-                    {row.rfid_status === 'active' ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Cabut RFID ${row.name}`}
-                                    onClick={() => setRevokeTarget(row)}
-                                >
-                                    <ShieldOff
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Cabut kartu (nonaktifkan)
-                            </TooltipContent>
-                        </Tooltip>
-                    ) : (
-                        <span aria-hidden="true" className="size-9" />
+                    {row.rfid_status === 'active' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Cabut RFID ${row.name}`}
+                            onClick={() => setRevokeTarget(row)}
+                        >
+                            <ShieldOff
+                                className="size-3.5"
+                                strokeWidth={1.75}
+                            />
+                            Cabut
+                        </Button>
                     )}
 
-                    {row.rfid_status !== 'none' ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Hapus kartu RFID ${row.name}`}
-                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                    onClick={() => setDeleteTarget(row)}
-                                >
-                                    <Trash2
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Hapus kartu permanen
-                            </TooltipContent>
-                        </Tooltip>
-                    ) : (
-                        <span aria-hidden="true" className="size-9" />
+                    {row.rfid_status !== 'none' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Hapus kartu RFID ${row.name}`}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setDeleteTarget(row)}
+                        >
+                            <Trash2 className="size-3.5" strokeWidth={1.75} />
+                            Hapus
+                        </Button>
                     )}
                 </div>
             ),

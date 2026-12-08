@@ -20,11 +20,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
@@ -200,13 +195,26 @@ export default function StudentCardsIndex({
             key: 'student',
             label: 'Siswa',
             render: (row) => (
-                <div>
+                <div className="space-y-1">
                     <div className="font-medium text-foreground">
                         {row.name}
                     </div>
                     <div className="text-xs text-muted-foreground tabular-nums">
                         NIS {row.nis}
                         {row.nisn ? ` · NISN ${row.nisn}` : ''}
+                        <span className="md:hidden">
+                            {' '}
+                            · {row.unit}
+                            {row.classroom_name ? ` ${row.classroom_name}` : ''}
+                        </span>
+                    </div>
+                    <div className="sm:hidden">
+                        <StudentCardBadges
+                            qrIssuedAt={row.qr_issued_at}
+                            rfidIssuedAt={row.rfid_issued_at}
+                            rfidRevokedAt={row.rfid_revoked_at}
+                            rfidStatus={row.rfid_status}
+                        />
                     </div>
                 </div>
             ),
@@ -214,8 +222,9 @@ export default function StudentCardsIndex({
         {
             key: 'unit',
             label: 'Unit / Rombel',
+            className: 'hidden md:table-cell',
             render: (row) => (
-                <div className="text-sm">
+                <div className="text-sm whitespace-nowrap">
                     <span className="font-medium">{row.unit}</span>
                     {row.classroom_name && (
                         <span className="text-muted-foreground">
@@ -230,6 +239,7 @@ export default function StudentCardsIndex({
             key: 'card',
             label: 'Status Kartu',
             align: 'center',
+            className: 'hidden sm:table-cell',
             render: (row) => (
                 <StudentCardBadges
                     qrIssuedAt={row.qr_issued_at}
@@ -244,32 +254,23 @@ export default function StudentCardsIndex({
             label: 'Aksi',
             align: 'center',
             render: (row) => (
-                <div className="inline-flex items-center justify-center gap-1">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={
-                                    row.rfid_status === 'active'
-                                        ? `Ganti kartu RFID ${row.name}`
-                                        : `Daftarkan kartu RFID ${row.name}`
-                                }
-                                onClick={() => setRegisterTarget(row)}
-                            >
-                                <CreditCard
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {row.rfid_status === 'active'
-                                ? 'Ganti kartu RFID'
-                                : 'Daftarkan kartu RFID'}
-                        </TooltipContent>
-                    </Tooltip>
+                <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                            row.rfid_status === 'active' ? 'outline' : 'default'
+                        }
+                        aria-label={
+                            row.rfid_status === 'active'
+                                ? `Ganti kartu RFID ${row.name}`
+                                : `Daftarkan kartu RFID ${row.name}`
+                        }
+                        onClick={() => setRegisterTarget(row)}
+                    >
+                        <CreditCard className="size-3.5" strokeWidth={1.75} />
+                        {row.rfid_status === 'active' ? 'Ganti' : 'Daftar'}
+                    </Button>
 
                     <form
                         method="POST"
@@ -277,96 +278,59 @@ export default function StudentCardsIndex({
                         target="_blank"
                     >
                         <input type="hidden" name="_token" value={csrfToken} />
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="submit"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Cetak kartu ${row.name}`}
-                                >
-                                    <Printer
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Cetak kartu (PDF)</TooltipContent>
-                        </Tooltip>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="soft"
+                            aria-label={`Cetak kartu ${row.name}`}
+                        >
+                            <Printer className="size-3.5" strokeWidth={1.75} />
+                            Cetak
+                        </Button>
                     </form>
 
-                    {row.rfid_status === 'active' ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Cabut kartu RFID ${row.name}`}
-                                    onClick={() => setRevokeTarget(row)}
-                                >
-                                    <ShieldOff
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Cabut kartu (nonaktifkan)
-                            </TooltipContent>
-                        </Tooltip>
-                    ) : (
-                        <span aria-hidden="true" className="size-9" />
+                    {row.rfid_status === 'active' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Cabut kartu RFID ${row.name}`}
+                            onClick={() => setRevokeTarget(row)}
+                        >
+                            <ShieldOff
+                                className="size-3.5"
+                                strokeWidth={1.75}
+                            />
+                            Cabut
+                        </Button>
                     )}
 
-                    {row.rfid_status !== 'none' ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`Hapus kartu RFID ${row.name}`}
-                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                    onClick={() => setDeleteTarget(row)}
-                                >
-                                    <Trash2
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Hapus kartu permanen
-                            </TooltipContent>
-                        </Tooltip>
-                    ) : (
-                        <span aria-hidden="true" className="size-9" />
+                    {row.rfid_status !== 'none' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Hapus kartu RFID ${row.name}`}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setDeleteTarget(row)}
+                        >
+                            <Trash2 className="size-3.5" strokeWidth={1.75} />
+                            Hapus
+                        </Button>
                     )}
 
-                    {row.qr_issued_at ? (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    disabled={issuingId === row.id}
-                                    aria-label={`Kartu QR hilang ${row.name}`}
-                                    onClick={() => setReplaceTarget(row)}
-                                >
-                                    <QrCode
-                                        className="size-4"
-                                        strokeWidth={1.75}
-                                    />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Kartu QR hilang (ganti QR)
-                            </TooltipContent>
-                        </Tooltip>
-                    ) : (
-                        <span aria-hidden="true" className="size-9" />
+                    {row.qr_issued_at && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={issuingId === row.id}
+                            aria-label={`Kartu QR hilang ${row.name}`}
+                            onClick={() => setReplaceTarget(row)}
+                        >
+                            <QrCode className="size-3.5" strokeWidth={1.75} />
+                            Ganti QR
+                        </Button>
                     )}
                 </div>
             ),
@@ -389,52 +353,60 @@ export default function StudentCardsIndex({
                 <PageHeader
                     title="Kartu Siswa"
                     description="Daftarkan kartu RFID, cetak kartu siswa (PDF), nonaktifkan (cabut), atau hapus permanen data kartu."
-                />
-
-                {classrooms.length > 0 && (
-                    <form
-                        method="POST"
-                        action={StudentCardController.printClassroom.url()}
-                        target="_blank"
-                        className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4"
-                    >
-                        <input type="hidden" name="_token" value={csrfToken} />
-                        <input
-                            type="hidden"
-                            name="classroom_id"
-                            value={bulkClassroomId}
-                        />
-                        <div className="text-sm font-medium">
-                            Cetak massal per rombel:
-                        </div>
-                        <Select
-                            value={bulkClassroomId}
-                            onValueChange={setBulkClassroomId}
-                        >
-                            <SelectTrigger
-                                className="w-full sm:w-56"
-                                aria-label="Pilih rombel untuk cetak massal"
+                    actions={
+                        classrooms.length > 0 ? (
+                            <form
+                                method="POST"
+                                action={StudentCardController.printClassroom.url()}
+                                target="_blank"
+                                className="flex flex-wrap items-center gap-2"
                             >
-                                <SelectValue placeholder="Pilih rombel" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {classrooms.map((c) => (
-                                    <SelectItem key={c.id} value={String(c.id)}>
-                                        {c.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Button
-                            type="submit"
-                            variant="soft"
-                            disabled={!bulkClassroomId}
-                        >
-                            <Printer className="size-4" strokeWidth={1.75} />
-                            Cetak Kartu Rombel (PDF)
-                        </Button>
-                    </form>
-                )}
+                                <input
+                                    type="hidden"
+                                    name="_token"
+                                    value={csrfToken}
+                                />
+                                <input
+                                    type="hidden"
+                                    name="classroom_id"
+                                    value={bulkClassroomId}
+                                />
+                                <Select
+                                    value={bulkClassroomId}
+                                    onValueChange={setBulkClassroomId}
+                                >
+                                    <SelectTrigger
+                                        className="w-40 sm:w-44"
+                                        aria-label="Pilih rombel untuk cetak massal"
+                                    >
+                                        <SelectValue placeholder="Pilih rombel" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {classrooms.map((c) => (
+                                            <SelectItem
+                                                key={c.id}
+                                                value={String(c.id)}
+                                            >
+                                                {c.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Button
+                                    type="submit"
+                                    variant="soft"
+                                    disabled={!bulkClassroomId}
+                                >
+                                    <Printer
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Cetak Rombel (PDF)
+                                </Button>
+                            </form>
+                        ) : undefined
+                    }
+                />
 
                 <div className="flex flex-wrap items-center gap-3">
                     <Select
