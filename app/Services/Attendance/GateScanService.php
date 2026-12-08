@@ -8,9 +8,11 @@ use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\AttendanceDecider;
 use App\Enums\AttendanceStatus;
 use App\Enums\GateScanResult;
+use App\Enums\StaffGateScanResult;
 use App\Enums\StudentStatus;
 use App\Models\AttendanceDay;
 use App\Models\GateScan;
+use App\Models\StaffCard;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\StudentCheckedInNotification;
@@ -31,6 +33,8 @@ final class GateScanService
 {
     public function __construct(
         private readonly StudentCardService $cards,
+        private readonly StaffCardService $staffCards,
+        private readonly StaffAttendanceService $staffAttendance,
         private readonly AttendanceClassifier $classifier,
         private readonly GuardianNotifier $notifier,
         private readonly GuardianHomeSummaryService $homeCache,
@@ -44,12 +48,19 @@ final class GateScanService
         ?CarbonImmutable $at = null,
         bool $isHoliday = false,
     ): GateScanOutcome {
-        // 1. Cari kartu aktif dari token mentah (token disimpan dalam bentuk hash, bukan teks asli).
+        // 1. Cari kartu siswa aktif dulu (token QR atau UID RFID).
         $card = $this->cards->findActiveByRawToken($rawToken);
 
         if ($card === null) {
-            // ADR-038: bedakan kartu lama yang sudah diganti/dicabut dari kartu yang belum terdaftar,
-            // supaya petugas tahu langkahnya (pakai kartu terbaru vs. daftarkan kartu).
+            // 2. ADR-071 butir 5: lanjut cari kartu RFID pegawai aktif.
+            $staffCard = $this->staffCards->findActiveByRawUid($rawToken);
+
+            if ($staffCard !== null) {
+                return $this->scanStaff($staffCard, $actor, $at);
+            }
+
+            // 3. ADR-038 & ADR-071: bedakan kartu lama yang sudah diganti/dicabut (siswa maupun pegawai)
+            //    dari kartu yang belum terdaftar, supaya petugas tahu langkahnya.
             $revoked = $this->cards->findRevokedByRawToken($rawToken);
 
             if ($revoked !== null) {
@@ -63,10 +74,26 @@ final class GateScanService
                 );
             }
 
+            $revokedStaff = $this->staffCards->findRevokedByRawUid($rawToken);
+
+            if ($revokedStaff !== null) {
+                $owner = User::query()
+                    ->withTrashed()
+                    ->with('staffProfile.unit')
+                    ->find($revokedStaff->user_id);
+
+                return new GateScanOutcome(
+                    accepted: false,
+                    code: 'revoked_card',
+                    message: 'Kartu ini sudah tidak berlaku (sudah diganti atau dicabut). Gunakan kartu terbaru.',
+                    staff: $owner,
+                );
+            }
+
             return new GateScanOutcome(
                 accepted: false,
                 code: 'unregistered_card',
-                message: 'Kartu belum terdaftar untuk siswa mana pun.',
+                message: 'Kartu belum terdaftar.',
             );
         }
 
@@ -191,6 +218,55 @@ final class GateScanService
                 timeLabel: $timeLabel,
             );
         });
+    }
+
+    private function scanStaff(StaffCard $staffCard, User $actor, ?CarbonImmutable $at): GateScanOutcome
+    {
+        $scannedAt = ($at ?? CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE))
+            ->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE);
+        $timeLabel = $scannedAt->format('H.i');
+
+        /** @var User|null $staff */
+        $staff = User::query()
+            ->withTrashed()
+            ->with('staffProfile.unit')
+            ->find($staffCard->user_id);
+
+        if ($staff === null || $staff->trashed()) {
+            return new GateScanOutcome(
+                accepted: false,
+                code: StaffGateScanResult::InactiveStaff->value,
+                message: $staff !== null
+                    ? "Akun pegawai {$staff->name} sudah dihapus. Presensi tidak dicatat."
+                    : 'Akun pegawai pemegang kartu ini sudah dihapus. Presensi tidak dicatat.',
+                timeLabel: $timeLabel,
+                staff: $staff,
+                staffResult: StaffGateScanResult::InactiveStaff,
+            );
+        }
+
+        if (! $staff->is_active) {
+            return new GateScanOutcome(
+                accepted: false,
+                code: StaffGateScanResult::InactiveStaff->value,
+                message: "Akun pegawai {$staff->name} tidak aktif. Presensi tidak dicatat.",
+                timeLabel: $timeLabel,
+                staff: $staff,
+                staffResult: StaffGateScanResult::InactiveStaff,
+            );
+        }
+
+        $outcome = $this->staffAttendance->recordFromGate($staff, $scannedAt, $actor);
+
+        return new GateScanOutcome(
+            accepted: $outcome->accepted,
+            code: $outcome->code,
+            message: $outcome->message,
+            timeLabel: $outcome->timeLabel,
+            staff: $outcome->staff,
+            staffAttendance: $outcome->attendance,
+            staffResult: $outcome->result,
+        );
     }
 
     private function upsertCheckIn(

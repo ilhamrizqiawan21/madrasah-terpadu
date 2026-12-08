@@ -128,14 +128,20 @@ Route::middleware(['auth:web'])->group(function (): void {
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('foto/{student}', 'photo')->whereNumber('student')->name('photo');
+            Route::get('foto-pegawai/{staffUser}', 'staffPhoto')->whereNumber('staffUser')->name('staff-photo');
             Route::post('scan', 'scan')
                 ->middleware('throttle:300,1')
                 ->name('scan');
-            // ADR-038: hubungkan kartu RFID belum terdaftar langsung dari gerbang.
-            Route::middleware('permission:'.Permission::StudentsManage->value)->group(function (): void {
-                Route::get('cari-siswa', 'searchStudents')->middleware('throttle:60,1')->name('students.search');
-                Route::post('hubungkan-kartu', 'linkRfid')->middleware('throttle:30,1')->name('cards.link');
-            });
+            // ADR-038 & ADR-071: hubungkan kartu RFID belum terdaftar/dicabut langsung dari gerbang.
+            Route::get('cari-siswa', 'searchStudents')
+                ->middleware(['permission:'.Permission::StudentsManage->value, 'throttle:60,1'])
+                ->name('students.search');
+            Route::get('cari-pegawai', 'searchStaff')
+                ->middleware(['permission:'.Permission::UsersManage->value, 'throttle:60,1'])
+                ->name('staff.search');
+            Route::post('hubungkan-kartu', 'linkRfid')
+                ->middleware(['permission:'.Permission::StudentsManage->value.'|'.Permission::UsersManage->value, 'throttle:30,1'])
+                ->name('cards.link');
         });
 
     Route::prefix('kantin')

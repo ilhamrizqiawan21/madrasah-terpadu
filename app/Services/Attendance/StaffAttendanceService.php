@@ -102,7 +102,27 @@ final class StaffAttendanceService
         $duplicateWindow = (int) config('sekolah.attendance.duplicate_scan_window_seconds', 120);
 
         return DB::transaction(function () use ($staff, $actor, $scannedAt, $workDate, $timeLabel, $duplicateWindow): StaffGateScanOutcome {
-            User::query()->whereKey($staff->id)->lockForUpdate()->firstOrFail();
+            /** @var User|null $lockedStaff */
+            $lockedStaff = User::query()
+                ->withTrashed()
+                ->whereKey($staff->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedStaff === null || $lockedStaff->trashed() || ! $lockedStaff->is_active) {
+                $message = $lockedStaff !== null && $lockedStaff->trashed()
+                    ? "Akun pegawai {$lockedStaff->name} sudah dihapus. Presensi tidak dicatat."
+                    : "Akun pegawai {$staff->name} tidak aktif. Presensi tidak dicatat.";
+
+                return new StaffGateScanOutcome(
+                    accepted: false,
+                    result: StaffGateScanResult::InactiveStaff,
+                    code: StaffGateScanResult::InactiveStaff->value,
+                    message: $message,
+                    staff: $lockedStaff ?? $staff,
+                    timeLabel: $timeLabel,
+                );
+            }
 
             $profile = StaffProfile::query()
                 ->with('unit')

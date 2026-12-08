@@ -1,14 +1,16 @@
 import { Head } from '@inertiajs/react';
 import {
+    Award,
+    BookOpen,
+    Briefcase,
     CalendarOff,
     Camera,
     CameraOff,
     CircleAlert,
     CircleCheck,
     CircleX,
-    Award,
-    BookOpen,
     Clock,
+    GraduationCap,
     Heart,
     IdCard,
     LogOut,
@@ -37,7 +39,9 @@ import {
 import { cn } from '@/lib/utils';
 
 type RecentScan = {
+    key?: string;
     id: number;
+    kind?: 'student' | 'staff';
     photo_url: string | null;
     student_name: string;
     nis: string;
@@ -48,6 +52,16 @@ type RecentScan = {
     time_label: string;
 };
 
+type StaffOutcomeSubject = {
+    id: number;
+    name: string;
+    short_name: string;
+    nip: string | null;
+    position: string | null;
+    unit: string;
+    photo_url: string | null;
+};
+
 type ScanOutcomeResponse = {
     accepted: boolean;
     code: string;
@@ -55,6 +69,7 @@ type ScanOutcomeResponse = {
     tone: ScanTone;
     time_label: string;
     scan_id: number | null;
+    staff_attendance_id?: number | null;
     student: {
         id: number;
         name: string;
@@ -63,15 +78,25 @@ type ScanOutcomeResponse = {
         classroom: string;
         photo_url: string | null;
     } | null;
+    staff?: StaffOutcomeSubject | null;
     linkable_uid?: string | null;
 };
 
-type LinkCandidate = {
+type StudentLinkCandidate = {
     id: number;
     name: string;
     nis: string;
     unit: string;
     classroom: string;
+    has_rfid: boolean;
+};
+
+type StaffLinkCandidate = {
+    id: number;
+    name: string;
+    nip: string | null;
+    position: string | null;
+    unit: string;
     has_rfid: boolean;
 };
 
@@ -86,6 +111,8 @@ type Props = {
     logoUrl: string | null;
     holidays: { unit: string; label: string }[];
     canLinkCards: boolean;
+    canLinkStudents?: boolean;
+    canLinkStaff?: boolean;
 };
 
 const TIMEZONE = 'Asia/Makassar';
@@ -121,9 +148,12 @@ function toneOf(code: string): Tone {
         case 'duplicate':
         case 'outside_hours':
         case 'holiday':
+        case 'blocked_by_admin_status':
             return 'neutral';
         case 'revoked_card':
         case 'unregistered_card':
+        case 'inactive_staff':
+        case 'inactive_student':
             return 'error';
         default:
             return 'error';
@@ -136,26 +166,26 @@ const TONE_STYLES: Record<
 > = {
     success: {
         ring: 'ring-emerald-400',
-        chip: 'bg-emerald-100 text-emerald-800',
-        panel: 'from-emerald-50 to-card',
+        chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200',
+        panel: 'from-emerald-50 to-white dark:from-emerald-950/40 dark:to-card',
         bar: 'bg-emerald-500',
     },
     warning: {
         ring: 'ring-amber-400',
-        chip: 'bg-amber-100 text-amber-900',
-        panel: 'from-amber-50 to-card',
+        chip: 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200',
+        panel: 'from-amber-50 to-white dark:from-amber-950/40 dark:to-card',
         bar: 'bg-amber-500',
     },
     neutral: {
-        ring: 'ring-slate-300',
-        chip: 'bg-slate-100 text-slate-700',
-        panel: 'from-slate-50 to-card',
+        ring: 'ring-slate-300 dark:ring-slate-600',
+        chip: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+        panel: 'from-slate-50 to-white dark:from-slate-900/60 dark:to-card',
         bar: 'bg-slate-400',
     },
     error: {
-        ring: 'ring-red-300',
-        chip: 'bg-red-100 text-red-800',
-        panel: 'from-red-50 to-card',
+        ring: 'ring-red-300 dark:ring-red-700',
+        chip: 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-200',
+        panel: 'from-red-50 to-white dark:from-red-950/40 dark:to-card',
         bar: 'bg-red-500',
     },
 };
@@ -202,11 +232,80 @@ function dayGreeting(): string {
 }
 
 /** Teks layar + kalimat yang diucapkan untuk setiap hasil scan. */
-function greetingFor(outcome: ScanOutcomeResponse): {
+function greetingFor(
+    outcome: ScanOutcomeResponse,
+    canLinkStaff = false,
+): {
     title: string;
     body: string;
     speech: string | null;
 } {
+    const staff = outcome.staff ?? null;
+
+    if (staff) {
+        const short = firstName(staff.short_name || staff.name);
+        const full = staff.name;
+
+        switch (outcome.code) {
+            case 'on_time':
+                return {
+                    title: `Selamat bertugas, ${short}!`,
+                    body: 'Presensi masuk pegawai tercatat tepat waktu.',
+                    speech: `Selamat datang, ${full}. Presensi masuk tercatat tepat waktu.`,
+                };
+            case 'late':
+                return {
+                    title: `Selamat bertugas, ${short}`,
+                    body: 'Presensi masuk pegawai tercatat terlambat.',
+                    speech: `Selamat datang, ${full}. Presensi tercatat terlambat.`,
+                };
+            case 'check_out':
+                return {
+                    title: `Sampai jumpa, ${short}!`,
+                    body: 'Presensi pulang pegawai berhasil dicatat.',
+                    speech: `Terima kasih atas pengabdian hari ini, ${full}.`,
+                };
+            case 'duplicate':
+                return {
+                    title: `${short}, presensi sudah tercatat`,
+                    body: 'Kehadiran Anda hari ini sudah tercatat. Tidak perlu scan ulang.',
+                    speech: `${full}, presensi hari ini sudah tercatat.`,
+                };
+            case 'outside_hours':
+                return {
+                    title: `${short}, di luar jam presensi`,
+                    body: 'Kartu pegawai terbaca, tetapi di luar jam masuk atau pulang.',
+                    speech: `${full}, di luar jam presensi.`,
+                };
+            case 'blocked_by_admin_status':
+                return {
+                    title: `${short}, sudah tercatat admin`,
+                    body: outcome.message,
+                    speech: `${full}, presensi hari ini sudah tercatat oleh admin.`,
+                };
+            case 'inactive_staff':
+                return {
+                    title: 'Akun pegawai tidak aktif',
+                    body: outcome.message,
+                    speech: 'Akun pegawai tidak aktif. Presensi tidak dicatat.',
+                };
+            case 'revoked_card':
+                return {
+                    title: `Kartu lama milik ${short}`,
+                    body: outcome.linkable_uid
+                        ? `${outcome.message} Kartu ini bisa dipakai lagi: hubungkan di bawah.`
+                        : outcome.message,
+                    speech: 'Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.',
+                };
+            default:
+                return {
+                    title: full,
+                    body: outcome.message,
+                    speech: `${full}. ${outcome.message}.`,
+                };
+        }
+    }
+
     const student = outcome.student;
 
     if (!student) {
@@ -214,9 +313,29 @@ function greetingFor(outcome: ScanOutcomeResponse): {
             return {
                 title: 'Kartu belum terdaftar',
                 body: outcome.linkable_uid
-                    ? `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa di bawah.`
-                    : 'Kartu ini belum terhubung ke siswa mana pun. Hubungi admin untuk mendaftarkannya.',
+                    ? canLinkStaff
+                        ? `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa atau pegawai di bawah.`
+                        : `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa di bawah.`
+                    : 'Kartu ini belum terhubung ke siswa atau pegawai mana pun. Hubungi admin untuk mendaftarkannya.',
                 speech: 'Kartu belum terdaftar.',
+            };
+        }
+
+        if (outcome.code === 'revoked_card') {
+            return {
+                title: 'Kartu sudah tidak berlaku',
+                body: outcome.linkable_uid
+                    ? `${outcome.message} Kartu ini bisa dipakai lagi: hubungkan di bawah.`
+                    : outcome.message,
+                speech: 'Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.',
+            };
+        }
+
+        if (outcome.code === 'inactive_staff') {
+            return {
+                title: 'Akun pegawai tidak aktif',
+                body: outcome.message,
+                speech: 'Akun pegawai tidak aktif. Presensi tidak dicatat.',
             };
         }
 
@@ -255,9 +374,9 @@ function greetingFor(outcome: ScanOutcomeResponse): {
             return {
                 title: `Kartu lama milik ${short}`,
                 body: outcome.linkable_uid
-                    ? `${outcome.message} Kartu ini bisa dipakai lagi: hubungkan ke siswa di bawah.`
+                    ? `${outcome.message} Kartu ini bisa dipakai lagi: hubungkan di bawah.`
                     : outcome.message,
-                speech: `Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.`,
+                speech: 'Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.',
             };
         case 'outside_hours':
             return {
@@ -339,6 +458,8 @@ export default function GateIndex({
     logoUrl,
     holidays,
     canLinkCards,
+    canLinkStudents = canLinkCards,
+    canLinkStaff = false,
 }: Props) {
     const now = useNow();
     const [tokenInput, setTokenInput] = useState('');
@@ -406,17 +527,20 @@ export default function GateIndex({
         return () => window.clearTimeout(id);
     }, [lastOutcome, outcomeKey]);
 
-    const showOutcome = useCallback((payload: ScanOutcomeResponse): void => {
-        setLastOutcome(payload);
-        setOutcomeKey((k) => k + 1);
-        playScanTone(payload.tone);
+    const showOutcome = useCallback(
+        (payload: ScanOutcomeResponse): void => {
+            setLastOutcome(payload);
+            setOutcomeKey((k) => k + 1);
+            playScanTone(payload.tone);
 
-        const speech = greetingFor(payload).speech;
+            const speech = greetingFor(payload, canLinkStaff).speech;
 
-        if (voiceOnRef.current && speech) {
-            window.setTimeout(() => speakIndonesian(speech), 350);
-        }
-    }, []);
+            if (voiceOnRef.current && speech) {
+                window.setTimeout(() => speakIndonesian(speech), 350);
+            }
+        },
+        [canLinkStaff],
+    );
 
     const submitToken = useCallback(
         async (rawToken: string): Promise<void> => {
@@ -465,6 +589,7 @@ export default function GateIndex({
 
                 if (
                     payload.accepted &&
+                    payload.student &&
                     (payload.code === 'on_time' ||
                         payload.code === 'late' ||
                         payload.code === 'check_out')
@@ -475,12 +600,34 @@ export default function GateIndex({
 
                 if (payload.student && payload.scan_id !== null) {
                     const entry: RecentScan = {
+                        key: `student-${payload.scan_id}-${Date.now()}`,
                         id: payload.scan_id,
+                        kind: 'student',
                         photo_url: payload.student.photo_url,
                         student_name: payload.student.name,
                         nis: payload.student.nis,
                         unit: payload.student.unit,
                         classroom: payload.student.classroom,
+                        result: payload.code,
+                        result_label: payload.message,
+                        time_label: payload.time_label,
+                    };
+
+                    setRecentScans((prev) => [entry, ...prev].slice(0, 10));
+                } else if (
+                    payload.staff &&
+                    payload.accepted &&
+                    payload.staff_attendance_id
+                ) {
+                    const entry: RecentScan = {
+                        key: `staff-${payload.staff_attendance_id}-${Date.now()}`,
+                        id: payload.staff_attendance_id,
+                        kind: 'staff',
+                        photo_url: payload.staff.photo_url,
+                        student_name: payload.staff.name,
+                        nis: payload.staff.nip ?? '-',
+                        unit: payload.staff.unit,
+                        classroom: payload.staff.position || 'Pegawai',
                         result: payload.code,
                         result_label: payload.message,
                         time_label: payload.time_label,
@@ -592,7 +739,10 @@ export default function GateIndex({
 
     const tone = lastOutcome ? toneOf(lastOutcome.code) : null;
     const toneStyle = tone ? TONE_STYLES[tone] : null;
-    const greeting = lastOutcome ? greetingFor(lastOutcome) : null;
+    const greeting = lastOutcome
+        ? greetingFor(lastOutcome, canLinkStaff)
+        : null;
+    const stageSubject = lastOutcome?.staff ?? lastOutcome?.student ?? null;
 
     const quoteLeft = QUOTES[quoteIndex % QUOTES.length];
     const quoteRight = QUOTES[(quoteIndex + 3) % QUOTES.length];
@@ -700,8 +850,8 @@ export default function GateIndex({
                             className={cn(
                                 'relative mx-auto flex min-h-[24rem] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border bg-linear-to-b shadow-2xl backdrop-blur transition-colors duration-300',
                                 toneStyle
-                                    ? `${toneStyle.panel} border-white`
-                                    : 'border-white from-white/95 to-white/90',
+                                    ? `${toneStyle.panel} border-white dark:border-border`
+                                    : 'border-white from-white/95 to-white/90 dark:border-border dark:from-card/95 dark:to-card/90',
                             )}
                             aria-live="polite"
                         >
@@ -710,7 +860,7 @@ export default function GateIndex({
                                     <div className="relative grid size-32 place-items-center">
                                         <span className="absolute inset-0 rounded-full bg-emerald-500/20 motion-safe:animate-ping motion-safe:[animation-duration:2.2s]" />
                                         <span className="absolute inset-3 rounded-full bg-emerald-500/10" />
-                                        <span className="relative grid size-20 place-items-center rounded-2xl border-2 border-emerald-700 bg-emerald-50 text-emerald-800 shadow-md">
+                                        <span className="relative grid size-20 place-items-center rounded-2xl border-2 border-emerald-700 bg-emerald-50 text-emerald-800 shadow-md dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200">
                                             <IdCard
                                                 className="size-10"
                                                 strokeWidth={1.5}
@@ -718,28 +868,29 @@ export default function GateIndex({
                                         </span>
                                     </div>
                                     <div className="space-y-2">
-                                        <p className="text-sm font-medium text-emerald-700">
+                                        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
                                             {dayGreeting()}, selamat datang di{' '}
                                             {schoolName}
                                         </p>
-                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                                            Silakan tempelkan kartu santri
+                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-foreground">
+                                            Silakan tempelkan kartu santri atau
+                                            pegawai
                                         </h2>
-                                        <p className="text-slate-600">
+                                        <p className="text-slate-600 dark:text-muted-foreground">
                                             Tempelkan kartu RFID pada sensor
                                             atau arahkan QR ke kamera gerbang.
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap justify-center gap-2 text-sm">
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
                                             <Sunrise className="size-4" />
                                             {stats.on_time} tepat waktu
                                         </span>
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
                                             <Clock className="size-4" />
                                             {stats.late} terlambat
                                         </span>
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 font-semibold text-sky-900">
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 font-semibold text-sky-900 dark:bg-sky-950/70 dark:text-sky-200">
                                             <LogOut className="size-4" />
                                             {stats.check_out} pulang
                                         </span>
@@ -750,7 +901,7 @@ export default function GateIndex({
                                     key={outcomeKey}
                                     className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-8 text-center motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-95 motion-safe:fade-in"
                                 >
-                                    {lastOutcome.student ? (
+                                    {stageSubject ? (
                                         <div className="relative">
                                             <span
                                                 aria-hidden="true"
@@ -760,19 +911,18 @@ export default function GateIndex({
                                                 )}
                                             />
                                             <Avatar
-                                                name={lastOutcome.student.name}
+                                                name={stageSubject.name}
                                                 photoUrl={
-                                                    lastOutcome.student
-                                                        .photo_url
+                                                    stageSubject.photo_url
                                                 }
                                                 className={cn(
-                                                    'relative size-44 rounded-[1.75rem] text-6xl shadow-xl ring-4 ring-offset-4 ring-offset-white',
+                                                    'relative size-44 rounded-[1.75rem] text-6xl shadow-xl ring-4 ring-offset-4 ring-offset-white dark:ring-offset-card',
                                                     toneStyle?.ring,
                                                 )}
                                             />
                                         </div>
                                     ) : (
-                                        <span className="grid size-28 place-items-center rounded-3xl bg-red-100 text-red-700">
+                                        <span className="grid size-28 place-items-center rounded-3xl bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
                                             <TimerOff
                                                 className="size-12"
                                                 strokeWidth={1.5}
@@ -781,17 +931,31 @@ export default function GateIndex({
                                     )}
 
                                     <div className="space-y-2">
-                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                                        {lastOutcome.staff && (
+                                            <div className="flex flex-col items-center gap-1">
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+                                                    <Briefcase
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    Pegawai
+                                                </span>
+                                                <p className="text-lg font-bold text-slate-900 dark:text-foreground">
+                                                    {lastOutcome.staff.name}
+                                                </p>
+                                            </div>
+                                        )}
+                                        <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-foreground">
                                             {greeting.title}
                                         </h2>
                                         {greeting.body && (
-                                            <p className="mx-auto max-w-lg text-lg text-slate-600">
+                                            <p className="mx-auto max-w-lg text-lg text-slate-600 dark:text-muted-foreground">
                                                 {greeting.body}
                                             </p>
                                         )}
                                     </div>
 
-                                    {lastOutcome.student && (
+                                    {lastOutcome.staff ? (
                                         <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
                                             <span
                                                 className={cn(
@@ -801,18 +965,53 @@ export default function GateIndex({
                                             >
                                                 {lastOutcome.message}
                                             </span>
-                                            <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
-                                                {lastOutcome.student.classroom}{' '}
-                                                · {lastOutcome.student.unit}
+                                            <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 dark:bg-muted dark:text-muted-foreground">
+                                                {lastOutcome.staff.position ||
+                                                    'Pegawai'}{' '}
+                                                · {lastOutcome.staff.unit}
+                                                {lastOutcome.staff.nip
+                                                    ? ` · NIP ${lastOutcome.staff.nip}`
+                                                    : ''}
                                             </span>
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-slate-600 tabular-nums">
-                                                <Clock
-                                                    className="size-3.5"
-                                                    aria-hidden="true"
-                                                />
-                                                {lastOutcome.time_label} WITA
-                                            </span>
+                                            {lastOutcome.time_label !== '-' && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-slate-700 tabular-nums dark:bg-muted dark:text-muted-foreground">
+                                                    <Clock
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {lastOutcome.time_label}{' '}
+                                                    WITA
+                                                </span>
+                                            )}
                                         </div>
+                                    ) : (
+                                        lastOutcome.student && (
+                                            <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                                                <span
+                                                    className={cn(
+                                                        'rounded-full px-3 py-1 font-semibold',
+                                                        toneStyle?.chip,
+                                                    )}
+                                                >
+                                                    {lastOutcome.message}
+                                                </span>
+                                                <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600 dark:bg-muted dark:text-muted-foreground">
+                                                    {
+                                                        lastOutcome.student
+                                                            .classroom
+                                                    }{' '}
+                                                    · {lastOutcome.student.unit}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-slate-600 tabular-nums dark:bg-muted dark:text-muted-foreground">
+                                                    <Clock
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {lastOutcome.time_label}{' '}
+                                                    WITA
+                                                </span>
+                                            </div>
+                                        )
                                     )}
                                 </div>
                             )}
@@ -957,7 +1156,10 @@ export default function GateIndex({
 
                                 return (
                                     <li
-                                        key={item.id}
+                                        key={
+                                            item.key ??
+                                            `${item.kind ?? 'student'}-${item.id}`
+                                        }
                                         className={cn(
                                             'flex items-center gap-3 rounded-xl border border-border p-2',
                                             index === 0 &&
@@ -970,11 +1172,21 @@ export default function GateIndex({
                                             className="size-10 rounded-full text-sm"
                                         />
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">
-                                                {item.student_name}
-                                            </p>
+                                            <div className="flex items-center gap-1.5">
+                                                <p className="truncate text-sm font-medium">
+                                                    {item.student_name}
+                                                </p>
+                                                {item.kind === 'staff' && (
+                                                    <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                                                        Pegawai
+                                                    </span>
+                                                )}
+                                            </div>
                                             <p className="truncate text-xs text-muted-foreground">
                                                 {item.classroom} ·{' '}
+                                                {item.kind === 'staff'
+                                                    ? `${item.unit} · `
+                                                    : ''}
                                                 {item.time_label} WITA
                                             </p>
                                         </div>
@@ -1001,6 +1213,8 @@ export default function GateIndex({
                     title={greeting.title}
                     body={greeting.body}
                     canLink={canLinkCards}
+                    canLinkStudents={canLinkStudents}
+                    canLinkStaff={canLinkStaff}
                     onLinkingChange={(on) => {
                         linkingRef.current = on;
                     }}
@@ -1068,12 +1282,84 @@ const POPUP_STYLES: Record<
     },
 };
 
+function popupStyleFor(outcome: ScanOutcomeResponse): {
+    box: string;
+    icon: typeof CircleCheck;
+    label: string;
+    bar: string;
+} {
+    const tone = toneOf(outcome.code);
+    const isStaff = Boolean(outcome.staff);
+
+    if (outcome.code === 'revoked_card') {
+        return { ...POPUP_STYLES.error, label: 'KARTU SUDAH TIDAK BERLAKU' };
+    }
+
+    if (outcome.code === 'unregistered_card') {
+        return { ...POPUP_STYLES.error, label: 'KARTU BELUM TERDAFTAR' };
+    }
+
+    if (outcome.code === 'inactive_staff') {
+        return { ...POPUP_STYLES.error, label: 'PEGAWAI · AKUN NONAKTIF' };
+    }
+
+    if (outcome.code === 'holiday') {
+        return {
+            box: 'border-amber-500 bg-amber-50 text-amber-950',
+            icon: CalendarOff,
+            label: 'HARI LIBUR · KARTU TERBACA',
+            bar: 'bg-amber-500',
+        };
+    }
+
+    if (outcome.code === 'blocked_by_admin_status') {
+        return {
+            ...POPUP_STYLES.neutral,
+            label: isStaff
+                ? 'PEGAWAI · SUDAH TERCATAT ADMIN'
+                : 'SUDAH TERCATAT ADMIN',
+        };
+    }
+
+    if (outcome.code === 'duplicate') {
+        return {
+            ...POPUP_STYLES.neutral,
+            label: isStaff ? 'PEGAWAI · SUDAH TERCATAT' : 'SUDAH TERCATAT',
+        };
+    }
+
+    if (outcome.code === 'outside_hours') {
+        return {
+            ...POPUP_STYLES.neutral,
+            label: isStaff ? 'PEGAWAI · DI LUAR JAM PRESENSI' : 'TIDAK DICATAT',
+        };
+    }
+
+    if (isStaff && tone === 'success') {
+        return {
+            ...POPUP_STYLES.success,
+            label: 'PEGAWAI · PRESENSI BERHASIL',
+        };
+    }
+
+    if (isStaff && tone === 'warning') {
+        return {
+            ...POPUP_STYLES.warning,
+            label: 'PEGAWAI · TERCATAT TERLAMBAT',
+        };
+    }
+
+    return POPUP_STYLES[tone];
+}
+
 /** Pop-up hasil scan di tengah layar: terlihat di posisi gulir mana pun (termasuk saat memakai kamera). */
 function ScanResultPopup({
     outcome,
     title,
     body,
     canLink,
+    canLinkStudents,
+    canLinkStaff,
     onLinkingChange,
     onClose,
 }: {
@@ -1081,28 +1367,16 @@ function ScanResultPopup({
     title: string;
     body: string;
     canLink: boolean;
+    canLinkStudents: boolean;
+    canLinkStaff: boolean;
     onLinkingChange: (on: boolean) => void;
     onClose: () => void;
 }) {
-    const tone = toneOf(outcome.code);
-    const style =
-        outcome.code === 'duplicate'
-            ? { ...POPUP_STYLES.neutral, label: 'SUDAH TERCATAT' }
-            : outcome.code === 'holiday'
-              ? {
-                    box: 'border-amber-500 bg-amber-50 text-amber-950',
-                    icon: CalendarOff,
-                    label: 'HARI LIBUR · KARTU TERBACA',
-                    bar: 'bg-amber-500',
-                }
-              : outcome.code === 'revoked_card'
-                ? { ...POPUP_STYLES.error, label: 'KARTU SUDAH TIDAK BERLAKU' }
-                : outcome.code === 'unregistered_card'
-                  ? { ...POPUP_STYLES.error, label: 'KARTU BELUM TERDAFTAR' }
-                  : POPUP_STYLES[tone];
+    const style = popupStyleFor(outcome);
     const linkable = canLink && Boolean(outcome.linkable_uid);
     const Icon = style.icon;
     const student = outcome.student;
+    const staff = outcome.staff ?? null;
 
     return (
         <div
@@ -1123,34 +1397,69 @@ function ScanResultPopup({
                 <p className="mt-3 text-sm font-bold tracking-widest">
                     {style.label}
                 </p>
-                {student && (
+                {staff ? (
                     <div className="mt-4 flex items-center justify-center gap-3">
-                        {student.photo_url ? (
-                            <img
-                                src={student.photo_url}
-                                alt=""
-                                className="size-16 rounded-2xl object-cover ring-2 ring-white"
-                            />
-                        ) : null}
+                        <Avatar
+                            name={staff.name}
+                            photoUrl={staff.photo_url}
+                            className="size-16 rounded-2xl text-xl ring-2 ring-white"
+                        />
                         <div className="text-left">
-                            <p className="text-xl font-bold">{student.name}</p>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                                <Briefcase
+                                    className="size-3"
+                                    aria-hidden="true"
+                                />
+                                Pegawai
+                            </span>
+                            <p className="mt-0.5 text-xl font-bold">
+                                {staff.name}
+                            </p>
                             <p className="text-sm opacity-80">
-                                {student.classroom} · {student.unit} · NIS{' '}
-                                {student.nis}
+                                {staff.position || 'Pegawai'} · {staff.unit}
+                                {staff.nip ? ` · NIP ${staff.nip}` : ''}
                             </p>
                         </div>
                     </div>
+                ) : (
+                    student && (
+                        <div className="mt-4 flex items-center justify-center gap-3">
+                            {student.photo_url ? (
+                                <img
+                                    src={student.photo_url}
+                                    alt=""
+                                    className="size-16 rounded-2xl object-cover ring-2 ring-white"
+                                />
+                            ) : null}
+                            <div className="text-left">
+                                <p className="text-xl font-bold">
+                                    {student.name}
+                                </p>
+                                <p className="text-sm opacity-80">
+                                    {student.classroom} · {student.unit} · NIS{' '}
+                                    {student.nis}
+                                </p>
+                            </div>
+                        </div>
+                    )
                 )}
                 <p className="mt-4 text-lg font-semibold">{title}</p>
                 {body && <p className="mt-1 text-base opacity-90">{body}</p>}
+                {staff && !linkable && (
+                    <p className="mt-2 inline-flex rounded-full bg-black/5 px-3 py-1 text-sm font-semibold">
+                        Status: {outcome.message}
+                    </p>
+                )}
                 {outcome.time_label !== '-' && !linkable && (
                     <p className="mt-3 text-3xl font-bold tabular-nums">
-                        {outcome.time_label}
+                        {outcome.time_label} WITA
                     </p>
                 )}
                 {linkable && outcome.linkable_uid ? (
                     <LinkRfidPanel
                         uid={outcome.linkable_uid}
+                        canLinkStudents={canLinkStudents}
+                        canLinkStaff={canLinkStaff}
                         onLinkingChange={onLinkingChange}
                         onClose={onClose}
                     />
@@ -1172,20 +1481,30 @@ function ScanResultPopup({
 }
 
 /**
- * ADR-038: kartu RFID yang belum terdaftar dihubungkan langsung dari gerbang
- * (cari nama/NIS, pilih siswa). Kartu QR siswa tetap aktif.
+ * ADR-038 & ADR-071: kartu RFID yang belum terdaftar (atau sudah dicabut) dihubungkan
+ * langsung dari gerbang ke siswa atau pegawai (pegawai butuh izin `users.manage`).
  */
 function LinkRfidPanel({
     uid,
+    canLinkStudents,
+    canLinkStaff,
     onLinkingChange,
     onClose,
 }: {
     uid: string;
+    canLinkStudents: boolean;
+    canLinkStaff: boolean;
     onLinkingChange: (on: boolean) => void;
     onClose: () => void;
 }) {
+    const [targetType, setTargetType] = useState<'student' | 'staff'>(
+        canLinkStudents ? 'student' : 'staff',
+    );
     const [query, setQuery] = useState('');
-    const [results, setResults] = useState<LinkCandidate[]>([]);
+    const [studentResults, setStudentResults] = useState<
+        StudentLinkCandidate[]
+    >([]);
+    const [staffResults, setStaffResults] = useState<StaffLinkCandidate[]>([]);
     const [searching, setSearching] = useState(false);
     const [saving, setSaving] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -1201,24 +1520,37 @@ function LinkRfidPanel({
         const term = query.trim();
 
         if (term.length < 2) {
-            setResults([]);
+            setStudentResults([]);
+            setStaffResults([]);
 
             return;
         }
 
+        const searchUrl =
+            targetType === 'staff'
+                ? GateController.searchStaff.url()
+                : GateController.searchStudents.url();
+
         const controller = new AbortController();
         const id = window.setTimeout(() => {
             setSearching(true);
-            fetch(
-                `${GateController.searchStudents.url()}?q=${encodeURIComponent(term)}`,
-                {
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                },
-            )
+            fetch(`${searchUrl}?q=${encodeURIComponent(term)}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            })
                 .then((r) => (r.ok ? r.json() : { data: [] }))
-                .then((json: { data: LinkCandidate[] }) =>
-                    setResults(json.data),
+                .then(
+                    (json: {
+                        data: StudentLinkCandidate[] | StaffLinkCandidate[];
+                    }) => {
+                        if (targetType === 'staff') {
+                            setStaffResults(json.data as StaffLinkCandidate[]);
+                        } else {
+                            setStudentResults(
+                                json.data as StudentLinkCandidate[],
+                            );
+                        }
+                    },
                 )
                 .catch(() => undefined)
                 .finally(() => setSearching(false));
@@ -1228,13 +1560,32 @@ function LinkRfidPanel({
             window.clearTimeout(id);
             controller.abort();
         };
-    }, [query]);
+    }, [query, targetType]);
 
-    const link = async (candidate: LinkCandidate): Promise<void> => {
-        setSaving(candidate.id);
+    const switchTarget = (next: 'student' | 'staff'): void => {
+        if (next === targetType) {
+            return;
+        }
+
+        setTargetType(next);
+        setStudentResults([]);
+        setStaffResults([]);
+        setError(null);
+    };
+
+    const link = async (
+        candidateId: number,
+        kind: 'student' | 'staff',
+    ): Promise<void> => {
+        setSaving(candidateId);
         setError(null);
 
         try {
+            const payload =
+                kind === 'staff'
+                    ? { staff_id: candidateId, uid }
+                    : { student_id: candidateId, uid };
+
             const response = await fetch(GateController.linkRfid.url(), {
                 method: 'POST',
                 headers: {
@@ -1242,7 +1593,7 @@ function LinkRfidPanel({
                     Accept: 'application/json',
                     'X-XSRF-TOKEN': readXsrfToken(),
                 },
-                body: JSON.stringify({ student_id: candidate.id, uid }),
+                body: JSON.stringify(payload),
             });
             const json = (await response.json()) as { message?: string };
 
@@ -1270,62 +1621,143 @@ function LinkRfidPanel({
         );
     }
 
+    const activeResultsCount =
+        targetType === 'staff' ? staffResults.length : studentResults.length;
+
     return (
         <div className="mt-5 space-y-3 text-left">
+            {canLinkStudents && canLinkStaff && (
+                <div
+                    role="tablist"
+                    aria-label="Pilih jenis pemegang kartu"
+                    className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-card p-1"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={targetType === 'student'}
+                        onClick={() => switchTarget('student')}
+                        className={cn(
+                            'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
+                            targetType === 'student'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-card-foreground hover:bg-muted',
+                        )}
+                    >
+                        <GraduationCap className="size-4" aria-hidden="true" />
+                        Siswa
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={targetType === 'staff'}
+                        onClick={() => switchTarget('staff')}
+                        className={cn(
+                            'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
+                            targetType === 'staff'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-card-foreground hover:bg-muted',
+                        )}
+                    >
+                        <Briefcase className="size-4" aria-hidden="true" />
+                        Pegawai
+                    </button>
+                </div>
+            )}
             <label
                 htmlFor="gate-link-search"
                 className="block text-sm font-semibold"
             >
-                Hubungkan kartu ini ke siswa
+                {targetType === 'staff'
+                    ? 'Hubungkan kartu ini ke pegawai'
+                    : 'Hubungkan kartu ini ke siswa'}
             </label>
             <Input
                 id="gate-link-search"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ketik nama atau NIS siswa…"
+                placeholder={
+                    targetType === 'staff'
+                        ? 'Ketik nama atau NIP pegawai…'
+                        : 'Ketik nama atau NIS siswa…'
+                }
                 autoComplete="off"
-                className="h-11 bg-white text-base text-foreground"
+                className="h-11 border-border bg-card text-base text-card-foreground"
             />
             {error && (
                 <p className="text-sm font-medium text-red-700">{error}</p>
             )}
             <ul className="max-h-56 space-y-1 overflow-y-auto">
-                {results.map((c) => (
-                    <li key={c.id}>
-                        <button
-                            type="button"
-                            disabled={saving !== null}
-                            onClick={() => void link(c)}
-                            className="flex w-full items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-left text-foreground shadow-xs hover:bg-muted disabled:opacity-60"
-                        >
-                            <span>
-                                <span className="block font-semibold">
-                                    {c.name}
-                                </span>
-                                <span className="block text-xs text-muted-foreground">
-                                    {c.classroom} · {c.unit} · NIS {c.nis}
-                                    {c.has_rfid
-                                        ? ' · RFID lama akan diganti'
-                                        : ''}
-                                </span>
-                            </span>
-                            <span className="text-sm font-semibold text-primary">
-                                {saving === c.id ? 'Menyimpan…' : 'Pilih'}
-                            </span>
-                        </button>
-                    </li>
-                ))}
+                {targetType === 'student'
+                    ? studentResults.map((c) => (
+                          <li key={`student-${c.id}`}>
+                              <button
+                                  type="button"
+                                  disabled={saving !== null}
+                                  onClick={() => void link(c.id, 'student')}
+                                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left text-card-foreground shadow-xs hover:bg-muted disabled:opacity-60"
+                              >
+                                  <span>
+                                      <span className="block font-semibold">
+                                          {c.name}
+                                      </span>
+                                      <span className="block text-xs text-muted-foreground">
+                                          {c.classroom} · {c.unit} · NIS {c.nis}
+                                          {c.has_rfid
+                                              ? ' · RFID lama akan diganti'
+                                              : ''}
+                                      </span>
+                                  </span>
+                                  <span className="text-sm font-semibold text-primary">
+                                      {saving === c.id ? 'Menyimpan…' : 'Pilih'}
+                                  </span>
+                              </button>
+                          </li>
+                      ))
+                    : staffResults.map((c) => (
+                          <li key={`staff-${c.id}`}>
+                              <button
+                                  type="button"
+                                  disabled={saving !== null}
+                                  onClick={() => void link(c.id, 'staff')}
+                                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left text-card-foreground shadow-xs hover:bg-muted disabled:opacity-60"
+                              >
+                                  <span>
+                                      <span className="block font-semibold">
+                                          {c.name}
+                                      </span>
+                                      <span className="block text-xs text-muted-foreground">
+                                          {c.position || 'Pegawai'} · {c.unit}
+                                          {c.nip ? ` · NIP ${c.nip}` : ''}
+                                          {c.has_rfid
+                                              ? ' · RFID lama akan diganti'
+                                              : ''}
+                                      </span>
+                                  </span>
+                                  <span className="text-sm font-semibold text-primary">
+                                      {saving === c.id ? 'Menyimpan…' : 'Pilih'}
+                                  </span>
+                              </button>
+                          </li>
+                      ))}
                 {query.trim().length >= 2 &&
                     !searching &&
-                    results.length === 0 && (
+                    activeResultsCount === 0 && (
                         <li className="px-1 text-sm opacity-80">
-                            Siswa tidak ditemukan.
+                            {targetType === 'staff'
+                                ? 'Pegawai tidak ditemukan.'
+                                : 'Siswa tidak ditemukan.'}
                         </li>
                     )}
             </ul>
             <div className="flex justify-end">
-                <Button type="button" variant="outline" onClick={onClose}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    className="border-border bg-card text-card-foreground hover:bg-muted"
+                >
                     Batal
                 </Button>
             </div>

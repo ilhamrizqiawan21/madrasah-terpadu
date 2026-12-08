@@ -8,21 +8,26 @@ use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\GateScanResult;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Enums\StaffGateScanResult;
 use App\Enums\StudentCardKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gate\GateScanRequest;
 use App\Http\Requests\Gate\LinkGateRfidRequest;
 use App\Models\AcademicYear;
 use App\Models\GateScan;
+use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Attendance\GateScanService;
 use App\Services\Attendance\SchoolCalendarService;
+use App\Services\Attendance\StaffCardService;
 use App\Services\Attendance\StudentCardService;
 use App\Services\Settings\SettingsRepository;
 use App\Services\Students\StudentService;
+use App\Services\Users\StaffUserService;
 use App\Support\Branding;
+use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -41,6 +46,7 @@ class GateController extends Controller
         private readonly SettingsRepository $settings,
         private readonly SchoolCalendarService $calendar,
         private readonly StudentCardService $cards,
+        private readonly StaffCardService $staffCards,
     ) {}
 
     public function index(Request $request): Response
@@ -49,7 +55,7 @@ class GateController extends Controller
         $today = CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE)->toDateString();
         $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
 
-        $recentScans = GateScan::query()
+        $recentStudentScans = GateScan::query()
             ->with([
                 'student.unit',
                 'student.enrollments' => fn (HasMany $q) => $activeYearId !== null
@@ -61,17 +67,75 @@ class GateController extends Controller
             ->orderByDesc('id')
             ->limit(10)
             ->get()
-            ->map(fn (GateScan $scan): array => [
-                'id' => $scan->id,
-                'photo_url' => $this->photoUrl($scan->student),
-                'student_name' => $scan->student->name,
-                'nis' => $scan->student->nis,
-                'unit' => $scan->student->unit->code,
-                'classroom' => $scan->student->enrollments->first()?->classroom->name ?? '-',
-                'result' => $scan->result->value,
-                'result_label' => $scan->result->label(),
-                'time_label' => $scan->scanned_at->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE)->format('H.i'),
+            ->map(function (GateScan $scan): array {
+                $localTime = $scan->scanned_at->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE);
+
+                return [
+                    'key' => "student-{$scan->id}",
+                    'id' => $scan->id,
+                    'kind' => 'student',
+                    'photo_url' => $this->photoUrl($scan->student),
+                    'student_name' => $scan->student->name,
+                    'nis' => $scan->student->nis,
+                    'unit' => $scan->student->unit->code,
+                    'classroom' => $scan->student->enrollments->first()?->classroom->name ?? '-',
+                    'result' => $scan->result->value,
+                    'result_label' => $scan->result->label(),
+                    'time_label' => $localTime->format('H.i'),
+                    '_sort_at' => $localTime->getTimestamp(),
+                ];
+            });
+
+        $recentStaffScans = StaffAttendance::query()
+            ->with([
+                'user' => fn ($q) => $q->withTrashed()->with('staffProfile.unit'),
             ])
+            ->whereDate('work_date', $today)
+            ->where('source', 'gate')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get()
+            ->map(function (StaffAttendance $att): ?array {
+                $staff = $att->user;
+                $eventAt = $att->check_out_at ?? $att->check_in_at;
+
+                if ($eventAt === null) {
+                    return null;
+                }
+
+                $profile = $staff->staffProfile;
+                $result = $att->check_out_at !== null
+                    ? StaffGateScanResult::CheckOut
+                    : ($att->status === 'late' ? StaffGateScanResult::Late : StaffGateScanResult::OnTime);
+                $localTime = $eventAt->setTimezone(AttendanceClassifier::BUSINESS_TIMEZONE);
+
+                return [
+                    'key' => "staff-{$att->id}",
+                    'id' => $att->id,
+                    'kind' => 'staff',
+                    'photo_url' => $this->staffPhotoUrl($staff),
+                    'student_name' => $this->formatStaffName($staff),
+                    'nis' => $profile->nip ?? '-',
+                    'unit' => $profile->unit->code ?? 'Yayasan',
+                    'classroom' => $profile?->position ?: 'Pegawai',
+                    'result' => $result->value,
+                    'result_label' => $result->label(),
+                    'time_label' => $localTime->format('H.i'),
+                    '_sort_at' => $localTime->getTimestamp(),
+                ];
+            })
+            ->filter();
+
+        $recentScans = $recentStudentScans
+            ->concat($recentStaffScans)
+            ->sortByDesc('_sort_at')
+            ->take(10)
+            ->map(function (array $row): array {
+                unset($row['_sort_at']);
+
+                return $row;
+            })
             ->values()
             ->all();
 
@@ -92,9 +156,14 @@ class GateController extends Controller
             ->values()
             ->all();
 
+        $canLinkStudents = $user->can(Permission::StudentsManage->value);
+        $canLinkStaff = $user->can(Permission::UsersManage->value);
+
         return Inertia::render('gate/index', [
             'holidays' => $holidays,
-            'canLinkCards' => $user->can(Permission::StudentsManage->value),
+            'canLinkCards' => $canLinkStudents || $canLinkStaff,
+            'canLinkStudents' => $canLinkStudents,
+            'canLinkStaff' => $canLinkStaff,
             'schoolName' => $identity['app_name'] ?: $identity['foundation_name'],
             'operatorName' => $user->name,
             'hasAdminAccess' => $user->hasAnyRole(array_map(fn (Role $r): string => $r->value, Role::adminArea())),
@@ -140,16 +209,45 @@ class GateController extends Controller
             ];
         }
 
-        $tone = match ($outcome->result) {
-            GateScanResult::OnTime, GateScanResult::CheckOut => 'success',
-            GateScanResult::Late, GateScanResult::Holiday, GateScanResult::Duplicate => 'warning',
+        $staffData = null;
+
+        if ($outcome->staff !== null) {
+            $staff = $outcome->staff;
+            $staff->loadMissing('staffProfile.unit');
+            $profile = $staff->staffProfile;
+
+            $staffData = [
+                'id' => $staff->id,
+                'name' => $this->formatStaffName($staff),
+                'short_name' => $staff->name,
+                'nip' => $profile?->nip,
+                'position' => $profile?->position,
+                'unit' => $profile->unit->code ?? 'Yayasan',
+                // Foto hanya dibuka bila scan mencatat presensi gerbang hari ini.
+                'photo_url' => $outcome->staffAttendance !== null ? $this->staffPhotoUrl($staff) : null,
+            ];
+        }
+
+        $tone = match ($outcome->result ?? $outcome->staffResult) {
+            GateScanResult::OnTime,
+            GateScanResult::CheckOut,
+            StaffGateScanResult::OnTime,
+            StaffGateScanResult::CheckOut => 'success',
+            GateScanResult::Late,
+            GateScanResult::Holiday,
+            GateScanResult::Duplicate,
+            StaffGateScanResult::Late,
+            StaffGateScanResult::Duplicate,
+            StaffGateScanResult::BlockedByAdminStatus => 'warning',
             default => 'error',
         };
 
+        $actor = $this->actor($request);
+        $canLinkAny = $actor->can(Permission::StudentsManage->value) || $actor->can(Permission::UsersManage->value);
+
         // ADR-038: kartu RFID belum terdaftar bisa langsung dihubungkan oleh petugas yang berizin.
-        // ADR-071: begitu juga kartu RFID yang sudah dicabut (dipakai ulang untuk siswa mana pun).
-        $linkableUid = in_array($outcome->code, ['unregistered_card', 'revoked_card'], true)
-            && $this->actor($request)->can(Permission::StudentsManage->value)
+        // ADR-071: begitu juga kartu RFID yang sudah dicabut (dipakai ulang untuk siswa/pegawai mana pun).
+        $linkableUid = in_array($outcome->code, ['unregistered_card', 'revoked_card'], true) && $canLinkAny
             ? StudentCardService::rfidUidFromScan($request->string('token')->toString())
             : null;
 
@@ -160,7 +258,9 @@ class GateController extends Controller
             'tone' => $tone,
             'time_label' => $outcome->timeLabel ?? CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE)->format('H.i'),
             'scan_id' => $outcome->scan?->id,
+            'staff_attendance_id' => $outcome->staffAttendance?->id,
             'student' => $studentData,
+            'staff' => $staffData,
             'linkable_uid' => $linkableUid,
         ]);
     }
@@ -203,15 +303,90 @@ class GateController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    /** Menghubungkan kartu RFID yang baru ditempel ke siswa; kartu QR siswa tetap aktif. */
+    /** Pencarian pegawai aktif untuk menghubungkan kartu RFID dari layar gerbang (izin users.manage). */
+    public function searchStaff(Request $request): JsonResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless($actor->can(Permission::UsersManage->value), 403);
+
+        $term = trim($request->string('q')->toString());
+
+        if (mb_strlen($term) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $boundUnitId = UnitScope::boundUnitId($actor);
+
+        $rows = StaffUserService::staffQuery()
+            ->with([
+                'staffProfile.unit:id,code',
+                'activeStaffCard:id,user_id',
+            ])
+            ->where('is_active', true)
+            ->when(
+                $boundUnitId !== null,
+                fn ($q) => $q->whereHas('staffProfile', fn ($p) => $p->where('unit_id', $boundUnitId)),
+            )
+            ->where(function ($q) use ($term): void {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhereHas('staffProfile', fn ($p) => $p->where('nip', 'like', "%{$term}%"));
+            })
+            ->orderBy('name')
+            ->limit(10)
+            ->get()
+            ->map(function (User $staff): array {
+                $profile = $staff->staffProfile;
+
+                return [
+                    'id' => $staff->id,
+                    'name' => $this->formatStaffName($staff),
+                    'nip' => $profile?->nip,
+                    'position' => $profile?->position,
+                    'unit' => $profile->unit->code ?? 'Yayasan',
+                    'has_rfid' => $staff->activeStaffCard !== null,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json(['data' => $rows]);
+    }
+
+    /** Menghubungkan kartu RFID yang baru ditempel ke siswa atau pegawai. */
     public function linkRfid(LinkGateRfidRequest $request): JsonResponse
     {
+        $actor = $this->actor($request);
+
+        if ($request->filled('staff_id')) {
+            abort_unless($actor->can(Permission::UsersManage->value), 403);
+
+            $staff = StaffUserService::staffQuery()
+                ->where('is_active', true)
+                ->with('staffProfile')
+                ->find($request->integer('staff_id'));
+
+            if ($staff === null) {
+                return response()->json(['message' => 'Pegawai aktif tidak ditemukan.'], 422);
+            }
+
+            Gate::authorize('update', $staff);
+            abort_unless(UnitScope::allows($actor, $staff->staffProfile?->unit_id), 403);
+
+            try {
+                $this->staffCards->register($staff, $request->string('uid')->toString(), $actor);
+            } catch (DomainException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return response()->json(['message' => "Kartu RFID terhubung ke {$staff->name}. Silakan tempel kartu sekali lagi untuk presensi."]);
+        }
+
         /** @var Student $student */
         $student = Student::query()->findOrFail($request->integer('student_id'));
         Gate::authorize('update', $student);
 
         try {
-            $this->cards->registerRfid($student, $request->string('uid')->toString(), $this->actor($request));
+            $this->cards->registerRfid($student, $request->string('uid')->toString(), $actor);
         } catch (DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -242,11 +417,57 @@ class GateController extends Controller
         ]);
     }
 
+    /**
+     * Foto pegawai untuk layar sambutan gerbang. Petugas gerbang tidak punya izin
+     * `users.view`, jadi akses dibatasi ke pegawai yang tercatat presensi gerbang hari ini.
+     */
+    public function staffPhoto(User $staffUser): StreamedResponse
+    {
+        $today = CarbonImmutable::now(AttendanceClassifier::BUSINESS_TIMEZONE)->toDateString();
+        $staffUser->loadMissing('staffProfile');
+        $path = $staffUser->staffProfile?->photo_path;
+        $disk = Storage::disk('local');
+
+        abort_unless(
+            $path !== null
+                && $disk->exists($path)
+                && StaffAttendance::query()
+                    ->where('user_id', $staffUser->id)
+                    ->whereDate('work_date', $today)
+                    ->where('source', 'gate')
+                    ->exists(),
+            404,
+        );
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     private function photoUrl(Student $student): ?string
     {
         return $student->photo_path !== null
             ? route('gate.photo', ['student' => $student->id])
             : null;
+    }
+
+    private function staffPhotoUrl(User $staff): ?string
+    {
+        $staff->loadMissing('staffProfile');
+        $path = $staff->staffProfile?->photo_path;
+
+        return $path !== null && Storage::disk('local')->exists($path)
+            ? route('gate.staff-photo', ['staffUser' => $staff->id])
+            : null;
+    }
+
+    private function formatStaffName(User $staff): string
+    {
+        $profile = $staff->staffProfile;
+        $baseName = trim(implode(' ', array_filter([$profile?->title_prefix, $staff->name])));
+
+        return $profile?->title_suffix ? "{$baseName}, {$profile->title_suffix}" : $baseName;
     }
 
     private function actor(Request $request): User

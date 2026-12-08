@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Attendance;
 
 use App\Enums\StudentCardKind;
+use App\Models\StaffCard;
 use App\Models\Student;
 use App\Models\StudentCard;
 use App\Models\User;
@@ -129,6 +130,17 @@ final class StudentCardService
 
             if ($activeOwner !== null) {
                 throw new DomainException($this->activeDuplicateMessage($activeOwner, $student));
+            }
+
+            // ADR-071 butir 2: satu UID tidak boleh aktif sekaligus di kartu siswa dan kartu pegawai.
+            $activeStaffCard = StaffCard::query()
+                ->active()
+                ->where('token_hash', $hash)
+                ->lockForUpdate()
+                ->first();
+
+            if ($activeStaffCard !== null) {
+                throw new DomainException($this->activeStaffDuplicateMessage($activeStaffCard));
             }
 
             $revokedCount = $this->revokeActiveCards($student, StudentCardKind::Rfid);
@@ -285,6 +297,23 @@ final class StudentCardService
         }
 
         return "UID kartu RFID masih aktif pada kartu {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu RFID.";
+    }
+
+    private function activeStaffDuplicateMessage(StaffCard $activeCard): string
+    {
+        $owner = User::query()
+            ->withTrashed()
+            ->with('staffProfile')
+            ->find($activeCard->user_id);
+
+        if ($owner === null || $owner->trashed()) {
+            return 'UID kartu RFID masih aktif pada akun pegawai yang sudah dihapus. Hubungi admin untuk mencabutnya.';
+        }
+
+        $nip = $owner->staffProfile?->nip;
+        $identity = $nip !== null && $nip !== '' ? "{$owner->name} (NIP {$nip})" : $owner->name;
+
+        return "UID kartu RFID masih aktif pada kartu pegawai {$identity}. Cabut dulu kartu itu di Absensi › Kartu Pegawai.";
     }
 
     private function revokeActiveCards(Student $student, ?StudentCardKind $kind = null): int
