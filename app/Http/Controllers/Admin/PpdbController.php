@@ -81,14 +81,41 @@ class PpdbController extends Controller
             ->orderByDesc('academic_year_id')->orderBy('unit_id')->orderBy('name')
             ->paginate(25)->withQueryString();
 
+        $legacyName = (string) ($settings->get(SettingKey::PpdbContactName) ?? '');
+        $legacyPhone = (string) ($settings->get(SettingKey::PpdbWhatsapp) ?? '');
+        $miName = $settings->get(SettingKey::PpdbContactNameMi);
+        $miPhone = $settings->get(SettingKey::PpdbWhatsappMi);
+        if ($miName === null && $miPhone === null) {
+            $miName = $legacyName;
+            $miPhone = $legacyPhone;
+        }
+
         return Inertia::render('admin/ppdb/waves', [
             'canManage' => $this->actor($request)->can(Permission::StudentsManage->value),
             'waves' => $this->page($paginator, fn (PpdbWave $w): array => $this->waveRow($w, $today)),
             'publicStatuses' => PpdbWave::PUBLIC_STATUSES,
             'contact' => [
-                'contact_name' => (string) ($settings->get(SettingKey::PpdbContactName) ?? ''),
-                'whatsapp' => (string) ($settings->get(SettingKey::PpdbWhatsapp) ?? ''),
                 'school_whatsapp' => (string) ($settings->get(SettingKey::SiteWhatsapp) ?? ''),
+                'units' => [
+                    [
+                        'code' => 'MI',
+                        'label' => 'MI — Madrasah Ibtidaiyah',
+                        'contact_name' => (string) ($miName ?? ''),
+                        'whatsapp' => (string) ($miPhone ?? ''),
+                    ],
+                    [
+                        'code' => 'RA',
+                        'label' => 'RA — Raudhatul Athfal',
+                        'contact_name' => (string) ($settings->get(SettingKey::PpdbContactNameRa) ?? ''),
+                        'whatsapp' => (string) ($settings->get(SettingKey::PpdbWhatsappRa) ?? ''),
+                    ],
+                    [
+                        'code' => 'TPQ',
+                        'label' => 'TPQ — Taman Pendidikan Al-Qur\'an',
+                        'contact_name' => (string) ($settings->get(SettingKey::PpdbContactNameTpq) ?? ''),
+                        'whatsapp' => (string) ($settings->get(SettingKey::PpdbWhatsappTpq) ?? ''),
+                    ],
+                ],
             ],
             'filters' => ['search' => $search, 'unit' => $unitId],
             'unitOptions' => $this->unitOptions(),
@@ -139,18 +166,60 @@ class PpdbController extends Controller
         return $this->done('Gelombang PPDB diperbarui.');
     }
 
-    /** Kontak panitia PPDB yang tampil di situs publik (ADR-039). */
+    /** Kontak panitia PPDB per unit (MI, RA, TPQ) yang tampil di situs publik (ADR-039). */
     public function updateContact(Request $request, SettingsRepository $settings): RedirectResponse
     {
+        $clean = fn (mixed $v): ?string => is_string($v) && trim($v) !== '' ? trim($v) : null;
+
+        if ($request->has('contacts')) {
+            $data = $request->validate([
+                'contacts' => ['required', 'array'],
+                'contacts.MI.contact_name' => ['nullable', 'string', 'max:60'],
+                'contacts.MI.whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]*$/'],
+                'contacts.RA.contact_name' => ['nullable', 'string', 'max:60'],
+                'contacts.RA.whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]*$/'],
+                'contacts.TPQ.contact_name' => ['nullable', 'string', 'max:60'],
+                'contacts.TPQ.whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]*$/'],
+            ], [], [
+                'contacts.MI.contact_name' => 'nama narahubung MI',
+                'contacts.MI.whatsapp' => 'nomor WhatsApp panitia MI',
+                'contacts.RA.contact_name' => 'nama narahubung RA',
+                'contacts.RA.whatsapp' => 'nomor WhatsApp panitia RA',
+                'contacts.TPQ.contact_name' => 'nama narahubung TPQ',
+                'contacts.TPQ.whatsapp' => 'nomor WhatsApp panitia TPQ',
+            ]);
+
+            /** @var array<string, array{contact_name?: ?string, whatsapp?: ?string}> $contacts */
+            $contacts = $data['contacts'];
+            $miName = $clean($contacts['MI']['contact_name'] ?? null);
+            $miWa = $clean($contacts['MI']['whatsapp'] ?? null);
+
+            $settings->setMany([
+                SettingKey::PpdbContactName->value => $miName,
+                SettingKey::PpdbWhatsapp->value => $miWa,
+                SettingKey::PpdbContactNameMi->value => $miName,
+                SettingKey::PpdbWhatsappMi->value => $miWa,
+                SettingKey::PpdbContactNameRa->value => $clean($contacts['RA']['contact_name'] ?? null),
+                SettingKey::PpdbWhatsappRa->value => $clean($contacts['RA']['whatsapp'] ?? null),
+                SettingKey::PpdbContactNameTpq->value => $clean($contacts['TPQ']['contact_name'] ?? null),
+                SettingKey::PpdbWhatsappTpq->value => $clean($contacts['TPQ']['whatsapp'] ?? null),
+            ], $this->actor($request));
+
+            return $this->done('Kontak panitia PPDB disimpan.');
+        }
+
         $data = $request->validate([
             'contact_name' => ['nullable', 'string', 'max:60'],
             'whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ()-]*$/'],
         ], [], ['contact_name' => 'nama narahubung', 'whatsapp' => 'nomor WhatsApp panitia']);
 
-        $clean = fn (mixed $v): ?string => is_string($v) && trim($v) !== '' ? trim($v) : null;
+        $name = $clean($data['contact_name'] ?? null);
+        $wa = $clean($data['whatsapp'] ?? null);
         $settings->setMany([
-            SettingKey::PpdbContactName->value => $clean($data['contact_name'] ?? null),
-            SettingKey::PpdbWhatsapp->value => $clean($data['whatsapp'] ?? null),
+            SettingKey::PpdbContactName->value => $name,
+            SettingKey::PpdbWhatsapp->value => $wa,
+            SettingKey::PpdbContactNameMi->value => $name,
+            SettingKey::PpdbWhatsappMi->value => $wa,
         ], $this->actor($request));
 
         return $this->done('Kontak panitia PPDB disimpan.');

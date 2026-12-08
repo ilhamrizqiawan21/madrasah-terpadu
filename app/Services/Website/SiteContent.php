@@ -83,15 +83,54 @@ final class SiteContent
     }
 
     /**
-     * Kontak panitia PPDB untuk situs (ADR-039 butir 6).
+     * Kontak panitia PPDB per unit (MI, RA, TPQ) untuk situs (ADR-039 butir 6).
      *
-     * @return array{name: string|null, phone: string|null, whatsapp_url: string|null}
+     * @return array{
+     *     name: string|null,
+     *     phone: string|null,
+     *     whatsapp_url: string|null,
+     *     items: list<array{unit: string, label: string, name: string|null, phone: string|null, whatsapp_url: string}>
+     * }
      */
     public function ppdbContact(): array
     {
-        $phone = $this->text(SettingKey::PpdbWhatsapp);
+        $legacyName = $this->text(SettingKey::PpdbContactName);
+        $legacyPhone = $this->text(SettingKey::PpdbWhatsapp);
 
-        return ['name' => $this->text(SettingKey::PpdbContactName), 'phone' => $phone, 'whatsapp_url' => $this->whatsappUrl($phone)];
+        $slots = [
+            ['unit' => 'MI', 'label' => 'Panitia PPDB MI', 'name_key' => SettingKey::PpdbContactNameMi, 'phone_key' => SettingKey::PpdbWhatsappMi, 'fallback_legacy' => true],
+            ['unit' => 'RA', 'label' => 'Panitia PPDB RA', 'name_key' => SettingKey::PpdbContactNameRa, 'phone_key' => SettingKey::PpdbWhatsappRa, 'fallback_legacy' => false],
+            ['unit' => 'TPQ', 'label' => 'Panitia PPDB TPQ', 'name_key' => SettingKey::PpdbContactNameTpq, 'phone_key' => SettingKey::PpdbWhatsappTpq, 'fallback_legacy' => false],
+        ];
+
+        $items = [];
+        foreach ($slots as $slot) {
+            $name = $this->text($slot['name_key']);
+            $phone = $this->text($slot['phone_key']);
+            if ($slot['fallback_legacy'] && $name === null && $phone === null) {
+                $name = $legacyName;
+                $phone = $legacyPhone;
+            }
+            $url = $this->whatsappUrl($phone);
+            if ($url !== null) {
+                $items[] = [
+                    'unit' => $slot['unit'],
+                    'label' => $slot['label'],
+                    'name' => $name,
+                    'phone' => $phone,
+                    'whatsapp_url' => $url,
+                ];
+            }
+        }
+
+        $first = $items[0] ?? null;
+
+        return [
+            'name' => $first['name'] ?? $legacyName,
+            'phone' => $first['phone'] ?? $legacyPhone,
+            'whatsapp_url' => $first['whatsapp_url'] ?? $this->whatsappUrl($legacyPhone),
+            'items' => $items,
+        ];
     }
 
     /**
@@ -120,12 +159,12 @@ final class SiteContent
     }
 
     /**
-     * @return array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp_url: string|null, primary: string, units: list<string>}
+     * @return array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp: string|null, whatsapp_url: string|null, primary: string, units: list<string>}
      */
     public function identity(): array
     {
         if ($this->identity !== null) {
-            /** @var array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp_url: string|null, primary: string, units: list<string>} */
+            /** @var array{name: string, foundation: string, city: string|null, address: string|null, phone: string|null, email: string|null, logo_url: string|null, whatsapp: string|null, whatsapp_url: string|null, primary: string, units: list<string>} */
             return $this->identity;
         }
         $base = $this->settings->identity();
@@ -140,6 +179,7 @@ final class SiteContent
             'phone' => $base['phone'],
             'email' => $base['email'],
             'logo_url' => Branding::assetUrl('logo', $base['logo_path']),
+            'whatsapp' => $whatsapp,
             'whatsapp_url' => $this->whatsappUrl($whatsapp),
             'primary' => $base['primary_color'] ?? ThemeColor::DEFAULT_HEX,
             'units' => array_values(Unit::query()->where('is_active', true)->orderBy('id')->pluck('name')->all()),

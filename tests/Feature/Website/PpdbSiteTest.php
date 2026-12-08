@@ -154,7 +154,35 @@ test('admin mengatur tanggal gelombang dan kontak panitia; kontak tampil di hala
     expect(app(SettingsRepository::class)->get(SettingKey::PpdbWhatsapp))->toBe('0812 3456 7890');
 
     auth()->logout();
-    $this->get('/ppdb')->assertSee('Panitia PPDB: Ustadzah Rina')->assertSee('https://wa.me/6281234567890', false);
+    $this->get('/ppdb')->assertSee('Panitia PPDB MI: Ustadzah Rina')->assertSee('https://wa.me/6281234567890', false);
+});
+
+test('admin dapat mengatur kontak panitia PPDB terpisah untuk MI, RA, dan TPQ', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+
+    $this->actingAs($admin)->put(route('admin.ppdb.contact.update'), [
+        'contacts' => [
+            'MI' => ['contact_name' => 'Admin PPDB MI', 'whatsapp' => '082311666155'],
+            'RA' => ['contact_name' => 'Admin PPDB RA', 'whatsapp' => '081233334444'],
+            'TPQ' => ['contact_name' => 'Admin PPDB TPQ', 'whatsapp' => '085255556666'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $settings = app(SettingsRepository::class);
+    expect($settings->get(SettingKey::PpdbWhatsappMi))->toBe('082311666155')
+        ->and($settings->get(SettingKey::PpdbWhatsappRa))->toBe('081233334444')
+        ->and($settings->get(SettingKey::PpdbWhatsappTpq))->toBe('085255556666');
+
+    auth()->logout();
+    $this->get('/ppdb')
+        ->assertSee('Panitia PPDB MI: Admin PPDB MI')
+        ->assertSee('https://wa.me/6282311666155', false)
+        ->assertSee('Panitia PPDB RA: Admin PPDB RA')
+        ->assertSee('https://wa.me/6281233334444', false)
+        ->assertSee('Panitia PPDB TPQ: Admin PPDB TPQ')
+        ->assertSee('https://wa.me/6285255556666', false);
 });
 
 test('berkas persyaratan: tersimpan privat, dibuka admin, terikat pendaftarnya, terhapus bersama pendaftar', function (): void {

@@ -35,6 +35,12 @@ enum SettingKey: string
     case SiteWhatsapp = 'website.whatsapp';
     case PpdbContactName = 'ppdb.contact_name';
     case PpdbWhatsapp = 'ppdb.whatsapp';
+    case PpdbContactNameMi = 'ppdb.contact_name_mi';
+    case PpdbWhatsappMi = 'ppdb.whatsapp_mi';
+    case PpdbContactNameRa = 'ppdb.contact_name_ra';
+    case PpdbWhatsappRa = 'ppdb.whatsapp_ra';
+    case PpdbContactNameTpq = 'ppdb.contact_name_tpq';
+    case PpdbWhatsappTpq = 'ppdb.whatsapp_tpq';
     case LetterheadMode = 'letterhead.mode';
     case LetterheadImagePath = 'letterhead.image_path';
     case LetterheadLine1 = 'letterhead.line1';
@@ -73,6 +79,12 @@ enum SettingKey: string
             self::SiteWhatsapp => 'Nomor WhatsApp situs',
             self::PpdbContactName => 'Narahubung panitia PPDB',
             self::PpdbWhatsapp => 'WhatsApp panitia PPDB',
+            self::PpdbContactNameMi => 'Narahubung panitia PPDB MI',
+            self::PpdbWhatsappMi => 'WhatsApp panitia PPDB MI',
+            self::PpdbContactNameRa => 'Narahubung panitia PPDB RA',
+            self::PpdbWhatsappRa => 'WhatsApp panitia PPDB RA',
+            self::PpdbContactNameTpq => 'Narahubung panitia PPDB TPQ',
+            self::PpdbWhatsappTpq => 'WhatsApp panitia PPDB TPQ',
             self::LetterheadMode => 'Jenis kop surat',
             self::LetterheadImagePath => 'Gambar kop surat',
             self::LetterheadLine1 => 'Kop baris 1',

@@ -18,10 +18,16 @@ import { Label } from '@/components/ui/label';
 import { formatDate, formatRupiah } from '@/lib/format';
 import type { PaginatedResource } from '@/types';
 
-type Contact = {
+type ContactUnit = {
+    code: string;
+    label: string;
     contact_name: string;
     whatsapp: string;
+};
+
+type Contact = {
     school_whatsapp: string;
+    units: ContactUnit[];
 };
 
 type Props = {
@@ -58,10 +64,16 @@ function period(w: WaveDetail): string {
 
 function ContactDialog({ contact }: { contact: Contact }) {
     const [open, setOpen] = useState(false);
+    const initialContacts = Object.fromEntries(
+        contact.units.map((u) => [
+            u.code,
+            { contact_name: u.contact_name, whatsapp: u.whatsapp },
+        ]),
+    );
     const form = useForm({
-        contact_name: contact.contact_name,
-        whatsapp: contact.whatsapp,
+        contacts: initialContacts,
     });
+    const errors = form.errors as Record<string, string | undefined>;
 
     return (
         <>
@@ -72,10 +84,11 @@ function ContactDialog({ contact }: { contact: Contact }) {
             <FormDialog
                 open={open}
                 onOpenChange={setOpen}
+                contentClassName="sm:max-w-xl"
                 title="Kontak panitia PPDB"
                 description={
                     contact.school_whatsapp
-                        ? `Tampil di situs bersama WhatsApp sekolah ${contact.school_whatsapp}.`
+                        ? `Tampil di halaman PPDB situs bersama WhatsApp sekolah ${contact.school_whatsapp} (diatur di Website Sekolah › SEO).`
                         : 'Tampil di halaman PPDB situs sekolah.'
                 }
                 processing={form.processing}
@@ -87,32 +100,85 @@ function ContactDialog({ contact }: { contact: Contact }) {
                     });
                 }}
             >
-                <div className="grid gap-2">
-                    <Label htmlFor="contact_name">Nama narahubung</Label>
-                    <Input
-                        id="contact_name"
-                        value={form.data.contact_name}
-                        maxLength={60}
-                        onChange={(e) =>
-                            form.setData('contact_name', e.target.value)
-                        }
-                    />
-                    <InputError message={form.errors.contact_name} />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="ppdb_whatsapp">
-                        Nomor WhatsApp panitia
-                    </Label>
-                    <Input
-                        id="ppdb_whatsapp"
-                        inputMode="tel"
-                        value={form.data.whatsapp}
-                        maxLength={20}
-                        onChange={(e) =>
-                            form.setData('whatsapp', e.target.value)
-                        }
-                    />
-                    <InputError message={form.errors.whatsapp} />
+                <div className="space-y-4">
+                    {contact.units.map((unit) => {
+                        const value = form.data.contacts[unit.code] ?? {
+                            contact_name: '',
+                            whatsapp: '',
+                        };
+
+                        return (
+                            <div
+                                key={unit.code}
+                                className="space-y-3 rounded-lg border border-border p-3"
+                            >
+                                <p className="text-sm font-semibold">
+                                    {unit.label}
+                                </p>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label
+                                            htmlFor={`contact_${unit.code}_name`}
+                                        >
+                                            Nama narahubung
+                                        </Label>
+                                        <Input
+                                            id={`contact_${unit.code}_name`}
+                                            value={value.contact_name}
+                                            maxLength={60}
+                                            onChange={(e) =>
+                                                form.setData('contacts', {
+                                                    ...form.data.contacts,
+                                                    [unit.code]: {
+                                                        ...value,
+                                                        contact_name:
+                                                            e.target.value,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                        <InputError
+                                            message={
+                                                errors[
+                                                    `contacts.${unit.code}.contact_name`
+                                                ]
+                                            }
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label
+                                            htmlFor={`contact_${unit.code}_whatsapp`}
+                                        >
+                                            Nomor WhatsApp panitia
+                                        </Label>
+                                        <Input
+                                            id={`contact_${unit.code}_whatsapp`}
+                                            inputMode="tel"
+                                            value={value.whatsapp}
+                                            maxLength={20}
+                                            onChange={(e) =>
+                                                form.setData('contacts', {
+                                                    ...form.data.contacts,
+                                                    [unit.code]: {
+                                                        ...value,
+                                                        whatsapp:
+                                                            e.target.value,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                        <InputError
+                                            message={
+                                                errors[
+                                                    `contacts.${unit.code}.whatsapp`
+                                                ]
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             </FormDialog>
         </>

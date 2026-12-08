@@ -125,7 +125,7 @@
                 <div>
                     <p class="text-sm font-semibold text-gold">Kontak</p>
                     <ul class="mt-3 space-y-2.5 text-white/85">
-                        @if ($site['whatsapp_url'])<li><a class="hover:text-white hover:underline" href="{{ $site['whatsapp_url'] }}" target="_blank" rel="noopener">WhatsApp {{ $site['phone'] }}</a></li>
+                        @if ($site['whatsapp_url'])<li><a class="hover:text-white hover:underline" href="{{ $site['whatsapp_url'] }}" target="_blank" rel="noopener">WhatsApp {{ $site['whatsapp'] ?: $site['phone'] }}</a></li>
                         @elseif ($site['phone'])<li><a class="hover:text-white hover:underline" href="tel:{{ $site['phone'] }}">{{ $site['phone'] }}</a></li>@endif
                         @if ($site['email'])<li><a class="break-all hover:text-white hover:underline" href="mailto:{{ $site['email'] }}">{{ $site['email'] }}</a></li>@endif
                     </ul>
