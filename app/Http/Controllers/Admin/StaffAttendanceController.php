@@ -15,6 +15,7 @@ use App\Support\TableExport;
 use App\Support\UnitScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -212,8 +213,9 @@ class StaffAttendanceController extends Controller
         $actor = $this->actor($request);
         $ids = $request->attendanceIds();
 
+        // Akun pegawai yang sudah dihapus (soft delete) tetap dimuat agar cakupan unitnya bisa dicek.
         $records = StaffAttendance::query()
-            ->with('user.staffProfile')
+            ->with(['user' => fn (BelongsTo $q) => $q->withTrashed()->with('staffProfile')])
             ->whereIn('id', $ids)
             ->get();
 

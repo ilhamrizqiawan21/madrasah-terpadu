@@ -23,7 +23,7 @@ class VerifyStaffAttendanceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ids' => ['required', 'array', 'min:1'],
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
             'ids.*' => ['required', 'integer', 'distinct', 'exists:staff_attendances,id'],
         ];
     }
