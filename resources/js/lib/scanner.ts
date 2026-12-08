@@ -137,6 +137,21 @@ export async function startQrCameraScanner(
 }
 
 /**
+ * Rapikan teks sebelum diucapkan. Mesin suara membaca kata HURUF BESAR sebagai
+ * singkatan dan mengejanya per huruf (mis. "ALESHA" → "A-L-E-S-H-A"), padahal nama
+ * siswa disimpan kapital semua. Kata kapital diubah ke huruf kapital awal, dan
+ * singkatan nama yang umum ("Muh.", "Moh.") dibaca utuh.
+ */
+export function textForSpeech(text: string): string {
+    return text
+        .replace(/\b(?:MUH|MOH|MOCH|MHD|MUHD)\b\.?/giu, 'Muhammad')
+        .replace(
+            /\p{Lu}{2,}/gu,
+            (word) => word.charAt(0) + word.slice(1).toLocaleLowerCase('id-ID'),
+        );
+}
+
+/**
  * Ucapkan teks dengan suara bahasa Indonesia (Web Speech API). Ucapan
  * sebelumnya dibatalkan agar antrean scan beruntun tidak menumpuk.
  * Tidak melakukan apa pun bila browser tidak mendukung.
@@ -149,7 +164,7 @@ export function speakIndonesian(text: string): void {
     const synth = window.speechSynthesis;
     synth.cancel();
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(textForSpeech(text));
     utterance.lang = 'id-ID';
     utterance.rate = 0.95;
     utterance.pitch = 1.05;
