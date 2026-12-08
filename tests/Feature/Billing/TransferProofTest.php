@@ -246,6 +246,13 @@ test('pembayaran kasir yang melunasi tagihan menutup bukti transfer yang masih m
         ->and($duplicate->fresh()->status)->toBe(TransferProofStatus::Closed)
         ->and($invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
         ->and(Payment::query()->count())->toBe(1);
+
+    $this->actingAs($treasurer)
+        ->get(route('admin.transfer-proofs.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('proofs.data.0.id', $duplicate->id)
+            ->where('proofs.data.0.status_label', 'Lunas via kasir')
+            ->where('proofs.data.0.rejection_reason', null));
 });
 
 test('cicilan kasir tidak menutup bukti transfer bila tagihan belum lunas', function (): void {

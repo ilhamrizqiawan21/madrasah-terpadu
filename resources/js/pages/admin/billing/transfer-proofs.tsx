@@ -168,25 +168,17 @@ export default function TransferProofsIndex({
                 <div className="space-y-0.5">
                     <StatusBadge
                         variant={
-                            row.status === 'approved'
+                            row.status === 'approved' || row.status === 'closed'
                                 ? 'success'
                                 : row.status === 'rejected'
                                   ? 'destructive'
-                                  : row.status === 'closed'
-                                    ? 'muted'
-                                    : 'warning'
+                                  : 'warning'
                         }
                     >
                         {row.status_label}
                     </StatusBadge>
                     {row.rejection_reason && (
-                        <div
-                            className={
-                                row.status === 'closed'
-                                    ? 'text-xs text-muted-foreground'
-                                    : 'text-xs text-destructive'
-                            }
-                        >
+                        <div className="text-xs text-destructive">
                             {row.rejection_reason}
                         </div>
                     )}

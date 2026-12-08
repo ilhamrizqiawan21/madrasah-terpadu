@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Billing\RejectTransferProofRequest;
 use App\Models\TransferProof;
 use App\Models\User;
+use App\Services\Billing\SettledTransferProofCloser;
 use App\Services\Billing\TransferProofService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class TransferProofController extends Controller
 {
     public function __construct(
         private readonly TransferProofService $service,
+        private readonly SettledTransferProofCloser $closer,
     ) {}
 
     public function index(Request $request): Response
@@ -44,6 +46,8 @@ class TransferProofController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $closedVia = $this->closer->settledVia($proofs->getCollection());
+
         $items = $proofs->getCollection()
             ->map(static fn (TransferProof $p): array => [
                 'id' => $p->id,
@@ -55,8 +59,8 @@ class TransferProofController extends Controller
                 'amount' => $p->amount,
                 'notes' => $p->notes,
                 'status' => $p->status->value,
-                'status_label' => $p->status->label(),
-                'rejection_reason' => $p->rejection_reason,
+                'status_label' => $closedVia[$p->id] ?? $p->status->label(),
+                'rejection_reason' => $p->status === TransferProofStatus::Closed ? null : $p->rejection_reason,
                 'reviewer_name' => $p->reviewer?->name,
                 'created_at' => $p->created_at->toIso8601String(),
             ])

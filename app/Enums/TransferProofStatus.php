@@ -21,7 +21,7 @@ enum TransferProofStatus: string
             self::Pending => 'Menunggu verifikasi',
             self::Approved => 'Disetujui',
             self::Rejected => 'Ditolak',
-            self::Closed => 'Ditutup',
+            self::Closed => 'Sudah lunas',
         };
     }
 }
