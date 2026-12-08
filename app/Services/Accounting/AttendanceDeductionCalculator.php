@@ -44,6 +44,7 @@ final class AttendanceDeductionCalculator
 
         $rows = StaffAttendance::query()
             ->where('user_id', $userId)
+            ->whereNotNull('verified_at')
             ->whereDate('work_date', '>=', $period->startOfMonth()->toDateString())
             ->whereDate('work_date', '<=', $period->endOfMonth()->toDateString())
             ->get();

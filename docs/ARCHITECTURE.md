@@ -42,7 +42,7 @@ app/
 ├── Enums/                  # Role ✅, AttendanceStatus, InvoiceStatus, WalletEntryType, PointAccount, ...
 ├── Models/                 # Relasi, cast, scope. Tanpa logika bisnis
 ├── Services/               # SATU-SATUNYA penulis data domain (transaksi + audit)
-│   ├── Attendance/         # GateScanService, LeaveRequestService, DailyAttendanceService
+│   ├── Attendance/         # GateScanService, LeaveRequestService, DailyAttendanceService, StaffCardService, StaffAttendanceService
 │   ├── Billing/            # FeeTypeService, BillingRunService, InvoiceAdjustmentService, ManualPaymentService
 │   ├── Payments/           # MidtransClient, PaymentOrderService, MidtransNotificationProcessor
 │   ├── Wallet/             # WalletService, VoucherService
@@ -194,25 +194,26 @@ Rincian, status, dan skenario uji: `PAYMENTS.md`. Ringkasnya:
 
 Setiap kelas di bawah punya docblock yang menjelaskan alur dan aturan yang tidak boleh dilanggar. Mulailah membaca dari sini sebelum mengubah prosesnya. Aturan umum: controller hanya memvalidasi dan memanggil service; perhitungan murni ada di `app/Domain/` (tanpa database, mudah diuji); perubahan uang dan poin selalu lewat service yang tercantum, tidak menulis tabel langsung.
 
-| Proses                          | Mulai dari                                                                            | Catatan penting                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Tagihan bulanan                 | `Services/Billing/BillingRunService`                                                  | Status tagihan dihitung `Domain/Billing/InvoiceStatusResolver` saja.            |
-| Bayar di kasir / bukti transfer | `Services/Billing/ManualPaymentService`, `TransferProofService`                       | Kunci baris tagihan, kuitansi berurutan, posting kas otomatis.                  |
-| Pembalikan pembayaran           | `Services/Billing/PaymentReversalService`                                             | Tidak pernah menghapus; menandai dan menulis entri pembalik.                    |
-| Pembayaran online Midtrans      | `Services/Payments/PaymentOrderService` → `MidtransNotificationProcessor`             | Isi webhook tidak dipercaya; status diambil ulang dari Midtrans (PAYMENTS.md).  |
-| Buku Kas Umum                   | `Services/Accounting/CashPostingService`                                              | Diisi otomatis dari pembayaran; jangan tulis entri kas manual dari modul lain.  |
-| Dompet & kantin                 | `Services/Wallet/WalletService` → `CanteenPosService`                                 | Ledger append-only + idempotency_key; voucher reward dipakai lebih dulu.        |
-| Presensi gerbang                | `Services/Attendance/GateScanService` → `Domain/Attendance/AttendanceClassifier`      | Zona waktu WITA; setiap tap dicatat walau ditolak.                              |
-| Poin perilaku (BK)              | `Services/Behavior/BehaviorRecordService` → `PointLedgerService`                      | Semua sumber poin (tugas telat, prestasi, kebersihan, streak) lewat sini.       |
-| Tindak lanjut BK & reward       | `DisciplineFollowupService`, `RewardRedemptionService`                                | Ambang memicu sekali per tahun ajaran; voucher terbit saat penukaran disetujui. |
-| Prestasi & kebersihan kelas     | `Services/Behavior/AchievementService`, `CleanlinessService`                          | ADR-036; kode aturan `PRS-*`, `KBR-KELAS-*`.                                    |
-| Tugas online & penalti telat    | `Services/Elearning/AssignmentSubmissionService`                                      | Penalti bertingkat `TGS-TELAT*`, sekali per tugas.                              |
-| Ujian CBT                       | `Services/Cbt/ExamSessionService` → `Jobs/ScoreExamSession` → `ExamScoringService`    | Penilaian di antrean (ADR-020).                                                 |
-| Hafalan & PIB                   | `Services/Quran/MemorizationService`, `PibAssessmentService`                          | Hanya rubrik yang sudah terbit yang boleh dipakai.                              |
-| Mutabaah                        | `Services/Habits/HabitLogService` → `HabitVerificationService` → `HabitStreakService` | Wali centang, guru verifikasi, bonus poin beruntun.                             |
-| Notifikasi wali                 | `Services/Notifications/GuardianNotifier`                                             | Satu pintu; notifikasi dikirim setelah commit lewat antrean.                    |
-| Beranda portal wali             | `Services/Guardian/GuardianHomeSummaryService`                                        | Cache 60 detik per siswa; pintasan muncul sesuai fitur aktif.                   |
-| Fitur aktif/nonaktif            | `Services/Features/FeatureFlags` + middleware `feature:`                              | Menu, rute, dan pintasan wali mengikuti flag ini.                               |
+| Proses                          | Mulai dari                                                                            | Catatan penting                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Tagihan bulanan                 | `Services/Billing/BillingRunService`                                                  | Status tagihan dihitung `Domain/Billing/InvoiceStatusResolver` saja.                 |
+| Bayar di kasir / bukti transfer | `Services/Billing/ManualPaymentService`, `TransferProofService`                       | Kunci baris tagihan, kuitansi berurutan, posting kas otomatis.                       |
+| Pembalikan pembayaran           | `Services/Billing/PaymentReversalService`                                             | Tidak pernah menghapus; menandai dan menulis entri pembalik.                         |
+| Pembayaran online Midtrans      | `Services/Payments/PaymentOrderService` → `MidtransNotificationProcessor`             | Isi webhook tidak dipercaya; status diambil ulang dari Midtrans (PAYMENTS.md).       |
+| Buku Kas Umum                   | `Services/Accounting/CashPostingService`                                              | Diisi otomatis dari pembayaran; jangan tulis entri kas manual dari modul lain.       |
+| Dompet & kantin                 | `Services/Wallet/WalletService` → `CanteenPosService`                                 | Ledger append-only + idempotency_key; voucher reward dipakai lebih dulu.             |
+| Presensi gerbang                | `Services/Attendance/GateScanService` → `Domain/Attendance/AttendanceClassifier`      | Zona waktu WITA; setiap tap dicatat walau ditolak.                                   |
+| Kartu & gerbang pegawai         | `Services/Attendance/StaffCardService`, `StaffAttendanceService`                      | Kartu RFID pegawai terpisah dari siswa; hasil gerbang belum dicek tak memotong gaji. |
+| Poin perilaku (BK)              | `Services/Behavior/BehaviorRecordService` → `PointLedgerService`                      | Semua sumber poin (tugas telat, prestasi, kebersihan, streak) lewat sini.            |
+| Tindak lanjut BK & reward       | `DisciplineFollowupService`, `RewardRedemptionService`                                | Ambang memicu sekali per tahun ajaran; voucher terbit saat penukaran disetujui.      |
+| Prestasi & kebersihan kelas     | `Services/Behavior/AchievementService`, `CleanlinessService`                          | ADR-036; kode aturan `PRS-*`, `KBR-KELAS-*`.                                         |
+| Tugas online & penalti telat    | `Services/Elearning/AssignmentSubmissionService`                                      | Penalti bertingkat `TGS-TELAT*`, sekali per tugas.                                   |
+| Ujian CBT                       | `Services/Cbt/ExamSessionService` → `Jobs/ScoreExamSession` → `ExamScoringService`    | Penilaian di antrean (ADR-020).                                                      |
+| Hafalan & PIB                   | `Services/Quran/MemorizationService`, `PibAssessmentService`                          | Hanya rubrik yang sudah terbit yang boleh dipakai.                                   |
+| Mutabaah                        | `Services/Habits/HabitLogService` → `HabitVerificationService` → `HabitStreakService` | Wali centang, guru verifikasi, bonus poin beruntun.                                  |
+| Notifikasi wali                 | `Services/Notifications/GuardianNotifier`                                             | Satu pintu; notifikasi dikirim setelah commit lewat antrean.                         |
+| Beranda portal wali             | `Services/Guardian/GuardianHomeSummaryService`                                        | Cache 60 detik per siswa; pintasan muncul sesuai fitur aktif.                        |
+| Fitur aktif/nonaktif            | `Services/Features/FeatureFlags` + middleware `feature:`                              | Menu, rute, dan pintasan wali mengikuti flag ini.                                    |
 
 ### Fondasi sesi PPDB (ADR-053, T-2301)
 

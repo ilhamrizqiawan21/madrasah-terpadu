@@ -128,6 +128,7 @@ test('draf gaji memotong absensi otomatis sesuai aturan Denda & Potongan unit', 
     $row = fn (string $d, string $status, ?string $in = null, ?string $out = null) => StaffAttendance::query()->create([
         'user_id' => $this->ani->user_id, 'work_date' => $d, 'status' => $status, 'source' => 'manual',
         'check_in_at' => $in ? $at($d, $in) : null, 'check_out_at' => $out ? $at($d, $out) : null,
+        'verified_at' => now(),
     ]);
     $row('2026-10-05', 'late', '07:05', '13:00');  // di bawah toleransi 10 menit → bebas
     $row('2026-10-06', 'late', '07:15', '13:00');  // 15 menit → 10.000

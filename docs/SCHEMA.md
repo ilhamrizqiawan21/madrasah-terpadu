@@ -395,9 +395,13 @@ Tanpa baris → bawaan dari enum: `dormitory` (T-1606) **nonaktif**, lainnya ter
 
 Tambah `kind string` (`qr|rfid`). Untuk `rfid`, `token_hash` = SHA-256 dari UID yang dinormalisasi (huruf besar, tanpa pemisah). Pembaca RFID USB bekerja seperti keyboard sehingga memakai input gerbang yang sama.
 
-### `staff_attendances`, `staff_leave_requests` (T-1601)
+### `staff_cards` (T-2438, ADR-071)
 
-`staff_attendances`: `user_id`, `work_date date`, `check_in_at null`, `check_out_at null`, `status` (`present|late|leave|sick|absent`), `source` (`gate|manual`), `note null`. Unik (`user_id`,`work_date`).
+`user_id → users` (cascade), `token_hash string(64)` (indeks biasa), kolom virtual `active_token_hash = CASE WHEN revoked_at IS NULL THEN token_hash ELSE NULL END` unik (`staff_cards_active_token_hash_unique`), `issued_at`, `revoked_at null`, `issued_by → users null`, timestamps. Indeks (`user_id`,`revoked_at`). Kartu RFID pegawai terpisah dari `student_cards`; UID aktif dicek silang di kedua tabel.
+
+### `staff_attendances`, `staff_leave_requests` (T-1601, T-2438)
+
+`staff_attendances`: `user_id`, `work_date date`, `check_in_at null`, `check_out_at null`, `status` (`present|late|leave|sick|absent`), `source` (`gate|manual`), `note null`, `verified_at null`, `verified_by → users null`. Unik (`user_id`,`work_date`). Indeks (`work_date`,`status`), (`verified_at`). Hanya baris dengan `verified_at IS NOT NULL` yang dihitung oleh `AttendanceDeductionCalculator`.
 `staff_leave_requests`: `user_id`, `type` (`leave|sick|duty`), `starts_on`, `ends_on`, `reason`, `status` (`pending|approved|rejected`), `decided_by null`, `decided_at null`.
 
 ### `lesson_periods`, `lesson_schedules` (T-1602)
