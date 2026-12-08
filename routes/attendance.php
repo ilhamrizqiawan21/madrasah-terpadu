@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\GuestBookController;
 use App\Http\Controllers\Admin\LeaveRequestController;
 use App\Http\Controllers\Admin\SchoolCalendarController;
 use App\Http\Controllers\Admin\StaffAttendancePenaltyController;
+use App\Http\Controllers\Admin\StaffCardController;
 use App\Http\Controllers\Admin\SubjectAttendanceController;
 use Illuminate\Support\Facades\Route;
 
@@ -124,4 +125,21 @@ Route::middleware('permission:'.Permission::StudentsManage->value)
     ->group(function (): void {
         Route::get('absensi/kartu-rfid', 'rfid')->name('rfid-cards.index');
         Route::get('absensi/cetak-kartu', 'print')->name('student-cards.index');
+    });
+
+Route::prefix('absensi/kartu-pegawai')
+    ->name('staff-cards.')
+    ->middleware([
+        'permission:'.Permission::UsersManage->value,
+        'feature:'.Feature::StaffAttendance->value,
+    ])
+    ->controller(StaffCardController::class)
+    ->group(function (): void {
+        Route::middleware('unit.scope')->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('cetak', 'printBulk')->name('print-bulk');
+        });
+        Route::post('{staffUser}/rfid', 'registerRfid')->whereNumber('staffUser')->name('rfid.register');
+        Route::delete('{staffUser}', 'revoke')->whereNumber('staffUser')->name('revoke');
+        Route::post('{staffUser}/cetak', 'printSingle')->whereNumber('staffUser')->name('print');
     });

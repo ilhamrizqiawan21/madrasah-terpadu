@@ -313,6 +313,7 @@ final class Navigation
                     ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value, 'not_for' => [Role::Counselor->value, Role::UnitHead->value]],
                     ['label' => 'Izin Siswa', 'route' => 'admin.attendance.leaves.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     ['section' => 'Pegawai', 'label' => 'Absensi Pegawai', 'route' => 'admin.staff-attendance.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],
+                    ['label' => 'Kartu Pegawai', 'route' => 'admin.staff-cards.index', 'permission' => Permission::UsersManage->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Mesin Sidik Jari', 'route' => 'admin.biometric-logs.index', 'permission' => Permission::FrontDeskManage->value],
                     ['label' => 'Izin & Cuti Pegawai', 'route' => 'admin.staff-leaves.index', 'permission' => Permission::StudentsView->value, 'feature' => Feature::StaffAttendance],
                     ['label' => 'Denda & Potongan', 'route' => 'admin.staff-penalties.index', 'permission' => Permission::UsersManage->value],

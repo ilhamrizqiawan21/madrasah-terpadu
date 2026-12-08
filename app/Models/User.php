@@ -102,4 +102,22 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return $this->hasMany(Classroom::class, 'homeroom_teacher_id');
     }
+
+    /**
+     * @return HasMany<StaffCard, $this>
+     */
+    public function staffCards(): HasMany
+    {
+        return $this->hasMany(StaffCard::class);
+    }
+
+    /**
+     * Kartu RFID aktif milik pegawai (maksimal satu kartu aktif per pegawai).
+     *
+     * @return HasOne<StaffCard, $this>
+     */
+    public function activeStaffCard(): HasOne
+    {
+        return $this->hasOne(StaffCard::class)->whereNull('revoked_at');
+    }
 }
