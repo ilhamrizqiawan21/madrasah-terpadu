@@ -48,4 +48,34 @@ final class MidtransStatusMapper
 
         return (int) $matches[1];
     }
+
+    /**
+     * Nominal lunas dari Get Status dianggap cocok dengan order bila sama persis, atau bila
+     * dasbor Midtrans membebankan biaya transaksi ke pembayar: `gross_amount` = nominal order
+     * + `customer_imposed_payment_fee`, dengan `original_amount` = nominal order. Biaya itu
+     * milik Midtrans, sehingga tagihan tetap dilunasi sebesar nominal order.
+     *
+     * @param  array<string, mixed>  $status
+     */
+    public static function paidAmountMatches(array $status, int $orderAmount): bool
+    {
+        $gross = self::grossAmountToInt($status['gross_amount'] ?? null);
+
+        if ($gross === $orderAmount) {
+            return true;
+        }
+
+        $metadata = $status['metadata'] ?? null;
+        $extra = is_array($metadata) ? ($metadata['extra_info'] ?? null) : null;
+        $info = is_array($extra) ? ($extra['gross_amount_info'] ?? null) : null;
+
+        if (! is_array($info) || $gross === null) {
+            return false;
+        }
+
+        $original = self::grossAmountToInt($info['original_amount'] ?? null);
+        $fee = self::grossAmountToInt($info['customer_imposed_payment_fee'] ?? null);
+
+        return $original === $orderAmount && $fee !== null && $fee > 0 && $gross === $original + $fee;
+    }
 }

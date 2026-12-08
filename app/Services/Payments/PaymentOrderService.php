@@ -303,6 +303,7 @@ final class PaymentOrderService
             ->all();
 
         $hours = (int) config('sekolah.payments.order_expiry_hours', 24);
+        $customerLastName = null;
 
         if (in_array($order->purpose, [PaymentOrderPurpose::PpdbFee, PaymentOrderPurpose::PpdbEntranceFee], true)) {
             $order->loadMissing('ppdbApplicant');
@@ -322,8 +323,12 @@ final class PaymentOrderService
                 : '';
             $finishUrl = $order->purpose === PaymentOrderPurpose::PpdbFee ? route('site.ppdb.check') : route('student.portal.payment.finish', $order);
         } else {
+            // Nama siswa (bukan wali) agar bendahara langsung tahu siswa mana yang membayar dari
+            // email Midtrans, seperti aplikasi lama. Nomor telepon tetap milik wali.
+            $order->loadMissing('student:id,name,nis');
             $guardian ??= $order->guardian;
-            $customerName = $guardian->name ?? 'Wali Murid';
+            $customerName = $order->student->name ?? $guardian->name ?? 'Wali Murid';
+            $customerLastName = filled($order->student?->nis) ? "({$order->student->nis})" : null;
             $customerPhone = $guardian->phone ?? '';
             $finishUrl = route('guardian.payments.finish', $order);
         }
@@ -334,10 +339,11 @@ final class PaymentOrderService
                 'gross_amount' => $order->gross_amount,
             ],
             'item_details' => $items,
-            'customer_details' => [
+            'customer_details' => array_filter([
                 'first_name' => Str::limit($customerName, 50, ''),
+                'last_name' => $customerLastName !== null ? Str::limit($customerLastName, 50, '') : null,
                 'phone' => $customerPhone,
-            ],
+            ], static fn (?string $value): bool => $value !== null),
             'enabled_payments' => array_values((array) config('sekolah.payments.enabled_payments', [])),
             'expiry' => ['unit' => 'hours', 'duration' => $hours],
             'callbacks' => [

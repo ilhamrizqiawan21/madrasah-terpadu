@@ -38,3 +38,33 @@ it('mengubah gross_amount Midtrans menjadi rupiah utuh', function (mixed $input,
     [null, null],
     [150000.0, null],
 ]);
+
+/**
+ * @return array<string, mixed>
+ */
+function feeStatus(string $gross, string $original, string $fee): array
+{
+    return [
+        'gross_amount' => $gross,
+        'metadata' => ['extra_info' => ['gross_amount_info' => [
+            'original_amount' => $original,
+            'gross_amount' => (string) (int) $gross,
+            'customer_imposed_payment_fee' => $fee,
+            'customer_imposed_fee_percentage' => '100.00',
+        ]]],
+    ];
+}
+
+it('menerima nominal order bila biaya transaksi dibebankan ke pembayar', function (array $status, int $orderAmount, bool $expected): void {
+    expect(MidtransStatusMapper::paidAmountMatches($status, $orderAmount))->toBe($expected);
+})->with([
+    'nominal persis' => [['gross_amount' => '600000.00'], 600_000, true],
+    'nominal beda tanpa info biaya' => [['gross_amount' => '603622.00'], 600_000, false],
+    'QRIS + biaya pembayar' => [feeStatus('603622.00', '600000', '3622'), 600_000, true],
+    'VA + biaya pembayar' => [feeStatus('304440.00', '300000', '4440'), 300_000, true],
+    'nominal asli tidak sama dengan order' => [feeStatus('503622.00', '500000', '3622'), 600_000, false],
+    'gross tidak sama dengan asli + biaya' => [feeStatus('610000.00', '600000', '3622'), 600_000, false],
+    'biaya nol' => [feeStatus('600001.00', '600000', '0'), 600_000, false],
+    'biaya bukan angka' => [feeStatus('603622.00', '600000', 'abc'), 600_000, false],
+    'gross kurang dari order' => [['gross_amount' => '590000.00'], 600_000, false],
+]);

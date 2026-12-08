@@ -147,9 +147,7 @@ final class MidtransNotificationProcessor
         $order->forceFill(['last_status_payload' => $this->safePayload($status)]);
 
         if ($outcome === MidtransOutcome::Paid || $outcome === MidtransOutcome::Challenge) {
-            $grossAmount = MidtransStatusMapper::grossAmountToInt($status['gross_amount'] ?? null);
-
-            if ($grossAmount !== $order->gross_amount) {
+            if (! MidtransStatusMapper::paidAmountMatches($status, $order->gross_amount)) {
                 $order->save();
                 $this->flagForReview($order, PaymentReviewReason::AmountMismatch, sprintf(
                     'Nominal dari Midtrans %s tidak sama dengan nominal order. Tagihan tidak ditandai lunas.',
@@ -210,6 +208,12 @@ final class MidtransNotificationProcessor
             'gross_amount' => $order->gross_amount,
             'payment_type' => $order->payment_type,
         ]);
+
+        // Order yang sebelumnya ditahan karena nominal kini terbukti cocok: tinjauan selesai otomatis.
+        if ($order->review_reason === PaymentReviewReason::AmountMismatch && $order->reviewed_at === null) {
+            $order->forceFill(['reviewed_at' => now(), 'reviewed_by' => null])->save();
+            $this->audit->record('payment_order.review_resolved', $order, null, ['reason' => PaymentReviewReason::AmountMismatch->value]);
+        }
 
         return match ($order->purpose) {
             PaymentOrderPurpose::Invoices => $this->settleInvoices($order, MidtransChannel::fromStatus($status)),

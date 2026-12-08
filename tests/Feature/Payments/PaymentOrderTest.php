@@ -134,7 +134,9 @@ test('wali membuat order dengan nominal dari database dan gross_amount palsu dar
             && $request['transaction_details']['gross_amount'] === 200_000
             && $items->sum(fn (array $i): int => $i['price'] * $i['quantity']) === 200_000
             && $items->every(fn (array $i): bool => mb_strlen($i['name']) <= 50)
-            && $request['customer_details']['first_name'] === 'Bapak Fauzi'
+            && $request['customer_details']['first_name'] === 'Ahmad Fauzi'
+            && $request['customer_details']['last_name'] === "({$this->child->nis})"
+            && $request['customer_details']['phone'] === $this->guardian->phone
             && str_ends_with($request['callbacks']['finish'], "/wali/pembayaran/{$order->order_id}/selesai");
     });
 

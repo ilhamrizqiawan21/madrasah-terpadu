@@ -68,7 +68,8 @@ Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans han
             }
         ],
         "customer_details": {
-            "first_name": "<nama wali>",
+            "first_name": "<nama siswa>",
+            "last_name": "(<NIS>)",
             "phone": "<no HP wali>"
         },
         "enabled_payments": [
@@ -102,7 +103,7 @@ Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans han
 
 1. `DB::transaction`: ambil order dengan `lockForUpdate()`. Tidak ada order → tandai notifikasi `unknown_order`, selesai.
 2. Panggil Get Status API untuk `order_id` (jangan percaya isi webhook saja).
-3. Bandingkan `gross_amount` (string Midtrans "150000.00" → integer 150000) dengan order. Beda → `process_result=amount_mismatch`, **jangan** tandai lunas, kirim peringatan ke bendahara.
+3. Bandingkan `gross_amount` (string Midtrans "150000.00" → integer 150000) dengan order (`MidtransStatusMapper::paidAmountMatches`). Bila dasbor Midtrans membebankan biaya transaksi ke pembayar, `gross_amount` = nominal order + biaya; nominal dianggap cocok hanya bila `metadata.extra_info.gross_amount_info.original_amount` = nominal order dan `gross_amount` = `original_amount` + `customer_imposed_payment_fee` (> 0). Tagihan/saldo tetap dicatat sebesar nominal order. Selain itu → `process_result=amount_mismatch`, **jangan** tandai lunas, kirim peringatan ke bendahara. Order yang pernah ditahan `amount_mismatch` lalu terbukti cocok saat dicek ulang otomatis ditandai sudah ditinjau (2026-12-08, keluhan hari pertama: QRIS/VA dengan biaya pembayar).
 4. Petakan status lewat `MidtransStatusMapper` (Domain, unit test penuh):
 
 | `transaction_status`                     | `fraud_status` | Status order                                                        |
@@ -134,7 +135,7 @@ Aplikasi lama sekolah sudah memakai akun Midtrans yang sama. Dasbor Midtrans han
 3. Dua webhook diproses bersamaan (tes MariaDB) → hanya satu pembayaran.
 4. Signature salah: order tak dikenal/bukan pending/dalam jeda 30 detik → 403, tanpa panggilan Midtrans; order pending → tetap dikonfirmasi Get Status (lunas hanya bila Midtrans menyatakan lunas).
 5. Signature benar tetapi Get Status mengembalikan `pending` → tidak lunas.
-6. Nominal berbeda → `amount_mismatch`, tidak lunas, bendahara diberi tahu.
+6. Nominal berbeda → `amount_mismatch`, tidak lunas, bendahara diberi tahu. Nominal + biaya yang dibebankan ke pembayar (`gross_amount_info`) → lunas sebesar nominal order.
 7. `expire` → order `expired`, tagihan dapat dibayar lagi.
 8. `settlement` datang setelah `expire` → lunas.
 9. Order tidak dikenal → dicatat, 200, tidak ada perubahan.

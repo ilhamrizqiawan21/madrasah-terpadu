@@ -29,6 +29,7 @@ use App\Notifications\WalletTopupNotification;
 use App\Services\Billing\ManualPaymentService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Payments\MidtransNotificationProcessor;
+use App\Services\Payments\PaymentReconciliationService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -242,6 +243,41 @@ test('nominal berbeda ditandai amount_mismatch tanpa melunasi dan bendahara dibe
         ->and(PaymentNotification::query()->sole()->process_result)->toBe('amount_mismatch');
 
     Notification::assertSentTo($this->treasurer, PaymentReviewRequiredNotification::class);
+});
+
+test('biaya transaksi yang dibebankan ke pembayar tetap melunasi sebesar nominal order', function (): void {
+    fakeMidtransStatus('settlement', '150906.00', ['metadata' => ['extra_info' => ['gross_amount_info' => [
+        'original_amount' => '150000',
+        'gross_amount' => '150906',
+        'customer_imposed_payment_fee' => '906',
+        'customer_imposed_fee_percentage' => '100.00',
+    ]]]]);
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI', 'settlement', '150906.00'))->assertOk();
+
+    $order = $this->order->fresh();
+    expect($order->status)->toBe(PaymentOrderStatus::Paid)
+        ->and($order->review_reason)->toBeNull()
+        ->and($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and($this->invoice->fresh()->paid_total)->toBe(150_000)
+        ->and(Payment::query()->sole()->amount)->toBe(150_000)
+        ->and(PaymentNotification::query()->sole()->process_result)->toBe('paid');
+});
+
+test('order yang sempat ditahan amount_mismatch karena biaya pembayar lunas saat dicocokkan ulang', function (): void {
+    $this->order->forceFill(['review_reason' => PaymentReviewReason::AmountMismatch])->save();
+    fakeMidtransStatus('settlement', '150906.00', ['metadata' => ['extra_info' => ['gross_amount_info' => [
+        'original_amount' => '150000',
+        'customer_imposed_payment_fee' => '906',
+    ]]]]);
+
+    app(PaymentReconciliationService::class)->reconcileOrder($this->order);
+
+    $order = $this->order->fresh();
+    expect($order->status)->toBe(PaymentOrderStatus::Paid)
+        ->and($order->review_reason)->toBe(PaymentReviewReason::AmountMismatch)
+        ->and($order->reviewed_at)->not->toBeNull()
+        ->and($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid);
 });
 
 test('expire menandai order kedaluwarsa sehingga tagihan bebas diorder lagi (§6 no. 7)', function (): void {
