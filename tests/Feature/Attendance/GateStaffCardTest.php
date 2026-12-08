@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Feature;
 use App\Enums\Permission as PermissionEnum;
 use App\Enums\Role as RoleEnum;
 use App\Enums\StaffGateScanResult;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Services\Attendance\GateScanService;
 use App\Services\Attendance\StaffCardService;
 use App\Services\Attendance\StudentCardService;
+use App\Services\Features\FeatureFlags;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -390,4 +392,29 @@ test('pencarian dan penautan pegawai di gerbang menolak akun nonaktif, wali murn
     $this->actingAs($unitBoundOfficer)
         ->postJson(route('gate.cards.link'), ['staff_id' => $otherUnitStaff->id, 'uid' => '1234ABCF'])
         ->assertForbidden();
+});
+
+test('fitur Absensi Pegawai nonaktif: kartu pegawai tidak dikenali dan penautan pegawai dari gerbang ditolak', function (): void {
+    $admin = gateTestAdmin();
+    $staff = gateTestStaff('Ustadz Hamid', gateTestUnit());
+
+    app(StaffCardService::class)->register($staff, '04:D1:E2:F3', $admin);
+    app(FeatureFlags::class)->update([Feature::StaffAttendance->value => false], $admin);
+
+    $this->actingAs($admin)
+        ->postJson(route('gate.scan'), ['token' => '04:D1:E2:F3'])
+        ->assertOk()
+        ->assertJsonPath('accepted', false)
+        ->assertJsonPath('code', 'unregistered_card')
+        ->assertJsonPath('staff', null);
+
+    $this->actingAs($admin)
+        ->get(route('gate.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canLinkStaff', false));
+
+    $this->actingAs($admin)->getJson(route('gate.staff.search', ['q' => 'Hamid']))->assertForbidden();
+    $this->actingAs($admin)->postJson(route('gate.cards.link'), ['staff_id' => $staff->id, 'uid' => '77AABBCC'])->assertForbidden();
+
+    expect(StaffAttendance::query()->count())->toBe(0);
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Gate;
 
 use App\Domain\Attendance\AttendanceClassifier;
+use App\Enums\Feature;
 use App\Enums\GateScanResult;
 use App\Enums\Permission;
 use App\Enums\Role;
@@ -23,6 +24,7 @@ use App\Services\Attendance\GateScanService;
 use App\Services\Attendance\SchoolCalendarService;
 use App\Services\Attendance\StaffCardService;
 use App\Services\Attendance\StudentCardService;
+use App\Services\Features\FeatureFlags;
 use App\Services\Settings\SettingsRepository;
 use App\Services\Students\StudentService;
 use App\Services\Users\StaffUserService;
@@ -47,6 +49,7 @@ class GateController extends Controller
         private readonly SchoolCalendarService $calendar,
         private readonly StudentCardService $cards,
         private readonly StaffCardService $staffCards,
+        private readonly FeatureFlags $features,
     ) {}
 
     public function index(Request $request): Response
@@ -157,7 +160,7 @@ class GateController extends Controller
             ->all();
 
         $canLinkStudents = $user->can(Permission::StudentsManage->value);
-        $canLinkStaff = $user->can(Permission::UsersManage->value);
+        $canLinkStaff = $this->canLinkStaff($user);
 
         return Inertia::render('gate/index', [
             'holidays' => $holidays,
@@ -243,7 +246,7 @@ class GateController extends Controller
         };
 
         $actor = $this->actor($request);
-        $canLinkAny = $actor->can(Permission::StudentsManage->value) || $actor->can(Permission::UsersManage->value);
+        $canLinkAny = $actor->can(Permission::StudentsManage->value) || $this->canLinkStaff($actor);
 
         // ADR-038: kartu RFID belum terdaftar bisa langsung dihubungkan oleh petugas yang berizin.
         // ADR-071: begitu juga kartu RFID yang sudah dicabut (dipakai ulang untuk siswa/pegawai mana pun).
@@ -307,7 +310,7 @@ class GateController extends Controller
     public function searchStaff(Request $request): JsonResponse
     {
         $actor = $this->actor($request);
-        abort_unless($actor->can(Permission::UsersManage->value), 403);
+        abort_unless($this->canLinkStaff($actor), 403);
 
         $term = trim($request->string('q')->toString());
 
@@ -358,7 +361,7 @@ class GateController extends Controller
         $actor = $this->actor($request);
 
         if ($request->filled('staff_id')) {
-            abort_unless($actor->can(Permission::UsersManage->value), 403);
+            abort_unless($this->canLinkStaff($actor), 403);
 
             $staff = StaffUserService::staffQuery()
                 ->where('is_active', true)
@@ -460,6 +463,13 @@ class GateController extends Controller
         return $path !== null && Storage::disk('local')->exists($path)
             ? route('gate.staff-photo', ['staffUser' => $staff->id])
             : null;
+    }
+
+    /** ADR-071: kartu pegawai hanya bisa ditautkan bila berizin users.manage dan fitur Absensi Pegawai aktif. */
+    private function canLinkStaff(User $user): bool
+    {
+        return $user->can(Permission::UsersManage->value)
+            && $this->features->enabled(Feature::StaffAttendance);
     }
 
     private function formatStaffName(User $staff): string

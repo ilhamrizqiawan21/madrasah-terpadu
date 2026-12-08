@@ -7,6 +7,7 @@ namespace App\Services\Attendance;
 use App\Domain\Attendance\AttendanceClassifier;
 use App\Enums\AttendanceDecider;
 use App\Enums\AttendanceStatus;
+use App\Enums\Feature;
 use App\Enums\GateScanResult;
 use App\Enums\StaffGateScanResult;
 use App\Enums\StudentStatus;
@@ -17,6 +18,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Notifications\StudentCheckedInNotification;
 use App\Notifications\StudentCheckedOutNotification;
+use App\Services\Features\FeatureFlags;
 use App\Services\Guardian\GuardianHomeSummaryService;
 use App\Services\Notifications\GuardianNotifier;
 use App\Support\AttendanceHours;
@@ -38,6 +40,7 @@ final class GateScanService
         private readonly AttendanceClassifier $classifier,
         private readonly GuardianNotifier $notifier,
         private readonly GuardianHomeSummaryService $homeCache,
+        private readonly FeatureFlags $features,
         private readonly SchoolCalendarService $calendar,
     ) {}
 
@@ -53,7 +56,9 @@ final class GateScanService
 
         if ($card === null) {
             // 2. ADR-071 butir 5: lanjut cari kartu RFID pegawai aktif.
-            $staffCard = $this->staffCards->findActiveByRawUid($rawToken);
+            // Kartu pegawai hanya dikenali bila fitur Absensi Pegawai aktif.
+            $staffEnabled = $this->features->enabled(Feature::StaffAttendance);
+            $staffCard = $staffEnabled ? $this->staffCards->findActiveByRawUid($rawToken) : null;
 
             if ($staffCard !== null) {
                 return $this->scanStaff($staffCard, $actor, $at);
@@ -74,7 +79,7 @@ final class GateScanService
                 );
             }
 
-            $revokedStaff = $this->staffCards->findRevokedByRawUid($rawToken);
+            $revokedStaff = $staffEnabled ? $this->staffCards->findRevokedByRawUid($rawToken) : null;
 
             if ($revokedStaff !== null) {
                 $owner = User::query()
