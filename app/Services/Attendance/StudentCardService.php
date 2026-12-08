@@ -10,6 +10,7 @@ use App\Models\StudentCard;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -116,24 +117,35 @@ final class StudentCardService
         return DB::transaction(function () use ($student, $actor, $hash): StudentCard {
             Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $duplicateExists = StudentCard::query()
+            // ADR-071: hanya kartu AKTIF yang mengunci UID; kartu yang sudah dicabut boleh
+            // didaftarkan ulang (riwayatnya tetap). Scope siswa-ada dilepas supaya kartu aktif
+            // milik siswa yang sudah dihapus tetap terdeteksi.
+            $activeOwner = StudentCard::query()
+                ->withoutGlobalScope(StudentCard::SCOPE_EXISTING_STUDENT)
+                ->active()
                 ->where('token_hash', $hash)
-                ->exists();
+                ->lockForUpdate()
+                ->first();
 
-            if ($duplicateExists) {
-                throw new DomainException('UID kartu RFID sudah terdaftar pada kartu lain.');
+            if ($activeOwner !== null) {
+                throw new DomainException($this->activeDuplicateMessage($activeOwner, $student));
             }
 
             $revokedCount = $this->revokeActiveCards($student, StudentCardKind::Rfid);
 
-            $card = StudentCard::query()->create([
-                'student_id' => $student->id,
-                'kind' => StudentCardKind::Rfid,
-                'token_hash' => $hash,
-                'issued_at' => now(),
-                'revoked_at' => null,
-                'issued_by' => $actor->id,
-            ]);
+            try {
+                $card = StudentCard::query()->create([
+                    'student_id' => $student->id,
+                    'kind' => StudentCardKind::Rfid,
+                    'token_hash' => $hash,
+                    'issued_at' => now(),
+                    'revoked_at' => null,
+                    'issued_by' => $actor->id,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                // Pendaftaran bersamaan UID yang sama oleh petugas lain.
+                throw new DomainException('UID kartu RFID baru saja didaftarkan pada siswa lain. Muat ulang lalu periksa.');
+            }
 
             $this->auditLogger->record(
                 action: 'student_card_issued',
@@ -258,6 +270,21 @@ final class StudentCardService
             self::hashToken($trimmed),
             $normalized !== '' ? self::hashToken($normalized) : null,
         ])));
+    }
+
+    private function activeDuplicateMessage(StudentCard $activeCard, Student $target): string
+    {
+        if ($activeCard->student_id === $target->id) {
+            return "Kartu RFID ini sudah aktif untuk {$target->name}.";
+        }
+
+        $owner = Student::query()->withTrashed()->find($activeCard->student_id);
+
+        if ($owner === null || $owner->trashed()) {
+            return 'UID kartu RFID masih aktif pada siswa yang sudah dihapus. Hubungi admin untuk mencabutnya.';
+        }
+
+        return "UID kartu RFID masih aktif pada kartu {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu RFID.";
     }
 
     private function revokeActiveCards(Student $student, ?StudentCardKind $kind = null): int

@@ -147,7 +147,9 @@ class GateController extends Controller
         };
 
         // ADR-038: kartu RFID belum terdaftar bisa langsung dihubungkan oleh petugas yang berizin.
-        $linkableUid = $outcome->code === 'unregistered_card' && $this->actor($request)->can(Permission::StudentsManage->value)
+        // ADR-071: begitu juga kartu RFID yang sudah dicabut (dipakai ulang untuk siswa mana pun).
+        $linkableUid = in_array($outcome->code, ['unregistered_card', 'revoked_card'], true)
+            && $this->actor($request)->can(Permission::StudentsManage->value)
             ? StudentCardService::rfidUidFromScan($request->string('token')->toString())
             : null;
 

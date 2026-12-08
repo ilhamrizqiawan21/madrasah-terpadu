@@ -254,7 +254,9 @@ function greetingFor(outcome: ScanOutcomeResponse): {
         case 'revoked_card':
             return {
                 title: `Kartu lama milik ${short}`,
-                body: outcome.message,
+                body: outcome.linkable_uid
+                    ? `${outcome.message} Kartu ini bisa dipakai lagi: hubungkan ke siswa di bawah.`
+                    : outcome.message,
                 speech: `Kartu ini sudah tidak berlaku. Gunakan kartu terbaru.`,
             };
         case 'outside_hours':

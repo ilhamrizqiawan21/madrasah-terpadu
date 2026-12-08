@@ -14,16 +14,16 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 3. **Tempat mengelola kartu:** menu **Absensi › Pegawai › Kartu Pegawai** untuk mendaftar, mengganti, dan mencabut kartu (izin `users.manage`, fitur `staff_attendance`). Kartu yang belum terdaftar juga bisa dihubungkan ke pegawai langsung dari gerbang.
 4. **Cetak kartu pegawai:** PDF ukuran ID-1 berisi foto, nama, NIP, jabatan, dan unit, **tanpa QR**. Kartu cetak ini hanya untuk identitas; absen tetap memakai RFID.
 5. **Scan pegawai di gerbang:** alat scan sama dengan siswa. Sistem mencari kartu siswa dulu, lalu kartu pegawai.
-   - Scan pertama hari itu mencatat `check_in_at` dengan status `present`, atau `late` bila melewati `late_after`.
-   - Scan sesudah `check_out_opens_at` mencatat `check_out_at`.
-   - Scan ulang dalam jendela duplikat diabaikan.
-   - Jam memakai **pengaturan presensi unit** pegawai (`staff_profiles.unit_id` → `AttendanceHours::forDate`). Pegawai **tanpa unit** memakai jam bawaan `config('sekolah.attendance.defaults')`.
-   - Baris yang sudah berstatus `leave`, `sick`, atau `absent` hasil isian admin **tidak ditimpa**; gerbang menampilkan pesan.
-   - Baris hasil scan memakai `source = 'gate'`.
+    - Scan pertama hari itu mencatat `check_in_at` dengan status `present`, atau `late` bila melewati `late_after`.
+    - Scan sesudah `check_out_opens_at` mencatat `check_out_at`.
+    - Scan ulang dalam jendela duplikat diabaikan.
+    - Jam memakai **pengaturan presensi unit** pegawai (`staff_profiles.unit_id` → `AttendanceHours::forDate`). Pegawai **tanpa unit** memakai jam bawaan `config('sekolah.attendance.defaults')`.
+    - Baris yang sudah berstatus `leave`, `sick`, atau `absent` hasil isian admin **tidak ditimpa**; gerbang menampilkan pesan.
+    - Baris hasil scan memakai `source = 'gate'`.
 6. **Potongan gaji hanya dari catatan yang sudah dicek admin.** `staff_attendances` mendapat kolom `verified_at` dan `verified_by`.
-   - Isian manual admin langsung dianggap sudah dicek. Saat migrasi, baris lama diisi `verified_at = updated_at`.
-   - Baris dari gerbang berstatus **belum dicek** dan **tidak dihitung** oleh `AttendanceDeductionCalculator`.
-   - Di Absensi Pegawai, admin mengecek baris gerbang per baris atau beberapa sekaligus, dan boleh mengoreksi status atau jam. Koreksi juga menandai baris sudah dicek. Setiap pengecekan tercatat di audit.
+    - Isian manual admin langsung dianggap sudah dicek. Saat migrasi, baris lama diisi `verified_at = updated_at`.
+    - Baris dari gerbang berstatus **belum dicek** dan **tidak dihitung** oleh `AttendanceDeductionCalculator`.
+    - Di Absensi Pegawai, admin mengecek baris gerbang per baris atau beberapa sekaligus, dan boleh mengoreksi status atau jam. Koreksi juga menandai baris sudah dicek. Setiap pengecekan tercatat di audit.
 
 **Konsekuensi:** Bila admin lupa mengecek, keterlambatan dari gerbang tidak memotong gaji bulan itu. Ini disengaja pemilik. Rekap Absensi Pegawai tetap menampilkan semua catatan dengan penanda "belum dicek".
 
