@@ -3,6 +3,32 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-071 — Kartu RFID pegawai, kartu dicabut bisa didaftarkan ulang, dan presensi gerbang pegawai yang dicek admin (Diterima pemilik 2026-12-08, permintaan klien)
+
+**Konteks:** Klien menguji absensi kartu dan menemukan tiga hal. (a) Kartu RFID yang sudah dicabut tidak bisa didaftarkan lagi. Penyebabnya, `student_cards.token_hash` unik untuk semua baris, termasuk yang sudah dicabut, dan `StudentCardService::registerRfid` juga menolaknya. (b) Belum ada kartu untuk guru dan staf; Absensi Pegawai hanya bisa diisi manual (catatan T-1601). (c) Klien menanyakan cara menghapus kartu. Jawabannya: tombol **Cabut** di Absensi › Kartu RFID.
+
+**Keputusan:**
+
+1. **Kartu dicabut bisa didaftarkan ulang.** Keunikan UID hanya berlaku untuk kartu **aktif**. Polanya sama dengan ADR-070: kolom virtual `active_token_hash = CASE WHEN revoked_at IS NULL THEN token_hash END` diberi indeks unik, sedangkan `token_hash` cukup diberi indeks biasa. Riwayat kartu lama tetap tersimpan. UID yang masih aktif di kartu lain tetap ditolak, dan pesannya menyebut nama pemegangnya. Gerbang boleh menghubungkan kartu yang sudah dicabut ke siswa.
+2. **Kartu pegawai disimpan di tabel sendiri** (`staff_cards`: `user_id`, `token_hash`, `issued_at`, `revoked_at`, `issued_by`, dengan aturan unik aktif yang sama), terpisah dari `student_cards`. Pertimbangannya, `student_cards` juga dipakai kantin dan dompet, sedangkan pegawai tidak memakai kantin. Kartu pegawai hanya berjenis **RFID**. Satu UID tidak boleh aktif sekaligus di kartu siswa dan kartu pegawai; aturan ini dicek di kedua layanan pendaftaran.
+3. **Tempat mengelola kartu:** menu **Absensi › Pegawai › Kartu Pegawai** untuk mendaftar, mengganti, dan mencabut kartu (izin `users.manage`, fitur `staff_attendance`). Kartu yang belum terdaftar juga bisa dihubungkan ke pegawai langsung dari gerbang.
+4. **Cetak kartu pegawai:** PDF ukuran ID-1 berisi foto, nama, NIP, jabatan, dan unit, **tanpa QR**. Kartu cetak ini hanya untuk identitas; absen tetap memakai RFID.
+5. **Scan pegawai di gerbang:** alat scan sama dengan siswa. Sistem mencari kartu siswa dulu, lalu kartu pegawai.
+   - Scan pertama hari itu mencatat `check_in_at` dengan status `present`, atau `late` bila melewati `late_after`.
+   - Scan sesudah `check_out_opens_at` mencatat `check_out_at`.
+   - Scan ulang dalam jendela duplikat diabaikan.
+   - Jam memakai **pengaturan presensi unit** pegawai (`staff_profiles.unit_id` → `AttendanceHours::forDate`). Pegawai **tanpa unit** memakai jam bawaan `config('sekolah.attendance.defaults')`.
+   - Baris yang sudah berstatus `leave`, `sick`, atau `absent` hasil isian admin **tidak ditimpa**; gerbang menampilkan pesan.
+   - Baris hasil scan memakai `source = 'gate'`.
+6. **Potongan gaji hanya dari catatan yang sudah dicek admin.** `staff_attendances` mendapat kolom `verified_at` dan `verified_by`.
+   - Isian manual admin langsung dianggap sudah dicek. Saat migrasi, baris lama diisi `verified_at = updated_at`.
+   - Baris dari gerbang berstatus **belum dicek** dan **tidak dihitung** oleh `AttendanceDeductionCalculator`.
+   - Di Absensi Pegawai, admin mengecek baris gerbang per baris atau beberapa sekaligus, dan boleh mengoreksi status atau jam. Koreksi juga menandai baris sudah dicek. Setiap pengecekan tercatat di audit.
+
+**Konsekuensi:** Bila admin lupa mengecek, keterlambatan dari gerbang tidak memotong gaji bulan itu. Ini disengaja pemilik. Rekap Absensi Pegawai tetap menampilkan semua catatan dengan penanda "belum dicek".
+
+**Pelaksana:** butir 1 dikerjakan Claude (T-2437). Butir 2–6 dikerjakan Gemini (P-38, T-2438–T-2441) dan ditinjau Claude per tugas.
+
 ## ADR-070 — Soft delete & Recycle Bin tagihan siswa (Diterima pemilik 2026-12-07, permintaan klien)
 
 **Konteks:** Klien ingin menghapus tagihan SPP yang salah nominal lalu menerbitkan ulang periode yang sama dengan tarif baru. Sebelumnya `invoices` tidak memiliki soft delete dan indeks unik `(student_id, fee_type_id, period)` mengunci periode termasuk untuk tagihan yang sudah berstatus `Dibatalkan`.
