@@ -239,6 +239,8 @@ test('koreksi baris gerbang mengisi verified_at dan verified_by serta mempertaha
     $updated = StaffAttendance::query()->findOrFail($gate->attendance?->id);
     expect($updated->status)->toBe('present')
         ->and($updated->source)->toBe('gate')
+        ->and($updated->check_in_at?->setTimezone('Asia/Makassar')->format('H:i'))->toBe('07:10')
+        ->and($updated->check_out_at?->setTimezone('Asia/Makassar')->format('H:i'))->toBe('14:00')
         ->and($updated->verified_at)->not->toBeNull()
         ->and($updated->verified_by)->toBe($admin->id)
         ->and($updated->note)->toBe('Tugas dinas pagi')

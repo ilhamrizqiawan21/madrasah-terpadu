@@ -44,10 +44,10 @@ final class StaffAttendanceService
         $workDate = $data['work_date'];
 
         $checkIn = isset($data['check_in_time']) && $data['check_in_time'] !== ''
-            ? CarbonImmutable::createFromFormat('Y-m-d H:i', "{$workDate} {$data['check_in_time']}", $tz)->utc()
+            ? CarbonImmutable::createFromFormat('Y-m-d H:i', "{$workDate} {$data['check_in_time']}", $tz)
             : null;
         $checkOut = isset($data['check_out_time']) && $data['check_out_time'] !== ''
-            ? CarbonImmutable::createFromFormat('Y-m-d H:i', "{$workDate} {$data['check_out_time']}", $tz)->utc()
+            ? CarbonImmutable::createFromFormat('Y-m-d H:i', "{$workDate} {$data['check_out_time']}", $tz)
             : null;
 
         return DB::transaction(function () use ($actor, $staff, $data, $workDate, $checkIn, $checkOut): StaffAttendance {

@@ -99,6 +99,7 @@ export default function StaffAttendanceIndex({
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [verifyingId, setVerifyingId] = useState<number | null>(null);
     const [bulkVerifyOpen, setBulkVerifyOpen] = useState(false);
+    const [bulkConfirmCount, setBulkConfirmCount] = useState(0);
     const [bulkVerifying, setBulkVerifying] = useState(false);
     const [editing, setEditing] = useState<StaffRow | null>(null);
 
@@ -441,7 +442,12 @@ export default function StaffAttendanceIndex({
                                 <>
                                     <Button
                                         type="button"
-                                        onClick={() => setBulkVerifyOpen(true)}
+                                        onClick={() => {
+                                            setBulkConfirmCount(
+                                                selectedIds.length,
+                                            );
+                                            setBulkVerifyOpen(true);
+                                        }}
                                     >
                                         <CheckCircle2
                                             className="size-4"
@@ -695,6 +701,7 @@ export default function StaffAttendanceIndex({
                             <div className="space-y-1.5">
                                 <Label>Jam Pulang</Label>
                                 <TimeInput
+                                    placeholder="14.00"
                                     value={form.data.check_out_time}
                                     onChange={(value) =>
                                         form.setData('check_out_time', value)
@@ -741,8 +748,9 @@ export default function StaffAttendanceIndex({
                         setBulkVerifyOpen(false);
                     }
                 }}
+                variant="default"
                 title="Tandai presensi sudah dicek?"
-                description={`Anda akan menandai ${selectedIds.length} catatan presensi gerbang sebagai sudah dicek. Setelah ditandai, catatan tersebut ikut diperhitungkan dalam potongan gaji bulanan.`}
+                description={`Anda akan menandai ${bulkConfirmCount} catatan presensi gerbang sebagai sudah dicek. Setelah ditandai, catatan tersebut ikut diperhitungkan dalam potongan gaji bulanan.`}
                 confirmLabel="Tandai sudah dicek"
                 loading={bulkVerifying}
                 onConfirm={submitBulkVerify}
