@@ -29,6 +29,7 @@ final class ManualPaymentService
         private readonly GuardianNotifier $notifier,
         private readonly ReceiptNumberSequence $receipts,
         private readonly CashPostingService $cashPosting,
+        private readonly SettledTransferProofCloser $proofCloser,
     ) {}
 
     /**
@@ -172,10 +173,13 @@ final class ManualPaymentService
             // 6. Catat ke Buku Kas Umum agar laporan keuangan otomatis ikut.
             $this->cashPosting->postPayment($payment);
 
+            // 7. Bukti transfer wali yang masih menunggu untuk tagihan yang kini lunas ditutup otomatis.
+            $this->proofCloser->close($invoiceIds);
+
             return $payment;
         });
 
-        // 7. Notifikasi lunas ke wali dikirim setelah transaksi commit (gagal kirim tidak membatalkan bayar).
+        // 8. Notifikasi lunas ke wali dikirim setelah transaksi commit (gagal kirim tidak membatalkan bayar).
         $this->notifier->notifyStudentGuardians(
             $student,
             new InvoicePaidNotification(

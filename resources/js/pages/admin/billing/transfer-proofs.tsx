@@ -40,7 +40,7 @@ type ProofRow = {
     guardian_name: string;
     amount: number;
     notes: string | null;
-    status: 'pending' | 'approved' | 'rejected';
+    status: 'pending' | 'approved' | 'rejected' | 'closed';
     status_label: string;
     rejection_reason: string | null;
     reviewer_name: string | null;
@@ -172,13 +172,21 @@ export default function TransferProofsIndex({
                                 ? 'success'
                                 : row.status === 'rejected'
                                   ? 'destructive'
-                                  : 'warning'
+                                  : row.status === 'closed'
+                                    ? 'muted'
+                                    : 'warning'
                         }
                     >
                         {row.status_label}
                     </StatusBadge>
                     {row.rejection_reason && (
-                        <div className="text-xs text-destructive">
+                        <div
+                            className={
+                                row.status === 'closed'
+                                    ? 'text-xs text-muted-foreground'
+                                    : 'text-xs text-destructive'
+                            }
+                        >
                             {row.rejection_reason}
                         </div>
                     )}

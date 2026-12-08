@@ -16,6 +16,8 @@ use App\Models\Student;
 use App\Models\TransferProof;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Billing\ManualPaymentService;
+use App\Services\Billing\TransferProofService;
 use App\Services\Features\FeatureFlags;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
@@ -187,4 +189,89 @@ test('bendahara dapat menolak bukti transfer dengan alasan wajib', function (): 
     expect($proof->fresh()->status)->toBe(TransferProofStatus::Rejected)
         ->and($proof->fresh()->rejection_reason)->toBe('Foto buram, nominal tidak terbaca')
         ->and(Payment::query()->count())->toBe(0);
+});
+
+test('wali tidak bisa mengirim bukti kedua selama bukti sebelumnya masih menunggu', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleEnum::Admin->value);
+    enableBillingForTransferProof($admin);
+
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $student = Student::factory()->create(['unit_id' => $mi->id]);
+    $guardianUser = User::factory()->create();
+    $guardianUser->assignRole(RoleEnum::Guardian->value);
+    $guardian = Guardian::factory()->create(['user_id' => $guardianUser->id]);
+    $guardian->students()->attach($student->id, ['relation' => 'ibu', 'is_primary' => true]);
+    $invoice = Invoice::factory()->create(['student_id' => $student->id, 'amount' => 200000]);
+
+    $upload = fn () => $this->actingAs($guardianUser)
+        ->post(route('guardian.students.invoices.transfer-proof.store', [$student, $invoice]), [
+            'amount' => 200000,
+            'photo' => UploadedFile::fake()->image('bukti.png', 500, 500),
+        ]);
+
+    $upload()->assertSessionHasNoErrors();
+    $upload()->assertSessionHasErrors('photo');
+
+    expect(TransferProof::query()->count())->toBe(1);
+});
+
+test('pembayaran kasir yang melunasi tagihan menutup bukti transfer yang masih menunggu', function (): void {
+    Notification::fake();
+
+    $treasurer = User::factory()->create();
+    $treasurer->assignRole(RoleEnum::Treasurer->value);
+
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $student = Student::factory()->create(['unit_id' => $mi->id]);
+    $guardian = Guardian::factory()->create();
+    $invoice = Invoice::factory()->create(['student_id' => $student->id, 'amount' => 200000]);
+
+    $make = fn (string $path) => TransferProof::query()->create([
+        'invoice_id' => $invoice->id,
+        'student_id' => $student->id,
+        'guardian_id' => $guardian->id,
+        'amount' => 200000,
+        'proof_path' => $path,
+        'status' => TransferProofStatus::Pending,
+    ]);
+    $first = $make('transfer-proofs/a.jpg');
+    $duplicate = $make('transfer-proofs/b.jpg');
+
+    // Bendahara menyetujui satu bukti: tagihan lunas, bukti duplikatnya ditutup otomatis.
+    app(TransferProofService::class)->approve($treasurer, $first);
+
+    expect($first->fresh()->status)->toBe(TransferProofStatus::Approved)
+        ->and($first->fresh()->payment_id)->not->toBeNull()
+        ->and($duplicate->fresh()->status)->toBe(TransferProofStatus::Closed)
+        ->and($invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and(Payment::query()->count())->toBe(1);
+});
+
+test('cicilan kasir tidak menutup bukti transfer bila tagihan belum lunas', function (): void {
+    Notification::fake();
+
+    $treasurer = User::factory()->create();
+    $treasurer->assignRole(RoleEnum::Treasurer->value);
+
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $student = Student::factory()->create(['unit_id' => $mi->id]);
+    $guardian = Guardian::factory()->create();
+    $invoice = Invoice::factory()->create(['student_id' => $student->id, 'amount' => 200000]);
+
+    $proof = TransferProof::query()->create([
+        'invoice_id' => $invoice->id,
+        'student_id' => $student->id,
+        'guardian_id' => $guardian->id,
+        'amount' => 100000,
+        'proof_path' => 'transfer-proofs/a.jpg',
+        'status' => TransferProofStatus::Pending,
+    ]);
+
+    app(ManualPaymentService::class)->receive(
+        $treasurer, $student, PaymentMethod::Cash, [['invoice_id' => $invoice->id, 'amount' => 100000]],
+    );
+
+    expect($invoice->fresh()->status)->toBe(InvoiceStatus::Partial)
+        ->and($proof->fresh()->status)->toBe(TransferProofStatus::Pending);
 });

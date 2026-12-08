@@ -30,6 +30,7 @@ use App\Notifications\WalletTopupNotification;
 use App\Services\Accounting\CashPostingService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\ReceiptNumberSequence;
+use App\Services\Billing\SettledTransferProofCloser;
 use App\Services\Notifications\GuardianNotifier;
 use App\Services\Ppdb\PpdbEntrancePaymentService;
 use App\Services\Ppdb\PpdbService;
@@ -55,6 +56,7 @@ final class MidtransNotificationProcessor
         private readonly WalletService $wallets,
         private readonly ReceiptNumberSequence $receipts,
         private readonly PpdbService $ppdb,
+        private readonly SettledTransferProofCloser $proofCloser,
     ) {}
 
     /**
@@ -294,6 +296,9 @@ final class MidtransNotificationProcessor
                 'allocations' => $allocations,
             ]);
             $this->cashPosting->postPayment($payment);
+
+            // Bukti transfer yang terlanjur diunggah wali untuk tagihan ini tidak perlu diverifikasi lagi.
+            $this->proofCloser->close(array_map(intval(...), array_keys($allocations)));
 
             $this->notifier->notifyStudentGuardians($order->student, new InvoicePaidNotification(
                 paymentId: $payment->id,

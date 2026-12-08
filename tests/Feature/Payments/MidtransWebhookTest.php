@@ -9,6 +9,7 @@ use App\Enums\PaymentOrderPurpose;
 use App\Enums\PaymentOrderStatus;
 use App\Enums\PaymentReviewReason;
 use App\Enums\Role as RoleEnum;
+use App\Enums\TransferProofStatus;
 use App\Enums\WalletEntryType;
 use App\Exceptions\Payments\MidtransUnavailableException;
 use App\Models\FeeType;
@@ -19,6 +20,7 @@ use App\Models\PaymentNotification;
 use App\Models\PaymentOrder;
 use App\Models\PaymentOrderItem;
 use App\Models\Student;
+use App\Models\TransferProof;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Wallet;
@@ -423,4 +425,26 @@ test('Get Status gagal membuat job gagal tanpa menyimpan perubahan agar diulang 
 
     expect($notification->fresh()->processed_at)->toBeNull()
         ->and($this->order->fresh()->status)->toBe(PaymentOrderStatus::Pending);
+});
+
+test('pelunasan Midtrans menutup bukti transfer wali yang masih menunggu untuk tagihan itu', function (): void {
+    fakeMidtransStatus('settlement');
+
+    $proof = TransferProof::query()->create([
+        'invoice_id' => $this->invoice->id,
+        'student_id' => $this->child->id,
+        'guardian_id' => $this->guardian->id,
+        'amount' => 150_000,
+        'proof_path' => 'transfer-proofs/uji.jpg',
+        'status' => TransferProofStatus::Pending,
+    ]);
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI'))->assertOk();
+
+    $proof->refresh();
+    expect($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and($proof->status)->toBe(TransferProofStatus::Closed)
+        ->and($proof->payment_id)->toBeNull()
+        ->and($proof->reviewed_at)->not->toBeNull();
+    $this->assertDatabaseHas('audit_logs', ['action' => 'transfer_proof.closed', 'subject_id' => $proof->id]);
 });

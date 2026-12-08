@@ -12,6 +12,8 @@ enum TransferProofStatus: string
     case Pending = 'pending';
     case Approved = 'approved';
     case Rejected = 'rejected';
+    /** Tagihan sudah lunas lewat jalur lain (Midtrans/kasir) sebelum bukti ini diverifikasi. */
+    case Closed = 'closed';
 
     public function label(): string
     {
@@ -19,6 +21,7 @@ enum TransferProofStatus: string
             self::Pending => 'Menunggu verifikasi',
             self::Approved => 'Disetujui',
             self::Rejected => 'Ditolak',
+            self::Closed => 'Ditutup',
         };
     }
 }

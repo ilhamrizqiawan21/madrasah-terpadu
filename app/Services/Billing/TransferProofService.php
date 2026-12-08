@@ -46,6 +46,16 @@ final class TransferProofService
             ]);
         }
 
+        $alreadyPending = TransferProof::query()
+            ->where('invoice_id', $invoice->id)
+            ->where('status', TransferProofStatus::Pending->value)
+            ->exists();
+        if ($alreadyPending) {
+            throw ValidationException::withMessages([
+                'photo' => 'Bukti transfer untuk tagihan ini sudah dikirim dan sedang menunggu verifikasi bendahara.',
+            ]);
+        }
+
         $remaining = $invoice->remaining();
         if ($amount <= 0 || $amount > $remaining) {
             throw ValidationException::withMessages([
@@ -112,6 +122,13 @@ final class TransferProofService
                 ]);
             }
 
+            // Tandai disetujui dulu agar penutup bukti otomatis di ManualPaymentService tidak ikut menutup bukti ini.
+            $locked->update([
+                'status' => TransferProofStatus::Approved,
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => now(),
+            ]);
+
             // Menyetujui bukti transfer = membukukan pembayaran lewat jalur kasir yang sama
             // (ManualPaymentService), jadi kuitansi, status tagihan, kas, dan notifikasi wali konsisten.
             $payment = $this->payments->receive(
@@ -124,12 +141,7 @@ final class TransferProofService
                 reference: "Bukti transfer #{$locked->id}",
             );
 
-            $locked->update([
-                'status' => TransferProofStatus::Approved,
-                'payment_id' => $payment->id,
-                'reviewed_by' => $actor->id,
-                'reviewed_at' => now(),
-            ]);
+            $locked->update(['payment_id' => $payment->id]);
 
             $this->audit->record(
                 action: 'transfer_proof.approved',
