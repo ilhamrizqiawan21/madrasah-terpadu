@@ -46,17 +46,17 @@ test('kartu RFID yang dicabut bisa didaftarkan ulang ke siswa yang sama, riwayat
     $admin = reRegisterAdmin();
     $student = Student::factory()->create();
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->post(route('admin.students.cards.rfid.register', $student), ['uid' => '04:A1:B2:C3'])
         ->assertSessionHasNoErrors();
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->delete(route('admin.students.cards.revoke', $student), ['kind' => 'rfid'])
         ->assertSessionHasNoErrors();
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->post(route('admin.students.cards.rfid.register', $student), ['uid' => '04A1B2C3'])
-        ->assertRedirect(route('admin.rfid-cards.index'))
+        ->assertRedirect(route('admin.student-cards.index'))
         ->assertSessionHasNoErrors();
 
     $cards = StudentCard::query()->where('student_id', $student->id)->orderBy('id')->get();
@@ -78,7 +78,7 @@ test('kartu RFID yang dicabut bisa dipakai siswa lain dan langsung diterima di g
     $service->registerRfid($first, '04A1B2C3', $admin);
     $service->revokeActive($first, $admin, StudentCardKind::Rfid);
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->post(route('admin.students.cards.rfid.register', $second), ['uid' => '04A1B2C3'])
         ->assertSessionHasNoErrors();
 
@@ -96,11 +96,11 @@ test('UID yang masih aktif tetap ditolak dengan nama pemegangnya, dan pada siswa
     $other = Student::factory()->create();
     app(StudentCardService::class)->registerRfid($owner, '04A1B2C3', $admin);
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->post(route('admin.students.cards.rfid.register', $other), ['uid' => '04A1B2C3'])
-        ->assertSessionHasErrors(['uid' => "UID kartu RFID masih aktif pada kartu Ahmad Fauzi ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu RFID."]);
+        ->assertSessionHasErrors(['uid' => "UID kartu RFID masih aktif pada kartu Ahmad Fauzi ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu Siswa."]);
 
-    $this->actingAs($admin)->from(route('admin.rfid-cards.index'))
+    $this->actingAs($admin)->from(route('admin.student-cards.index'))
         ->post(route('admin.students.cards.rfid.register', $owner), ['uid' => '04A1B2C3'])
         ->assertSessionHasErrors(['uid' => 'Kartu RFID ini sudah aktif untuk Ahmad Fauzi.']);
 

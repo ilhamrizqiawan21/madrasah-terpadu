@@ -3,6 +3,22 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-072 — Penyederhanaan alur kartu RFID siswa & pegawai: satu menu per kelompok, daftar-cetak-cabut-hapus (Diterima pemilik 2026-12-08)
+
+**Konteks:** Klien menguji halaman `Absensi › Kartu RFID` dan menilai alurnya terlalu terpecah dan membingungkan bagi pengguna awam: (a) menu kartu siswa terpisah antara `Kartu RFID` dan `Cetak Kartu Siswa`; (b) tombol `Cabut` hanya muncul saat kartu aktif dan tidak ada aksi `Hapus` permanen; (c) dialog pendaftaran terlalu menonjolkan istilah teknis `UID`. Pemilik memutuskan penyederhanaan alur menjadi **daftar/cetak → absen → cabut (nonaktif) / hapus (hard delete)** dengan tetap memisahkan **Kartu Siswa** dan **Kartu Pegawai**.
+
+**Keputusan:**
+
+1. **Pisahkan Siswa dan Guru/Staf dalam dua menu lengkap:**
+   - **Absensi › Kartu Siswa** (`admin.student-cards.index`): menggabungkan aksi daftar/ganti/cabut/hapus RFID, ganti QR hilang, dan cetak PDF (satuan & massal per rombel) dalam satu layar. Item menu lama `Kartu RFID` dihapus dari sidebar; rute `GET absensi/kartu-rfid` (`admin.rfid-cards.index`) dialihkan ke `admin.student-cards.index` agar tautan lama tetap berjalan.
+   - **Absensi › Kartu Pegawai** (`admin.staff-cards.index`): khusus guru dan staf, dilengkapi status *Dicabut* serta aksi `Hapus` permanen.
+2. **Dua aksi terpisah: `Cabut` (nonaktif) dan `Hapus` (hard delete):**
+   - **Cabut** (`revoked_at = now()`): menonaktifkan kartu RFID aktif. Status di daftar menjadi *Dicabut*, scan gerbang menolak dengan kode `revoked_card`, dan kartu fisik masih dapat didaftarkan ulang (ADR-071). Untuk siswa, cabut RFID tidak menyentuh kartu QR.
+   - **Hapus** (hard delete): menghapus permanen seluruh baris kartu RFID milik siswa (`student_cards` dengan `kind = rfid`) atau pegawai (`staff_cards`) setelah konfirmasi dialog, disertai pencatatan di `audit_logs` (`student_card_deleted` / `staff_card_deleted`). Riwayat presensi (`gate_scans`, `attendance_days`, `staff_attendances`) tidak terpengaruh karena tidak memiliki foreign key ke tabel kartu. Untuk siswa, kartu QR tetap aman dan tidak ikut terhapus. Sesudah dihapus, status kembali bersih ke *Belum ada*, dan kartu fisik terbaca di gerbang sebagai `unregistered_card`.
+3. **Bahasa dan alur daftar kartu yang sederhana:** Dialog pendaftaran memakai instruksi *"Tempelkan kartu pada alat pembaca"* (kolom `autoFocus`, langsung tersimpan saat pembaca mengirim Enter; input manual tetap bisa dilakukan tanpa menonjolkan istilah teknis `UID`). Alur cepat hubungkan kartu langsung dari layar Scan Kartu / Gerbang tetap dipertahankan.
+
+**Pelaksana:** Paket P-39 (`T-2442` backend + `T-2443` UI) di worktree `P-39`.
+
 ## ADR-071 — Kartu RFID pegawai, kartu dicabut bisa didaftarkan ulang, dan presensi gerbang pegawai yang dicek admin (Diterima pemilik 2026-12-08, permintaan klien)
 
 **Konteks:** Klien menguji absensi kartu dan menemukan tiga hal. (a) Kartu RFID yang sudah dicabut tidak bisa didaftarkan lagi. Penyebabnya, `student_cards.token_hash` unik untuk semua baris, termasuk yang sudah dicabut, dan `StudentCardService::registerRfid` juga menolaknya. (b) Belum ada kartu untuk guru dan staf; Absensi Pegawai hanya bisa diisi manual (catatan T-1601). (c) Klien menanyakan cara menghapus kartu. Jawabannya: tombol **Cabut** di Absensi › Kartu RFID.

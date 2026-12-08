@@ -44,12 +44,7 @@ test('admin dapat membuka halaman kartu rfid dan cetak kartu siswa', function ()
 
     $this->actingAs($admin)
         ->get(route('admin.rfid-cards.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/attendance/rfid-cards')
-            ->has('students.data', 1)
-            ->where('students.data.0.name', 'Ahmad Fauzan')
-        );
+        ->assertRedirect(route('admin.student-cards.index'));
 
     $this->actingAs($admin)
         ->get(route('admin.student-cards.index'))
@@ -57,6 +52,7 @@ test('admin dapat membuka halaman kartu rfid dan cetak kartu siswa', function ()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/attendance/student-cards')
             ->has('students.data', 1)
+            ->where('students.data.0.name', 'Ahmad Fauzan')
             ->has('csrfToken')
         );
 });

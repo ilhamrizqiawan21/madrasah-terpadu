@@ -87,6 +87,22 @@ class StudentCardController extends Controller
         return back();
     }
 
+    public function destroyRfid(Request $request, Student $student): RedirectResponse
+    {
+        Gate::authorize('update', $student);
+
+        $deletedCount = $this->service->deleteRfid($student, $this->actor($request));
+
+        Inertia::flash('toast', [
+            'type' => $deletedCount > 0 ? 'success' : 'info',
+            'message' => $deletedCount > 0
+                ? "Kartu RFID {$student->name} dihapus permanen."
+                : "{$student->name} tidak memiliki data kartu RFID.",
+        ]);
+
+        return back();
+    }
+
     public function printSingle(Request $request, Student $student): Response
     {
         Gate::authorize('update', $student);

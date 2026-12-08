@@ -43,6 +43,7 @@ Route::prefix('siswa')
                 ->group(function (): void {
                     Route::post('qr', 'issueQr')->name('qr.issue');
                     Route::post('rfid', 'registerRfid')->name('rfid.register');
+                    Route::delete('rfid', 'destroyRfid')->name('rfid.destroy');
                     Route::post('cetak', 'printSingle')->name('print');
                     Route::delete('/', 'revoke')->name('revoke');
                 });

@@ -306,8 +306,7 @@ final class Navigation
                 'items' => [
                     ['section' => 'Pengaturan', 'label' => 'Jam Absensi', 'route' => 'admin.attendance-hours.index', 'permission' => Permission::UnitsManage->value],
                     ['label' => 'Kalender Sekolah', 'route' => 'admin.attendance.calendar.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
-                    ['label' => 'Kartu RFID', 'route' => 'admin.rfid-cards.index', 'permission' => Permission::StudentsManage->value],
-                    ['label' => 'Cetak Kartu Siswa', 'route' => 'admin.student-cards.index', 'permission' => Permission::StudentsManage->value],
+                    ['label' => 'Kartu Siswa', 'route' => 'admin.student-cards.index', 'permission' => Permission::StudentsManage->value],
                     ['section' => 'Siswa', 'label' => 'Scan Kartu', 'route' => 'gate.index', 'permission' => Permission::AttendanceScan->value, 'feature' => Feature::Attendance],
                     ['label' => 'Kehadiran Siswa', 'route' => 'admin.attendance.index', 'permission' => Permission::AttendanceView->value, 'feature' => Feature::Attendance],
                     ['label' => 'Absensi per Mapel', 'route' => 'admin.subject-attendance.index', 'permission' => Permission::AttendanceView->value, 'not_for' => [Role::Counselor->value, Role::UnitHead->value]],

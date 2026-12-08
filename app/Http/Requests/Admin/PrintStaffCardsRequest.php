@@ -20,7 +20,7 @@ class PrintStaffCardsRequest extends FormRequest
     {
         return [
             'unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'card_status' => ['nullable', 'string', 'in:active,rfid,none'],
+            'card_status' => ['nullable', 'string', 'in:active,rfid,revoked,none'],
             'search' => ['nullable', 'string', 'max:100'],
             'user_ids' => ['nullable', 'array', 'max:200'],
             'user_ids.*' => ['integer', 'distinct'],

@@ -113,6 +113,31 @@ final class StaffCardService
         });
     }
 
+    /**
+     * Menghapus permanen seluruh riwayat kartu RFID milik pegawai.
+     */
+    public function delete(User $staff, User $actor): int
+    {
+        return DB::transaction(function () use ($staff, $actor): int {
+            User::query()->whereKey($staff->id)->lockForUpdate()->firstOrFail();
+
+            $deletedCount = StaffCard::query()
+                ->where('user_id', $staff->id)
+                ->delete();
+
+            if ($deletedCount > 0) {
+                $this->auditLogger->record(
+                    action: 'staff_card_deleted',
+                    subject: $staff,
+                    after: ['deleted_count' => $deletedCount],
+                    userId: $actor->id,
+                );
+            }
+
+            return $deletedCount;
+        });
+    }
+
     public function findActiveByRawUid(string $rawUid): ?StaffCard
     {
         $normalized = StudentCardService::normalizeRfidUid($rawUid);
@@ -180,6 +205,6 @@ final class StaffCardService
             return 'UID kartu RFID masih aktif pada siswa yang sudah dihapus. Hubungi admin untuk mencabutnya.';
         }
 
-        return "UID kartu RFID masih aktif pada kartu siswa {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu RFID.";
+        return "UID kartu RFID masih aktif pada kartu siswa {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu Siswa.";
     }
 }

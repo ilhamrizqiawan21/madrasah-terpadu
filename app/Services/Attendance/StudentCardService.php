@@ -196,6 +196,35 @@ final class StudentCardService
     }
 
     /**
+     * Menghapus permanen seluruh riwayat kartu RFID milik siswa (kartu QR tidak disentuh).
+     */
+    public function deleteRfid(Student $student, User $actor): int
+    {
+        return DB::transaction(function () use ($student, $actor): int {
+            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+
+            $deletedCount = StudentCard::query()
+                ->where('student_id', $student->id)
+                ->where('kind', StudentCardKind::Rfid->value)
+                ->delete();
+
+            if ($deletedCount > 0) {
+                $this->auditLogger->record(
+                    action: 'student_card_deleted',
+                    subject: $student,
+                    after: [
+                        'kind' => StudentCardKind::Rfid->value,
+                        'deleted_count' => $deletedCount,
+                    ],
+                    userId: $actor->id,
+                );
+            }
+
+            return $deletedCount;
+        });
+    }
+
+    /**
      * Mencari kartu aktif dari input mentah scanner (token QR atau UID RFID).
      */
     public function findActiveByRawToken(string $rawInput): ?StudentCard
@@ -296,7 +325,7 @@ final class StudentCardService
             return 'UID kartu RFID masih aktif pada siswa yang sudah dihapus. Hubungi admin untuk mencabutnya.';
         }
 
-        return "UID kartu RFID masih aktif pada kartu {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu RFID.";
+        return "UID kartu RFID masih aktif pada kartu {$owner->name} ({$owner->nis}). Cabut dulu kartu itu di Absensi › Kartu Siswa.";
     }
 
     private function activeStaffDuplicateMessage(StaffCard $activeCard): string

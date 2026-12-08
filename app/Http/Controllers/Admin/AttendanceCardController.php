@@ -13,19 +13,20 @@ use App\Models\StudentCard;
 use App\Models\Unit;
 use App\Support\AppTimezone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Absensi > Kartu RFID & Cetak Kartu Siswa.
- * Memakai StudentCardController untuk aksi daftar RFID, terbit QR, cabut kartu, dan cetak PDF.
+ * Absensi > Kartu Siswa (menggabungkan pendaftaran/pencabutan/hapus RFID dan cetak kartu QR/ID-1).
+ * Memakai StudentCardController untuk aksi daftar RFID, terbit QR, cabut, hapus, dan cetak PDF.
  */
 class AttendanceCardController extends Controller
 {
-    public function rfid(Request $request): Response
+    public function rfid(Request $request): RedirectResponse
     {
-        return Inertia::render('admin/attendance/rfid-cards', $this->buildProps($request));
+        return redirect()->route('admin.student-cards.index', $request->query());
     }
 
     public function print(Request $request): Response
@@ -52,6 +53,10 @@ class AttendanceCardController extends Controller
             ->with([
                 'unit:id,code,name',
                 'activeCards:id,student_id,kind,issued_at',
+                'cards' => fn ($q) => $q
+                    ->where('kind', StudentCardKind::Rfid->value)
+                    ->orderByDesc('id')
+                    ->select(['id', 'student_id', 'kind', 'issued_at', 'revoked_at']),
                 'enrollments' => fn ($q) => $activeYear
                     ? $q->where('academic_year_id', $activeYear->id)->with('classroom:id,name')
                     : $q->limit(0),
@@ -63,10 +68,18 @@ class AttendanceCardController extends Controller
                     ->where('academic_year_id', $activeYear->id)
                     ->where('classroom_id', $classroomId));
             })
-            ->when($cardStatus === 'rfid', fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', 'rfid')))
-            ->when($cardStatus === 'qr', fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', 'qr')))
-            ->when($cardStatus === 'active', fn (Builder $q) => $q->whereHas('activeCards'))
-            ->when($cardStatus === 'none', fn (Builder $q) => $q->whereDoesntHave('activeCards'))
+            ->when(
+                in_array($cardStatus, ['rfid', 'active'], true),
+                fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', StudentCardKind::Rfid->value)),
+            )
+            ->when(
+                $cardStatus === 'revoked',
+                fn (Builder $q) => $q
+                    ->whereDoesntHave('activeCards', fn (Builder $cq) => $cq->where('kind', StudentCardKind::Rfid->value))
+                    ->whereHas('cards', fn (Builder $cq) => $cq->where('kind', StudentCardKind::Rfid->value)->whereNotNull('revoked_at')),
+            )
+            ->when($cardStatus === 'qr', fn (Builder $q) => $q->whereHas('activeCards', fn (Builder $cq) => $cq->where('kind', StudentCardKind::Qr->value)))
+            ->when($cardStatus === 'none', fn (Builder $q) => $q->whereDoesntHave('cards', fn (Builder $cq) => $cq->where('kind', StudentCardKind::Rfid->value)))
             ->when($search !== '', function (Builder $q) use ($search): void {
                 $q->where(function (Builder $sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")
@@ -85,6 +98,15 @@ class AttendanceCardController extends Controller
             $enrollment = $s->enrollments->first();
             $qr = $s->activeCards->first(fn (StudentCard $c): bool => $c->kind === StudentCardKind::Qr);
             $rfid = $s->activeCards->first(fn (StudentCard $c): bool => $c->kind === StudentCardKind::Rfid);
+            $latestRfid = $s->cards->first();
+            $rfidRevokedAt = $rfid === null && $latestRfid?->revoked_at !== null
+                ? $latestRfid->revoked_at->setTimezone($tz)->format('d/m/Y')
+                : null;
+            $rfidStatus = match (true) {
+                $rfid !== null => 'active',
+                $rfidRevokedAt !== null => 'revoked',
+                default => 'none',
+            };
 
             return [
                 'id' => $s->id,
@@ -97,6 +119,8 @@ class AttendanceCardController extends Controller
                 // ADR-038: QR dan RFID bisa aktif bersamaan.
                 'qr_issued_at' => $qr?->issued_at->setTimezone($tz)->format('d/m/Y'),
                 'rfid_issued_at' => $rfid?->issued_at->setTimezone($tz)->format('d/m/Y'),
+                'rfid_revoked_at' => $rfidRevokedAt,
+                'rfid_status' => $rfidStatus,
             ];
         }, $paginator->items()));
 

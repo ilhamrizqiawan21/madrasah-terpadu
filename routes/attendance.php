@@ -140,6 +140,7 @@ Route::prefix('absensi/kartu-pegawai')
             Route::post('cetak', 'printBulk')->name('print-bulk');
         });
         Route::post('{staffUser}/rfid', 'registerRfid')->whereNumber('staffUser')->name('rfid.register');
+        Route::delete('{staffUser}/rfid', 'destroyRfid')->whereNumber('staffUser')->name('rfid.destroy');
         Route::delete('{staffUser}', 'revoke')->whereNumber('staffUser')->name('revoke');
         Route::post('{staffUser}/cetak', 'printSingle')->whereNumber('staffUser')->name('print');
     });

@@ -52,6 +52,16 @@ class StaffCardController extends Controller
             $profile = $staff->staffProfile;
             $baseName = trim(implode(' ', array_filter([$profile?->title_prefix, $staff->name])));
             $fullName = $profile?->title_suffix ? "{$baseName}, {$profile->title_suffix}" : $baseName;
+            $activeCard = $staff->activeStaffCard;
+            $latestCard = $staff->staffCards->first();
+            $revokedAt = $activeCard === null && $latestCard?->revoked_at !== null
+                ? $latestCard->revoked_at->setTimezone($tz)->format('d/m/Y')
+                : null;
+            $rfidStatus = match (true) {
+                $activeCard !== null => 'active',
+                $revokedAt !== null => 'revoked',
+                default => 'none',
+            };
 
             return [
                 'id' => $staff->id,
@@ -63,7 +73,9 @@ class StaffCardController extends Controller
                 'unit_name' => $profile?->unit?->name,
                 'is_active' => $staff->is_active,
                 'photo_url' => $profile?->photo_path !== null ? AppUrl::routePath('admin.users.photo', $staff->id) : null,
-                'rfid_issued_at' => $staff->activeStaffCard?->issued_at->setTimezone($tz)->format('d/m/Y'),
+                'rfid_issued_at' => $activeCard?->issued_at->setTimezone($tz)->format('d/m/Y'),
+                'rfid_revoked_at' => $revokedAt,
+                'rfid_status' => $rfidStatus,
             ];
         }, $paginator->items()));
 
@@ -139,6 +151,23 @@ class StaffCardController extends Controller
         return back();
     }
 
+    public function destroyRfid(Request $request, User $staffUser): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->authorizeStaffUnit($actor, $staffUser);
+
+        $deletedCount = $this->service->delete($staffUser, $actor);
+
+        Inertia::flash('toast', [
+            'type' => $deletedCount > 0 ? 'success' : 'info',
+            'message' => $deletedCount > 0
+                ? "Kartu RFID {$staffUser->name} dihapus permanen."
+                : "{$staffUser->name} tidak memiliki data kartu RFID.",
+        ]);
+
+        return back();
+    }
+
     public function printSingle(Request $request, User $staffUser): HttpResponse
     {
         $actor = $this->actor($request);
@@ -198,6 +227,9 @@ class StaffCardController extends Controller
             ->with([
                 'staffProfile.unit:id,code,name',
                 'activeStaffCard:id,user_id,issued_at',
+                'staffCards' => fn ($q) => $q
+                    ->orderByDesc('id')
+                    ->select(['id', 'user_id', 'issued_at', 'revoked_at']),
             ])
             ->when($unitId !== null, fn (Builder $q) => $q->whereHas('staffProfile', fn (Builder $p) => $p->where('unit_id', $unitId)))
             ->when(
@@ -205,8 +237,14 @@ class StaffCardController extends Controller
                 fn (Builder $q) => $q->whereHas('activeStaffCard'),
             )
             ->when(
+                $cardStatus === 'revoked',
+                fn (Builder $q) => $q
+                    ->whereDoesntHave('activeStaffCard')
+                    ->whereHas('staffCards', fn (Builder $c) => $c->whereNotNull('revoked_at')),
+            )
+            ->when(
                 $cardStatus === 'none',
-                fn (Builder $q) => $q->whereDoesntHave('activeStaffCard'),
+                fn (Builder $q) => $q->whereDoesntHave('staffCards'),
             )
             ->when($search !== '', function (Builder $q) use ($search): void {
                 $q->where(function (Builder $sub) use ($search): void {
