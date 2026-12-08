@@ -1,15 +1,15 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { CreditCard, Printer, ShieldOff } from 'lucide-react';
-import type { FormEvent, ReactNode } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { CreditCard, Printer, ShieldOff, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import StaffCardController from '@/actions/App/Http/Controllers/Admin/StaffCardController';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
-import { FormDialog } from '@/components/app/form-dialog';
 import { PageHeader } from '@/components/app/page-header';
+import { RfidRegisterDialog } from '@/components/app/rfid-register-dialog';
 import { StatusBadge } from '@/components/app/status-badge';
-import InputError from '@/components/input-error';
+import type { RfidCardStatus } from '@/components/app/student-card-badges';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -41,6 +41,8 @@ type StaffCardRow = {
     is_active: boolean;
     photo_url: string | null;
     rfid_issued_at: string | null;
+    rfid_revoked_at: string | null;
+    rfid_status: RfidCardStatus;
 };
 
 type Props = {
@@ -81,9 +83,9 @@ export default function StaffCardsIndex({
         null,
     );
     const [revokeTarget, setRevokeTarget] = useState<StaffCardRow | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<StaffCardRow | null>(null);
     const [revoking, setRevoking] = useState(false);
-
-    const form = useForm({ uid: '' });
+    const [deleting, setDeleting] = useState(false);
 
     const hasActiveFilters =
         (!unitLocked && filters.unit_id !== null) ||
@@ -134,24 +136,6 @@ export default function StaffCardsIndex({
         });
     };
 
-    const openRegister = (row: StaffCardRow): void => {
-        setRegisterTarget(row);
-        form.clearErrors();
-        form.setData('uid', '');
-    };
-
-    const submitRegister = (event: FormEvent<HTMLFormElement>): void => {
-        event.preventDefault();
-        if (!registerTarget) {
-            return;
-        }
-
-        form.post(StaffCardController.registerRfid.url(registerTarget.id), {
-            preserveScroll: true,
-            onSuccess: () => setRegisterTarget(null),
-        });
-    };
-
     const confirmRevoke = (): void => {
         if (!revokeTarget) {
             return;
@@ -163,6 +147,21 @@ export default function StaffCardsIndex({
             onFinish: () => {
                 setRevoking(false);
                 setRevokeTarget(null);
+            },
+        });
+    };
+
+    const confirmDelete = (): void => {
+        if (!deleteTarget) {
+            return;
+        }
+
+        router.delete(StaffCardController.destroyRfid.url(deleteTarget.id), {
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setDeleteTarget(null);
             },
         });
     };
@@ -268,14 +267,27 @@ export default function StaffCardsIndex({
             key: 'card',
             label: 'Kartu RFID',
             align: 'center',
-            render: (row) =>
-                row.rfid_issued_at ? (
-                    <StatusBadge variant="success">
-                        RFID ({row.rfid_issued_at})
-                    </StatusBadge>
-                ) : (
-                    <StatusBadge variant="muted">Belum ada</StatusBadge>
-                ),
+            render: (row) => {
+                if (row.rfid_status === 'active' && row.rfid_issued_at) {
+                    return (
+                        <StatusBadge variant="success">
+                            RFID Aktif ({row.rfid_issued_at})
+                        </StatusBadge>
+                    );
+                }
+
+                if (row.rfid_status === 'revoked') {
+                    return (
+                        <StatusBadge variant="warning">
+                            {row.rfid_revoked_at
+                                ? `Dicabut (${row.rfid_revoked_at})`
+                                : 'Dicabut'}
+                        </StatusBadge>
+                    );
+                }
+
+                return <StatusBadge variant="muted">Belum ada</StatusBadge>;
+            },
         },
         {
             key: 'actions',
@@ -290,11 +302,11 @@ export default function StaffCardsIndex({
                                 size="icon"
                                 variant="ghost"
                                 aria-label={
-                                    row.rfid_issued_at
+                                    row.rfid_status === 'active'
                                         ? `Ganti RFID ${row.name}`
-                                        : `Daftar RFID ${row.name}`
+                                        : `Daftarkan RFID ${row.name}`
                                 }
-                                onClick={() => openRegister(row)}
+                                onClick={() => setRegisterTarget(row)}
                             >
                                 <CreditCard
                                     className="size-4"
@@ -303,7 +315,9 @@ export default function StaffCardsIndex({
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            {row.rfid_issued_at ? 'Ganti RFID' : 'Daftar RFID'}
+                            {row.rfid_status === 'active'
+                                ? 'Ganti kartu RFID'
+                                : 'Daftarkan kartu RFID'}
                         </TooltipContent>
                     </Tooltip>
 
@@ -327,11 +341,11 @@ export default function StaffCardsIndex({
                                     />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Cetak kartu</TooltipContent>
+                            <TooltipContent>Cetak kartu (PDF)</TooltipContent>
                         </Tooltip>
                     </form>
 
-                    {row.rfid_issued_at ? (
+                    {row.rfid_status === 'active' ? (
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
@@ -339,7 +353,6 @@ export default function StaffCardsIndex({
                                     size="icon"
                                     variant="ghost"
                                     aria-label={`Cabut RFID ${row.name}`}
-                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                     onClick={() => setRevokeTarget(row)}
                                 >
                                     <ShieldOff
@@ -348,7 +361,34 @@ export default function StaffCardsIndex({
                                     />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Cabut RFID</TooltipContent>
+                            <TooltipContent>
+                                Cabut kartu (nonaktifkan)
+                            </TooltipContent>
+                        </Tooltip>
+                    ) : (
+                        <span aria-hidden="true" className="size-9" />
+                    )}
+
+                    {row.rfid_status !== 'none' ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={`Hapus kartu RFID ${row.name}`}
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    onClick={() => setDeleteTarget(row)}
+                                >
+                                    <Trash2
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                Hapus kartu permanen
+                            </TooltipContent>
                         </Tooltip>
                     ) : (
                         <span aria-hidden="true" className="size-9" />
@@ -373,7 +413,7 @@ export default function StaffCardsIndex({
             <div className="space-y-6">
                 <PageHeader
                     title="Kartu Pegawai"
-                    description="Daftarkan atau ganti kartu RFID pegawai dan cetak kartu identitas pegawai (PDF)."
+                    description="Daftarkan kartu RFID guru & staf, cetak kartu (PDF), nonaktifkan (cabut), atau hapus permanen data kartu."
                     actions={
                         <>
                             {selectedIds.length > 0 && (
@@ -537,7 +577,10 @@ export default function StaffCardsIndex({
                             <SelectItem value={ALL_VALUE}>
                                 Semua status kartu
                             </SelectItem>
-                            <SelectItem value="active">Punya RFID</SelectItem>
+                            <SelectItem value="active">RFID Aktif</SelectItem>
+                            <SelectItem value="revoked">
+                                RFID Dicabut
+                            </SelectItem>
                             <SelectItem value="none">
                                 Belum punya RFID
                             </SelectItem>
@@ -624,41 +667,26 @@ export default function StaffCardsIndex({
                 />
             </div>
 
-            <FormDialog
+            <RfidRegisterDialog
                 open={registerTarget !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         setRegisterTarget(null);
                     }
                 }}
-                title={
-                    registerTarget?.rfid_issued_at
-                        ? 'Ganti Kartu RFID'
-                        : 'Daftar Kartu RFID'
+                holderName={registerTarget?.name ?? ''}
+                holderMeta={
+                    registerTarget?.nip ? `NIP ${registerTarget.nip}` : null
                 }
-                description={
+                hasActiveRfid={registerTarget?.rfid_status === 'active'}
+                submitUrl={
                     registerTarget
-                        ? `Pegawai: ${registerTarget.name}. Tempelkan kartu RFID pada pembaca atau ketik UID kartu. Kartu RFID lama (jika ada) otomatis dicabut.`
-                        : undefined
+                        ? StaffCardController.registerRfid.url(
+                              registerTarget.id,
+                          )
+                        : ''
                 }
-                submitLabel="Simpan kartu"
-                onSubmit={submitRegister}
-                processing={form.processing}
-            >
-                <div className="grid gap-2">
-                    <Label htmlFor="rfid-uid">UID Kartu RFID</Label>
-                    <Input
-                        id="rfid-uid"
-                        value={form.data.uid}
-                        onChange={(e) => form.setData('uid', e.target.value)}
-                        placeholder="Tempel kartu atau ketik UID..."
-                        autoFocus
-                        required
-                        aria-invalid={Boolean(form.errors.uid)}
-                    />
-                    <InputError message={form.errors.uid} />
-                </div>
-            </FormDialog>
+            />
 
             <ConfirmDialog
                 open={revokeTarget !== null}
@@ -672,11 +700,30 @@ export default function StaffCardsIndex({
                         ? `Cabut kartu RFID ${revokeTarget.name}?`
                         : 'Cabut kartu RFID?'
                 }
-                description="Kartu RFID yang dicabut tidak lagi dapat dipakai untuk scan presensi di gerbang."
-                confirmLabel="Cabut RFID"
+                description="Kartu dinonaktifkan sehingga tidak lagi dapat dipakai untuk scan presensi di gerbang. Kartu fisik tetap bisa didaftarkan ulang nanti."
+                confirmLabel="Cabut kartu"
                 variant="destructive"
                 loading={revoking}
                 onConfirm={confirmRevoke}
+            />
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleteTarget(null);
+                    }
+                }}
+                title={
+                    deleteTarget
+                        ? `Hapus permanen kartu RFID ${deleteTarget.name}?`
+                        : 'Hapus permanen kartu RFID?'
+                }
+                description="Data kartu RFID pegawai ini akan dihapus permanen dan status kembali menjadi Belum ada. Riwayat presensi tetap aman."
+                confirmLabel="Hapus permanen"
+                variant="destructive"
+                loading={deleting}
+                onConfirm={confirmDelete}
             />
         </StaffLayout>
     );

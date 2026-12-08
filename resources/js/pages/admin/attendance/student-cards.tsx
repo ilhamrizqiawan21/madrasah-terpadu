@@ -1,13 +1,15 @@
 import { Head, router } from '@inertiajs/react';
-import { Printer, QrCode } from 'lucide-react';
+import { CreditCard, Printer, QrCode, ShieldOff, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import AttendanceCardController from '@/actions/App/Http/Controllers/Admin/AttendanceCardController';
 import StudentCardController from '@/actions/App/Http/Controllers/Admin/StudentCardController';
-import type { DataTableColumn } from '@/components/app/data-table';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
 import { PageHeader } from '@/components/app/page-header';
+import { RfidRegisterDialog } from '@/components/app/rfid-register-dialog';
+import type { RfidCardStatus } from '@/components/app/student-card-badges';
 import { StudentCardBadges } from '@/components/app/student-card-badges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +20,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StaffLayout from '@/layouts/staff-layout';
 import { dashboard } from '@/routes/admin';
 import type { PaginatedResource } from '@/types';
@@ -32,6 +39,8 @@ type StudentCardRow = {
     classroom_name: string | null;
     qr_issued_at: string | null;
     rfid_issued_at: string | null;
+    rfid_revoked_at: string | null;
+    rfid_status: RfidCardStatus;
 };
 
 type Props = {
@@ -57,12 +66,33 @@ export default function StudentCardsIndex({
     csrfToken,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
+    const [loading, setLoading] = useState(false);
     const [bulkClassroomId, setBulkClassroomId] = useState(
         filters.classroom_id
             ? String(filters.classroom_id)
             : String(classrooms[0]?.id ?? ''),
     );
+    const [registerTarget, setRegisterTarget] = useState<StudentCardRow | null>(
+        null,
+    );
+    const [revokeTarget, setRevokeTarget] = useState<StudentCardRow | null>(
+        null,
+    );
+    const [deleteTarget, setDeleteTarget] = useState<StudentCardRow | null>(
+        null,
+    );
+    const [replaceTarget, setReplaceTarget] = useState<StudentCardRow | null>(
+        null,
+    );
+    const [revoking, setRevoking] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [issuingId, setIssuingId] = useState<number | null>(null);
+
+    const hasActiveFilters =
+        filters.unit_id !== null ||
+        filters.classroom_id !== null ||
+        filters.card_status !== '' ||
+        filters.search !== '';
 
     const applyFilters = (next: {
         unit_id?: number | null;
@@ -92,13 +122,57 @@ export default function StudentCardsIndex({
                 search: nextSearch || undefined,
                 page: next.page ?? undefined,
             },
-            { preserveState: true, preserveScroll: true, replace: true },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            },
         );
     };
 
-    const [replaceTarget, setReplaceTarget] = useState<StudentCardRow | null>(
-        null,
-    );
+    const resetFilters = (): void => {
+        setSearch('');
+        applyFilters({
+            unit_id: null,
+            classroom_id: null,
+            card_status: '',
+            search: '',
+            page: 1,
+        });
+    };
+
+    const confirmRevoke = (): void => {
+        if (!revokeTarget) {
+            return;
+        }
+
+        router.delete(StudentCardController.revoke.url(revokeTarget.id), {
+            data: { kind: 'rfid' },
+            preserveScroll: true,
+            onStart: () => setRevoking(true),
+            onFinish: () => {
+                setRevoking(false);
+                setRevokeTarget(null);
+            },
+        });
+    };
+
+    const confirmDelete = (): void => {
+        if (!deleteTarget) {
+            return;
+        }
+
+        router.delete(StudentCardController.destroyRfid.url(deleteTarget.id), {
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setDeleteTarget(null);
+            },
+        });
+    };
 
     // ADR-038: QR baru hanya bila kartu hilang; cetak ulang biasa memakai QR yang sama.
     const confirmReplace = (): void => {
@@ -154,44 +228,146 @@ export default function StudentCardsIndex({
         },
         {
             key: 'card',
-            label: 'Kartu Aktif',
+            label: 'Status Kartu',
             align: 'center',
             render: (row) => (
                 <StudentCardBadges
                     qrIssuedAt={row.qr_issued_at}
                     rfidIssuedAt={row.rfid_issued_at}
+                    rfidRevokedAt={row.rfid_revoked_at}
+                    rfidStatus={row.rfid_status}
                 />
             ),
         },
         {
             key: 'actions',
             label: 'Aksi',
-            align: 'right',
+            align: 'center',
             render: (row) => (
-                <div className="flex items-center justify-end gap-2">
-                    {row.qr_issued_at && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={issuingId === row.id}
-                            onClick={() => setReplaceTarget(row)}
-                        >
-                            <QrCode className="size-4" strokeWidth={1.75} />
-                            Kartu hilang
-                        </Button>
-                    )}
+                <div className="inline-flex items-center justify-center gap-1">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={
+                                    row.rfid_status === 'active'
+                                        ? `Ganti kartu RFID ${row.name}`
+                                        : `Daftarkan kartu RFID ${row.name}`
+                                }
+                                onClick={() => setRegisterTarget(row)}
+                            >
+                                <CreditCard
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            {row.rfid_status === 'active'
+                                ? 'Ganti kartu RFID'
+                                : 'Daftarkan kartu RFID'}
+                        </TooltipContent>
+                    </Tooltip>
+
                     <form
                         method="POST"
                         action={StudentCardController.printSingle.url(row.id)}
                         target="_blank"
                     >
                         <input type="hidden" name="_token" value={csrfToken} />
-                        <Button type="submit" size="sm" variant="soft">
-                            <Printer className="size-4" strokeWidth={1.75} />
-                            Cetak Kartu
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="submit"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={`Cetak kartu ${row.name}`}
+                                >
+                                    <Printer
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Cetak kartu (PDF)</TooltipContent>
+                        </Tooltip>
                     </form>
+
+                    {row.rfid_status === 'active' ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={`Cabut kartu RFID ${row.name}`}
+                                    onClick={() => setRevokeTarget(row)}
+                                >
+                                    <ShieldOff
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                Cabut kartu (nonaktifkan)
+                            </TooltipContent>
+                        </Tooltip>
+                    ) : (
+                        <span aria-hidden="true" className="size-9" />
+                    )}
+
+                    {row.rfid_status !== 'none' ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={`Hapus kartu RFID ${row.name}`}
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    onClick={() => setDeleteTarget(row)}
+                                >
+                                    <Trash2
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                Hapus kartu permanen
+                            </TooltipContent>
+                        </Tooltip>
+                    ) : (
+                        <span aria-hidden="true" className="size-9" />
+                    )}
+
+                    {row.qr_issued_at ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    disabled={issuingId === row.id}
+                                    aria-label={`Kartu QR hilang ${row.name}`}
+                                    onClick={() => setReplaceTarget(row)}
+                                >
+                                    <QrCode
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                Kartu QR hilang (ganti QR)
+                            </TooltipContent>
+                        </Tooltip>
+                    ) : (
+                        <span aria-hidden="true" className="size-9" />
+                    )}
                 </div>
             ),
         },
@@ -202,17 +378,17 @@ export default function StudentCardsIndex({
             breadcrumbs={[
                 { title: 'Beranda', href: dashboard.url() },
                 {
-                    title: 'Cetak Kartu Siswa',
+                    title: 'Kartu Siswa',
                     href: AttendanceCardController.print.url(),
                 },
             ]}
         >
-            <Head title="Cetak Kartu Siswa" />
+            <Head title="Kartu Siswa" />
 
             <div className="space-y-6">
                 <PageHeader
-                    title="Cetak Kartu Siswa"
-                    description="Cetak kartu pelajar/presensi per siswa atau satu rombel (PDF). Cetak ulang memakai QR yang sama, jadi kartu lama tetap berlaku. Pakai tombol Kartu hilang hanya bila kartu hilang atau rusak."
+                    title="Kartu Siswa"
+                    description="Daftarkan kartu RFID, cetak kartu siswa (PDF), nonaktifkan (cabut), atau hapus permanen data kartu."
                 />
 
                 {classrooms.length > 0 && (
@@ -235,7 +411,10 @@ export default function StudentCardsIndex({
                             value={bulkClassroomId}
                             onValueChange={setBulkClassroomId}
                         >
-                            <SelectTrigger className="w-56">
+                            <SelectTrigger
+                                className="w-full sm:w-56"
+                                aria-label="Pilih rombel untuk cetak massal"
+                            >
                                 <SelectValue placeholder="Pilih rombel" />
                             </SelectTrigger>
                             <SelectContent>
@@ -269,10 +448,14 @@ export default function StudentCardsIndex({
                                 unit_id:
                                     value === ALL_VALUE ? null : Number(value),
                                 classroom_id: null,
+                                page: 1,
                             })
                         }
                     >
-                        <SelectTrigger className="w-40">
+                        <SelectTrigger
+                            className="w-full sm:w-44"
+                            aria-label="Filter unit"
+                        >
                             <SelectValue placeholder="Semua unit" />
                         </SelectTrigger>
                         <SelectContent>
@@ -297,10 +480,14 @@ export default function StudentCardsIndex({
                             applyFilters({
                                 classroom_id:
                                     value === ALL_VALUE ? null : Number(value),
+                                page: 1,
                             })
                         }
                     >
-                        <SelectTrigger className="w-44">
+                        <SelectTrigger
+                            className="w-full sm:w-48"
+                            aria-label="Filter rombel"
+                        >
                             <SelectValue placeholder="Semua rombel" />
                         </SelectTrigger>
                         <SelectContent>
@@ -315,17 +502,46 @@ export default function StudentCardsIndex({
                         </SelectContent>
                     </Select>
 
+                    <Select
+                        value={filters.card_status || ALL_VALUE}
+                        onValueChange={(value) =>
+                            applyFilters({
+                                card_status: value === ALL_VALUE ? '' : value,
+                                page: 1,
+                            })
+                        }
+                    >
+                        <SelectTrigger
+                            className="w-full sm:w-48"
+                            aria-label="Filter status kartu"
+                        >
+                            <SelectValue placeholder="Semua status kartu" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={ALL_VALUE}>
+                                Semua status kartu
+                            </SelectItem>
+                            <SelectItem value="rfid">RFID Aktif</SelectItem>
+                            <SelectItem value="revoked">
+                                RFID Dicabut
+                            </SelectItem>
+                            <SelectItem value="none">Belum ada RFID</SelectItem>
+                            <SelectItem value="qr">Kartu QR</SelectItem>
+                        </SelectContent>
+                    </Select>
+
                     <form
-                        className="flex flex-1 items-center gap-2 sm:max-w-xs"
+                        className="flex w-full items-center gap-2 sm:w-auto sm:max-w-xs sm:min-w-64 sm:flex-1"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            applyFilters({ search });
+                            applyFilters({ search, page: 1 });
                         }}
                     >
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Cari nama / NIS / NISN..."
+                            aria-label="Cari nama, NIS, atau NISN siswa"
                         />
                         <Button type="submit" variant="secondary">
                             Cari
@@ -336,6 +552,7 @@ export default function StudentCardsIndex({
                 <DataTable
                     columns={columns}
                     data={students.data}
+                    loading={loading}
                     rowKey={(row) => row.id}
                     pagination={{
                         currentPage: students.meta.current_page,
@@ -346,13 +563,89 @@ export default function StudentCardsIndex({
                         to: students.meta.to,
                     }}
                     onPageChange={(page) => applyFilters({ page })}
-                    empty={{
-                        title: 'Tidak ada siswa yang cocok',
-                        description:
-                            'Ubah saringan unit, rombel, atau kata kunci pencarian.',
-                    }}
+                    empty={
+                        hasActiveFilters
+                            ? {
+                                  title: 'Tidak ada siswa yang cocok',
+                                  description:
+                                      'Ubah saringan unit, rombel, status kartu, atau kata kunci pencarian.',
+                                  action: (
+                                      <Button
+                                          type="button"
+                                          variant="outline"
+                                          onClick={resetFilters}
+                                      >
+                                          Reset saringan
+                                      </Button>
+                                  ),
+                              }
+                            : {
+                                  title: 'Belum ada data siswa aktif',
+                                  description:
+                                      'Tambahkan siswa aktif di Data Siswa untuk mulai mendaftarkan dan mencetak kartu.',
+                              }
+                    }
                 />
             </div>
+
+            <RfidRegisterDialog
+                open={registerTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setRegisterTarget(null);
+                    }
+                }}
+                holderName={registerTarget?.name ?? ''}
+                holderMeta={registerTarget ? `NIS ${registerTarget.nis}` : null}
+                hasActiveRfid={registerTarget?.rfid_status === 'active'}
+                submitUrl={
+                    registerTarget
+                        ? StudentCardController.registerRfid.url(
+                              registerTarget.id,
+                          )
+                        : ''
+                }
+                descriptionSuffix="Kartu QR siswa tetap aktif."
+            />
+
+            <ConfirmDialog
+                open={revokeTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setRevokeTarget(null);
+                    }
+                }}
+                title={
+                    revokeTarget
+                        ? `Cabut kartu RFID ${revokeTarget.name}?`
+                        : 'Cabut kartu RFID?'
+                }
+                description="Kartu dinonaktifkan sehingga tidak bisa dipakai di gerbang maupun kantin. Kartu fisik tetap bisa didaftarkan ulang nanti; kartu QR siswa tetap aktif."
+                confirmLabel="Cabut kartu"
+                variant="destructive"
+                loading={revoking}
+                onConfirm={confirmRevoke}
+            />
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleteTarget(null);
+                    }
+                }}
+                title={
+                    deleteTarget
+                        ? `Hapus permanen kartu RFID ${deleteTarget.name}?`
+                        : 'Hapus permanen kartu RFID?'
+                }
+                description="Data kartu RFID siswa ini akan dihapus permanen dan status kembali menjadi Belum ada. Riwayat presensi dan kartu QR tetap aman."
+                confirmLabel="Hapus permanen"
+                variant="destructive"
+                loading={deleting}
+                onConfirm={confirmDelete}
+            />
+
             <ConfirmDialog
                 open={replaceTarget !== null}
                 onOpenChange={(open) => {

@@ -314,8 +314,8 @@ function greetingFor(
                 title: 'Kartu belum terdaftar',
                 body: outcome.linkable_uid
                     ? canLinkStaff
-                        ? `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa atau pegawai di bawah.`
-                        : `UID ${outcome.linkable_uid}. Hubungkan kartu ini ke siswa di bawah.`
+                        ? `Kode kartu ${outcome.linkable_uid}. Pilih siswa atau pegawai di bawah untuk menghubungkan.`
+                        : `Kode kartu ${outcome.linkable_uid}. Pilih siswa di bawah untuk menghubungkan.`
                     : 'Kartu ini belum terhubung ke siswa atau pegawai mana pun. Hubungi admin untuk mendaftarkannya.',
                 speech: 'Kartu belum terdaftar.',
             };
