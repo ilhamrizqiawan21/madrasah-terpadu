@@ -126,3 +126,40 @@ test('nama jenis ganda dan penugasan wali kelas manual ditolak', function (): vo
     $this->actingAs($this->treasurer)->post(route('admin.allowances.assign'), ['allowance_type_id' => $type->id, 'staff_ids' => [$this->ani->id], 'starts_on' => now()->toDateString()])
         ->assertSessionHasErrors('allowance_type_id');
 });
+
+test('penugasan bisa diubah, tidak boleh tumpang tindih, dan dihapus bila belum masuk slip dibayar', function (): void {
+    $type = makeType();
+    $start = now()->startOfMonth()->toDateString();
+    $this->actingAs($this->treasurer)->post(route('admin.allowances.assign'), ['allowance_type_id' => $type->id, 'staff_ids' => [$this->ani->id], 'starts_on' => $start])->assertSessionHasNoErrors();
+    $row = StaffAllowance::query()->sole();
+
+    $this->actingAs($this->treasurer)->put(route('admin.allowances.update', $row), ['amount' => 175_000, 'starts_on' => $start, 'ends_on' => now()->endOfMonth()->toDateString()])->assertSessionHasNoErrors();
+    expect($row->fresh()->amount)->toBe(175_000)->and($row->fresh()->ends_on)->not->toBeNull();
+    $this->actingAs($this->treasurer)->put(route('admin.allowances.update', $row), ['amount' => null, 'starts_on' => $start, 'ends_on' => now()->startOfMonth()->subDay()->toDateString()])->assertSessionHasErrors('ends_on');
+
+    // Penugasan kedua (setelah akhir bulan) lalu diubah agar menimpa yang pertama ditolak.
+    $second = StaffAllowance::query()->create(['allowance_type_id' => $type->id, 'staff_profile_id' => $this->ani->id, 'starts_on' => now()->addMonths(2)->toDateString()]);
+    $this->actingAs($this->treasurer)->put(route('admin.allowances.update', $second), ['amount' => null, 'starts_on' => $start])->assertSessionHasErrors('starts_on');
+
+    // Draf tidak menghalangi hapus; slip dibayar/dibatalkan menghalangi.
+    ($this->generate)();
+    $slip = PayrollSlip::query()->where('staff_profile_id', $this->ani->id)->sole();
+    expect($slip->allowanceLines()->count())->toBe(1);
+    $this->actingAs($this->treasurer)->delete(route('admin.allowances.destroy', $second))->assertSessionHasNoErrors();
+    expect(StaffAllowance::query()->count())->toBe(1);
+
+    $slip->update(['status' => PayrollSlip::CANCELLED]);
+    $this->actingAs($this->treasurer)->delete(route('admin.allowances.destroy', $row))->assertSessionHasErrors('assignment');
+    expect(StaffAllowance::query()->count())->toBe(1);
+});
+
+test('jenis tunjangan hanya bisa dihapus bila belum pernah dipakai', function (): void {
+    $unused = makeType(['name' => 'Cadangan']);
+    $used = makeType(['name' => 'Dipakai']);
+    StaffAllowance::query()->create(['allowance_type_id' => $used->id, 'staff_profile_id' => $this->ani->id, 'starts_on' => now()->toDateString()]);
+
+    $this->actingAs($this->treasurer)->delete(route('admin.allowances.types.destroy', $used))->assertSessionHasErrors('type');
+    $this->actingAs($this->treasurer)->delete(route('admin.allowances.types.destroy', $unused))->assertSessionHasNoErrors();
+    expect(AllowanceType::query()->pluck('name')->all())->toBe(['Dipakai']);
+    $this->actingAs($this->treasurer)->get(route('admin.allowances.index'))->assertOk();
+});

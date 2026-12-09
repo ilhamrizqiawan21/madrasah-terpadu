@@ -41,9 +41,10 @@ class AllowanceController extends Controller
             'types' => $types->map(fn (AllowanceType $t): array => [
                 'id' => $t->id, 'name' => $t->name, 'default_amount' => $t->default_amount, 'source' => $t->source,
                 'is_active' => $t->is_active, 'unit_id' => $t->unit_id, 'unit' => $t->unit?->code, 'active_count' => (int) $t->getAttribute('active_count'),
+                'can_delete' => $this->allowances->typeDeletable($t),
             ])->all(),
             'assignments' => $assignments->map(fn (StaffAllowance $a): array => [
-                'id' => $a->id, 'type' => $a->type->name, 'staff' => $a->staff->user->name, 'unit' => $a->staff->unit?->code,
+                'id' => $a->id, 'type' => $a->type->name, 'staff' => $a->staff->user->name, 'unit' => $a->staff->unit?->code, 'can_delete' => $this->allowances->assignmentDeletable($a),
                 'amount' => $a->effectiveAmount(), 'custom' => $a->amount !== null,
                 'starts_on' => $a->starts_on->toDateString(), 'ends_on' => $a->ends_on?->toDateString(),
                 'active' => $a->starts_on->toDateString() <= $today && ($a->ends_on === null || $a->ends_on->toDateString() >= $today),
@@ -94,6 +95,35 @@ class AllowanceController extends Controller
         );
 
         return CashAccountController::done($count === 0 ? 'Semua pegawai terpilih sudah memiliki tunjangan ini pada rentang itu.' : "Tunjangan ditugaskan ke {$count} pegawai.");
+    }
+
+    public function updateAssignment(Request $request, StaffAllowance $assignment): RedirectResponse
+    {
+        $data = $request->validate([
+            'amount' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'starts_on' => ['required', 'date_format:Y-m-d'],
+            'ends_on' => ['nullable', 'date_format:Y-m-d'],
+        ], [], ['amount' => 'nominal', 'starts_on' => 'tanggal mulai', 'ends_on' => 'tanggal akhir']);
+        $this->allowances->updateAssignment(
+            $assignment, isset($data['amount']) ? (int) $data['amount'] : null, CarbonImmutable::parse((string) $data['starts_on']),
+            isset($data['ends_on']) ? CarbonImmutable::parse((string) $data['ends_on']) : null, CashAccountController::actor($request),
+        );
+
+        return CashAccountController::done('Penugasan tunjangan diperbarui. Tekan "Ambil tunjangan" di Penggajian untuk memperbarui draf.');
+    }
+
+    public function destroyAssignment(Request $request, StaffAllowance $assignment): RedirectResponse
+    {
+        $this->allowances->deleteAssignment($assignment, CashAccountController::actor($request));
+
+        return CashAccountController::done('Penugasan tunjangan dihapus.');
+    }
+
+    public function destroyType(Request $request, AllowanceType $type): RedirectResponse
+    {
+        $this->allowances->deleteType($type, CashAccountController::actor($request));
+
+        return CashAccountController::done('Jenis tunjangan dihapus.');
     }
 
     public function end(Request $request, StaffAllowance $assignment): RedirectResponse

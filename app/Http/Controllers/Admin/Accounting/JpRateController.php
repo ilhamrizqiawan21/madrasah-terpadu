@@ -52,6 +52,13 @@ class JpRateController extends Controller
         return CashAccountController::done('Tarif JP diperbarui.');
     }
 
+    public function destroy(Request $request, JpRate $rate): RedirectResponse
+    {
+        $this->rates->delete($rate, CashAccountController::actor($request));
+
+        return CashAccountController::done('Tarif JP dihapus. Tarif pegawai yang sudah diterapkan tidak berubah.');
+    }
+
     public function apply(Request $request): RedirectResponse
     {
         $data = $request->validate([

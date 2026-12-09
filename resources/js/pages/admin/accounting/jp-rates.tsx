@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import { DataTable } from '@/components/app/data-table';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
+import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -184,6 +185,16 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
                             Terapkan ke pegawai
                         </Button>
                     )}
+                    <RowActions
+                        itemName={r.name}
+                        deleteTitle="Hapus tarif JP?"
+                        deleteDescription={`Tarif "${r.name}" dihapus permanen. Tarif per JP pegawai yang sudah diterapkan dan slip yang ada tidak berubah.`}
+                        onDelete={() =>
+                            router.delete(JpRateController.destroy.url(r.id), {
+                                preserveScroll: true,
+                            })
+                        }
+                    />
                 </div>
             ),
         },

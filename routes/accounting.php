@@ -154,6 +154,9 @@ Route::prefix('akuntansi/master-tunjangan')
         Route::get('/', 'index')->name('allowances.index');
         Route::post('jenis', 'storeType')->name('allowances.types.store');
         Route::put('jenis/{type}', 'updateType')->whereNumber('type')->name('allowances.types.update');
+        Route::delete('jenis/{type}', 'destroyType')->whereNumber('type')->name('allowances.types.destroy');
+        Route::put('{assignment}', 'updateAssignment')->whereNumber('assignment')->name('allowances.update');
+        Route::delete('{assignment}', 'destroyAssignment')->whereNumber('assignment')->name('allowances.destroy');
         Route::post('tugaskan', 'assign')->name('allowances.assign');
         Route::post('{assignment}/akhiri', 'end')->whereNumber('assignment')->name('allowances.end');
     });
@@ -166,6 +169,7 @@ Route::prefix('akuntansi/master-tarif-jp')
         Route::get('/', 'index')->name('jp-rates.index');
         Route::post('/', 'store')->name('jp-rates.store');
         Route::put('{rate}', 'update')->whereNumber('rate')->name('jp-rates.update');
+        Route::delete('{rate}', 'destroy')->whereNumber('rate')->name('jp-rates.destroy');
         Route::post('terapkan', 'apply')->name('jp-rates.apply');
     });
 

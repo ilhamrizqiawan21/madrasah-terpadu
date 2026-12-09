@@ -161,3 +161,13 @@ test('master tarif JP: buat, terapkan massal ke pegawai terpilih, slip lama tida
     $this->actingAs($this->admin)->get(route('admin.jp-rates.index'))->assertOk();
     $this->actingAs($this->ani)->get(route('admin.jp-rates.index'))->assertForbidden();
 });
+
+test('hapus tarif JP tidak mengubah tarif pegawai yang sudah diterapkan', function (): void {
+    $this->actingAs($this->admin)->post(route('admin.jp-rates.store'), ['name' => 'Sementara', 'amount' => 50_000, 'unit_id' => null, 'is_active' => true])->assertSessionHasNoErrors();
+    $rate = JpRate::query()->sole();
+    $this->actingAs($this->admin)->post(route('admin.jp-rates.apply'), ['jp_rate_id' => $rate->id, 'staff_ids' => [$this->ani->staffProfile->id]])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->delete(route('admin.jp-rates.destroy', $rate))->assertSessionHasNoErrors();
+    expect(JpRate::query()->count())->toBe(0)->and($this->ani->staffProfile->fresh()->hourly_rate)->toBe(50_000);
+    $again = JpRate::query()->create(['name' => 'Lain', 'amount' => 1, 'is_active' => true]);
+    $this->actingAs($this->ani)->delete(route('admin.jp-rates.destroy', $again))->assertForbidden();
+});

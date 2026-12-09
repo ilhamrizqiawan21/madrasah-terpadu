@@ -7,6 +7,8 @@ namespace App\Services\Accounting;
 use App\Models\AcademicYear;
 use App\Models\AllowanceType;
 use App\Models\Classroom;
+use App\Models\PayrollSlip;
+use App\Models\PayrollSlipAllowance;
 use App\Models\StaffAllowance;
 use App\Models\StaffProfile;
 use App\Models\User;
@@ -93,6 +95,62 @@ final class AllowanceService
 
             return $created;
         });
+    }
+
+    /** Mengubah nominal khusus dan masa berlaku penugasan; tidak boleh tumpang tindih dengan penugasan lain jenis yang sama. */
+    public function updateAssignment(StaffAllowance $assignment, ?int $amount, CarbonImmutable $startsOn, ?CarbonImmutable $endsOn, User $actor): StaffAllowance
+    {
+        if ($endsOn !== null && $endsOn->lt($startsOn)) {
+            throw ValidationException::withMessages(['ends_on' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.']);
+        }
+
+        return DB::transaction(function () use ($assignment, $amount, $startsOn, $endsOn, $actor): StaffAllowance {
+            $overlap = StaffAllowance::query()->where('allowance_type_id', $assignment->allowance_type_id)
+                ->where('staff_profile_id', $assignment->staff_profile_id)->whereKeyNot($assignment->id)
+                ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $startsOn->toDateString()))
+                ->when($endsOn !== null, fn ($q) => $q->whereDate('starts_on', '<=', $endsOn?->toDateString()))
+                ->exists();
+            if ($overlap) {
+                throw ValidationException::withMessages(['starts_on' => 'Rentang ini tumpang tindih dengan penugasan lain untuk jenis dan pegawai yang sama.']);
+            }
+            $before = ['amount' => $assignment->amount, 'starts_on' => $assignment->starts_on->toDateString(), 'ends_on' => $assignment->ends_on?->toDateString()];
+            $assignment->update(['amount' => $amount, 'starts_on' => $startsOn->toDateString(), 'ends_on' => $endsOn?->toDateString()]);
+            $this->audit->record('staff_allowance.updated', $assignment, $before, ['amount' => $amount, 'starts_on' => $startsOn->toDateString(), 'ends_on' => $endsOn?->toDateString()], $actor->id);
+
+            return $assignment;
+        });
+    }
+
+    /** Penugasan boleh dihapus selama belum tercatat di slip yang sudah dibayar atau dibatalkan. */
+    public function assignmentDeletable(StaffAllowance $assignment): bool
+    {
+        return ! PayrollSlipAllowance::query()->where('allowance_type_id', $assignment->allowance_type_id)
+            ->whereHas('slip', fn ($q) => $q->where('staff_profile_id', $assignment->staff_profile_id)->where('status', '!=', PayrollSlip::DRAFT))->exists();
+    }
+
+    public function deleteAssignment(StaffAllowance $assignment, User $actor): void
+    {
+        if (! $this->assignmentDeletable($assignment)) {
+            throw ValidationException::withMessages(['assignment' => 'Penugasan ini sudah tercatat di slip yang dibayar. Akhiri saja agar riwayat tetap utuh.']);
+        }
+        $this->audit->record('staff_allowance.deleted', $assignment, ['type' => $assignment->allowance_type_id, 'staff_profile_id' => $assignment->staff_profile_id, 'amount' => $assignment->amount], null, $actor->id);
+        $assignment->delete();
+    }
+
+    /** Jenis boleh dihapus selama belum pernah ditugaskan dan belum tercatat di slip mana pun. */
+    public function typeDeletable(AllowanceType $type): bool
+    {
+        return ! StaffAllowance::query()->where('allowance_type_id', $type->id)->exists()
+            && ! PayrollSlipAllowance::query()->where('allowance_type_id', $type->id)->exists();
+    }
+
+    public function deleteType(AllowanceType $type, User $actor): void
+    {
+        if (! $this->typeDeletable($type)) {
+            throw ValidationException::withMessages(['type' => 'Jenis ini sudah pernah ditugaskan atau tercatat di slip. Nonaktifkan saja agar riwayat tetap utuh.']);
+        }
+        $this->audit->record('allowance_type.deleted', $type, ['name' => $type->name, 'default_amount' => $type->default_amount], null, $actor->id);
+        $type->delete();
     }
 
     /** Mengakhiri penugasan (riwayat tetap tersimpan). */

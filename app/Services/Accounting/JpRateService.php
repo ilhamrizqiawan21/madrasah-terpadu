@@ -43,6 +43,13 @@ final class JpRateService
         });
     }
 
+    /** Tarif hanya disalin ke profil pegawai, jadi menghapusnya tidak mengubah slip maupun tarif yang sudah diterapkan. */
+    public function delete(JpRate $rate, User $actor): void
+    {
+        $this->audit->record('jp_rate.deleted', $rate, ['name' => $rate->name, 'amount' => $rate->amount], null, $actor->id);
+        $rate->delete();
+    }
+
     /**
      * Mengisi tarif per JP profil pegawai terpilih dengan nominal master. Slip yang sudah ada tidak berubah.
      *

@@ -9,6 +9,7 @@ import { DateInput } from '@/components/app/date-input';
 import { FormDialog } from '@/components/app/form-dialog';
 import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
+import { RowActions } from '@/components/app/row-actions';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -35,6 +36,7 @@ type TypeRow = {
     unit_id: number | null;
     unit: string | null;
     active_count: number;
+    can_delete: boolean;
 };
 
 type AssignmentRow = {
@@ -44,6 +46,7 @@ type AssignmentRow = {
     unit: string | null;
     amount: number;
     custom: boolean;
+    can_delete: boolean;
     starts_on: string;
     ends_on: string | null;
     active: boolean;
@@ -87,6 +90,10 @@ export default function Allowances({
     const [editing, setEditing] = useState<TypeRow | null>(null);
     const [assignOpen, setAssignOpen] = useState(false);
     const [ending, setEnding] = useState<AssignmentRow | null>(null);
+    const [editingAssign, setEditingAssign] = useState<AssignmentRow | null>(
+        null,
+    );
+    const editForm = useForm({ amount: '', starts_on: today, ends_on: '' });
 
     const typeForm = useForm({
         name: '',
@@ -199,6 +206,27 @@ export default function Allowances({
         });
     };
 
+    const submitEdit = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        if (editingAssign === null) {
+            return;
+        }
+
+        editForm.transform((d) => ({
+            amount: d.amount === '' ? null : Number(d.amount),
+            starts_on: d.starts_on,
+            ends_on: d.ends_on === '' ? null : d.ends_on,
+        }));
+        editForm.put(
+            AllowanceController.updateAssignment.url(editingAssign.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => setEditingAssign(null),
+            },
+        );
+    };
+
     const submitEnd = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
@@ -282,6 +310,19 @@ export default function Allowances({
                             Tugaskan
                         </Button>
                     )}
+                    {t.can_delete && (
+                        <RowActions
+                            itemName={t.name}
+                            deleteTitle="Hapus jenis tunjangan?"
+                            deleteDescription={`Jenis "${t.name}" belum pernah dipakai dan akan dihapus permanen.`}
+                            onDelete={() =>
+                                router.delete(
+                                    AllowanceController.destroyType.url(t.id),
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                    )}
                 </div>
             ),
         },
@@ -336,21 +377,55 @@ export default function Allowances({
             key: 'actions',
             label: '',
             align: 'right',
-            render: (a) =>
-                a.active ? (
+            render: (a) => (
+                <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                            endForm.clearErrors();
-                            endForm.setData('ends_on', today);
-                            setEnding(a);
+                            editForm.clearErrors();
+                            editForm.setData({
+                                amount: a.custom ? String(a.amount) : '',
+                                starts_on: a.starts_on,
+                                ends_on: a.ends_on ?? '',
+                            });
+                            setEditingAssign(a);
                         }}
                     >
-                        Akhiri
+                        Ubah
                     </Button>
-                ) : null,
+                    {a.active && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                endForm.clearErrors();
+                                endForm.setData('ends_on', today);
+                                setEnding(a);
+                            }}
+                        >
+                            Akhiri
+                        </Button>
+                    )}
+                    {a.can_delete && (
+                        <RowActions
+                            itemName={`${a.type} ${a.staff}`}
+                            deleteTitle="Hapus penugasan?"
+                            deleteDescription={`Penugasan ${a.type} untuk ${a.staff} dihapus permanen. Gunakan Akhiri bila hanya ingin menghentikan.`}
+                            onDelete={() =>
+                                router.delete(
+                                    AllowanceController.destroyAssignment.url(
+                                        a.id,
+                                    ),
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                    )}
+                </div>
+            ),
         },
     ];
 
@@ -428,10 +503,12 @@ export default function Allowances({
                     </div>
                     <p className="text-sm text-muted-foreground">
                         Tunjangan berlaku untuk bulan gaji yang bersinggungan
-                        dengan masa berlakunya. Penugasan tidak dihapus, hanya
-                        diakhiri, supaya riwayat tetap ada. Setelah mengubah
-                        penugasan, tekan “Ambil tunjangan” di Penggajian untuk
-                        memperbarui draf bulan berjalan.
+                        dengan masa berlakunya. Penugasan yang salah input bisa
+                        diubah atau dihapus selama belum tercatat di slip yang
+                        dibayar; selebihnya cukup diakhiri agar riwayat tetap
+                        utuh. Setelah mengubah penugasan, tekan “Ambil
+                        tunjangan” di Penggajian untuk memperbarui draf bulan
+                        berjalan.
                     </p>
                     <DataTable
                         columns={assignmentColumns}
@@ -693,6 +770,71 @@ export default function Allowances({
                         {assignForm.errors.ends_on && (
                             <p className="text-xs text-destructive">
                                 {assignForm.errors.ends_on}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            </FormDialog>
+
+            <FormDialog
+                open={editingAssign !== null}
+                onOpenChange={(o) => !o && setEditingAssign(null)}
+                title="Ubah penugasan"
+                description={
+                    editingAssign
+                        ? `${editingAssign.type} untuk ${editingAssign.staff}. Kosongkan nominal untuk memakai nominal bawaan jenis.`
+                        : undefined
+                }
+                onSubmit={submitEdit}
+                processing={editForm.processing}
+            >
+                <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="ea-amount">Nominal khusus (Rp)</Label>
+                        <Input
+                            id="ea-amount"
+                            inputMode="numeric"
+                            value={editForm.data.amount}
+                            onChange={(e) =>
+                                editForm.setData(
+                                    'amount',
+                                    e.target.value.replace(/\D/g, ''),
+                                )
+                            }
+                        />
+                        {editForm.errors.amount && (
+                            <p className="text-xs text-destructive">
+                                {editForm.errors.amount}
+                            </p>
+                        )}
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="ea-start">Mulai</Label>
+                        <DateInput
+                            id="ea-start"
+                            value={editForm.data.starts_on}
+                            onChange={(e) =>
+                                editForm.setData('starts_on', e.target.value)
+                            }
+                        />
+                        {editForm.errors.starts_on && (
+                            <p className="text-xs text-destructive">
+                                {editForm.errors.starts_on}
+                            </p>
+                        )}
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="ea-end">Akhir (opsional)</Label>
+                        <DateInput
+                            id="ea-end"
+                            value={editForm.data.ends_on}
+                            onChange={(e) =>
+                                editForm.setData('ends_on', e.target.value)
+                            }
+                        />
+                        {editForm.errors.ends_on && (
+                            <p className="text-xs text-destructive">
+                                {editForm.errors.ends_on}
                             </p>
                         )}
                     </div>
