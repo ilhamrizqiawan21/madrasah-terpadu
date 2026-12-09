@@ -3,6 +3,21 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-077 — Penggajian tahap 2: draf mengikuti master, tarif JP menurut aturan, JP presensi otomatis dari jadwal (Usulan Claude 2026-12-10; pemilik menyetujui dan memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/otomatis-gaji` (bertumpuk di atas ADR-076). **Mengubah** satu aturan ADR-074: JP yang tidak dicatat kini **dibayar** pada dasar presensi (default hadir, koreksi oleh admin), bukan tidak dibayar.
+
+### Keputusan
+
+1. **Draf mengikuti master:** setiap perubahan Master Tunjangan (jenis, penugasan, ceklis jabatan) dan Master Tarif JP (simpan, hapus, terapkan) memicu `PayrollMasterChanged`; pendengarnya menyegarkan rincian tunjangan semua draf bulan ini dan mengisi tarif draf yang masih Rp 0. Slip dibayar atau dibatalkan tidak pernah berubah. "Terapkan ke pegawai" juga menimpa tarif draf pegawai itu. Tombol "Siapkan gaji" tetap ada untuk jadwal dan JP.
+2. **Tarif JP menurut aturan:** kolom baru `jp_rates.employment_status` (kosong = semua status). Tarif berlaku otomatis: tarif di profil pegawai (bila > 0) didahulukan; selain itu master aktif yang cocok unit dan status, yang paling spesifik menang (unit bernilai 2, status bernilai 1; seri: terbaru). Guru baru langsung bertarif tanpa "Terapkan" manual.
+3. **JP presensi otomatis:** `TeachingSessionService::autoRecord` mencatat hadir untuk setiap JP terjadwal pada hari sekolah yang sudah lewat (kemarin ke belakang) dalam rentang tahun ajaran aktif, melewati hari libur sekolah (`school_holidays.is_day_off`, per unit atau semua unit), tidak menyentuh JP yang sudah punya catatan (absen, pengganti, dilepas), dan idempoten (`insertOrIgnore` pada kunci unik). Dipanggil lazy setiap kali honor presensi dihitung, dan harian lewat `teaching-sessions:auto-record` (01:30 Makassar). Admin atau guru mengoreksi JP yang tidak diajar; catatan otomatis ditandai "Otomatis dari jadwal".
+3. Dasar honor bawaan tetap `schedule`; admin boleh memilih presensi kapan saja.
+
+### Dampak
+
+Satu migrasi aditif (`2026_12_10_000001`, kolom nullable). Tanpa izin baru. Tarif yang sudah terlanjur disalin ke profil pegawai tetap berlaku sebagai tarif khusus dan tidak ikut berubah bila master berubah (kecuali diterapkan ulang).
+
 ## ADR-076 — Penggajian tahap 1: panel kesiapan, satu tombol "Siapkan gaji", dialog slip terisi benar (Usulan Claude 2026-12-10; pemilik menyetujui tahap 1)
 
 **Status:** Usulan, dieksekusi di cabang `wip/siap-gaji`.

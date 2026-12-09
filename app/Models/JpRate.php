@@ -13,12 +13,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int|null $unit_id null = semua unit
+ * @property string|null $employment_status null = semua status ikatan kerja
  * @property string $name
  * @property int $amount
  * @property bool $is_active
  * @property-read Unit|null $unit
  */
-#[Fillable(['unit_id', 'name', 'amount', 'is_active'])]
+#[Fillable(['unit_id', 'employment_status', 'name', 'amount', 'is_active'])]
 class JpRate extends Model
 {
     /**

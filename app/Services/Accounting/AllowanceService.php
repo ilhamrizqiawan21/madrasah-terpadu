@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Accounting;
 
+use App\Events\PayrollMasterChanged;
 use App\Models\AcademicYear;
 use App\Models\AllowanceType;
 use App\Models\Classroom;
@@ -25,7 +26,17 @@ use Illuminate\Validation\ValidationException;
  */
 final class AllowanceService
 {
+    private bool $silent = false;
+
     public function __construct(private readonly AuditLogger $audit) {}
+
+    /** Draf gaji bulan ini disegarkan otomatis setiap kali master atau penugasan berubah (ADR-077). */
+    private function changed(User $actor): void
+    {
+        if (! $this->silent) {
+            PayrollMasterChanged::dispatch($actor->id);
+        }
+    }
 
     /**
      * @param  array{name: string, default_amount: int, source: string, unit_id: int|null, is_active: bool}  $data
@@ -38,7 +49,7 @@ final class AllowanceService
             throw ValidationException::withMessages(['name' => 'Sudah ada jenis tunjangan dengan nama ini.']);
         }
 
-        return DB::transaction(function () use ($data, $actor, $type): AllowanceType {
+        $result = DB::transaction(function () use ($data, $actor, $type): AllowanceType {
             if ($type === null) {
                 $type = AllowanceType::query()->create($data);
                 $this->audit->record('allowance_type.created', $type, null, $data, $actor->id);
@@ -50,6 +61,9 @@ final class AllowanceService
 
             return $type;
         });
+        $this->changed($actor);
+
+        return $result;
     }
 
     /**
@@ -76,7 +90,7 @@ final class AllowanceService
             throw ValidationException::withMessages(['staff_ids' => 'Ada pegawai yang tidak ditemukan atau berbeda unit dengan jenis tunjangan ini.']);
         }
 
-        return DB::transaction(function () use ($type, $staff, $amount, $startsOn, $endsOn, $actor): int {
+        $result = DB::transaction(function () use ($type, $staff, $amount, $startsOn, $endsOn, $actor): int {
             $created = 0;
             foreach ($staff as $s) {
                 $overlap = StaffAllowance::query()->where('allowance_type_id', $type->id)->where('staff_profile_id', $s->id)
@@ -96,6 +110,9 @@ final class AllowanceService
 
             return $created;
         });
+        $this->changed($actor);
+
+        return $result;
     }
 
     /** Mengubah nominal khusus dan masa berlaku penugasan; tidak boleh tumpang tindih dengan penugasan lain jenis yang sama. */
@@ -105,7 +122,7 @@ final class AllowanceService
             throw ValidationException::withMessages(['ends_on' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.']);
         }
 
-        return DB::transaction(function () use ($assignment, $amount, $startsOn, $endsOn, $actor): StaffAllowance {
+        $result = DB::transaction(function () use ($assignment, $amount, $startsOn, $endsOn, $actor): StaffAllowance {
             $overlap = StaffAllowance::query()->where('allowance_type_id', $assignment->allowance_type_id)
                 ->where('staff_profile_id', $assignment->staff_profile_id)->whereKeyNot($assignment->id)
                 ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $startsOn->toDateString()))
@@ -120,6 +137,9 @@ final class AllowanceService
 
             return $assignment;
         });
+        $this->changed($actor);
+
+        return $result;
     }
 
     /** Penugasan boleh dihapus selama belum tercatat di slip yang sudah dibayar atau dibatalkan. */
@@ -136,6 +156,7 @@ final class AllowanceService
         }
         $this->audit->record('staff_allowance.deleted', $assignment, ['type' => $assignment->allowance_type_id, 'staff_profile_id' => $assignment->staff_profile_id, 'amount' => $assignment->amount], null, $actor->id);
         $assignment->delete();
+        $this->changed($actor);
     }
 
     /** Jenis boleh dihapus selama belum pernah ditugaskan dan belum tercatat di slip mana pun. */
@@ -152,6 +173,7 @@ final class AllowanceService
         }
         $this->audit->record('allowance_type.deleted', $type, ['name' => $type->name, 'default_amount' => $type->default_amount], null, $actor->id);
         $type->delete();
+        $this->changed($actor);
     }
 
     /**
@@ -182,27 +204,33 @@ final class AllowanceService
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today->toDateString()))
             ->whereIn('allowance_type_id', $allowed)->get()->groupBy('allowance_type_id');
 
-        DB::transaction(function () use ($staff, $typeIds, $current, $allowed, $today, $actor): void {
-            foreach ($typeIds as $id) {
-                if ($current->has($id)) {
-                    continue;
+        $this->silent = true;
+        try {
+            DB::transaction(function () use ($staff, $typeIds, $current, $allowed, $today, $actor): void {
+                foreach ($typeIds as $id) {
+                    if ($current->has($id)) {
+                        continue;
+                    }
+                    $type = AllowanceType::query()->findOrFail($id);
+                    $this->assign($type, [$staff->id], null, $today, null, $actor);
                 }
-                $type = AllowanceType::query()->findOrFail($id);
-                $this->assign($type, [$staff->id], null, $today, null, $actor);
-            }
-            foreach ($allowed as $id) {
-                if (in_array($id, $typeIds, true) || ! $current->has($id)) {
-                    continue;
-                }
-                foreach ($current->get($id) as $row) {
-                    if ($row->starts_on->gte($today) && $this->assignmentDeletable($row)) {
-                        $this->deleteAssignment($row, $actor);
-                    } else {
-                        $this->end($row, $row->starts_on->gt($today->subDay()) ? $row->starts_on : $today->subDay(), $actor);
+                foreach ($allowed as $id) {
+                    if (in_array($id, $typeIds, true) || ! $current->has($id)) {
+                        continue;
+                    }
+                    foreach ($current->get($id) as $row) {
+                        if ($row->starts_on->gte($today) && $this->assignmentDeletable($row)) {
+                            $this->deleteAssignment($row, $actor);
+                        } else {
+                            $this->end($row, $row->starts_on->gt($today->subDay()) ? $row->starts_on : $today->subDay(), $actor);
+                        }
                     }
                 }
-            }
-        });
+            });
+        } finally {
+            $this->silent = false;
+        }
+        $this->changed($actor);
     }
 
     /**
@@ -229,6 +257,7 @@ final class AllowanceService
         $before = ['ends_on' => $assignment->ends_on?->toDateString()];
         $assignment->update(['ends_on' => $endsOn->toDateString()]);
         $this->audit->record('staff_allowance.ended', $assignment, $before, ['ends_on' => $endsOn->toDateString()], $actor->id);
+        $this->changed($actor);
     }
 
     /**

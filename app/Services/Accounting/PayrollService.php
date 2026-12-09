@@ -14,6 +14,7 @@ use App\Services\Academic\TeachingLoadService;
 use App\Services\Academic\TeachingSessionService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Settings\SettingsRepository;
+use App\Support\AppTimezone;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,21 @@ final class PayrollService
         private readonly AllowanceService $allowances,
         private readonly TeachingSessionService $sessions,
         private readonly SettingsRepository $settings,
+        private readonly JpRateService $rates,
     ) {}
+
+    /**
+     * JP yang dihitung honor pada dasar presensi. JP terjadwal yang sudah lewat otomatis dicatat hadir
+     * lebih dulu (ADR-077), jadi hanya JP yang tidak diajar yang perlu dikoreksi admin.
+     *
+     * @return array<int, int>
+     */
+    private function presenceCounts(CarbonImmutable $period): array
+    {
+        $this->sessions->autoRecord($period);
+
+        return $this->sessions->taughtCounts($period);
+    }
 
     /** Dasar honor JP: `schedule` (JP/minggu dari jadwal, ADR-044) atau `presence` (JP yang benar-benar diajar, ADR-074). */
     public function honorBasis(): string
@@ -122,9 +137,10 @@ final class PayrollService
             ->whereDate('period', $period->subMonthNoOverflow()->toDateString())->where('status', '!=', PayrollSlip::CANCELLED)
             ->get(['staff_profile_id', 'teaching_hours', 'teaching_hours_source'])->keyBy('staff_profile_id');
 
-        $presence = $this->honorBasis() === 'presence' ? $this->sessions->taughtCounts($period) : null;
+        $presence = $this->honorBasis() === 'presence' ? $this->presenceCounts($period) : null;
         $weekly = $this->loads->weeklyHours($period);
         $lineMap = $this->allowances->forMonthMany($staff, $period);
+        $rateMap = $this->rates->effectiveRates($staff);
         $created = 0;
         foreach ($staff as $s) {
             if ($this->activeSlipExists($s->id, $period)) {
@@ -142,7 +158,7 @@ final class PayrollService
             $deduction = $s->unit !== null ? $this->deductions->forMonth($s->user_id, $s->unit, $period) : ['total' => 0, 'note' => ''];
             $this->saveDraft($s, $period, [
                 'base_salary' => $s->base_salary, 'allowance' => $s->allowance + (int) array_sum(array_column($lines, 'amount')),
-                'allowance_lines' => $lines, 'hourly_rate' => $s->hourly_rate,
+                'allowance_lines' => $lines, 'hourly_rate' => $rateMap[$s->id] ?? $s->hourly_rate,
                 'teaching_hours' => $hours, 'teaching_hours_source' => $source,
                 'attendance_deduction' => $deduction['total'],
                 'notes' => $deduction['note'] !== '' ? $deduction['note'] : null,
@@ -160,7 +176,7 @@ final class PayrollService
      */
     public function refreshTeachingHours(int $unitId, CarbonImmutable $period, User $actor): int
     {
-        $presence = $this->honorBasis() === 'presence' ? $this->sessions->taughtCounts($period) : null;
+        $presence = $this->honorBasis() === 'presence' ? $this->presenceCounts($period) : null;
         $weekly = $this->loads->weeklyHours($period);
         $updated = 0;
         $drafts = PayrollSlip::query()->with('staff')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
@@ -219,7 +235,7 @@ final class PayrollService
     public function defaultHours(CarbonImmutable $period): array
     {
         if ($this->honorBasis() === 'presence') {
-            return collect($this->sessions->taughtCounts($period))
+            return collect($this->presenceCounts($period))
                 ->map(fn (int $hours): array => ['hours' => $hours, 'source' => PayrollSlip::HOURS_PRESENCE])->all();
         }
 
@@ -230,7 +246,7 @@ final class PayrollService
     /** Total JP yang tercatat mengajar bulan ini (dasar honor presensi). */
     public function presenceRecorded(CarbonImmutable $period): int
     {
-        return (int) array_sum($this->sessions->taughtCounts($period));
+        return (int) array_sum($this->presenceCounts($period));
     }
 
     /**
@@ -245,6 +261,7 @@ final class PayrollService
             ->where('status', PayrollSlip::DRAFT)->get();
         $lineMap = $this->allowances->forMonthMany($drafts->map(fn (PayrollSlip $p): StaffProfile => $p->staff)->values(), $period);
         $hours = $this->defaultHours($period);
+        $effective = $this->rates->effectiveRates($drafts->map(fn (PayrollSlip $p): StaffProfile => $p->staff)->values());
         $basis = $this->honorBasis() === 'presence' ? PayrollSlip::HOURS_PRESENCE : PayrollSlip::HOURS_SCHEDULE;
         $stale = [];
         foreach ($drafts as $slip) {
@@ -254,7 +271,8 @@ final class PayrollService
                 ? ($known ?? 0)
                 : ($known ?? ($slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE ? 0 : null));
             $hoursStale = $target !== null && ! ($target === $slip->teaching_hours && $slip->teaching_hours_source === $basis);
-            if (($lineMap[$slip->staff_profile_id] ?? []) !== $old || $hoursStale) {
+            $rateStale = $slip->hourly_rate === 0 && ($effective[$slip->staff_profile_id] ?? 0) > 0;
+            if (($lineMap[$slip->staff_profile_id] ?? []) !== $old || $hoursStale || $rateStale) {
                 $stale[] = $slip->id;
             }
         }
@@ -265,7 +283,7 @@ final class PayrollService
     /**
      * "Siapkan gaji bulan ini": buat draf yang belum ada, perbarui JP semua draf, lalu tunjangan.
      *
-     * @return array{created: int, hours: int, allowances: int}
+     * @return array{created: int, hours: int, allowances: int, rates: int}
      */
     public function prepare(int $unitId, CarbonImmutable $period, User $actor): array
     {
@@ -273,7 +291,50 @@ final class PayrollService
             'created' => $this->generateDrafts($unitId, $period, $actor),
             'hours' => $this->refreshTeachingHours($unitId, $period, $actor),
             'allowances' => $this->refreshAllowances($unitId, $period, $actor),
+            'rates' => $this->refreshRates($unitId, $period, $actor),
         ];
+    }
+
+    /**
+     * Isi tarif per JP draf dengan tarif yang berlaku (profil pegawai, lalu master menurut unit dan status).
+     * Draf yang tarifnya sudah terisi tidak diubah, kecuali pegawainya ada di $forceStaffIds.
+     *
+     * @param  list<int>  $forceStaffIds
+     */
+    public function refreshRates(int $unitId, CarbonImmutable $period, User $actor, array $forceStaffIds = []): int
+    {
+        $drafts = PayrollSlip::query()->with('staff')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
+            ->where('status', PayrollSlip::DRAFT)->get();
+        $effective = $this->rates->effectiveRates($drafts->map(fn (PayrollSlip $p): StaffProfile => $p->staff)->values());
+        $updated = 0;
+        foreach ($drafts as $slip) {
+            $rate = $effective[$slip->staff_profile_id] ?? 0;
+            if ($rate === $slip->hourly_rate || ($slip->hourly_rate > 0 && ! in_array($slip->staff_profile_id, $forceStaffIds, true))) {
+                continue;
+            }
+            $this->saveDraft($slip->staff, $slip->period, [
+                ...$slip->only(['base_salary', 'allowance', 'teaching_hours', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']),
+                'teaching_hours_source' => $slip->teaching_hours_source, 'hourly_rate' => $rate,
+            ], $actor, $slip);
+            $updated++;
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Menyegarkan draf bulan ini di semua unit setelah master tunjangan atau tarif berubah (ADR-077).
+     *
+     * @param  list<int>  $forceRateStaffIds
+     */
+    public function syncCurrentMonthDrafts(User $actor, array $forceRateStaffIds = []): void
+    {
+        $period = CarbonImmutable::now(AppTimezone::name())->startOfMonth()->startOfDay();
+        $unitIds = PayrollSlip::query()->whereDate('period', $period->toDateString())->where('status', PayrollSlip::DRAFT)->distinct()->pluck('unit_id');
+        foreach ($unitIds as $unitId) {
+            $this->refreshAllowances((int) $unitId, $period, $actor);
+            $this->refreshRates((int) $unitId, $period, $actor, $forceRateStaffIds);
+        }
     }
 
     public function deleteDraft(PayrollSlip $slip, User $actor): void

@@ -35,6 +35,11 @@ Schedule::job(new SendExamEligibilityReminders)
     ->timezone('Asia/Makassar')
     ->withoutOverlapping();
 
+Schedule::command('teaching-sessions:auto-record')
+    ->dailyAt('01:30')
+    ->timezone('Asia/Makassar')
+    ->withoutOverlapping();
+
 Schedule::command('wallet:verify-balances')
     ->dailyAt('01:00')
     ->timezone('Asia/Makassar')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Enums\EmploymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\JpRate;
 use App\Models\StaffProfile;
@@ -26,6 +27,7 @@ class JpRateController extends Controller
         return Inertia::render('admin/accounting/jp-rates', [
             'rates' => JpRate::query()->with('unit:id,code')->orderByDesc('is_active')->orderBy('name')->get()->map(fn (JpRate $r): array => [
                 'id' => $r->id, 'name' => $r->name, 'amount' => $r->amount, 'is_active' => $r->is_active, 'unit_id' => $r->unit_id, 'unit' => $r->unit?->code,
+                'employment_status' => $r->employment_status, 'employment_label' => $r->employment_status === null ? null : EmploymentStatus::tryFrom($r->employment_status)?->shortLabel(),
             ])->all(),
             'staffOptions' => StaffProfile::query()->with(['user:id,name', 'unit:id,code'])->whereNotNull('unit_id')
                 ->whereHas('user', fn ($q) => $q->where('is_active', true))->get()
@@ -35,6 +37,7 @@ class JpRateController extends Controller
                     'position' => $s->position, 'hourly_rate' => $s->hourly_rate,
                 ])->values()->all(),
             'unitOptions' => CashAccountController::unitOptions(),
+            'employmentOptions' => array_map(fn (EmploymentStatus $e): array => ['value' => $e->value, 'label' => $e->label()], EmploymentStatus::cases()),
         ]);
     }
 
@@ -73,7 +76,7 @@ class JpRateController extends Controller
     }
 
     /**
-     * @return array{name: string, amount: int, unit_id: int|null, is_active: bool}
+     * @return array{name: string, amount: int, unit_id: int|null, employment_status: string|null, is_active: bool}
      */
     private function validated(Request $request): array
     {
@@ -81,12 +84,14 @@ class JpRateController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:80'],
             'amount' => ['required', 'integer', 'min:0', 'max:100000000'],
             'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')],
+            'employment_status' => ['nullable', Rule::enum(EmploymentStatus::class)],
             'is_active' => ['required', 'boolean'],
-        ], [], ['name' => 'nama', 'amount' => 'tarif per JP', 'unit_id' => 'unit', 'is_active' => 'status']);
+        ], [], ['name' => 'nama', 'amount' => 'tarif per JP', 'unit_id' => 'unit', 'employment_status' => 'status ikatan kerja', 'is_active' => 'status']);
 
         return [
             'name' => trim((string) $data['name']), 'amount' => (int) $data['amount'],
-            'unit_id' => isset($data['unit_id']) ? (int) $data['unit_id'] : null, 'is_active' => (bool) $data['is_active'],
+            'unit_id' => isset($data['unit_id']) ? (int) $data['unit_id'] : null, 'employment_status' => isset($data['employment_status']) ? (string) $data['employment_status'] : null,
+            'is_active' => (bool) $data['is_active'],
         ];
     }
 }

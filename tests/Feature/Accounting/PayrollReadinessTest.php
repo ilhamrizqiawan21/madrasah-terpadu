@@ -82,6 +82,8 @@ test('panel kesiapan memperingatkan tarif Rp 0 dan presensi tanpa JP tercatat', 
     ($this->index)()->assertInertia(fn (Assert $page) => $page
         ->where('readiness.0.key', 'no_rate')->where('readiness.1.key', 'missing'));
 
+    // Jadwal mengajar kosong: tidak ada JP yang bisa dicatat otomatis (ADR-077).
+    LessonSchedule::query()->delete();
     app(SettingsRepository::class)->setMany(['payroll.honor_basis' => 'presence'], $this->treasurer);
     ($this->index)()->assertInertia(fn (Assert $page) => $page
         ->where('readiness.0.key', 'presence_empty')->where('readiness.0.action', 'use_schedule'));

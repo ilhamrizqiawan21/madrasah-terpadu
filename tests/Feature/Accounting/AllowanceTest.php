@@ -102,16 +102,16 @@ test('ambil ulang tunjangan memperbarui draf, slip lama tidak berubah saat maste
     $this->actingAs($this->treasurer)->post(route('admin.payroll.refresh-allowances'), ['unit_id' => $this->unit->id, 'month' => $this->month])->assertSessionHasNoErrors();
     expect($slip->fresh()->allowance)->toBe(350_000);
 
-    // Mengubah master tidak menyentuh rincian slip.
+    // ADR-077: draf mengikuti master secara otomatis (slip dibayar dibekukan, lihat PayrollAutomationTest).
     $this->actingAs($this->treasurer)->put(route('admin.allowances.types.update', $type), [
         'name' => 'Bendahara', 'default_amount' => 999_000, 'source' => 'manual', 'unit_id' => null, 'is_active' => true,
     ])->assertSessionHasNoErrors();
-    expect($slip->allowanceLines()->sole()->amount)->toBe(150_000);
+    expect($slip->allowanceLines()->sole()->amount)->toBe(999_000);
 
     $payload = ['base_salary' => 1_000_000, 'allowance' => 100_000, 'teaching_hours' => 0, 'hourly_rate' => 0, 'bonus' => 0, 'attendance_deduction' => 0, 'loan_deduction' => 0, 'other_deduction' => 0];
     $this->actingAs($this->treasurer)->put(route('admin.payroll.update', $slip), $payload)->assertSessionHasErrors('allowance');
-    $this->actingAs($this->treasurer)->put(route('admin.payroll.update', $slip), [...$payload, 'allowance' => 400_000])->assertSessionHasNoErrors();
-    expect($slip->fresh()->allowance)->toBe(400_000)->and($slip->allowanceLines()->count())->toBe(1);
+    $this->actingAs($this->treasurer)->put(route('admin.payroll.update', $slip), [...$payload, 'allowance' => 1_200_000])->assertSessionHasNoErrors();
+    expect($slip->fresh()->allowance)->toBe(1_200_000)->and($slip->allowanceLines()->count())->toBe(1);
 });
 
 test('guru tanpa izin penggajian tidak bisa membuka atau mengubah master tunjangan', function (): void {

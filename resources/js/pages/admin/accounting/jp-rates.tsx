@@ -32,6 +32,8 @@ type Rate = {
     is_active: boolean;
     unit_id: number | null;
     unit: string | null;
+    employment_status: string | null;
+    employment_label: string | null;
 };
 type Staff = {
     id: number;
@@ -41,14 +43,24 @@ type Staff = {
     position: string | null;
     hourly_rate: number;
 };
-type Props = { rates: Rate[]; staffOptions: Staff[]; unitOptions: Option[] };
+type Props = {
+    rates: Rate[];
+    staffOptions: Staff[];
+    unitOptions: Option[];
+    employmentOptions: Option[];
+};
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Akuntansi & Kas', href: JpRateController.index.url() },
     { title: 'Master Tarif JP', href: JpRateController.index.url() },
 ];
 
-export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
+export default function JpRates({
+    rates,
+    staffOptions,
+    unitOptions,
+    employmentOptions,
+}: Props) {
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Rate | null>(null);
     const [applyFor, setApplyFor] = useState<Rate | null>(null);
@@ -57,6 +69,7 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
         name: '',
         amount: '0',
         unit_id: 'all',
+        employment_status: 'all',
         is_active: true,
     });
     const applyForm = useForm<{ jp_rate_id: number; staff_ids: number[] }>({
@@ -80,6 +93,7 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
             name: '',
             amount: '0',
             unit_id: 'all',
+            employment_status: 'all',
             is_active: true,
         });
         setOpen(true);
@@ -91,6 +105,7 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
             name: r.name,
             amount: String(r.amount),
             unit_id: r.unit_id === null ? 'all' : String(r.unit_id),
+            employment_status: r.employment_status ?? 'all',
             is_active: r.is_active,
         });
         setOpen(true);
@@ -100,6 +115,8 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
         form.transform((d) => ({
             ...d,
             unit_id: d.unit_id === 'all' ? null : Number(d.unit_id),
+            employment_status:
+                d.employment_status === 'all' ? null : d.employment_status,
             amount: Number(d.amount || 0),
         }));
         const options = {
@@ -141,7 +158,12 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
                 <div>
                     <div className="font-medium text-foreground">{r.name}</div>
                     <div className="text-xs text-muted-foreground">
-                        {r.unit ?? 'Semua unit'}
+                        {[
+                            r.unit ?? 'Semua unit',
+                            r.employment_label ?? 'Semua status',
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </div>
                 </div>
             ),
@@ -206,7 +228,7 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
             <div className="space-y-6">
                 <PageHeader
                     title="Master Tarif JP"
-                    description="Tetapkan tarif honor per JP lalu terapkan sekaligus ke pegawai terpilih. Slip yang sudah dibuat tidak berubah."
+                    description="Tetapkan tarif honor per JP menurut unit dan status ikatan kerja; guru yang cocok langsung memakainya, dan draf gaji bulan ini ikut diperbarui. Slip yang sudah dibayar tidak berubah."
                     actions={
                         <Button type="button" onClick={openCreate}>
                             <Plus className="mr-1.5 size-4" />
@@ -288,6 +310,35 @@ export default function JpRates({ rates, staffOptions, unitOptions }: Props) {
                                 ))}
                             </SelectContent>
                         </Select>
+                    </div>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                        <Label>Status ikatan kerja</Label>
+                        <Select
+                            value={form.data.employment_status}
+                            onValueChange={(v) =>
+                                form.setData('employment_status', v)
+                            }
+                        >
+                            <SelectTrigger aria-label="Status ikatan kerja">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    Semua status
+                                </SelectItem>
+                                {employmentOptions.map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>
+                                        {o.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                            Tarif berlaku otomatis untuk guru yang cocok unit
+                            dan statusnya, tanpa perlu diterapkan satu per satu.
+                            Tarif yang diisi di profil pegawai tetap
+                            didahulukan.
+                        </p>
                     </div>
                 </div>
                 <div className="flex items-center justify-between rounded-md border border-border px-3 py-2">

@@ -14,6 +14,7 @@ use App\Services\Academic\TeachingLoadService;
 use App\Services\Accounting\AllowanceService;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
+use App\Services\Accounting\JpRateService;
 use App\Services\Accounting\PayrollService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -43,6 +44,7 @@ class PayrollController extends Controller
         private readonly SettingsRepository $settings,
         private readonly TeachingLoadService $loads,
         private readonly AllowanceService $allowances,
+        private readonly JpRateService $jpRates,
     ) {}
 
     public function index(Request $request): Response
@@ -56,6 +58,7 @@ class PayrollController extends Controller
 
         $hoursDefault = $unitId === 0 ? [] : $this->payroll->defaultHours($period);
         $lineMap = $unitId === 0 ? [] : $this->allowances->forMonthMany($staff, $period);
+        $rateMap = $this->jpRates->effectiveRates($staff);
         $rows = [];
         foreach ($staff as $s) {
             $lines = $lineMap[$s->id] ?? [];
@@ -63,13 +66,13 @@ class PayrollController extends Controller
             $rows[] = [
                 'staff_id' => $s->id, 'name' => $s->user->name, 'position' => $s->position, 'nip' => $s->nip,
                 'defaults' => [
-                    'base_salary' => $s->base_salary, 'allowance' => $s->allowance + (int) array_sum(array_column($lines, 'amount')), 'hourly_rate' => $s->hourly_rate,
+                    'base_salary' => $s->base_salary, 'allowance' => $s->allowance + (int) array_sum(array_column($lines, 'amount')), 'hourly_rate' => $rateMap[$s->id] ?? $s->hourly_rate,
                     'teaching_hours' => $hoursDefault[$s->user_id]['hours'] ?? 0, 'hours_source' => $hoursDefault[$s->user_id]['source'] ?? null,
                     'allowance_lines' => $lines,
                 ],
                 'slip' => $active === null ? null : self::presentSlip($active),
                 'cancelled' => $slips->where('staff_profile_id', $s->id)->where('status', PayrollSlip::CANCELLED)->count(),
-                ...self::teachingCheck($schedule[$s->user_id] ?? null, $active, $s->hourly_rate),
+                ...self::teachingCheck($schedule[$s->user_id] ?? null, $active, $rateMap[$s->id] ?? $s->hourly_rate),
             ];
         }
         // Slip pegawai yang sudah pindah unit / nonaktif tetap terlihat.
@@ -164,6 +167,7 @@ class PayrollController extends Controller
             $result['created'] > 0 ? "{$result['created']} draf dibuat" : null,
             $result['hours'] > 0 ? "JP {$result['hours']} draf diperbarui" : null,
             $result['allowances'] > 0 ? "tunjangan {$result['allowances']} draf diperbarui" : null,
+            $result['rates'] > 0 ? "tarif JP {$result['rates']} draf diperbarui" : null,
         ]);
 
         return CashAccountController::done($parts === [] ? 'Semua draf sudah sesuai data terkini.' : 'Gaji disiapkan: '.implode(', ', $parts).'.');
@@ -189,7 +193,7 @@ class PayrollController extends Controller
             ->where(fn ($q) => $q->where('base_salary', '>', 0)->orWhere('hourly_rate', '>', 0)->orWhereHas('allowances'))->count();
 
         if ($this->payroll->honorBasis() === 'presence' && $this->payroll->presenceRecorded($period) === 0) {
-            $add('presence_empty', 'warn', 'Dasar honor "presensi per JP" aktif, tetapi belum ada JP yang tercatat mengajar bulan ini. Honor JP semua guru akan Rp 0.', 'use_schedule', route('admin.teaching-sessions.index'), 'Buka Presensi Guru per JP');
+            $add('presence_empty', 'warn', 'Dasar honor "presensi per JP" aktif, tetapi belum ada JP yang tercatat bulan ini (jadwal mengajar kosong atau belum ada hari sekolah yang lewat). Honor JP semua guru akan Rp 0.', 'use_schedule', route('admin.teaching-sessions.index'), 'Buka Presensi Guru per JP');
         }
         if ($noRate > 0) {
             $add('no_rate', 'warn', "{$noRate} guru mengajar tetapi tarif per JP masih Rp 0.", null, route('admin.jp-rates.index'), 'Buka Master Tarif JP');

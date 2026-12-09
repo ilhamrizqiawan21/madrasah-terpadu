@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Services\Academic;
 
 use App\Enums\Permission;
+use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\LessonPeriod;
 use App\Models\LessonSchedule;
 use App\Models\LessonScheduleTeacher;
+use App\Models\SchoolHoliday;
 use App\Models\TeachingSession;
 use App\Models\User;
 use App\Notifications\TeachingSessionNotification;
@@ -139,6 +141,69 @@ final class TeachingSessionService
             TeachingSession::query()->insert($chunk);
         }
         $this->audit->record('teaching_session.bulk_taught', 'teaching_sessions', null, ['unit_id' => $unitId, 'date' => $date->toDateString(), 'count' => count($rows)], $actor->id);
+
+        return count($rows);
+    }
+
+    /**
+     * Mencatat otomatis "hadir mengajar" untuk setiap JP terjadwal pada hari-hari sekolah yang sudah lewat
+     * di bulan itu (ADR-077). JP yang sudah punya catatan (absen, pengganti, dilepas) tidak disentuh, dan
+     * hari libur sekolah dilewati. Admin cukup mengoreksi JP yang tidak diajar. Idempoten.
+     */
+    public function autoRecord(CarbonImmutable $period): int
+    {
+        $year = AcademicYear::query()->where('is_active', true)->first();
+        if ($year === null) {
+            return 0;
+        }
+        $yesterday = CarbonImmutable::now(AppTimezone::name())->startOfDay()->subDay();
+        $from = max($period->startOfMonth(), $year->starts_on->startOfDay());
+        $to = min($period->endOfMonth()->startOfDay(), $yesterday, $year->ends_on->startOfDay());
+        if ($from->gt($to)) {
+            return 0;
+        }
+
+        $classrooms = Classroom::query()->where('academic_year_id', $year->id)->where('is_active', true)->get(['id', 'unit_id'])->keyBy('id');
+        $cells = LessonSchedule::query()->with('teachers:id')->whereIn('classroom_id', $classrooms->keys())->get()->groupBy('weekday');
+        if ($cells->isEmpty()) {
+            return 0;
+        }
+        $holidays = [];
+        foreach (SchoolHoliday::query()->where('is_day_off', true)->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])->get(['unit_id', 'holiday_date']) as $h) {
+            $holidays[$h->holiday_date->toDateString().'|'.($h->unit_id ?? '*')] = true;
+        }
+        $existing = [];
+        foreach (TeachingSession::query()->whereBetween('session_date', [$from->toDateString(), $to->toDateString()])->get(['lesson_schedule_id', 'session_date', 'original_teacher_id']) as $e) {
+            $existing[$e->lesson_schedule_id.':'.$e->session_date->toDateString().':'.$e->original_teacher_id] = true;
+        }
+
+        $rows = [];
+        for ($day = $from; $day->lte($to); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            foreach ($cells->get($day->dayOfWeekIso, collect()) as $cell) {
+                $unitId = $classrooms->get($cell->classroom_id)?->unit_id;
+                if (isset($holidays[$date.'|*']) || ($unitId !== null && isset($holidays[$date.'|'.$unitId]))) {
+                    continue;
+                }
+                foreach ($cell->teachers as $teacher) {
+                    if (isset($existing[$cell->id.':'.$date.':'.$teacher->id])) {
+                        continue;
+                    }
+                    $rows[] = [
+                        'lesson_schedule_id' => $cell->id, 'session_date' => $date, 'classroom_id' => $cell->classroom_id,
+                        'subject_id' => $cell->subject_id, 'lesson_period_id' => $cell->lesson_period_id, 'original_teacher_id' => $teacher->id,
+                        'actual_teacher_id' => $teacher->id, 'status' => TeachingSession::TAUGHT, 'recorded_by' => null,
+                        'note' => 'Otomatis dari jadwal', 'created_at' => now(), 'updated_at' => now(),
+                    ];
+                }
+            }
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            TeachingSession::query()->insertOrIgnore($chunk);
+        }
+        if ($rows !== []) {
+            $this->audit->record('teaching_session.auto_recorded', 'teaching_sessions', null, ['month' => $period->format('Y-m'), 'count' => count($rows)], null);
+        }
 
         return count($rows);
     }
