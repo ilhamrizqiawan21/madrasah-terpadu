@@ -3,6 +3,28 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-074 — Honor JP berdasarkan JP yang benar-benar diajar: presensi per JP, guru pengganti, cek bentrok, lepas/ambil JP, master tarif (Usulan Claude 2026-12-09, permintaan klien lima butir; pemilik memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/honor-jp` atas perintah pemilik. Tidak membalik ADR-044: dasar honor lama (JP/minggu dari jadwal × tarif) tetap bawaan.
+
+### Konteks
+
+Honor bulanan sekarang = JP/minggu (jadwal) × tarif per JP (ADR-044). Klien ingin honor mengikuti siapa yang benar-benar mengajar, guru pengganti menerima honor JP yang diisinya, guru bisa melepas JP, dan tarif ditetapkan lewat master. Lima butir yang disepakati: (1) pengalihan honor ke pengganti, dihitung satu kali; (2) cek bentrok jadwal; (3) lepas JP + notifikasi + "war JP"; (4) master tarif + penerapan massal; (5) presensi guru per JP sebagai dasar honor.
+
+### Keputusan yang diusulkan
+
+1. **Sesi JP** (`teaching_sessions`): satu baris = satu sel jadwal untuk satu tanggal dan satu guru asal. Baris dibuat hanya saat ada tindakan (catat hadir/tidak hadir, lepas, ganti), tidak untuk semua tanggal. Status: `taught` (guru asal mengajar), `substituted` (diajar guru pengganti), `absent` (tidak ada yang mengajar), `open` (dilepas, menunggu pengambil). Unik per (sel, tanggal, guru asal).
+2. **Dasar honor** (pengaturan `payroll.honor_basis`): `schedule` (bawaan, ADR-044) atau `presence`. Pada `presence`, Jumlah JP slip = banyaknya sesi bulan itu yang diajar guru tersebut (`taught` oleh guru asal + `substituted` oleh pengganti) × tarif per JP. Sesi tanpa catatan tidak dibayar; admin memakai "Tandai semua hadir" untuk tanggal tertentu agar tidak mengetik satu per satu. Pada `schedule`, pengalihan honor tidak berlaku karena JP/minggu tidak mengenal tanggal.
+3. **Pengalihan honor (butir 1):** JP yang diisi pengganti dihitung sekali untuk pengganti dan tidak untuk guru asal. Admin dapat menetapkan pengganti langsung; guru dapat mengambil JP yang dilepas.
+4. **Cek bentrok (butir 2):** sebelum menetapkan atau mengambil JP, sistem menolak bila guru itu pada tanggal tersebut punya sel jadwal sendiri yang jamnya beririsan (semua unit; jam dibandingkan, bukan id slot) dan JP itu tidak sedang dilepas/diganti, atau sudah menjadi pengganti pada JP lain yang beririsan.
+5. **Lepas JP & war JP (butir 3):** guru melepas JP miliknya untuk hari ini atau mendatang; sistem mengirim notifikasi (database + web push mengikuti kategori Presensi) ke guru lain yang tidak bentrok pada jam itu. Pengambilan memakai transaksi dengan kunci baris; bila beberapa guru mengambil bersamaan, hanya satu berhasil dan yang lain mendapat pesan "sudah diambil". Pelepas dapat menarik kembali selama belum diambil, dan diberi tahu saat JP diambil.
+6. **Master tarif (butir 4):** `jp_rates` (nama, nominal, unit atau semua unit, aktif). "Terapkan" mengisi `staff_profiles.hourly_rate` pegawai terpilih sekaligus (diaudit); slip yang sudah ada tidak berubah.
+7. **Izin:** `teaching_sessions.manage` (admin, bendahara: presensi per JP, pengganti, ubah dasar honor via `payroll.manage`), `teaching_sessions.claim` (guru dan kepala unit: lepas dan ambil JP). Master tarif memakai `payroll.manage`.
+
+### Dampak
+
+Dua tabel baru (`jp_rates`, `teaching_sessions`) dan dua izin baru: setelah dipasang jalankan `RolesAndPermissionsSeeder`. Data lama tidak berubah; dasar honor tetap `schedule` sampai admin mengubahnya.
+
 ## ADR-073 — Master tunjangan pegawai dengan rincian di slip gaji (Usulan Claude 2026-12-09, permintaan klien; pemilik memerintahkan eksekusi, jawaban pemilik: riwayat ya, rincian di slip ya, bendahara dan admin boleh menetapkan)
 
 **Status:** Usulan, dieksekusi di cabang `wip/master-tunjangan` atas perintah pemilik.
