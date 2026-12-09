@@ -135,6 +135,7 @@
                     <ul class="mt-3 space-y-2.5 text-white/85">
                         @foreach (array_slice($menu, 0, 6) as $item)<li><a class="hover:text-white hover:underline" href="{{ $item['url'] }}">{{ $item['label'] }}</a></li>@endforeach
                         <li><a class="hover:text-white hover:underline" href="{{ $appUrl }}">Aplikasi sekolah</a></li>
+                        @if (app(\App\Services\Website\AndroidAppRelease::class)->current() !== null)<li><a class="hover:text-white hover:underline" href="{{ route('site.app') }}">Aplikasi Android</a></li>@endif
                     </ul>
                 </div>
             </div>

@@ -84,6 +84,15 @@ return [
         'timezone' => env('SITE_TIMEZONE', 'Asia/Makassar'),
     ],
 
+    // Aplikasi Android (TWA) yang diunduh dari situs publik. Berkas APK disimpan di luar
+    // public/ dan di luar git; hanya rute /aplikasi/unduh yang menyajikannya.
+    'android_app' => [
+        'path' => env('ANDROID_APK_PATH', storage_path('app/android/MadrasahTerpadu.apk')),
+        'version' => env('ANDROID_APK_VERSION', '1.0.0'),
+        'package' => 'com.dikolaka.madrasah',
+        'min_android' => '7.0',
+    ],
+
     // Perpustakaan: denda keterlambatan per hari per buku (aplikasi lama Rp 2.000/hari).
     'library' => [
         'fine_per_day' => (int) env('LIBRARY_FINE_PER_DAY', 2000),

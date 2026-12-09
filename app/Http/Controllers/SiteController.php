@@ -9,6 +9,7 @@ use App\Models\WebsiteEvent;
 use App\Models\WebsiteGalleryItem;
 use App\Models\WebsitePage;
 use App\Models\WebsitePost;
+use App\Services\Website\AndroidAppRelease;
 use App\Services\Website\SiteContent;
 use App\Support\Website\Markdown;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class SiteController extends Controller
 {
-    public function __construct(private readonly SiteContent $site) {}
+    public function __construct(
+        private readonly SiteContent $site,
+        private readonly AndroidAppRelease $androidApp,
+    ) {}
 
     public function home(): View
     {
@@ -42,6 +46,7 @@ class SiteController extends Controller
             'photos' => WebsiteGalleryItem::query()->where('type', WebsiteGalleryItem::TYPE_PHOTO)->latest()->limit(5)->get(),
             'downloads' => WebsiteDownload::query()->where('is_published', true)->latest()->limit(4)->get(),
             'ppdbWaves' => $this->site->openPpdbWaves(),
+            'androidApp' => $this->androidApp->current(),
             'meta' => ['title' => null, 'description' => $home?->meta_description],
         ] + $this->shared());
     }
@@ -138,6 +143,9 @@ class SiteController extends Controller
         }
         foreach (['/berita', '/agenda', '/galeri', '/unduhan', '/ppdb'] as $path) {
             $urls[] = url($path);
+        }
+        if ($this->androidApp->current() !== null) {
+            $urls[] = url('/aplikasi');
         }
         foreach (WebsitePost::query()->published()->pluck('slug') as $slug) {
             $urls[] = url('/berita/'.$slug);

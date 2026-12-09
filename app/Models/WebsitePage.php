@@ -27,7 +27,7 @@ class WebsitePage extends Model
     public const HOME_SLUG = 'beranda';
 
     /** Slug yang dipakai rute situs sendiri, jadi tidak boleh dipakai halaman. */
-    public const RESERVED_SLUGS = ['berita', 'agenda', 'galeri', 'unduhan', 'login', 'masuk', 'admin', 'wali', 'dashboard', 'sitemap', 'storage', 'build', 'kantin', 'gerbang', 'ujian'];
+    public const RESERVED_SLUGS = ['berita', 'agenda', 'galeri', 'unduhan', 'login', 'masuk', 'admin', 'wali', 'dashboard', 'sitemap', 'storage', 'build', 'kantin', 'gerbang', 'ujian', 'aplikasi'];
 
     /**
      * @return array<string, string>

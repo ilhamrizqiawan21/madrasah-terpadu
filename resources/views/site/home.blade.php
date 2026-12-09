@@ -57,6 +57,24 @@
         </section>
     @endif
 
+    @if (! empty($androidApp))
+        <section aria-labelledby="aplikasi-judul" class="mx-auto max-w-7xl px-5 pt-16 lg:px-8 lg:pt-20">
+            <div class="flex flex-col gap-6 rounded-[1.75rem] bg-primary-soft p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-start gap-5">
+                    <img src="{{ asset('favicon-512.png') }}" alt="" width="64" height="64" class="size-16 shrink-0 rounded-2xl shadow-sm">
+                    <div>
+                        <h2 id="aplikasi-judul" class="text-2xl font-extrabold tracking-tight sm:text-3xl">Aplikasi Android</h2>
+                        <p class="mt-2 max-w-xl text-ink-soft">Tagihan, presensi, dan pengumuman sekolah langsung dari ponsel. Masuk dengan akun yang sama seperti di situs ini.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-4 lg:shrink-0">
+                    <a href="{{ route('site.app.download') }}" class="inline-flex items-center justify-center rounded-full bg-primary px-5 py-3 font-semibold text-white transition hover:brightness-110">Unduh APK v{{ $androidApp['version'] }}</a>
+                    <a href="{{ route('site.app') }}" class="font-semibold text-primary hover:underline">Cara memasang</a>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @include('site.partials.blocks', ['blocks' => $blocks, 'skipFirstHero' => true])
 
     @if ($posts->isNotEmpty() || $events->isNotEmpty())

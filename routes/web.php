@@ -14,6 +14,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Gate\GateController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\PwaController;
+use App\Http\Controllers\SiteAppController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SitePpdbController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
@@ -31,6 +32,10 @@ Route::controller(SiteController::class)->name('site.')->group(function (): void
     Route::get('unduhan/{download}/berkas', 'download')->whereNumber('download')->middleware('throttle:60,1')->name('download');
     Route::get('sitemap.xml', 'sitemap')->name('sitemap');
 });
+
+// Aplikasi Android (TWA). Unduhan dibatasi per IP agar berkas ±3 MB tidak dipakai menghabiskan bandwidth.
+Route::get('aplikasi', [SiteAppController::class, 'show'])->name('site.app');
+Route::get('aplikasi/unduh', [SiteAppController::class, 'download'])->middleware('throttle:10,1')->name('site.app.download');
 
 // PPDB di situs publik (ADR-039).
 Route::controller(SitePpdbController::class)->prefix('ppdb')->name('site.ppdb.')->group(function (): void {
