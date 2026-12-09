@@ -67,9 +67,11 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::CashBookView,
                 PermissionEnum::CashBookManage,
                 PermissionEnum::PayrollManage,
+                PermissionEnum::TeachingSessionsManage,
                 PermissionEnum::CooperativeManage,
             ],
             RoleEnum::Teacher->value => [
+                PermissionEnum::TeachingSessionsClaim,
                 PermissionEnum::StudentsView,
                 PermissionEnum::AttendanceView,
                 PermissionEnum::AttendanceManage,
@@ -101,6 +103,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 PermissionEnum::CounselingManage,
             ],
             RoleEnum::UnitHead->value => [
+                PermissionEnum::TeachingSessionsClaim,
                 PermissionEnum::UsersView,
                 PermissionEnum::StudentsView,
                 PermissionEnum::PpdbView,

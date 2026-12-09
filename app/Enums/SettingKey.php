@@ -50,6 +50,7 @@ enum SettingKey: string
     case LetterheadContact = 'letterhead.contact';
     case LetterheadRightLogoPath = 'letterhead.right_logo_path';
     case LetterheadSigner = 'letterhead.signer_title';
+    case PayrollHonorBasis = 'payroll.honor_basis';
 
     public function label(): string
     {
@@ -94,6 +95,7 @@ enum SettingKey: string
             self::LetterheadContact => 'Kontak kop',
             self::LetterheadRightLogoPath => 'Logo kanan kop',
             self::LetterheadSigner => 'Jabatan penanda tangan',
+            self::PayrollHonorBasis => 'Dasar honor JP (jadwal atau presensi)',
         };
     }
 }

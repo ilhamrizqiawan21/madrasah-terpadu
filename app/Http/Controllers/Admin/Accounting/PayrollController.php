@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
 use App\Models\PayrollSlip;
@@ -88,6 +89,7 @@ class PayrollController extends Controller
             'filters' => ['unit' => $unitId, 'month' => $period->format('Y-m')],
             'monthLabel' => $period->translatedFormat('F Y'),
             'unitOptions' => CashAccountController::unitOptions(),
+            'honorBasis' => $this->payroll->honorBasis(),
             'fundingAccounts' => $unitId === 0 ? [] : CashAccount::query()->where('unit_id', $unitId)->where('direction', CashAccount::IN)
                 ->where('is_active', true)->where(fn ($q) => $q->whereNull('system_key')->orWhereNotIn('system_key', CashAccount::RESTRICTED_FUNDING))
                 ->orderBy('code')->orderBy('name')->get()
@@ -142,6 +144,17 @@ class PayrollController extends Controller
         $count = $this->payroll->refreshTeachingHours((int) $data['unit_id'], self::month((string) $data['month']), CashAccountController::actor($request));
 
         return CashAccountController::done($count === 0 ? 'Jumlah JP draf sudah sesuai jadwal mengajar.' : "Jumlah JP {$count} draf diperbarui dari jadwal mengajar.");
+    }
+
+    /** Ubah dasar honor JP (jadwal atau presensi per JP). */
+    public function setHonorBasis(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['basis' => ['required', Rule::in(['schedule', 'presence'])]], [], ['basis' => 'dasar honor']);
+        $this->settings->setMany([SettingKey::PayrollHonorBasis->value => $data['basis']], CashAccountController::actor($request));
+
+        return CashAccountController::done($data['basis'] === 'presence'
+            ? 'Honor JP kini dihitung dari JP yang benar-benar diajar (presensi per JP). Tekan "Ambil JP" untuk memperbarui draf.'
+            : 'Honor JP kembali dihitung dari JP/minggu di jadwal mengajar.');
     }
 
     /** Hitung ulang rincian tunjangan draf bulan ini dari Master Tunjangan. */
@@ -282,7 +295,9 @@ class PayrollController extends Controller
             $warnings[] = "Mengajar {$jp} JP/minggu tetapi tarif per JP masih Rp 0.";
         }
         if ($slip !== null && $slip->status === PayrollSlip::DRAFT) {
-            if ($scheduleJp !== null && $slip->teaching_hours !== $scheduleJp) {
+            if ($slip->teaching_hours_source === PayrollSlip::HOURS_PRESENCE) {
+                // Honor dari presensi per JP: JP/minggu jadwal hanya informasi.
+            } elseif ($scheduleJp !== null && $slip->teaching_hours !== $scheduleJp) {
                 $warnings[] = "JP di slip {$slip->teaching_hours}, jadwal {$scheduleJp} JP/minggu.";
             } elseif ($scheduleJp === null && $slip->teaching_hours_source === PayrollSlip::HOURS_PREVIOUS && $slip->teaching_hours > 0) {
                 $warnings[] = 'JP disalin dari slip bulan lalu; tidak ada di jadwal mengajar.';

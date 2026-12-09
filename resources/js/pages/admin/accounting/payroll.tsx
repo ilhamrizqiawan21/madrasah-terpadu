@@ -51,7 +51,12 @@ type Slip = {
     allowance: number;
     allowance_lines: { name: string; amount: number }[];
     teaching_hours: number;
-    teaching_hours_source: 'schedule' | 'previous' | 'manual' | null;
+    teaching_hours_source:
+        | 'schedule'
+        | 'previous'
+        | 'manual'
+        | 'presence'
+        | null;
     hourly_rate: number;
     bonus: number;
     attendance_deduction: number;
@@ -87,6 +92,7 @@ const HOURS_SOURCE: Record<string, string> = {
     schedule: 'dari jadwal',
     previous: 'salinan bulan lalu',
     manual: 'diisi manual',
+    presence: 'dari presensi per JP',
 };
 type Option = { value: string; label: string };
 type Props = {
@@ -102,6 +108,7 @@ type Props = {
     filters: { unit: number; month: string };
     monthLabel: string;
     unitOptions: Option[];
+    honorBasis: 'schedule' | 'presence';
     fundingAccounts: { id: number; name: string; balance: number }[];
     cashBoxOptions: {
         id: number;
@@ -134,6 +141,7 @@ export default function Payroll(props: Props) {
         filters,
         monthLabel,
         unitOptions,
+        honorBasis,
         fundingAccounts,
         cashBoxOptions,
         today,
@@ -293,7 +301,7 @@ export default function Payroll(props: Props) {
         },
         {
             key: 'jp',
-            label: 'JP/minggu',
+            label: honorBasis === 'presence' ? 'JP bulan ini' : 'JP/minggu',
             render: (r) => {
                 const jp = r.slip ? r.slip.teaching_hours : r.schedule_jp;
                 const source = r.slip?.teaching_hours_source
@@ -490,7 +498,11 @@ export default function Payroll(props: Props) {
                                 type="button"
                                 variant="outline"
                                 disabled={filters.unit === 0}
-                                title="Isi Jumlah JP semua draf bulan ini dari jadwal mengajar (JP per minggu)"
+                                title={
+                                    honorBasis === 'presence'
+                                        ? 'Isi Jumlah JP semua draf bulan ini dari JP yang benar-benar diajar (presensi per JP)'
+                                        : 'Isi Jumlah JP semua draf bulan ini dari jadwal mengajar (JP per minggu)'
+                                }
                                 onClick={() =>
                                     router.post(
                                         PayrollController.refreshHours.url(),
@@ -506,7 +518,31 @@ export default function Payroll(props: Props) {
                                     className="size-4"
                                     strokeWidth={1.75}
                                 />
-                                Ambil JP dari jadwal
+                                {honorBasis === 'presence'
+                                    ? 'Ambil JP dari presensi'
+                                    : 'Ambil JP dari jadwal'}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                title="Ubah dasar honor JP: jadwal mingguan atau JP yang benar-benar diajar"
+                                onClick={() =>
+                                    router.post(
+                                        PayrollController.setHonorBasis.url(),
+                                        {
+                                            basis:
+                                                honorBasis === 'presence'
+                                                    ? 'schedule'
+                                                    : 'presence',
+                                        },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Dasar honor:{' '}
+                                {honorBasis === 'presence'
+                                    ? 'presensi per JP'
+                                    : 'jadwal'}
                             </Button>
                             <Button asChild variant="ghost">
                                 <Link href={TeachingLoadController.index.url()}>

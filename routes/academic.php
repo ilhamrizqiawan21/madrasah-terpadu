@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\RoomBookingController;
 use App\Http\Controllers\Admin\TeacherAvailabilityController;
 use App\Http\Controllers\Admin\TeachingLoadController;
 use App\Http\Controllers\Admin\TeachingModuleController;
+use App\Http\Controllers\Admin\TeachingSessionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -149,6 +150,28 @@ Route::middleware('permission:'.Permission::RoomsBook->value)
         Route::get('/', 'index')->name('room-bookings.index');
         Route::post('/', 'store')->name('room-bookings.store');
         Route::delete('{booking}', 'destroy')->whereNumber('booking')->name('room-bookings.destroy');
+    });
+
+// Presensi guru per JP, guru pengganti, lepas/ambil JP (ADR-074).
+Route::prefix('akademik/presensi-guru-jp')
+    ->middleware(['permission:'.Permission::TeachingSessionsManage->value])
+    ->controller(TeachingSessionController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('teaching-sessions.index');
+        Route::post('catat', 'record')->name('teaching-sessions.record');
+        Route::post('pengganti', 'substitute')->name('teaching-sessions.substitute');
+        Route::post('tandai-semua', 'markAll')->name('teaching-sessions.mark-all');
+        Route::delete('{session}', 'clear')->whereNumber('session')->name('teaching-sessions.clear');
+    });
+
+Route::prefix('akademik/jp-pengganti')
+    ->middleware(['permission:'.Permission::TeachingSessionsClaim->value])
+    ->controller(TeachingSessionController::class)
+    ->group(function (): void {
+        Route::get('/', 'mine')->name('teaching-sessions.mine');
+        Route::post('lepas', 'release')->name('teaching-sessions.release');
+        Route::post('{session}/ambil', 'claim')->whereNumber('session')->name('teaching-sessions.claim');
+        Route::delete('{session}', 'withdraw')->whereNumber('session')->name('teaching-sessions.withdraw');
     });
 
 // Beban mengajar guru (mapel, kelas, JP/minggu): untuk pengelola jadwal dan bendahara penggajian.

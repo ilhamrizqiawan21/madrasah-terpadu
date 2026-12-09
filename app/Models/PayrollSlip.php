@@ -59,6 +59,9 @@ class PayrollSlip extends Model
 
     public const string HOURS_MANUAL = 'manual';
 
+    /** JP yang benar-benar diajar bulan itu, dari presensi per JP (ADR-074). */
+    public const string HOURS_PRESENCE = 'presence';
+
     /** Komponen yang diisi bendahara, urut tampilan. */
     public const array EARNINGS = ['base_salary' => 'Gaji pokok', 'allowance' => 'Tunjangan', 'bonus' => 'Bonus / insentif'];
 

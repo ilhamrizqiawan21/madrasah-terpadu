@@ -200,6 +200,12 @@ Indeks (`status`,`due_date`), (`student_id`,`status`), (`deleted_at`). Sisa = `a
 - `staff_allowances`: `allowance_type_id`, `staff_profile_id`, `amount` (null = nominal bawaan), `starts_on`, `ends_on` (null = berjalan), `assigned_by`. Diakhiri, tidak dihapus (riwayat).
 - `payroll_slip_allowances`: salinan rincian per slip (`payroll_slip_id`, `allowance_type_id` nullable, `name`, `amount`). `payroll_slips.allowance` tetap total tunjangan (tetap profil + rincian).
 
+### Honor JP berdasarkan presensi (ADR-074)
+
+- `jp_rates`: `unit_id` (null = semua unit), `name`, `amount`, `is_active`. "Terapkan" menyalin `amount` ke `staff_profiles.hourly_rate` pegawai terpilih (diaudit).
+- `teaching_sessions`: satu JP bertanggal per guru asal: `lesson_schedule_id` (null bila sel dihapus), `session_date`, `classroom_id`, `subject_id`, `lesson_period_id`, `original_teacher_id`, `actual_teacher_id`, `status` (`taught`|`substituted`|`absent`|`open`), `released_at`, `claimed_at`, `recorded_by`, `note`. Unik (`lesson_schedule_id`, `session_date`, `original_teacher_id`). Baris dibuat hanya saat ada tindakan.
+- Pengaturan `payroll.honor_basis` (`schedule` bawaan | `presence`); slip dengan `teaching_hours_source = presence` berisi JP yang diajar bulan itu.
+
 ## E. Pembayaran online (Fase 7)
 
 ### `payment_orders` (T-702)

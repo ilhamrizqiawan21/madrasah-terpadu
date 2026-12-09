@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\Accounting\CashBoxController;
 use App\Http\Controllers\Admin\Accounting\ExternalIncomeController;
 use App\Http\Controllers\Admin\Accounting\FinanceReportController;
 use App\Http\Controllers\Admin\Accounting\JournalController;
+use App\Http\Controllers\Admin\Accounting\JpRateController;
 use App\Http\Controllers\Admin\Accounting\LedgerAccountController;
 use App\Http\Controllers\Admin\Accounting\LedgerReportController;
 use App\Http\Controllers\Admin\Accounting\PayrollController;
@@ -134,6 +135,7 @@ Route::prefix('akuntansi/penggajian')
         Route::post('/', 'store')->name('payroll.store');
         Route::post('buat-draf', 'generate')->name('payroll.generate');
         Route::post('ambil-jp', 'refreshHours')->name('payroll.refresh-hours');
+        Route::post('dasar-honor', 'setHonorBasis')->name('payroll.honor-basis');
         Route::post('ambil-tunjangan', 'refreshAllowances')->name('payroll.refresh-allowances');
         Route::post('bayar', 'pay')->name('payroll.pay');
         Route::put('{slip}', 'update')->whereNumber('slip')->name('payroll.update');
@@ -154,6 +156,17 @@ Route::prefix('akuntansi/master-tunjangan')
         Route::put('jenis/{type}', 'updateType')->whereNumber('type')->name('allowances.types.update');
         Route::post('tugaskan', 'assign')->name('allowances.assign');
         Route::post('{assignment}/akhiri', 'end')->whereNumber('assignment')->name('allowances.end');
+    });
+
+// Master tarif JP (ADR-074): izin penggajian.
+Route::prefix('akuntansi/master-tarif-jp')
+    ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
+    ->controller(JpRateController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('jp-rates.index');
+        Route::post('/', 'store')->name('jp-rates.store');
+        Route::put('{rate}', 'update')->whereNumber('rate')->name('jp-rates.update');
+        Route::post('terapkan', 'apply')->name('jp-rates.apply');
     });
 
 // Laporan keuangan (grup Laporan di sidebar).

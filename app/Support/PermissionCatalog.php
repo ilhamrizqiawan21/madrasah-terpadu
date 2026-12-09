@@ -68,7 +68,9 @@ final class PermissionCatalog
             ]],
             ['label' => 'Akuntansi & Kas', 'rows' => [
                 self::row('Pos akun, buku kas, pemasukan lain, BOS & ZIS', P::CashBookView, P::CashBookManage),
-                self::row('Penggajian pegawai', null, P::PayrollManage),
+                self::row('Penggajian pegawai & master tarif JP', null, P::PayrollManage),
+                self::row('Presensi guru per JP & guru pengganti', null, P::TeachingSessionsManage),
+                self::row('Lepas & ambil JP pengganti (guru)', null, P::TeachingSessionsClaim),
             ]],
             ['label' => 'Keuangan Siswa', 'rows' => [
                 self::row('Jenis & tarif biaya, diskon', null, P::FeeTypesManage),

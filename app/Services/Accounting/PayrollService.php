@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Accounting;
 
+use App\Enums\SettingKey;
 use App\Models\CashAccount;
 use App\Models\PayrollSlip;
 use App\Models\PayrollSlipAllowance;
 use App\Models\StaffProfile;
 use App\Models\User;
 use App\Services\Academic\TeachingLoadService;
+use App\Services\Academic\TeachingSessionService;
 use App\Services\Audit\AuditLogger;
+use App\Services\Settings\SettingsRepository;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +34,15 @@ final class PayrollService
         private readonly AttendanceDeductionCalculator $deductions,
         private readonly TeachingLoadService $loads,
         private readonly AllowanceService $allowances,
+        private readonly TeachingSessionService $sessions,
+        private readonly SettingsRepository $settings,
     ) {}
+
+    /** Dasar honor JP: `schedule` (JP/minggu dari jadwal, ADR-044) atau `presence` (JP yang benar-benar diajar, ADR-074). */
+    public function honorBasis(): string
+    {
+        return $this->settings->get(SettingKey::PayrollHonorBasis, 'schedule') === 'presence' ? 'presence' : 'schedule';
+    }
 
     public function expenseAccount(int $unitId): CashAccount
     {
@@ -111,6 +122,7 @@ final class PayrollService
             ->whereDate('period', $period->subMonthNoOverflow()->toDateString())->where('status', '!=', PayrollSlip::CANCELLED)
             ->get(['staff_profile_id', 'teaching_hours', 'teaching_hours_source'])->keyBy('staff_profile_id');
 
+        $presence = $this->honorBasis() === 'presence' ? $this->sessions->taughtCounts($period) : null;
         $weekly = $this->loads->weeklyHours($period);
         $lineMap = $this->allowances->forMonthMany($staff, $period);
         $created = 0;
@@ -120,6 +132,7 @@ final class PayrollService
             }
             $last = $previous->get($s->id);
             [$hours, $source] = match (true) {
+                $presence !== null => [$presence[$s->user_id] ?? 0, PayrollSlip::HOURS_PRESENCE],
                 isset($weekly[$s->user_id]) => [$weekly[$s->user_id], PayrollSlip::HOURS_SCHEDULE],
                 $last?->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE => [0, PayrollSlip::HOURS_SCHEDULE],
                 $last !== null && $last->teaching_hours > 0 => [$last->teaching_hours, PayrollSlip::HOURS_PREVIOUS],
@@ -147,19 +160,22 @@ final class PayrollService
      */
     public function refreshTeachingHours(int $unitId, CarbonImmutable $period, User $actor): int
     {
+        $presence = $this->honorBasis() === 'presence' ? $this->sessions->taughtCounts($period) : null;
         $weekly = $this->loads->weeklyHours($period);
         $updated = 0;
         $drafts = PayrollSlip::query()->with('staff')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
             ->where('status', PayrollSlip::DRAFT)->get();
         foreach ($drafts as $slip) {
-            $hours = $weekly[$slip->staff->user_id]
-                ?? ($slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE ? 0 : null);
-            if ($hours === null || ($hours === $slip->teaching_hours && $slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE)) {
+            $source = $presence !== null ? PayrollSlip::HOURS_PRESENCE : PayrollSlip::HOURS_SCHEDULE;
+            $hours = $presence !== null
+                ? ($presence[$slip->staff->user_id] ?? 0)
+                : ($weekly[$slip->staff->user_id] ?? ($slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE ? 0 : null));
+            if ($hours === null || ($hours === $slip->teaching_hours && $slip->teaching_hours_source === $source)) {
                 continue;
             }
             $this->saveDraft($slip->staff, $slip->period, [
                 ...$slip->only(['base_salary', 'allowance', 'hourly_rate', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']),
-                'teaching_hours' => $hours, 'teaching_hours_source' => PayrollSlip::HOURS_SCHEDULE,
+                'teaching_hours' => $hours, 'teaching_hours_source' => $source,
             ], $actor, $slip);
             $updated++;
         }
