@@ -133,6 +133,7 @@ Route::prefix('akuntansi/penggajian')
     ->group(function (): void {
         Route::get('/', 'index')->name('payroll.index');
         Route::post('/', 'store')->name('payroll.store');
+        Route::post('siapkan', 'prepare')->name('payroll.prepare');
         Route::post('buat-draf', 'generate')->name('payroll.generate');
         Route::post('ambil-jp', 'refreshHours')->name('payroll.refresh-hours');
         Route::post('dasar-honor', 'setHonorBasis')->name('payroll.honor-basis');

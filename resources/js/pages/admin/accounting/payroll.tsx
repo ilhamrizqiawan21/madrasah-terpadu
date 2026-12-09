@@ -2,10 +2,12 @@ import { Head, router, useForm, Link } from '@inertiajs/react';
 import {
     BadgeCheck,
     Ban,
-    CalendarClock,
     FilePlus2,
+    Info,
+    MoreHorizontal,
     Pencil,
     Printer,
+    Sparkles,
     Trash2,
     TriangleAlert,
     Users,
@@ -29,6 +31,12 @@ import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -79,6 +87,9 @@ type Row = {
         base_salary: number;
         allowance: number;
         hourly_rate: number;
+        teaching_hours: number;
+        hours_source: 'schedule' | 'presence' | null;
+        allowance_lines: { name: string; amount: number }[];
     } | null;
     slip: Slip | null;
     cancelled: number;
@@ -93,6 +104,14 @@ const HOURS_SOURCE: Record<string, string> = {
     previous: 'salinan bulan lalu',
     manual: 'diisi manual',
     presence: 'dari presensi per JP',
+};
+type Readiness = {
+    key: string;
+    level: 'warn' | 'info';
+    text: string;
+    action: 'prepare' | 'use_schedule' | null;
+    href: string | null;
+    href_label: string | null;
 };
 type Option = { value: string; label: string };
 type Props = {
@@ -109,6 +128,7 @@ type Props = {
     monthLabel: string;
     unitOptions: Option[];
     honorBasis: 'schedule' | 'presence';
+    readiness: Readiness[];
     fundingAccounts: { id: number; name: string; balance: number }[];
     cashBoxOptions: {
         id: number;
@@ -142,6 +162,7 @@ export default function Payroll(props: Props) {
         monthLabel,
         unitOptions,
         honorBasis,
+        readiness,
         fundingAccounts,
         cashBoxOptions,
         today,
@@ -212,11 +233,17 @@ export default function Payroll(props: Props) {
             },
         );
 
+    const post = (url: string, data: Record<string, string | number> = {}) =>
+        router.post(url, data, { preserveScroll: true });
+    const scope = { unit_id: filters.unit, month: filters.month };
+    const prepare = () => post(PayrollController.prepare.url(), scope);
+    const setBasis = (basis: 'schedule' | 'presence') =>
+        post(PayrollController.setHonorBasis.url(), { basis });
+
     const openEdit = (r: Row) => {
         form.clearErrors();
         const src = r.slip ?? {
             ...r.defaults,
-            teaching_hours: 0,
             bonus: 0,
             attendance_deduction: 0,
             loan_deduction: 0,
@@ -475,103 +502,78 @@ export default function Payroll(props: Props) {
                             />
                             <Button
                                 type="button"
-                                variant="outline"
                                 disabled={filters.unit === 0}
-                                onClick={() =>
-                                    router.post(
-                                        PayrollController.generate.url(),
-                                        {
-                                            unit_id: filters.unit,
-                                            month: filters.month,
-                                        },
-                                        { preserveScroll: true },
-                                    )
-                                }
+                                title="Buat draf yang belum ada, perbarui JP, lalu perbarui tunjangan semua draf bulan ini"
+                                onClick={prepare}
                             >
-                                <FilePlus2
+                                <Sparkles
                                     className="size-4"
                                     strokeWidth={1.75}
                                 />
-                                Buat draf semua pegawai
+                                Siapkan gaji bulan ini
                             </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={filters.unit === 0}
-                                title={
-                                    honorBasis === 'presence'
-                                        ? 'Isi Jumlah JP semua draf bulan ini dari JP yang benar-benar diajar (presensi per JP)'
-                                        : 'Isi Jumlah JP semua draf bulan ini dari jadwal mengajar (JP per minggu)'
-                                }
-                                onClick={() =>
-                                    router.post(
-                                        PayrollController.refreshHours.url(),
-                                        {
-                                            unit_id: filters.unit,
-                                            month: filters.month,
-                                        },
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                <CalendarClock
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                />
-                                {honorBasis === 'presence'
-                                    ? 'Ambil JP dari presensi'
-                                    : 'Ambil JP dari jadwal'}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                title="Ubah dasar honor JP: jadwal mingguan atau JP yang benar-benar diajar"
-                                onClick={() =>
-                                    router.post(
-                                        PayrollController.setHonorBasis.url(),
-                                        {
-                                            basis:
-                                                honorBasis === 'presence'
-                                                    ? 'schedule'
-                                                    : 'presence',
-                                        },
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                Dasar honor:{' '}
-                                {honorBasis === 'presence'
-                                    ? 'presensi per JP'
-                                    : 'jadwal'}
-                            </Button>
-                            <Button asChild variant="ghost">
-                                <Link href={TeachingLoadController.index.url()}>
-                                    Lihat beban mengajar
-                                </Link>
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={filters.unit === 0}
-                                title="Perbarui rincian tunjangan semua draf bulan ini dari Master Tunjangan"
-                                onClick={() =>
-                                    router.post(
-                                        PayrollController.refreshAllowances.url(),
-                                        {
-                                            unit_id: filters.unit,
-                                            month: filters.month,
-                                        },
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                Ambil tunjangan
-                            </Button>
-                            <Button asChild variant="ghost">
-                                <Link href={AllowanceController.index.url()}>
-                                    Master Tunjangan
-                                </Link>
-                            </Button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button type="button" variant="outline">
+                                        <MoreHorizontal
+                                            className="size-4"
+                                            strokeWidth={1.75}
+                                        />
+                                        Lainnya
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                        disabled={filters.unit === 0}
+                                        onSelect={() =>
+                                            post(
+                                                PayrollController.generate.url(),
+                                                scope,
+                                            )
+                                        }
+                                    >
+                                        Buat draf saja
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        disabled={filters.unit === 0}
+                                        onSelect={() =>
+                                            post(
+                                                PayrollController.refreshHours.url(),
+                                                scope,
+                                            )
+                                        }
+                                    >
+                                        {honorBasis === 'presence'
+                                            ? 'Perbarui JP dari presensi'
+                                            : 'Perbarui JP dari jadwal'}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        disabled={filters.unit === 0}
+                                        onSelect={() =>
+                                            post(
+                                                PayrollController.refreshAllowances.url(),
+                                                scope,
+                                            )
+                                        }
+                                    >
+                                        Perbarui tunjangan dari master
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link
+                                            href={TeachingLoadController.index.url()}
+                                        >
+                                            Lihat beban mengajar
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link
+                                            href={AllowanceController.index.url()}
+                                        >
+                                            Master Tunjangan
+                                        </Link>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </>
                     }
                 />
@@ -604,6 +606,101 @@ export default function Payroll(props: Props) {
                         aria-label="Bulan gaji"
                     />
                 </div>
+
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                    <Info className="size-4 shrink-0" aria-hidden="true" />
+                    <span>
+                        Honor JP dihitung dari{' '}
+                        <strong className="font-medium text-foreground">
+                            {honorBasis === 'presence'
+                                ? 'JP yang tercatat mengajar (presensi per JP)'
+                                : 'jadwal mengajar (JP per minggu × tarif)'}
+                        </strong>
+                        .
+                    </span>
+                    <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto p-0"
+                        onClick={() =>
+                            setBasis(
+                                honorBasis === 'presence'
+                                    ? 'schedule'
+                                    : 'presence',
+                            )
+                        }
+                    >
+                        Ubah ke{' '}
+                        {honorBasis === 'presence'
+                            ? 'jadwal mengajar'
+                            : 'presensi per JP'}
+                    </Button>
+                </p>
+
+                {readiness.length > 0 && (
+                    <section
+                        aria-label="Kesiapan gaji"
+                        className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-xs"
+                    >
+                        <h2 className="text-sm font-semibold">
+                            Yang perlu dicek sebelum gaji dibayar
+                        </h2>
+                        <ul className="space-y-2">
+                            {readiness.map((item) => (
+                                <li
+                                    key={item.key}
+                                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+                                >
+                                    {item.level === 'warn' ? (
+                                        <TriangleAlert
+                                            className="size-4 shrink-0 text-warning"
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <Info
+                                            className="size-4 shrink-0 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    <span className="min-w-0 flex-1">
+                                        {item.text}
+                                    </span>
+                                    {item.action === 'prepare' && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={prepare}
+                                        >
+                                            Siapkan gaji
+                                        </Button>
+                                    )}
+                                    {item.action === 'use_schedule' && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => setBasis('schedule')}
+                                        >
+                                            Pakai jadwal mengajar
+                                        </Button>
+                                    )}
+                                    {item.href && (
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="outline"
+                                        >
+                                            <Link href={item.href}>
+                                                {item.href_label}
+                                            </Link>
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 <section
                     aria-label={`Ringkasan ${monthLabel}`}
@@ -742,6 +839,42 @@ export default function Payroll(props: Props) {
                                 className="tabular-nums"
                             />
                             <InputError message={form.errors[key]} />
+                            {key === 'teaching_hours' && editing && (
+                                <p className="text-xs text-muted-foreground">
+                                    {editing.slip
+                                        ? editing.slip.teaching_hours_source
+                                            ? HOURS_SOURCE[
+                                                  editing.slip
+                                                      .teaching_hours_source
+                                              ]
+                                            : null
+                                        : editing.defaults?.hours_source
+                                          ? HOURS_SOURCE[
+                                                editing.defaults.hours_source
+                                            ]
+                                          : 'belum ada di jadwal atau presensi'}
+                                </p>
+                            )}
+                            {key === 'allowance' &&
+                                !editing?.slip &&
+                                (editing?.defaults?.allowance_lines.length ??
+                                    0) > 0 && (
+                                    <ul className="space-y-0.5 text-xs text-muted-foreground">
+                                        {editing?.defaults?.allowance_lines.map(
+                                            (l, i) => (
+                                                <li
+                                                    key={`${l.name}-${i}`}
+                                                    className="flex justify-between gap-2"
+                                                >
+                                                    <span>{l.name}</span>
+                                                    <span className="tabular-nums">
+                                                        {formatRupiah(l.amount)}
+                                                    </span>
+                                                </li>
+                                            ),
+                                        )}
+                                    </ul>
+                                )}
                             {key === 'allowance' &&
                                 (editing?.slip?.allowance_lines.length ?? 0) >
                                     0 && (

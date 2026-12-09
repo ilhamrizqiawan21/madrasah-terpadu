@@ -11,6 +11,7 @@ use App\Models\PayrollSlip;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Services\Academic\TeachingLoadService;
+use App\Services\Accounting\AllowanceService;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\PayrollService;
@@ -41,6 +42,7 @@ class PayrollController extends Controller
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
         private readonly TeachingLoadService $loads,
+        private readonly AllowanceService $allowances,
     ) {}
 
     public function index(Request $request): Response
@@ -52,12 +54,19 @@ class PayrollController extends Controller
         $slips = $this->slipsFor($unitId, $period);
         $schedule = $unitId === 0 ? [] : $this->loads->weeklyHoursByUnit($period);
 
+        $hoursDefault = $unitId === 0 ? [] : $this->payroll->defaultHours($period);
+        $lineMap = $unitId === 0 ? [] : $this->allowances->forMonthMany($staff, $period);
         $rows = [];
         foreach ($staff as $s) {
+            $lines = $lineMap[$s->id] ?? [];
             $active = $slips->first(fn (PayrollSlip $p): bool => $p->staff_profile_id === $s->id && $p->status !== PayrollSlip::CANCELLED);
             $rows[] = [
                 'staff_id' => $s->id, 'name' => $s->user->name, 'position' => $s->position, 'nip' => $s->nip,
-                'defaults' => ['base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate],
+                'defaults' => [
+                    'base_salary' => $s->base_salary, 'allowance' => $s->allowance + (int) array_sum(array_column($lines, 'amount')), 'hourly_rate' => $s->hourly_rate,
+                    'teaching_hours' => $hoursDefault[$s->user_id]['hours'] ?? 0, 'hours_source' => $hoursDefault[$s->user_id]['source'] ?? null,
+                    'allowance_lines' => $lines,
+                ],
                 'slip' => $active === null ? null : self::presentSlip($active),
                 'cancelled' => $slips->where('staff_profile_id', $s->id)->where('status', PayrollSlip::CANCELLED)->count(),
                 ...self::teachingCheck($schedule[$s->user_id] ?? null, $active, $s->hourly_rate),
@@ -72,6 +81,7 @@ class PayrollController extends Controller
         }
 
         $active = $slips->where('status', '!=', PayrollSlip::CANCELLED);
+        $readiness = $unitId === 0 ? [] : $this->readiness($rows, $unitId, $period);
         $balances = $unitId === 0 ? [] : $this->ledger->fundingBalances($unitId);
 
         return Inertia::render('admin/accounting/payroll', [
@@ -90,6 +100,7 @@ class PayrollController extends Controller
             'monthLabel' => $period->translatedFormat('F Y'),
             'unitOptions' => CashAccountController::unitOptions(),
             'honorBasis' => $this->payroll->honorBasis(),
+            'readiness' => $readiness,
             'fundingAccounts' => $unitId === 0 ? [] : CashAccount::query()->where('unit_id', $unitId)->where('direction', CashAccount::IN)
                 ->where('is_active', true)->where(fn ($q) => $q->whereNull('system_key')->orWhereNotIn('system_key', CashAccount::RESTRICTED_FUNDING))
                 ->orderBy('code')->orderBy('name')->get()
@@ -103,7 +114,14 @@ class PayrollController extends Controller
     {
         $data = $this->validateSlip($request, true);
         $staff = StaffProfile::query()->findOrFail((int) $data['staff_profile_id']);
-        $this->payroll->saveDraft($staff, self::month((string) $data['month']), $data, CashAccountController::actor($request));
+        $period = self::month((string) $data['month']);
+        // Rincian tunjangan dan sumber JP dihitung server (ADR-076), bukan dari kiriman klien.
+        $data['allowance_lines'] = $this->allowances->forMonth($staff, $period);
+        $default = $this->payroll->defaultHours($period)[$staff->user_id] ?? null;
+        if ($default !== null && $default['hours'] > 0 && $default['hours'] === (int) $data['teaching_hours']) {
+            $data['teaching_hours_source'] = $default['source'];
+        }
+        $this->payroll->saveDraft($staff, $period, $data, CashAccountController::actor($request));
 
         return CashAccountController::done('Draf slip gaji disimpan.');
     }
@@ -132,6 +150,61 @@ class PayrollController extends Controller
         $count = $this->payroll->generateDrafts((int) $data['unit_id'], self::month((string) $data['month']), CashAccountController::actor($request));
 
         return CashAccountController::done($count === 0 ? 'Semua pegawai sudah punya slip bulan ini.' : "{$count} draf slip dibuat dari data pegawai.");
+    }
+
+    /** "Siapkan gaji bulan ini": buat draf, perbarui JP, lalu tunjangan (ADR-076). */
+    public function prepare(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'month' => ['required', 'date_format:Y-m'],
+        ]);
+        $result = $this->payroll->prepare((int) $data['unit_id'], self::month((string) $data['month']), CashAccountController::actor($request));
+        $parts = array_filter([
+            $result['created'] > 0 ? "{$result['created']} draf dibuat" : null,
+            $result['hours'] > 0 ? "JP {$result['hours']} draf diperbarui" : null,
+            $result['allowances'] > 0 ? "tunjangan {$result['allowances']} draf diperbarui" : null,
+        ]);
+
+        return CashAccountController::done($parts === [] ? 'Semua draf sudah sesuai data terkini.' : 'Gaji disiapkan: '.implode(', ', $parts).'.');
+    }
+
+    /**
+     * Daftar cek kesiapan gaji bulan ini (ADR-076): tiap butir berisi teks dan, bila ada, aksi atau tautan perbaikan.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{key: string, level: string, text: string, action: string|null, href: string|null, href_label: string|null}>
+     */
+    private function readiness(array $rows, int $unitId, CarbonImmutable $period): array
+    {
+        $items = [];
+        $add = function (string $key, string $level, string $text, ?string $action = null, ?string $href = null, ?string $hrefLabel = null) use (&$items): void {
+            $items[] = ['key' => $key, 'level' => $level, 'text' => $text, 'action' => $action, 'href' => $href, 'href_label' => $hrefLabel];
+        };
+
+        $missing = count(array_filter($rows, fn (array $r): bool => $r['slip'] === null && $r['defaults'] !== null));
+        $stale = count($this->payroll->staleDraftIds($unitId, $period));
+        $noRate = count(array_filter($rows, fn (array $r): bool => array_filter($r['warnings'], fn (string $w): bool => str_contains($w, 'tarif per JP masih Rp 0')) !== []));
+        $noUnit = StaffProfile::query()->whereNull('unit_id')->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->where(fn ($q) => $q->where('base_salary', '>', 0)->orWhere('hourly_rate', '>', 0)->orWhereHas('allowances'))->count();
+
+        if ($this->payroll->honorBasis() === 'presence' && $this->payroll->presenceRecorded($period) === 0) {
+            $add('presence_empty', 'warn', 'Dasar honor "presensi per JP" aktif, tetapi belum ada JP yang tercatat mengajar bulan ini. Honor JP semua guru akan Rp 0.', 'use_schedule', route('admin.teaching-sessions.index'), 'Buka Presensi Guru per JP');
+        }
+        if ($noRate > 0) {
+            $add('no_rate', 'warn', "{$noRate} guru mengajar tetapi tarif per JP masih Rp 0.", null, route('admin.jp-rates.index'), 'Buka Master Tarif JP');
+        }
+        if ($noUnit > 0) {
+            $add('no_unit', 'warn', "{$noUnit} pegawai aktif bergaji belum punya unit sehingga tidak bisa digaji. Pilih unitnya di Guru & Staf.", null, route('admin.users.index'), 'Buka Guru & Staf');
+        }
+        if ($missing > 0) {
+            $add('missing', 'info', "{$missing} pegawai belum punya slip bulan ini.", 'prepare');
+        }
+        if ($stale > 0) {
+            $add('stale', 'info', "{$stale} draf belum memuat JP atau tunjangan terbaru.", 'prepare');
+        }
+
+        return $items;
     }
 
     /** Isi ulang Jumlah JP draf bulan ini dari jadwal mengajar (honor = JP/minggu × tarif per JP). */

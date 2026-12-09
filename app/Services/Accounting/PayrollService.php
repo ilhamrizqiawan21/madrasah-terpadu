@@ -211,6 +211,71 @@ final class PayrollService
         return $updated;
     }
 
+    /**
+     * Jumlah JP bawaan tiap guru (id pengguna) menurut dasar honor aktif: presensi per JP atau jadwal (JP/minggu).
+     *
+     * @return array<int, array{hours: int, source: string}>
+     */
+    public function defaultHours(CarbonImmutable $period): array
+    {
+        if ($this->honorBasis() === 'presence') {
+            return collect($this->sessions->taughtCounts($period))
+                ->map(fn (int $hours): array => ['hours' => $hours, 'source' => PayrollSlip::HOURS_PRESENCE])->all();
+        }
+
+        return collect($this->loads->weeklyHours($period))
+            ->map(fn (int $hours): array => ['hours' => $hours, 'source' => PayrollSlip::HOURS_SCHEDULE])->all();
+    }
+
+    /** Total JP yang tercatat mengajar bulan ini (dasar honor presensi). */
+    public function presenceRecorded(CarbonImmutable $period): int
+    {
+        return (int) array_sum($this->sessions->taughtCounts($period));
+    }
+
+    /**
+     * Id draf yang isinya berbeda dari data terkini: rincian tunjangan tidak sama dengan master, atau
+     * JP (bersumber jadwal/presensi) tidak sama dengan dasar honor aktif.
+     *
+     * @return list<int>
+     */
+    public function staleDraftIds(int $unitId, CarbonImmutable $period): array
+    {
+        $drafts = PayrollSlip::query()->with(['staff', 'allowanceLines'])->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
+            ->where('status', PayrollSlip::DRAFT)->get();
+        $lineMap = $this->allowances->forMonthMany($drafts->map(fn (PayrollSlip $p): StaffProfile => $p->staff)->values(), $period);
+        $hours = $this->defaultHours($period);
+        $basis = $this->honorBasis() === 'presence' ? PayrollSlip::HOURS_PRESENCE : PayrollSlip::HOURS_SCHEDULE;
+        $stale = [];
+        foreach ($drafts as $slip) {
+            $old = $slip->allowanceLines->map(fn (PayrollSlipAllowance $l): array => ['allowance_type_id' => $l->allowance_type_id, 'name' => $l->name, 'amount' => $l->amount])->all();
+            $known = $hours[$slip->staff->user_id]['hours'] ?? null;
+            $target = $basis === PayrollSlip::HOURS_PRESENCE
+                ? ($known ?? 0)
+                : ($known ?? ($slip->teaching_hours_source === PayrollSlip::HOURS_SCHEDULE ? 0 : null));
+            $hoursStale = $target !== null && ! ($target === $slip->teaching_hours && $slip->teaching_hours_source === $basis);
+            if (($lineMap[$slip->staff_profile_id] ?? []) !== $old || $hoursStale) {
+                $stale[] = $slip->id;
+            }
+        }
+
+        return $stale;
+    }
+
+    /**
+     * "Siapkan gaji bulan ini": buat draf yang belum ada, perbarui JP semua draf, lalu tunjangan.
+     *
+     * @return array{created: int, hours: int, allowances: int}
+     */
+    public function prepare(int $unitId, CarbonImmutable $period, User $actor): array
+    {
+        return [
+            'created' => $this->generateDrafts($unitId, $period, $actor),
+            'hours' => $this->refreshTeachingHours($unitId, $period, $actor),
+            'allowances' => $this->refreshAllowances($unitId, $period, $actor),
+        ];
+    }
+
     public function deleteDraft(PayrollSlip $slip, User $actor): void
     {
         DB::transaction(function () use ($slip, $actor): void {

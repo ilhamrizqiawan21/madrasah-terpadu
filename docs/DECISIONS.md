@@ -3,6 +3,22 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-076 — Penggajian tahap 1: panel kesiapan, satu tombol "Siapkan gaji", dialog slip terisi benar (Usulan Claude 2026-12-10; pemilik menyetujui tahap 1)
+
+**Status:** Usulan, dieksekusi di cabang `wip/siap-gaji`.
+
+### Konteks
+
+Admin bingung karena sumber angka tersebar (jadwal, presensi, profil, master) dan urutan tombol harus diketahui sendiri. Temuan produksi: dasar honor "presensi per JP" aktif tanpa satu pun JP tercatat, sehingga draf semua guru berisi 0 JP; dialog "Buat slip" per pegawai hanya membaca profil (JP 0, tunjangan master tidak tampil).
+
+### Keputusan
+
+1. **Panel kesiapan** di atas tabel Penggajian: daftar cek dengan angka dan satu aksi per butir (pegawai belum bersip, guru mengajar bertarif Rp 0, presensi aktif tanpa JP tercatat, pegawai aktif tanpa unit, draf yang belum memuat tunjangan/JP terbaru).
+2. **Satu tombol "Siapkan gaji bulan ini"**: membuat draf yang belum ada, memperbarui JP semua draf, lalu memperbarui tunjangan, dalam urutan itu. Tombol lepas masuk menu "Lainnya".
+3. **Dialog "Buat slip" terisi**: Jumlah JP sesuai dasar honor aktif (dengan keterangan sumber), tunjangan master sebagai rincian, dan rincian itu ikut tersimpan. Rincian dihitung server, bukan dari kiriman klien.
+4. **Dasar honor** tampil sebagai keterangan tetap ("Honor dihitung dari: jadwal mengajar / presensi per JP") dengan tombol ubah, bukan tombol berlabel ambigu.
+5. Aturan honor tidak berubah (ADR-044, ADR-074). Tanpa migrasi dan tanpa izin baru. Tahap 2 (draf otomatis mengikuti master, tarif berdasarkan aturan, JP presensi otomatis dari jadwal) belum termasuk.
+
 ## ADR-075 — Ceklis jabatan & tunjangan di form pegawai (Usulan Claude 2026-12-09, jawaban klien lewat WhatsApp; pemilik memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/ceklis-jabatan`.
