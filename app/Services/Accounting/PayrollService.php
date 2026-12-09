@@ -6,6 +6,7 @@ namespace App\Services\Accounting;
 
 use App\Models\CashAccount;
 use App\Models\PayrollSlip;
+use App\Models\PayrollSlipAllowance;
 use App\Models\StaffProfile;
 use App\Models\User;
 use App\Services\Academic\TeachingLoadService;
@@ -29,6 +30,7 @@ final class PayrollService
         private readonly AuditLogger $audit,
         private readonly AttendanceDeductionCalculator $deductions,
         private readonly TeachingLoadService $loads,
+        private readonly AllowanceService $allowances,
     ) {}
 
     public function expenseAccount(int $unitId): CashAccount
@@ -37,7 +39,9 @@ final class PayrollService
     }
 
     /**
-     * @param  array<string, int|string|null>  $components
+     * `allowance_lines` (opsional) mengganti rincian tunjangan slip; tanpa kunci itu rincian lama dipertahankan.
+     *
+     * @param  array<string, mixed>  $components
      */
     public function saveDraft(StaffProfile $staff, CarbonImmutable $period, array $components, User $actor, ?PayrollSlip $slip = null): PayrollSlip
     {
@@ -64,6 +68,10 @@ final class PayrollService
                 'loan_deduction' => (int) ($components['loan_deduction'] ?? 0), 'other_deduction' => (int) ($components['other_deduction'] ?? 0),
                 'notes' => self::clean(isset($components['notes']) ? (string) $components['notes'] : null),
             ];
+            $lines = $this->allowanceLinesFor($components, $slip);
+            if ($attrs['allowance'] < array_sum(array_column($lines, 'amount'))) {
+                throw ValidationException::withMessages(['allowance' => 'Tunjangan tidak boleh kurang dari jumlah rincian tunjangan ('.Money::format((int) array_sum(array_column($lines, 'amount'))).').']);
+            }
             $probe = new PayrollSlip($attrs);
             if ($probe->net() < 0) {
                 throw ValidationException::withMessages(['other_deduction' => 'Total potongan melebihi pendapatan kotor '.Money::format($probe->gross()).'.']);
@@ -76,6 +84,12 @@ final class PayrollService
                 ]);
             } else {
                 $slip->update($attrs);
+            }
+            if (array_key_exists('allowance_lines', $components)) {
+                $slip->allowanceLines()->delete();
+                foreach ($lines as $line) {
+                    PayrollSlipAllowance::query()->create(['payroll_slip_id' => $slip->id, ...$line]);
+                }
             }
             $this->audit->record('payroll.draft_saved', $slip, null, ['net' => $slip->net()], $actor->id);
 
@@ -98,6 +112,7 @@ final class PayrollService
             ->get(['staff_profile_id', 'teaching_hours', 'teaching_hours_source'])->keyBy('staff_profile_id');
 
         $weekly = $this->loads->weeklyHours($period);
+        $lineMap = $this->allowances->forMonthMany($staff, $period);
         $created = 0;
         foreach ($staff as $s) {
             if ($this->activeSlipExists($s->id, $period)) {
@@ -110,9 +125,11 @@ final class PayrollService
                 $last !== null && $last->teaching_hours > 0 => [$last->teaching_hours, PayrollSlip::HOURS_PREVIOUS],
                 default => [0, null],
             };
+            $lines = $lineMap[$s->id] ?? [];
             $deduction = $s->unit !== null ? $this->deductions->forMonth($s->user_id, $s->unit, $period) : ['total' => 0, 'note' => ''];
             $this->saveDraft($s, $period, [
-                'base_salary' => $s->base_salary, 'allowance' => $s->allowance, 'hourly_rate' => $s->hourly_rate,
+                'base_salary' => $s->base_salary, 'allowance' => $s->allowance + (int) array_sum(array_column($lines, 'amount')),
+                'allowance_lines' => $lines, 'hourly_rate' => $s->hourly_rate,
                 'teaching_hours' => $hours, 'teaching_hours_source' => $source,
                 'attendance_deduction' => $deduction['total'],
                 'notes' => $deduction['note'] !== '' ? $deduction['note'] : null,
@@ -143,6 +160,34 @@ final class PayrollService
             $this->saveDraft($slip->staff, $slip->period, [
                 ...$slip->only(['base_salary', 'allowance', 'hourly_rate', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes']),
                 'teaching_hours' => $hours, 'teaching_hours_source' => PayrollSlip::HOURS_SCHEDULE,
+            ], $actor, $slip);
+            $updated++;
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Hitung ulang rincian tunjangan semua draf bulan ini dari master (tunjangan tetap profil dan
+     * selisih manual tetap dipertahankan). Slip terbayar tidak diubah.
+     */
+    public function refreshAllowances(int $unitId, CarbonImmutable $period, User $actor): int
+    {
+        $drafts = PayrollSlip::query()->with(['staff', 'allowanceLines'])->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
+            ->where('status', PayrollSlip::DRAFT)->get();
+        $lineMap = $this->allowances->forMonthMany($drafts->map(fn (PayrollSlip $p): StaffProfile => $p->staff)->values(), $period);
+        $updated = 0;
+        foreach ($drafts as $slip) {
+            $new = $lineMap[$slip->staff_profile_id] ?? [];
+            $old = $slip->allowanceLines->map(fn (PayrollSlipAllowance $l): array => ['allowance_type_id' => $l->allowance_type_id, 'name' => $l->name, 'amount' => $l->amount])->all();
+            if ($new === $old) {
+                continue;
+            }
+            $fixed = max(0, $slip->allowance - (int) array_sum(array_column($old, 'amount')));
+            $this->saveDraft($slip->staff, $slip->period, [
+                ...$slip->only(['base_salary', 'bonus', 'attendance_deduction', 'loan_deduction', 'other_deduction', 'notes', 'teaching_hours', 'hourly_rate']),
+                'teaching_hours_source' => $slip->teaching_hours_source,
+                'allowance' => $fixed + (int) array_sum(array_column($new, 'amount')), 'allowance_lines' => $new,
             ], $actor, $slip);
             $updated++;
         }
@@ -219,6 +264,32 @@ final class PayrollService
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $components
+     * @return list<array{allowance_type_id: int|null, name: string, amount: int}>
+     */
+    private function allowanceLinesFor(array $components, ?PayrollSlip $slip): array
+    {
+        $lines = [];
+        if (array_key_exists('allowance_lines', $components) && is_array($components['allowance_lines'])) {
+            foreach ($components['allowance_lines'] as $line) {
+                $lines[] = [
+                    'allowance_type_id' => isset($line['allowance_type_id']) ? (int) $line['allowance_type_id'] : null,
+                    'name' => (string) $line['name'], 'amount' => (int) $line['amount'],
+                ];
+            }
+
+            return $lines;
+        }
+        if ($slip !== null) {
+            foreach ($slip->allowanceLines as $l) {
+                $lines[] = ['allowance_type_id' => $l->allowance_type_id, 'name' => $l->name, 'amount' => $l->amount];
+            }
+        }
+
+        return $lines;
+    }
+
     private function activeSlipExists(int $staffId, CarbonImmutable $period): bool
     {
         return PayrollSlip::query()->where('staff_profile_id', $staffId)->whereDate('period', $period->toDateString())
@@ -229,7 +300,7 @@ final class PayrollService
      * Asal Jumlah JP: sumber yang dikirim pemanggil (draf otomatis), selain itu tetap seperti
      * slip lama bila JP tidak berubah, atau `manual` bila bendahara mengubah/mengisi JP sendiri.
      *
-     * @param  array<string, int|string|null>  $components
+     * @param  array<string, mixed>  $components
      */
     private static function hoursSource(array $components, ?PayrollSlip $slip): ?string
     {

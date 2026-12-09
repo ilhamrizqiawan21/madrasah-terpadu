@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Slip gaji satu pegawai untuk satu bulan (ADR-030 §7). Draf boleh diubah/dihapus; slip dibayar
@@ -97,6 +98,14 @@ class PayrollSlip extends Model
     public function cashEntry(): BelongsTo
     {
         return $this->belongsTo(CashEntry::class);
+    }
+
+    /**
+     * @return HasMany<PayrollSlipAllowance, $this>
+     */
+    public function allowanceLines(): HasMany
+    {
+        return $this->hasMany(PayrollSlipAllowance::class)->orderBy('id');
     }
 
     public function teachingPay(): int

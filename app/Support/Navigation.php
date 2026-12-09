@@ -388,6 +388,7 @@ final class Navigation
                     ['label' => 'Data Transaksi', 'route' => 'admin.transactions.index', 'permission' => Permission::CashBookView->value.'|'.Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Pemasukan Lain', 'route' => 'admin.external-income.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Penggajian', 'route' => 'admin.payroll.index', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
+                    ['label' => 'Master Tunjangan', 'route' => 'admin.allowances.index', 'permission' => Permission::PayrollManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'Zakat & Infak (ZIS)', 'route' => 'admin.zis.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['section' => 'Dana BOS', 'label' => 'Dana BOS Masuk', 'route' => 'admin.bos-tranches.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],
                     ['label' => 'RKAS BOS', 'route' => 'admin.bos-rkas.index', 'permission' => Permission::CashBookManage->value, 'feature' => Feature::CashBook],

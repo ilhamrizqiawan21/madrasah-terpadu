@@ -144,6 +144,18 @@ class PayrollController extends Controller
         return CashAccountController::done($count === 0 ? 'Jumlah JP draf sudah sesuai jadwal mengajar.' : "Jumlah JP {$count} draf diperbarui dari jadwal mengajar.");
     }
 
+    /** Hitung ulang rincian tunjangan draf bulan ini dari Master Tunjangan. */
+    public function refreshAllowances(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('is_active', true)],
+            'month' => ['required', 'date_format:Y-m'],
+        ]);
+        $count = $this->payroll->refreshAllowances((int) $data['unit_id'], self::month((string) $data['month']), CashAccountController::actor($request));
+
+        return CashAccountController::done($count === 0 ? 'Rincian tunjangan draf sudah sesuai Master Tunjangan.' : "Rincian tunjangan {$count} draf diperbarui dari Master Tunjangan.");
+    }
+
     public function pay(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -173,7 +185,16 @@ class PayrollController extends Controller
         $slip->load(['staff.user', 'unit']);
         $identity = $this->settings->identity();
 
-        $earnings = [['Gaji pokok', $slip->base_salary], ['Tunjangan', $slip->allowance]];
+        $slip->load('allowanceLines');
+        $lines = $slip->allowanceLines;
+        $fixed = $slip->allowance - (int) $lines->sum('amount');
+        $earnings = [['Gaji pokok', $slip->base_salary]];
+        if ($lines->isEmpty() || $fixed > 0) {
+            $earnings[] = [$lines->isEmpty() ? 'Tunjangan' : 'Tunjangan tetap', $fixed];
+        }
+        foreach ($lines as $line) {
+            $earnings[] = ['Tunjangan '.$line->name, $line->amount];
+        }
         if ($slip->teaching_hours > 0) {
             $earnings[] = ["Honor mengajar ({$slip->teaching_hours} JP × ".Money::format($slip->hourly_rate).')', $slip->teachingPay()];
         }
@@ -280,7 +301,7 @@ class PayrollController extends Controller
      */
     private function slipsFor(int $unitId, CarbonImmutable $period): Collection
     {
-        return PayrollSlip::query()->with('staff.user:id,name')->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
+        return PayrollSlip::query()->with(['staff.user:id,name', 'allowanceLines'])->where('unit_id', $unitId)->whereDate('period', $period->toDateString())
             ->orderBy('id')->get()->toBase();
     }
 
@@ -291,7 +312,7 @@ class PayrollController extends Controller
     {
         return [
             'id' => $p->id, 'number' => $p->number(), 'status' => $p->status,
-            'base_salary' => $p->base_salary, 'allowance' => $p->allowance, 'teaching_hours' => $p->teaching_hours,
+            'base_salary' => $p->base_salary, 'allowance' => $p->allowance, 'allowance_lines' => $p->allowanceLines->map(fn ($l): array => ['name' => $l->name, 'amount' => $l->amount])->all(), 'teaching_hours' => $p->teaching_hours,
             'hourly_rate' => $p->hourly_rate, 'bonus' => $p->bonus, 'attendance_deduction' => $p->attendance_deduction,
             'loan_deduction' => $p->loan_deduction, 'other_deduction' => $p->other_deduction, 'notes' => $p->notes,
             'gross' => $p->gross(), 'deductions' => $p->deductions(), 'net' => $p->net(),

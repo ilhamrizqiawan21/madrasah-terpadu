@@ -194,6 +194,12 @@ Indeks (`status`,`due_date`), (`student_id`,`status`), (`deleted_at`). Sisa = `a
 
 `exam_period_id`, `student_id`, `reason text`, `granted_by → users` (hanya admin), `granted_at`, `revoked_by null`, `revoked_at null`. Unik aktif per (`exam_period_id`,`student_id`). Diaudit.
 
+### Master tunjangan (ADR-073)
+
+- `allowance_types`: `unit_id` (null = semua unit), `name`, `default_amount`, `source` (`manual`|`homeroom`), `is_active`.
+- `staff_allowances`: `allowance_type_id`, `staff_profile_id`, `amount` (null = nominal bawaan), `starts_on`, `ends_on` (null = berjalan), `assigned_by`. Diakhiri, tidak dihapus (riwayat).
+- `payroll_slip_allowances`: salinan rincian per slip (`payroll_slip_id`, `allowance_type_id` nullable, `name`, `amount`). `payroll_slips.allowance` tetap total tunjangan (tetap profil + rincian).
+
 ## E. Pembayaran online (Fase 7)
 
 ### `payment_orders` (T-702)

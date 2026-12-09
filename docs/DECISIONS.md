@@ -3,6 +3,26 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-073 — Master tunjangan pegawai dengan rincian di slip gaji (Usulan Claude 2026-12-09, permintaan klien; pemilik memerintahkan eksekusi, jawaban pemilik: riwayat ya, rincian di slip ya, bendahara dan admin boleh menetapkan)
+
+**Status:** Usulan, dieksekusi di cabang `wip/master-tunjangan` atas perintah pemilik.
+
+### Konteks
+
+Tunjangan sekarang satu angka tetap per pegawai (`staff_profiles.allowance`) yang disalin ke `payroll_slips.allowance`. Klien meminta master tunjangan agar guru yang mendapat tugas tambahan (wali kelas, merangkap bendahara, dan seterusnya) menerima tunjangannya.
+
+### Keputusan yang diusulkan
+
+1. **Jenis tunjangan** (`allowance_types`): nama, nominal bawaan, unit (kosong = semua unit), aktif/nonaktif, dan cara pemberian: `manual` (ditugaskan satu per satu) atau `homeroom` (otomatis untuk guru yang menjadi wali kelas rombel aktif di tahun ajaran aktif; satu kali per orang walau memegang beberapa rombel).
+2. **Penugasan** (`staff_allowances`): pegawai, jenis, nominal khusus (kosong = nominal bawaan), `starts_on`, `ends_on` (kosong = berjalan). Penugasan tidak dihapus: diakhiri lewat `ends_on` supaya **riwayat** tetap ada. Penugasan massal ke banyak pegawai sekaligus. Sebuah penugasan berlaku untuk bulan gaji bila rentangnya menyentuh bulan itu (granularitas bulan penuh).
+3. **Rincian di slip** (`payroll_slip_allowances`): saat draf dibuat atau diambil ulang, tunjangan yang berlaku disalin sebagai baris (nama + nominal) sehingga slip lama tidak berubah bila master diubah. `payroll_slips.allowance` tetap menjadi **total tunjangan** = tunjangan tetap profil + jumlah rincian, jadi rumus gaji, laporan, dan ekspor lama tidak berubah. Slip PDF dan layar Penggajian menampilkan rincian; draf boleh diedit total tunjangannya tetapi tidak boleh kurang dari jumlah rincian.
+4. **Wewenang:** izin `payroll.manage` (bendahara dan admin). Tanpa izin baru. Setiap perubahan master/penugasan dicatat di audit log.
+5. Tunjangan bernominal tetap per bulan. Tunjangan berbasis kehadiran **belum** termasuk; bila klien membutuhkannya, dibuat ADR terpisah.
+
+### Dampak
+
+Tiga tabel baru (migrasi baru, tanpa mengubah migrasi lama); `PayrollService` memanggil `AllowanceService`; menu Akuntansi & Kas › Master Tunjangan. Data lama tidak terpengaruh: slip yang sudah ada tidak memiliki rincian dan tampil seperti semula.
+
 ## ADR-072 — Penyederhanaan alur kartu RFID siswa & pegawai: satu menu per kelompok, daftar-cetak-cabut-hapus (Diterima pemilik 2026-12-08)
 
 **Konteks:** Klien menguji halaman `Absensi › Kartu RFID` dan menilai alurnya terlalu terpecah dan membingungkan bagi pengguna awam: (a) menu kartu siswa terpisah antara `Kartu RFID` dan `Cetak Kartu Siswa`; (b) tombol `Cabut` hanya muncul saat kartu aktif dan tidak ada aksi `Hapus` permanen; (c) dialog pendaftaran terlalu menonjolkan istilah teknis `UID`. Pemilik memutuskan penyederhanaan alur menjadi **daftar/cetak → absen → cabut (nonaktif) / hapus (hard delete)** dengan tetap memisahkan **Kartu Siswa** dan **Kartu Pegawai**.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\Accounting\AllowanceController;
 use App\Http\Controllers\Admin\Accounting\BillingReportController;
 use App\Http\Controllers\Admin\Accounting\BosController;
 use App\Http\Controllers\Admin\Accounting\CashAccountController;
@@ -133,6 +134,7 @@ Route::prefix('akuntansi/penggajian')
         Route::post('/', 'store')->name('payroll.store');
         Route::post('buat-draf', 'generate')->name('payroll.generate');
         Route::post('ambil-jp', 'refreshHours')->name('payroll.refresh-hours');
+        Route::post('ambil-tunjangan', 'refreshAllowances')->name('payroll.refresh-allowances');
         Route::post('bayar', 'pay')->name('payroll.pay');
         Route::put('{slip}', 'update')->whereNumber('slip')->name('payroll.update');
         Route::delete('{slip}', 'destroy')->whereNumber('slip')->name('payroll.destroy');
@@ -140,6 +142,18 @@ Route::prefix('akuntansi/penggajian')
         Route::get('{slip}/slip', 'slipPdf')->whereNumber('slip')->name('payroll.slip');
         Route::get('rekap/pdf', 'exportPdf')->name('payroll.pdf');
         Route::get('rekap/excel', 'exportExcel')->name('payroll.excel');
+    });
+
+// Master tunjangan (ADR-073): izin yang sama dengan penggajian (bendahara dan admin).
+Route::prefix('akuntansi/master-tunjangan')
+    ->middleware(['permission:'.Permission::PayrollManage->value, 'feature:'.Feature::CashBook->value])
+    ->controller(AllowanceController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('allowances.index');
+        Route::post('jenis', 'storeType')->name('allowances.types.store');
+        Route::put('jenis/{type}', 'updateType')->whereNumber('type')->name('allowances.types.update');
+        Route::post('tugaskan', 'assign')->name('allowances.assign');
+        Route::post('{assignment}/akhiri', 'end')->whereNumber('assignment')->name('allowances.end');
     });
 
 // Laporan keuangan (grup Laporan di sidebar).

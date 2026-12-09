@@ -14,6 +14,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import TeachingLoadController from '@/actions/App/Http/Controllers/Admin/TeachingLoadController';
+import AllowanceController from '@/actions/App/Http/Controllers/Admin/Accounting/AllowanceController';
 import PayrollController from '@/actions/App/Http/Controllers/Admin/Accounting/PayrollController';
 import { SummaryTile, digits } from '@/components/accounting/bos-scope';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
@@ -48,6 +49,7 @@ type Slip = {
     status: 'draft' | 'paid' | 'cancelled';
     base_salary: number;
     allowance: number;
+    allowance_lines: { name: string; amount: number }[];
     teaching_hours: number;
     teaching_hours_source: 'schedule' | 'previous' | 'manual' | null;
     hourly_rate: number;
@@ -511,6 +513,29 @@ export default function Payroll(props: Props) {
                                     Lihat beban mengajar
                                 </Link>
                             </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={filters.unit === 0}
+                                title="Perbarui rincian tunjangan semua draf bulan ini dari Master Tunjangan"
+                                onClick={() =>
+                                    router.post(
+                                        PayrollController.refreshAllowances.url(),
+                                        {
+                                            unit_id: filters.unit,
+                                            month: filters.month,
+                                        },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Ambil tunjangan
+                            </Button>
+                            <Button asChild variant="ghost">
+                                <Link href={AllowanceController.index.url()}>
+                                    Master Tunjangan
+                                </Link>
+                            </Button>
                         </>
                     }
                 />
@@ -681,6 +706,25 @@ export default function Payroll(props: Props) {
                                 className="tabular-nums"
                             />
                             <InputError message={form.errors[key]} />
+                            {key === 'allowance' &&
+                                (editing?.slip?.allowance_lines.length ?? 0) >
+                                    0 && (
+                                    <ul className="space-y-0.5 text-xs text-muted-foreground">
+                                        {editing?.slip?.allowance_lines.map(
+                                            (l, i) => (
+                                                <li
+                                                    key={`${l.name}-${i}`}
+                                                    className="flex justify-between gap-2"
+                                                >
+                                                    <span>{l.name}</span>
+                                                    <span className="tabular-nums">
+                                                        {formatRupiah(l.amount)}
+                                                    </span>
+                                                </li>
+                                            ),
+                                        )}
+                                    </ul>
+                                )}
                         </div>
                     ))}
                     <div className="grid gap-2 sm:col-span-2">
