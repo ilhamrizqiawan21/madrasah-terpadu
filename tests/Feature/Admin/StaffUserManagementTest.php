@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\Role as RoleEnum;
 use App\Exceptions\StaffUserGuardException;
+use App\Models\AllowanceType;
 use App\Models\AuditLog;
+use App\Models\StaffAllowance;
+use App\Models\StaffProfile;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\Users\StaffUserService;
 use App\Support\InitialPassword;
@@ -312,4 +316,23 @@ test('akun wali tidak dapat dikelola lewat halaman pengguna staf', function (): 
     $this->actingAs($admin)
         ->post(route('admin.users.password.reset', $guardian))
         ->assertNotFound();
+});
+
+test('admin menyimpan ceklis jabatan lewat form pegawai dan hanya bila ceklis dikirim', function (): void {
+    $admin = staffAdmin();
+    $staff = staffWithRole(RoleEnum::Teacher);
+    $unit = Unit::factory()->create();
+    StaffProfile::query()->create(['user_id' => $staff->id, 'unit_id' => $unit->id, 'position' => 'Guru', 'base_salary' => 0, 'allowance' => 0, 'hourly_rate' => 0]);
+    $type = AllowanceType::query()->create(['name' => 'Kepala Sekolah', 'default_amount' => 500_000, 'source' => 'manual', 'unit_id' => null, 'is_active' => true]);
+    $base = ['name' => $staff->name, 'username' => $staff->username, 'roles' => [RoleEnum::Teacher->value], 'unit_id' => $unit->id];
+
+    // Tanpa penanda ceklis, penugasan tidak disentuh.
+    $this->actingAs($admin)->put(route('admin.users.update', $staff), $base)->assertSessionHasNoErrors();
+    expect(StaffAllowance::query()->count())->toBe(0);
+
+    $this->actingAs($admin)->put(route('admin.users.update', $staff), [...$base, 'allowance_checklist' => true, 'allowance_type_ids' => [$type->id]])->assertSessionHasNoErrors();
+    expect(StaffAllowance::query()->where('allowance_type_id', $type->id)->count())->toBe(1);
+
+    $this->actingAs($admin)->put(route('admin.users.update', $staff), [...$base, 'allowance_checklist' => true, 'allowance_type_ids' => []])->assertSessionHasNoErrors();
+    expect(StaffAllowance::query()->count())->toBe(0);
 });

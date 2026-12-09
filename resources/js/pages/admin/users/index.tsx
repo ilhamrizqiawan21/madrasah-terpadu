@@ -1110,8 +1110,7 @@ export default function StaffUsersIndex({
                                         .filter(
                                             (t) =>
                                                 t.unit_id === null ||
-                                                t.unit_id ===
-                                                    form.data.unit_id,
+                                                t.unit_id === form.data.unit_id,
                                         )
                                         .map((t) => {
                                             const id = `staff-allowance-type-${t.id}`;
@@ -1173,7 +1172,9 @@ export default function StaffUsersIndex({
                                 Nominal mengikuti Master Tunjangan. Satu orang
                                 boleh memegang lebih dari satu jabatan.
                             </p>
-                            <InputError message={form.errors.allowance_type_ids} />
+                            <InputError
+                                message={form.errors.allowance_type_ids}
+                            />
                         </fieldset>
                     )}
                 </FormSection>

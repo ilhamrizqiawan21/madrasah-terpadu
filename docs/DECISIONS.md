@@ -3,6 +3,25 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-075 — Ceklis jabatan & tunjangan di form pegawai (Usulan Claude 2026-12-09, jawaban klien lewat WhatsApp; pemilik memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/ceklis-jabatan`.
+
+### Konteks
+
+Klien: tunjangan jabatan tetap per bulan; nilainya diatur di Master Tunjangan, lalu di akun tiap orang tersedia pilihan jabatan model ceklis (satu orang boleh lebih dari satu). Mengubah nilai di master harus otomatis mengubah nilai di semua akun. Bendahara dan admin sama-sama boleh menetapkan. Cakupan jabatan termasuk kepala sekolah, ketua yayasan, dan perangkat lain.
+
+### Keputusan
+
+1. Form Guru & Staf mendapat bagian "Jabatan & tunjangan": ceklis jenis tunjangan manual yang aktif dan berlaku untuk unit pegawai. Bagian ini hanya muncul dan hanya diproses untuk pengguna berizin `payroll.manage`; server hanya menyinkronkan bila penanda `allowance_checklist` dikirim.
+2. Mencentang membuat penugasan `staff_allowances` mulai hari ini tanpa nominal khusus (mengikuti master, jadi perubahan master otomatis berlaku). Mencabut centang menghapus penugasan yang baru mulai hari ini dan belum tercatat di slip dibayar; selain itu mengakhirinya (riwayat tetap). Penugasan bernominal khusus, bertanggal mendatang, atau jenis wali kelas otomatis tidak disentuh.
+3. Kolom angka "Tunjangan" lama diberi nama "Tunjangan tetap lainnya" dan tetap berlaku (data lama aman).
+4. Pegawai tanpa unit belum bisa diberi jabatan (penggajian memang per unit). Mereka diminta mengisi unit di Guru & Staf. **Terbuka:** bila ketua yayasan atau bendahara yayasan perlu digaji tanpa unit, pemilik menentukan unit pembebanan; belum diputuskan.
+
+### Dampak
+
+Tanpa migrasi dan tanpa izin baru. Dialog "Tugaskan" di Master Tunjangan tetap ada untuk penugasan massal.
+
 ## ADR-074 — Honor JP berdasarkan JP yang benar-benar diajar: presensi per JP, guru pengganti, cek bentrok, lepas/ambil JP, master tarif (Usulan Claude 2026-12-09, permintaan klien lima butir; pemilik memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/honor-jp` atas perintah pemilik. Tidak membalik ADR-044: dasar honor lama (JP/minggu dari jadwal × tarif) tetap bawaan.

@@ -12,8 +12,10 @@ use App\Models\StaffAllowance;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\AllowanceService;
 use App\Services\Features\FeatureFlags;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -167,7 +169,7 @@ test('jenis tunjangan hanya bisa dihapus bila belum pernah dipakai', function ()
 test('ceklis jabatan di form pegawai: centang menugaskan, cabut mengakhiri, boleh lebih dari satu', function (): void {
     $kepsek = makeType(['name' => 'Kepala Sekolah', 'default_amount' => 500_000]);
     $bendahara = makeType();
-    $service = app(App\Services\Accounting\AllowanceService::class);
+    $service = app(AllowanceService::class);
 
     $service->syncChecklist($this->ani, [$kepsek->id, $bendahara->id], $this->treasurer);
     expect($service->checkedTypeIds($this->ani))->toEqualCanonicalizing([$kepsek->id, $bendahara->id]);
@@ -187,14 +189,14 @@ test('ceklis jabatan di form pegawai: centang menugaskan, cabut mengakhiri, bole
 });
 
 test('ceklis menolak pegawai tanpa unit dan jenis milik unit lain', function (): void {
-    $service = app(App\Services\Accounting\AllowanceService::class);
+    $service = app(AllowanceService::class);
     $other = Unit::factory()->create(['code' => 'MTS']);
     $foreign = makeType(['name' => 'Kepala MTs', 'unit_id' => $other->id]);
-    expect(fn () => $service->syncChecklist($this->ani, [$foreign->id], $this->treasurer))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn () => $service->syncChecklist($this->ani, [$foreign->id], $this->treasurer))->toThrow(ValidationException::class);
 
     $noUnit = StaffProfile::query()->create([
         'user_id' => User::factory()->create()->id, 'unit_id' => null, 'position' => 'Ketua Yayasan', 'base_salary' => 0, 'allowance' => 0, 'hourly_rate' => 0,
     ]);
-    expect(fn () => $service->syncChecklist($noUnit, [makeType(['name' => 'Ketua Yayasan'])->id], $this->treasurer))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn () => $service->syncChecklist($noUnit, [makeType(['name' => 'Ketua Yayasan'])->id], $this->treasurer))->toThrow(ValidationException::class);
     $service->syncChecklist($noUnit, [], $this->treasurer);
 });

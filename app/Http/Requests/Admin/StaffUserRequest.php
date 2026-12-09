@@ -161,7 +161,11 @@ class StaffUserRequest extends FormRequest
         ]);
     }
 
-    /** Daftar jabatan yang dicentang; null bila ceklis tidak dikirim (form tanpa hak penggajian). */
+    /**
+     * Daftar jabatan yang dicentang; null bila ceklis tidak dikirim (form tanpa hak penggajian).
+     *
+     * @return list<int>|null
+     */
     public function allowanceTypeIds(): ?array
     {
         if (! $this->boolean('allowance_checklist')) {

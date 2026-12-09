@@ -88,8 +88,8 @@ class StaffUserResource extends JsonResource
     {
         $today = CarbonImmutable::now(AppTimezone::name())->toDateString();
 
-        return $profile->allowances->filter(fn (StaffAllowance $a): bool => $a->starts_on->toDateString() <= $today
+        return array_values($profile->allowances->filter(fn (StaffAllowance $a): bool => $a->starts_on->toDateString() <= $today
             && ($a->ends_on === null || $a->ends_on->toDateString() >= $today))
-            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
     }
 }

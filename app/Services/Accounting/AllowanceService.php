@@ -214,10 +214,10 @@ final class AllowanceService
     {
         $today = CarbonImmutable::now(AppTimezone::name())->toDateString();
 
-        return StaffAllowance::query()->where('staff_profile_id', $staff->id)->whereDate('starts_on', '<=', $today)
+        return array_values(StaffAllowance::query()->where('staff_profile_id', $staff->id)->whereDate('starts_on', '<=', $today)
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
             ->whereHas('type', fn ($q) => $q->where('source', AllowanceType::MANUAL))
-            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
     }
 
     /** Mengakhiri penugasan (riwayat tetap tersimpan). */
