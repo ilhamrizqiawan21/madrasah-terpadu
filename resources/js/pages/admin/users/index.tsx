@@ -75,9 +75,17 @@ type UnitOption = {
     name: string;
 };
 
+type AllowanceTypeOption = {
+    id: number;
+    name: string;
+    default_amount: number;
+    unit_id: number | null;
+};
+
 type Props = {
     users: PaginatedResource<StaffUser>;
     canManage?: boolean;
+    allowanceTypes?: AllowanceTypeOption[];
     filters: Filters;
     roleOptions: RoleOption[];
     unitOptions: UnitOption[];
@@ -108,6 +116,8 @@ type StaffForm = {
     base_salary: string;
     allowance: string;
     hourly_rate: string;
+    allowance_checklist: boolean;
+    allowance_type_ids: number[];
     password: string;
     photo: File | null;
 };
@@ -137,6 +147,8 @@ const emptyForm: StaffForm = {
     base_salary: '',
     allowance: '',
     hourly_rate: '',
+    allowance_checklist: false,
+    allowance_type_ids: [],
     password: '',
     photo: null,
 };
@@ -154,6 +166,7 @@ function fullName(user: StaffUser): string {
 export default function StaffUsersIndex({
     users,
     canManage = true,
+    allowanceTypes = [],
     filters,
     roleOptions,
     unitOptions,
@@ -268,6 +281,8 @@ export default function StaffUsersIndex({
             base_salary: user.profile ? String(user.profile.base_salary) : '',
             allowance: user.profile ? String(user.profile.allowance) : '',
             hourly_rate: user.profile ? String(user.profile.hourly_rate) : '',
+            allowance_checklist: false,
+            allowance_type_ids: user.profile?.allowance_type_ids ?? [],
             password: '',
             photo: null,
         });
@@ -1064,7 +1079,7 @@ export default function StaffUsersIndex({
                         />
                         <Field
                             id="staff-allowance"
-                            label="Tunjangan (Rp)"
+                            label="Tunjangan tetap lainnya (Rp)"
                             value={form.data.allowance}
                             onChange={(v) => form.setData('allowance', v)}
                             error={form.errors.allowance}
@@ -1079,6 +1094,88 @@ export default function StaffUsersIndex({
                             inputMode="numeric"
                         />
                     </div>
+                    {allowanceTypes.length > 0 && (
+                        <fieldset className="grid gap-2">
+                            <legend className="mb-1 text-sm font-medium">
+                                Jabatan &amp; tunjangan
+                            </legend>
+                            {form.data.unit_id === null ? (
+                                <p className="text-sm text-muted-foreground">
+                                    Pilih unit pegawai dulu untuk menampilkan
+                                    pilihan jabatan.
+                                </p>
+                            ) : (
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    {allowanceTypes
+                                        .filter(
+                                            (t) =>
+                                                t.unit_id === null ||
+                                                t.unit_id ===
+                                                    form.data.unit_id,
+                                        )
+                                        .map((t) => {
+                                            const id = `staff-allowance-type-${t.id}`;
+
+                                            return (
+                                                <div
+                                                    key={t.id}
+                                                    className="flex items-center gap-2"
+                                                >
+                                                    <Checkbox
+                                                        id={id}
+                                                        checked={form.data.allowance_type_ids.includes(
+                                                            t.id,
+                                                        )}
+                                                        onCheckedChange={(
+                                                            checked,
+                                                        ) => {
+                                                            const rest =
+                                                                form.data.allowance_type_ids.filter(
+                                                                    (x) =>
+                                                                        x !==
+                                                                        t.id,
+                                                                );
+                                                            form.setData({
+                                                                ...form.data,
+                                                                allowance_checklist: true,
+                                                                allowance_type_ids:
+                                                                    checked ===
+                                                                    true
+                                                                        ? [
+                                                                              ...rest,
+                                                                              t.id,
+                                                                          ]
+                                                                        : rest,
+                                                            });
+                                                        }}
+                                                    />
+                                                    <Label
+                                                        htmlFor={id}
+                                                        className="font-normal"
+                                                    >
+                                                        {t.name}{' '}
+                                                        <span className="text-muted-foreground">
+                                                            (
+                                                            <MoneyText
+                                                                amount={
+                                                                    t.default_amount
+                                                                }
+                                                            />
+                                                            /bulan)
+                                                        </span>
+                                                    </Label>
+                                                </div>
+                                            );
+                                        })}
+                                </div>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                                Nominal mengikuti Master Tunjangan. Satu orang
+                                boleh memegang lebih dari satu jabatan.
+                            </p>
+                            <InputError message={form.errors.allowance_type_ids} />
+                        </fieldset>
+                    )}
                 </FormSection>
 
                 <FormSection title="3. Akun masuk">

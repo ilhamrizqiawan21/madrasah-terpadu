@@ -6,8 +6,12 @@ namespace App\Http\Resources;
 
 use App\Enums\Role;
 use App\Models\Classroom;
+use App\Models\StaffAllowance;
+use App\Models\StaffProfile;
 use App\Models\User;
+use App\Support\AppTimezone;
 use App\Support\AppUrl;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -67,6 +71,7 @@ class StaffUserResource extends JsonResource
                 'base_salary' => $canManage ? $profile->base_salary : null,
                 'allowance' => $canManage ? $profile->allowance : null,
                 'hourly_rate' => $canManage ? $profile->hourly_rate : null,
+                'allowance_type_ids' => $canManage && $profile->relationLoaded('allowances') ? $this->currentAllowanceIds($profile) : [],
                 'photo_url' => $profile->photo_path !== null ? AppUrl::routePath('admin.users.photo', $this->id) : null,
             ] : null,
             'homeroom_classrooms' => $homerooms,
@@ -74,5 +79,17 @@ class StaffUserResource extends JsonResource
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'is_self' => $request->user()?->id === $this->id,
         ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function currentAllowanceIds(StaffProfile $profile): array
+    {
+        $today = CarbonImmutable::now(AppTimezone::name())->toDateString();
+
+        return $profile->allowances->filter(fn (StaffAllowance $a): bool => $a->starts_on->toDateString() <= $today
+            && ($a->ends_on === null || $a->ends_on->toDateString() >= $today))
+            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
     }
 }

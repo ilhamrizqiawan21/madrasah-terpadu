@@ -23,6 +23,7 @@ export type StaffProfile = {
     base_salary: number;
     allowance: number;
     hourly_rate: number;
+    allowance_type_ids?: number[];
     photo_url: string | null;
 };
 

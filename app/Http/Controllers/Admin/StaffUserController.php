@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\EmploymentStatus;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\StaffAssignmentType;
 use App\Exceptions\StaffUserGuardException;
@@ -13,9 +14,11 @@ use App\Http\Requests\Admin\StaffUserRequest;
 use App\Http\Requests\Admin\UpdateStaffUserStatusRequest;
 use App\Http\Resources\StaffUserResource;
 use App\Models\AcademicYear;
+use App\Models\AllowanceType;
 use App\Models\StaffProfile;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Accounting\AllowanceService;
 use App\Services\Users\StaffUserService;
 use App\Support\TableExport;
 use App\Support\UnitScope;
@@ -33,7 +36,7 @@ class StaffUserController extends Controller
 {
     private const SORTABLE = ['name', 'username', 'last_login_at', 'base_salary'];
 
-    public function __construct(private readonly StaffUserService $service) {}
+    public function __construct(private readonly StaffUserService $service, private readonly AllowanceService $allowances) {}
 
     public function index(Request $request): Response|SymfonyResponse
     {
@@ -41,6 +44,7 @@ class StaffUserController extends Controller
 
         $actor = $request->user();
         $canManage = $actor instanceof User && $actor->can('create', User::class);
+        $canPayroll = $actor instanceof User && $actor->can(Permission::PayrollManage->value);
         $search = trim((string) $request->query('search', ''));
         $role = (string) $request->query('role', '');
         $status = (string) $request->query('status', '');
@@ -59,6 +63,7 @@ class StaffUserController extends Controller
             ->with([
                 'roles',
                 'staffProfile.unit',
+                'staffProfile.allowances',
                 'homeroomClassrooms' => fn ($query) => $query
                     ->with('unit')
                     ->when($activeYearId !== null, fn ($q) => $q->where('academic_year_id', $activeYearId))
@@ -116,6 +121,8 @@ class StaffUserController extends Controller
         return Inertia::render('admin/users/index', [
             'users' => StaffUserResource::collection($users),
             'canManage' => $canManage,
+            'allowanceTypes' => $canPayroll ? AllowanceType::query()->where('is_active', true)->where('source', AllowanceType::MANUAL)
+                ->orderBy('name')->get(['id', 'name', 'default_amount', 'unit_id'])->all() : [],
             'filters' => [
                 'search' => $search,
                 'role' => $role,
@@ -161,6 +168,7 @@ class StaffUserController extends Controller
             $request->chosenPassword(),
             $request->file('photo'),
         );
+        $this->syncAllowances($request, $result['user']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Data pegawai berhasil ditambahkan.']);
 
@@ -192,10 +200,23 @@ class StaffUserController extends Controller
         } catch (StaffUserGuardException $exception) {
             return $this->rejected($exception);
         }
+        $this->syncAllowances($request, $staffUser);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Akun staf berhasil diperbarui.']);
 
         return back();
+    }
+
+    /** Ceklis jabatan hanya diproses untuk pengguna berhak penggajian (bendahara dan admin). */
+    private function syncAllowances(StaffUserRequest $request, User $user): void
+    {
+        $ids = $request->allowanceTypeIds();
+        $actor = $request->user();
+        $profile = $user->fresh('staffProfile')?->staffProfile;
+        if ($ids === null || $profile === null || ! $actor instanceof User || ! $actor->can(Permission::PayrollManage->value)) {
+            return;
+        }
+        $this->allowances->syncChecklist($profile, $ids, $actor);
     }
 
     public function updateStatus(UpdateStaffUserStatusRequest $request, User $staffUser): RedirectResponse

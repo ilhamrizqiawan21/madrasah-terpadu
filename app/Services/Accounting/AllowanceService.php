@@ -13,6 +13,7 @@ use App\Models\StaffAllowance;
 use App\Models\StaffProfile;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -151,6 +152,72 @@ final class AllowanceService
         }
         $this->audit->record('allowance_type.deleted', $type, ['name' => $type->name, 'default_amount' => $type->default_amount], null, $actor->id);
         $type->delete();
+    }
+
+    /**
+     * Ceklis jabatan di form pegawai: mencentang membuat penugasan mulai hari ini (nominal mengikuti master),
+     * mencabut centang mengakhirinya. Penugasan lain (nominal khusus, masa lampau) tidak disentuh.
+     *
+     * @param  list<int>  $typeIds
+     */
+    public function syncChecklist(StaffProfile $staff, array $typeIds, User $actor): void
+    {
+        $typeIds = array_values(array_unique($typeIds));
+        if ($staff->unit_id === null) {
+            if ($typeIds !== []) {
+                throw ValidationException::withMessages(['allowance_type_ids' => 'Pilih unit pegawai dulu sebelum memberi tunjangan jabatan.']);
+            }
+
+            return;
+        }
+
+        $today = CarbonImmutable::now(AppTimezone::name())->startOfDay();
+        $allowed = AllowanceType::query()->where('source', AllowanceType::MANUAL)
+            ->where(fn ($q) => $q->whereNull('unit_id')->orWhere('unit_id', $staff->unit_id))->pluck('id')->all();
+        if (array_diff($typeIds, $allowed) !== []) {
+            throw ValidationException::withMessages(['allowance_type_ids' => 'Ada jenis tunjangan yang tidak berlaku untuk unit pegawai ini.']);
+        }
+
+        $current = StaffAllowance::query()->where('staff_profile_id', $staff->id)->whereDate('starts_on', '<=', $today->toDateString())
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today->toDateString()))
+            ->whereIn('allowance_type_id', $allowed)->get()->groupBy('allowance_type_id');
+
+        DB::transaction(function () use ($staff, $typeIds, $current, $allowed, $today, $actor): void {
+            foreach ($typeIds as $id) {
+                if ($current->has($id)) {
+                    continue;
+                }
+                $type = AllowanceType::query()->findOrFail($id);
+                $this->assign($type, [$staff->id], null, $today, null, $actor);
+            }
+            foreach ($allowed as $id) {
+                if (in_array($id, $typeIds, true) || ! $current->has($id)) {
+                    continue;
+                }
+                foreach ($current->get($id) as $row) {
+                    if ($row->starts_on->gte($today) && $this->assignmentDeletable($row)) {
+                        $this->deleteAssignment($row, $actor);
+                    } else {
+                        $this->end($row, $row->starts_on->gt($today->subDay()) ? $row->starts_on : $today->subDay(), $actor);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Id jenis tunjangan manual yang sedang berlaku untuk pegawai (isi ceklis).
+     *
+     * @return list<int>
+     */
+    public function checkedTypeIds(StaffProfile $staff): array
+    {
+        $today = CarbonImmutable::now(AppTimezone::name())->toDateString();
+
+        return StaffAllowance::query()->where('staff_profile_id', $staff->id)->whereDate('starts_on', '<=', $today)
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
+            ->whereHas('type', fn ($q) => $q->where('source', AllowanceType::MANUAL))
+            ->pluck('allowance_type_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
     }
 
     /** Mengakhiri penugasan (riwayat tetap tersimpan). */

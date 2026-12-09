@@ -78,6 +78,9 @@ class StaffUserRequest extends FormRequest
             'base_salary' => ['integer', 'min:0', 'max:1000000000'],
             'allowance' => ['integer', 'min:0', 'max:1000000000'],
             'hourly_rate' => ['integer', 'min:0', 'max:100000000'],
+            'allowance_checklist' => ['sometimes', 'boolean'],
+            'allowance_type_ids' => ['nullable', 'array', 'max:50'],
+            'allowance_type_ids.*' => ['integer', 'distinct'],
             'password' => ['nullable', 'string', 'min:8', 'max:100'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
         ];
@@ -106,7 +109,8 @@ class StaffUserRequest extends FormRequest
             'assignment_type' => 'tipe penugasan',
             'employment_status' => 'status ikatan kerja',
             'base_salary' => 'gaji pokok',
-            'allowance' => 'tunjangan',
+            'allowance' => 'tunjangan tetap',
+            'allowance_type_ids' => 'jabatan',
             'hourly_rate' => 'tarif honor per JP',
             'password' => 'kata sandi',
             'photo' => 'pas foto',
@@ -155,6 +159,16 @@ class StaffUserRequest extends FormRequest
             'title_prefix', 'title_suffix', 'nik', 'nuptk', 'gender', 'birth_place', 'birth_date', 'address',
             'assignment_type', 'employment_status', 'base_salary', 'allowance', 'hourly_rate',
         ]);
+    }
+
+    /** Daftar jabatan yang dicentang; null bila ceklis tidak dikirim (form tanpa hak penggajian). */
+    public function allowanceTypeIds(): ?array
+    {
+        if (! $this->boolean('allowance_checklist')) {
+            return null;
+        }
+
+        return array_values(array_map('intval', (array) $this->input('allowance_type_ids', [])));
     }
 
     public function chosenPassword(): ?string
