@@ -1,5 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { BookOpenCheck, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import {
+    ArrowRightLeft,
+    BookOpenCheck,
+    Pencil,
+    Plus,
+    Trash2,
+    Undo2,
+} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import JournalController from '@/actions/App/Http/Controllers/Admin/Accounting/JournalController';
@@ -47,6 +54,7 @@ type Row = {
     reversed: boolean;
     reversal_reason: string | null;
     can_reverse: boolean;
+    can_reclassify?: boolean;
     edit_lines?: {
         ledger_account_id: string;
         debit: number;
@@ -105,6 +113,7 @@ export default function Journals({
     const [search, setSearch] = useState(filters.search);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<Row | null>(null);
+    const [reclass, setReclass] = useState<Row | null>(null);
     const [reversing, setReversing] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
 
@@ -161,6 +170,39 @@ export default function Journals({
         }
     };
 
+    const startReclass = (j: Row) => {
+        const base = j.edit_lines ?? [];
+        form.clearErrors();
+        form.setData({
+            unit_id: String(filters.unit),
+            entry_date: new Date().toLocaleDateString('en-CA', {
+                timeZone: 'Asia/Makassar',
+            }),
+            description: `Reklasifikasi ${j.number}: ${j.description}`.slice(
+                0,
+                255,
+            ),
+            reason: '',
+            lines: [
+                ...base.map((l) => ({
+                    ledger_account_id: l.ledger_account_id,
+                    debit: l.credit > 0 ? String(l.credit) : '',
+                    credit: l.debit > 0 ? String(l.debit) : '',
+                    memo: `Membalik ${j.number}`,
+                })),
+                ...base.map((l) => ({
+                    ledger_account_id: l.ledger_account_id,
+                    debit: l.debit > 0 ? String(l.debit) : '',
+                    credit: l.credit > 0 ? String(l.credit) : '',
+                    memo: `Pencatatan ulang ${j.number}`,
+                })),
+            ],
+        });
+        setEditing(null);
+        setReclass(j);
+        setOpen(true);
+    };
+
     const startEdit = (j: Row) => {
         form.clearErrors();
         form.setData({
@@ -175,6 +217,7 @@ export default function Journals({
                 memo: l.memo ?? '',
             })),
         });
+        setReclass(null);
         setEditing(j);
         setOpen(true);
     };
@@ -209,6 +252,7 @@ export default function Journals({
                                     form.reset();
                                     form.clearErrors();
                                     setEditing(null);
+                                    setReclass(null);
                                     setOpen(true);
                                 }}
                             >
@@ -317,6 +361,17 @@ export default function Journals({
                                             {j.description}
                                         </p>
                                     </div>
+                                    {j.can_reclassify && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => startReclass(j)}
+                                        >
+                                            <ArrowRightLeft aria-hidden />{' '}
+                                            Reklasifikasi
+                                        </Button>
+                                    )}
                                     {j.can_reverse && (
                                         <div className="flex gap-2">
                                             {j.origin === 'manual' && (
@@ -445,17 +500,24 @@ export default function Journals({
                     setOpen(o);
                     if (!o) {
                         setEditing(null);
+                        setReclass(null);
                         form.reset();
                         form.clearErrors();
                     }
                 }}
                 title={
-                    editing ? `Edit jurnal ${editing.number}` : 'Jurnal baru'
+                    editing
+                        ? `Edit jurnal ${editing.number}`
+                        : reclass
+                          ? `Reklasifikasi ${reclass.number}`
+                          : 'Jurnal baru'
                 }
                 description={
                     editing
                         ? 'Jurnal lama dibalik otomatis, lalu jurnal baru ini dicatat. Riwayat tetap tersimpan.'
-                        : 'Minimal dua baris. Isi debit atau kredit pada setiap baris.'
+                        : reclass
+                          ? 'Dua baris pertama membalik pencatatan asal, dua baris berikutnya adalah pencatatan yang benar: ganti akun atau nominalnya di sana. Transaksi aslinya (tagihan, dompet) tidak berubah.'
+                          : 'Minimal dua baris. Isi debit atau kredit pada setiap baris.'
                 }
                 onSubmit={submit}
                 processing={form.processing}

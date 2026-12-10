@@ -227,3 +227,36 @@ it('mengedit jurnal manual: jurnal lama dibalik, jurnal baru dicatat, saldo meng
     // Lintas unit ditolak.
     $this->actingAs($this->raTreasurer)->put(route('admin.journals.update', $new), $payload)->assertForbidden();
 });
+
+it('menandai baris turunan Buku Kas bisa direklasifikasi dan jurnal reklasifikasi seimbang tercatat lewat jurnal manual', function (): void {
+    $ids = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $cash = app(CashBoxService::class)->defaultFor($this->mi->id, 'cash');
+    $income = CashAccount::query()->create(['unit_id' => $this->mi->id, 'name' => 'Hibah MI', 'direction' => CashAccount::IN, 'is_active' => true]);
+    app(CashLedgerService::class)->record([
+        'unit_id' => $this->mi->id, 'entry_date' => $this->today, 'cash_account_id' => $income->id,
+        'amount' => 400_000, 'cash_box_id' => $cash->id, 'description' => 'Hibah', 'source_type' => 'external_income',
+    ], $this->admin);
+
+    $row = app(LedgerReportService::class)->journals($this->mi->id, ['source' => 'external_income'], 25)['data'][0];
+    expect($row['can_reclassify'])->toBeTrue()
+        ->and($row['can_reverse'])->toBeFalse()
+        ->and($row['edit_lines'])->toHaveCount(2)
+        ->and(array_sum(array_column($row['edit_lines'], 'debit')))->toBe(400_000)
+        ->and(array_sum(array_column($row['edit_lines'], 'credit')))->toBe(400_000);
+
+    // Pembalikan baris asal + pencatatan ulang ke akun lain, lewat jurnal manual yang sudah ada.
+    [$debitLine, $creditLine] = $row['edit_lines'];
+    $this->actingAs($this->miTreasurer)->post(route('admin.journals.store'), [
+        'unit_id' => $this->mi->id,
+        'entry_date' => $this->today,
+        'description' => 'Reklasifikasi '.$row['number'],
+        'lines' => [
+            ['ledger_account_id' => $debitLine['ledger_account_id'], 'debit' => 0, 'credit' => 400_000],
+            ['ledger_account_id' => $creditLine['ledger_account_id'], 'debit' => 400_000, 'credit' => 0],
+            ['ledger_account_id' => $ids['bank'], 'debit' => 400_000, 'credit' => 0],
+            ['ledger_account_id' => $creditLine['ledger_account_id'], 'debit' => 0, 'credit' => 400_000],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    expect(Journal::query()->count())->toBe(1);
+});

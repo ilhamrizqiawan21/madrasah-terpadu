@@ -489,6 +489,16 @@ final class LedgerReportService
                 'reversed' => $e->reversedBy !== null,
                 'reversal_reason' => $e->reversal_reason ?? $e->reversedBy?->reversal_reason,
                 'can_reverse' => false,
+                'can_reclassify' => $e->reverses_entry_id === null && $e->reversedBy === null,
+                'edit_lines' => $e->direction === CashAccount::IN
+                    ? [
+                        ['ledger_account_id' => (string) $boxLedger->id, 'debit' => $e->amount, 'credit' => 0, 'memo' => null],
+                        ['ledger_account_id' => (string) $accountLedger->id, 'debit' => 0, 'credit' => $e->amount, 'memo' => null],
+                    ]
+                    : [
+                        ['ledger_account_id' => (string) $accountLedger->id, 'debit' => $e->amount, 'credit' => 0, 'memo' => null],
+                        ['ledger_account_id' => (string) $boxLedger->id, 'debit' => 0, 'credit' => $e->amount, 'memo' => null],
+                    ],
                 'lines' => $lines,
             ];
         }
