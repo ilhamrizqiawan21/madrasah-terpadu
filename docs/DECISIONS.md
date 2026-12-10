@@ -3,6 +3,26 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-080 — Impor nilai dari berkas template RDM yang sudah diisi (Usulan Claude 2026-12-10; klien ingin nilai e-rapor dan RDM sinkron, pemilik memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/impor-rdm`. **Melengkapi** ADR-043 (ekspor ke RDM sudah ada; kini arah sebaliknya).
+
+### Konteks
+
+Guru mengisi nilai di template RDM (`Template Nilai Sumatif`, sheet `SUM 1…n`; `Template STS/SAS`, sheet `STS 1`/`SAS 1`/`SAT 1`) dan klien ingin nilai yang sama langsung masuk e-rapor, termasuk kelas yang belum punya nilai. Tata letak diverifikasi dari dua berkas contoh RDM asli (2026-12-10): judul baris 1, `Kelas/Mapel:` di E2, Materi baris 3 (B3), KKTP baris 5 (hanya sumatif), header baris 6, data mulai baris 7, kolom No | ID Siswa (token, tersembunyi) | NIS | Nisn | Nama | Nilai. Ini sama dengan `config/rdm.php`, jadi ekspor tidak berubah.
+
+### Keputusan
+
+1. Tombol **Impor dari RDM** di Penilaian Rapor (guru penugasan yang berhak mengubah nilai; ditolak setelah nilai dikirim). Satu berkas dibaca semua sheet-nya: `SUM n` sebagai sumatif, `STS` sebagai tes tengah semester, `SAS`/`SAT` sebagai tes akhir; sheet lain dilewati dengan catatan.
+2. **Siswa dicocokkan lewat NISN, cadangan NIS** (hanya angka, nol di depan diabaikan karena Excel sering membuangnya). Token ID RDM tidak dipakai. Label `Kelas/Mapel` yang berbeda dari penugasan hanya menjadi peringatan; pengaman utamanya: bila lebih dari 20% baris tidak cocok atau salah angka, seluruh berkas ditolak.
+3. **Sel Nilai kosong tidak menghapus** nilai yang sudah ada. Sheet tanpa nilai dilewati.
+4. `SUM n` yang sudah ada diperbarui nilainya (ringkasan dan KKTP dibiarkan); `SUM n` yang belum ada dibuat dengan ringkasan dari sel Materi (bawaan "Sumatif n (impor RDM)"), KKTP dari sel KKTP (bawaan KKTP penugasan), dan ikut STS bila impor dilakukan dari tab STS.
+5. **Periksa dulu, baru simpan:** unggahan pertama menjalankan seluruh proses di dalam transaksi lalu membatalkannya dan menampilkan ringkasan per sheet; unggahan kedua menyimpan. Penyimpanan lewat `GradeEntryService`, sehingga aturan kirim/kunci dan audit (`grades.saved`) tetap berlaku.
+
+### Dampak
+
+Tanpa migrasi dan tanpa izin baru. Rute `POST /e-learning/penilaian-rapor/{assignment}/impor-rdm` (`admin.report-grades.rdm.import`). Nilai tugas e-learning tetap **tidak** masuk sumatif (butir B, belum diputuskan).
+
 ## ADR-079 — Pindah unit jurnal manual lewat balik-dan-catat-ulang (Usulan Claude 2026-12-10; klien salah memilih unit saat menjurnal, pemilik menyetujui Opsi 2 dan memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/pindah-unit-jurnal`. **Melengkapi** ADR-037 dan ADR-078; jurnal tetap append-only. Permintaan "hapus jurnal tanpa jurnal pembalik" **ditolak**: jurnal akuntansi tidak punya soft delete karena menghapus baris mengubah saldo laporan tanpa jejak.

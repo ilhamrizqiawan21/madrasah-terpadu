@@ -56,6 +56,7 @@ Route::middleware(['permission:'.$gradesAny, 'feature:'.Feature::ReportCards->va
         Route::put('{assignment}/capaian/{student}', 'updateDescription')->whereNumber(['assignment', 'student'])->name('descriptions.update');
         Route::post('{assignment}/kirim', 'submit')->whereNumber('assignment')->name('submit');
         Route::delete('{assignment}/kirim', 'reopen')->whereNumber('assignment')->name('reopen');
+        Route::post('{assignment}/impor-rdm', 'rdmImport')->whereNumber('assignment')->middleware('throttle:20,1')->name('rdm.import');
         Route::get('{assignment}/ekspor-rdm', 'exportRdm')->whereNumber('assignment')->name('export-rdm');
     });
 

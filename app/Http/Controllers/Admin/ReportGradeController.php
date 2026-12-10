@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\ReportGrades\GradeEntryService;
 use App\Services\ReportGrades\GradeImportService;
 use App\Services\ReportGrades\GradeSheetBuilder;
+use App\Services\ReportGrades\RdmImportService;
 use App\Services\ReportGrades\RdmTemplateExport;
 use App\Services\ReportGrades\ReportContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -332,6 +333,29 @@ class ReportGradeController extends Controller
             'term' => ['required', Rule::enum(ReportTerm::class)],
         ], [], ['file' => 'berkas Excel']);
         $this->flashImport($import->importTests($this->user($request), $assignment, ReportTerm::from($data['term']), $request->file('file')->getRealPath()), 'nilai tes');
+
+        return back();
+    }
+
+    /**
+     * Impor nilai dari berkas template RDM yang sudah diisi (ADR-080). `commit=0` hanya memeriksa dan
+     * mengirim ringkasan; `commit=1` menyimpan.
+     */
+    public function rdmImport(Request $request, TeachingAssignment $assignment, RdmImportService $rdmImport): RedirectResponse
+    {
+        Gate::authorize('editGrades', $assignment);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:4096'],
+            'term' => ['required', Rule::enum(ReportTerm::class)],
+            'commit' => ['sometimes', 'boolean'],
+        ], [], ['file' => 'berkas RDM']);
+        $result = $rdmImport->import($this->user($request), $assignment, $request->file('file')->getRealPath(), ReportTerm::from($data['term']), $request->boolean('commit'));
+
+        if ($result['committed']) {
+            $this->flashImport(['saved' => $result['saved'], 'created' => $result['created'], 'errors' => $result['errors']], 'nilai RDM');
+        } else {
+            Inertia::flash('rdm_preview', $result);
+        }
 
         return back();
     }

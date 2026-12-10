@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { FileSpreadsheet, LockOpen, Pencil, Send } from 'lucide-react';
+import { FileSpreadsheet, LockOpen, Pencil, Send, Upload } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/app/empty-state';
 import { FormDialog } from '@/components/app/form-dialog';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
+import { RdmImportDialog } from '@/components/report/rdm-import-dialog';
 import type { AssignmentHeaderProps } from '@/components/report/report-shared';
 import {
     AssignmentHeader,
@@ -66,6 +67,7 @@ export default function ReportGradeAssessment(props: Props) {
 
     const [confirm, setConfirm] = useState<'submit' | 'reopen' | null>(null);
     const [busy, setBusy] = useState(false);
+    const [rdmOpen, setRdmOpen] = useState(false);
     const [describing, setDescribing] = useState<Row | null>(null);
     const form = useForm({ term, description: '' });
 
@@ -182,6 +184,18 @@ export default function ReportGradeAssessment(props: Props) {
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
+                            {editable && (
+                                <Button
+                                    variant="soft"
+                                    onClick={() => setRdmOpen(true)}
+                                >
+                                    <Upload
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                    Impor dari RDM
+                                </Button>
+                            )}
                             {can.edit && !submitted && (
                                 <Button
                                     onClick={() => setConfirm('submit')}
@@ -217,10 +231,10 @@ export default function ReportGradeAssessment(props: Props) {
 
                 <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
                     <b>Export RDM</b> menghasilkan berkas Excel sesuai template
-                    nilai RDM, sehingga nilai lingkup materi tidak perlu diketik
-                    ulang di akhir semester. Setelah <b>Kirim</b>, nilai
-                    terkunci dan hanya bisa dibuka oleh wali kelas atau
-                    operator.
+                    nilai RDM, dan <b>Impor dari RDM</b> membaca template RDM
+                    yang sudah diisi, sehingga nilai tidak perlu diketik ulang
+                    di salah satu sisi. Setelah <b>Kirim</b>, nilai terkunci dan
+                    hanya bisa dibuka oleh wali kelas atau operator.
                     {!submitted &&
                         missing > 0 &&
                         ` Masih ada ${missing} siswa dengan nilai rapor "–".`}
@@ -438,6 +452,12 @@ export default function ReportGradeAssessment(props: Props) {
                     </Button>
                 )}
             </FormDialog>
+            <RdmImportDialog
+                open={rdmOpen}
+                onOpenChange={setRdmOpen}
+                uploadUrl={ReportGradeController.rdmImport.url(assignment.id)}
+                term={term}
+            />
         </StaffLayout>
     );
 }
