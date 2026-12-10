@@ -3,6 +3,19 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-082 — Beranda guru berisi keputusan harian guru, dan panel rombel disembunyikan bila tidak berlaku (Usulan Claude 2026-12-10; pemilik: "dashboard guru masih jelek, hanya ujian saja"; periksa juga beranda kepala unit, bendahara, ketua yayasan)
+
+**Status:** Usulan, dieksekusi di cabang `wip/dashboard-guru`. Mengikuti DESIGN §Beranda staf (disusun dari keputusan, bukan kartu statistik). Tanpa migrasi.
+
+### Keputusan
+
+1. Prop baru `teacher` (hanya peran Guru; `TeacherDashboardService`) dengan tiga blok: **Mengajar hari ini** (JP dari jadwal guru + JP pengganti, JP yang diserahkan ke pengganti tidak tampil, penanda "Sedang berlangsung/Berikutnya"), **Tugas perlu dinilai** (kiriman terkumpul belum bernilai per tugas, tautan ke halaman pengumpulan; blok null bila fitur Tugas mati), **Nilai rapor STS/SAS-SAT** (mapel-kelas yang belum dikirim + jumlah siswa belum bernilai; jenis rapor: STS di paruh pertama tahun ajaran, selebihnya SAS/SAT; null bila fitur Rapor mati atau tanpa izin input nilai).
+2. Tiga angka pita sapaan untuk guru (tanpa izin kelola siswa) diganti angka kerja: JP hari ini, perlu dinilai, belum dikirim rapor. Pengelola data induk tetap melihat angka siswa/rombel.
+3. Panel **Perlu tindakan** (butir yang sama dengan lonceng topbar, hanya yang > 0) tampil di badan beranda semua peran staf selain dasbor yayasan, agar keputusan terbaca tanpa membuka lonceng.
+4. **Presensi dan izin rombel disembunyikan** bagi pengguna yang hanya-wali-kelas tetapi tidak mewalikan rombel aktif (ketua yayasan, bendahara, guru biasa) alih-alih tampil kosong ("Anda belum tercatat sebagai wali kelas…").
+5. **Guru BK** mendapat butir perhatian "tindak lanjut konseling jatuh tempo" (miliknya sendiri; admin/kepala unit melihat seluruh unit). Petugas gerbang dan kasir kantin memakai layar kiosk sendiri, bukan beranda staf.
+6. Ujian, presensi rombel perwalian, dan izin tetap dari `StaffDashboardService`. Beranda kepala unit, bendahara, dan ketua yayasan diperiksa lewat tangkapan layar 1280/390 tanpa luapan horizontal; tidak ada perubahan selain butir 3-4.
+
 ## ADR-081 — Nilai tugas e-learning menjadi sumatif e-rapor, berdampingan dengan nilai manual (Usulan Claude 2026-12-10; klien: tugas otomatis dihitung sumatif, ditambah nilai manual tanpa mengesampingkan tugas; pemilik memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/nilai-tugas`. **Melengkapi** ADR-043 dan ADR-080. Sebelumnya tugas **tidak** terhubung ke rapor sama sekali (hanya ujian CBT yang menyalin skor ke nilai tes STS/SAS).

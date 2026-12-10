@@ -21,6 +21,7 @@ use App\Models\AttendanceDay;
 use App\Models\AuditLog;
 use App\Models\CharacterReview;
 use App\Models\Classroom;
+use App\Models\CounselingSession;
 use App\Models\DisciplineFollowup;
 use App\Models\Enrollment;
 use App\Models\Exam;
@@ -570,6 +571,21 @@ final class StaffDashboardService
                 ];
             }
 
+            if ($user->can(Permission::CounselingManage->value)) {
+                $items[] = [
+                    'key' => 'counseling_followups',
+                    'label' => 'tindak lanjut konseling jatuh tempo',
+                    'count' => CounselingSession::query()
+                        ->where('status', 'open')
+                        ->whereNotNull('follow_up_on')
+                        ->whereDate('follow_up_on', '<=', CarbonImmutable::now(AppTimezone::name())->toDateString())
+                        ->when(! $user->hasAnyRole([Role::Admin->value, Role::UnitHead->value]), fn (Builder $q) => $q->where('counselor_id', $user->id))
+                        ->whereHas('student', $inUnit)
+                        ->count(),
+                    'href' => AppUrl::routePath('admin.counseling.index'),
+                ];
+            }
+
             if ($this->features->enabled(Feature::Rewards) && $user->can(Permission::RewardsApprove->value)) {
                 $items[] = [
                     'key' => 'rewards',
@@ -642,6 +658,17 @@ final class StaffDashboardService
 
             return array_values(array_filter($items, fn (array $item): bool => $item['count'] > 0));
         });
+    }
+
+    /**
+     * Pengguna yang hanya melihat rombel perwaliannya tetapi tidak mewalikan rombel aktif mana pun:
+     * presensi dan izin rombel tidak berlaku baginya, jadi panelnya disembunyikan, bukan ditampilkan kosong.
+     */
+    public function hasNoHomeroom(User $user, ?int $yearId): bool
+    {
+        return $this->isHomeroomOnly($user)
+            && ! Classroom::query()->where('is_active', true)->where('homeroom_teacher_id', $user->id)
+                ->when($yearId !== null, fn (Builder $q) => $q->where('academic_year_id', $yearId))->exists();
     }
 
     private function isHomeroomOnly(User $user): bool

@@ -17,6 +17,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Dashboard\FoundationDashboardService;
 use App\Services\Dashboard\StaffDashboardService;
+use App\Services\Dashboard\TeacherDashboardService;
 use App\Services\Features\FeatureFlags;
 use App\Services\Users\MeetingInvitations;
 use App\Support\AppUrl;
@@ -35,6 +36,7 @@ class DashboardController extends Controller
 {
     public function __construct(
         private readonly StaffDashboardService $dashboard,
+        private readonly TeacherDashboardService $teacherDashboard,
         private readonly FeatureFlags $features,
         private readonly FoundationDashboardService $foundation,
         private readonly MeetingInvitations $meetings,
@@ -56,6 +58,7 @@ class DashboardController extends Controller
         $canManageClassrooms = $user->can(Permission::ClassroomsManage->value);
         $canManageGuardians = $user->can(Permission::GuardiansManage->value);
         $attendanceOn = $this->features->enabled(Feature::Attendance) && $user->can(Permission::AttendanceView->value);
+        $noHomeroom = $this->dashboard->hasNoHomeroom($user, $yearId);
         $isAdmin = $user->hasRole(Role::Admin->value);
         $cbtOn = $this->features->enabled(Feature::Cbt) && $user->can(Permission::CbtView->value);
         $billingOn = $this->features->enabled(Feature::Billing);
@@ -79,10 +82,11 @@ class DashboardController extends Controller
                 'active_classrooms' => ($canViewStudents || $canManageClassrooms) ? $this->activeClassrooms($unit, $yearId) : null,
                 'guardians' => $canManageGuardians ? $this->guardians($unit) : null,
             ],
-            'attendance' => $attendanceOn ? $this->dashboard->attendanceToday($user, $unit, $yearId) : null,
-            'leaves' => $attendanceOn ? $this->dashboard->pendingLeaves($user, $unit, $yearId) : null,
+            'attendance' => $attendanceOn && ! $noHomeroom ? $this->dashboard->attendanceToday($user, $unit, $yearId) : null,
+            'leaves' => $attendanceOn && ! $noHomeroom ? $this->dashboard->pendingLeaves($user, $unit, $yearId) : null,
             'meetings' => $this->meetings->for($user),
             'exams' => $cbtOn ? $this->dashboard->exams($user) : null,
+            'teacher' => $this->teacherDashboard->build($user),
             'dataGaps' => $canManageStudents ? $this->dashboard->dataGaps($unit, $yearId) : null,
             'queue' => $isAdmin ? $this->dashboard->queueHealth() : null,
             'heldModules' => $isAdmin ? $this->dashboard->heldModules() : [],

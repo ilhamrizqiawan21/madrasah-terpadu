@@ -6,9 +6,12 @@ import CbtEssayScoreController from '@/actions/App/Http/Controllers/Admin/CbtEss
 import CbtExamController from '@/actions/App/Http/Controllers/Admin/CbtExamController';
 import CbtMonitorController from '@/actions/App/Http/Controllers/Admin/CbtMonitorController';
 import ClassroomController from '@/actions/App/Http/Controllers/Admin/ClassroomController';
+import AssignmentController from '@/actions/App/Http/Controllers/Admin/AssignmentController';
 import GuardianController from '@/actions/App/Http/Controllers/Admin/GuardianController';
 import InvoiceController from '@/actions/App/Http/Controllers/Admin/InvoiceController';
 import LeaveRequestController from '@/actions/App/Http/Controllers/Admin/LeaveRequestController';
+import LessonScheduleController from '@/actions/App/Http/Controllers/Admin/LessonScheduleController';
+import ReportGradeController from '@/actions/App/Http/Controllers/Admin/ReportGradeController';
 import StudentController from '@/actions/App/Http/Controllers/Admin/StudentController';
 import StudentImportController from '@/actions/App/Http/Controllers/Admin/StudentImportController';
 import StudentMutationController from '@/actions/App/Http/Controllers/Admin/StudentMutationController';
@@ -21,6 +24,13 @@ import { MoneyText } from '@/components/app/money-text';
 import type { StatusBadgeVariant } from '@/components/app/status-badge';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
+import {
+    AttentionPanel,
+    TeacherReportPanel,
+    TeacherTodayPanel,
+    TeacherToGradePanel,
+} from '@/components/dashboard/teacher-panels';
+import type { TeacherDashboard } from '@/components/dashboard/teacher-panels';
 import type { YayasanDashboardData } from '@/components/dashboard/yayasan-dashboard';
 import { YayasanDashboard } from '@/components/dashboard/yayasan-dashboard';
 import StaffLayout from '@/layouts/staff-layout';
@@ -209,6 +219,7 @@ type Props = {
     leaves: Leaves | null;
     meetings: Meeting[];
     exams: Exams | null;
+    teacher: TeacherDashboard | null;
     dataGaps: {
         students_without_classroom: number;
         students_without_guardian: number;
@@ -306,6 +317,7 @@ export default function AdminDashboard({
     leaves,
     meetings,
     exams,
+    teacher,
     dataGaps,
     queue,
     heldModules,
@@ -341,6 +353,31 @@ export default function AdminDashboard({
             href: GuardianController.index(),
         },
     ].filter((item) => item !== false);
+    // Guru bukan pengelola data induk: tiga angka di pita sapaan diganti angka kerjanya hari ini.
+    const heroStats =
+        teacher !== null && !permissions.manage_students
+            ? [
+                  {
+                      key: 'jp',
+                      label: 'JP hari ini',
+                      value: teacher.today.items.length,
+                      href: LessonScheduleController.mine(),
+                  },
+                  teacher.to_grade !== null && {
+                      key: 'grade',
+                      label: 'Perlu dinilai',
+                      value: teacher.to_grade.total,
+                      href: AssignmentController.index(),
+                  },
+                  teacher.report !== null && {
+                      key: 'report',
+                      label: `Belum dikirim ${teacher.report.code}`,
+                      value:
+                          teacher.report.assignments - teacher.report.submitted,
+                      href: ReportGradeController.index(),
+                  },
+              ].filter((item) => item !== false)
+            : stats;
 
     const hasSide =
         meetings.length > 0 ||
@@ -348,7 +385,7 @@ export default function AdminDashboard({
         dataGaps !== null ||
         queue !== null ||
         permissions.manage_students;
-    const hasMain = attendance !== null || exams !== null;
+    const hasMain = attendance !== null || exams !== null || teacher !== null;
 
     return (
         <StaffLayout breadcrumbs={[{ title: 'Beranda', href: dashboard() }]}>
@@ -378,9 +415,9 @@ export default function AdminDashboard({
                             )}
                         </div>
 
-                        {stats.length > 0 && (
+                        {heroStats.length > 0 && (
                             <dl className="grid grid-cols-3 divide-x divide-primary-foreground/20 rounded-lg bg-primary-foreground/10 ring-1 ring-primary-foreground/15 lg:min-w-96">
-                                {stats.map((stat) => (
+                                {heroStats.map((stat) => (
                                     <Link
                                         key={stat.key}
                                         href={stat.href}
@@ -443,6 +480,8 @@ export default function AdminDashboard({
                     </>
                 )}
 
+                {!yayasan && <AttentionPanel />}
+
                 {(hasMain || hasSide) && (
                     <div
                         className={cn(
@@ -457,6 +496,19 @@ export default function AdminDashboard({
                                     hasSide && 'lg:col-span-2',
                                 )}
                             >
+                                {teacher && (
+                                    <TeacherTodayPanel today={teacher.today} />
+                                )}
+                                {teacher?.to_grade && (
+                                    <TeacherToGradePanel
+                                        toGrade={teacher.to_grade}
+                                    />
+                                )}
+                                {teacher?.report && (
+                                    <TeacherReportPanel
+                                        report={teacher.report}
+                                    />
+                                )}
                                 {attendance && (
                                     <AttendancePanel attendance={attendance} />
                                 )}
