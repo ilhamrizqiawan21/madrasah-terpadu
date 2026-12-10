@@ -34,6 +34,7 @@ final class AssignmentService
      *     description?: ?string,
      *     due_date: string,
      *     due_time: string,
+     *     count_in_report?: bool,
      * }  $data
      */
     public function save(?Assignment $assignment, array $data, ?UploadedFile $attachment, User $actor): Assignment
@@ -82,6 +83,7 @@ final class AssignmentService
                     : null,
                 'due_at' => $dueAt,
                 'attachment_path' => $newPath,
+                'count_in_report' => array_key_exists('count_in_report', $data) ? (bool) $data['count_in_report'] : ($assignment !== null && $assignment->count_in_report),
             ])->save();
 
             if ($attachment !== null && $oldPath !== null && $oldPath !== $newPath) {

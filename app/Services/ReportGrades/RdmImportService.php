@@ -119,7 +119,7 @@ final class RdmImportService
         $actions = [];
         DB::beginTransaction();
         try {
-            $existing = AssessmentScope::query()->where('teaching_assignment_id', $assignment->id)->get();
+            $existing = AssessmentScope::query()->with('sourceAssignment:id,title,report_scope_id')->where('teaching_assignment_id', $assignment->id)->get();
             foreach ($plans as $plan) {
                 $scores = $plan['scores'];
                 if ($plan['kind']['type'] === 'test') {
@@ -145,6 +145,11 @@ final class RdmImportService
                         if ($scope->sequence !== $plan['kind']['n']) {
                             $warnings[] = "Sheet \"{$plan['name']}\" disimpan sebagai SUM {$scope->sequence} karena SUM sebelumnya belum ada.";
                         }
+                    } elseif ($scope->sourceAssignment !== null) {
+                        $warnings[] = "Sheet \"{$plan['name']}\" dilewati: SUM {$scope->sequence} berasal dari tugas \"{$scope->sourceAssignment->title}\".";
+                        $actions[$plan['report']] = 'Dilewati (nilai berasal dari tugas)';
+
+                        continue;
                     } else {
                         $entries = [];
                         foreach ($scores as $studentId => $value) {

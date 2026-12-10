@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
+    ClipboardCheck,
     FileSpreadsheet,
     Lock,
     Plus,
@@ -46,6 +47,7 @@ type Scope = {
     kktp: number;
     include_in_mid: boolean;
     learning_objective_id: number | null;
+    source_assignment: { id: number; title: string } | null;
     counted: boolean;
 };
 
@@ -129,8 +131,10 @@ export default function ReportGradeSummative(props: Props) {
         learning_objective_id: NO_OBJECTIVE,
         scores: {},
     });
-    const editingLocked =
-        editing !== null && lockedScopeIds.includes(editing.id);
+    const editingSent = editing !== null && lockedScopeIds.includes(editing.id);
+    // SUM dari tugas diisi otomatis dari nilai tugas; diubah lewat penilaian tugas.
+    const editingFromTask = editing?.source_assignment ?? null;
+    const editingLocked = editingSent || editingFromTask !== null;
 
     const openScope = (scope: Scope | null): void => {
         setEditing(scope);
@@ -382,6 +386,13 @@ export default function ReportGradeSummative(props: Props) {
                                                 title={s.summary}
                                             >
                                                 SUM {s.sequence}
+                                                {s.source_assignment !==
+                                                    null && (
+                                                    <ClipboardCheck
+                                                        className="ml-1 inline size-3"
+                                                        aria-label="Dari tugas"
+                                                    />
+                                                )}
                                                 {lockedScopeIds.includes(
                                                     s.id,
                                                 ) && (
@@ -481,10 +492,17 @@ export default function ReportGradeSummative(props: Props) {
                 submitLabel="Simpan"
                 contentClassName="sm:max-w-3xl"
             >
-                {editingLocked && (
+                {editingSent && (
                     <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                         SUM ini sudah ikut terkirim. Minta wali kelas atau
                         operator membatalkan kiriman untuk mengubahnya.
+                    </p>
+                )}
+                {editingFromTask !== null && !editingSent && (
+                    <p className="border-info/30 bg-info/10 rounded-lg border px-3 py-2 text-sm">
+                        SUM ini berasal dari tugas{' '}
+                        <b>{editingFromTask.title}</b>. Nilainya mengikuti
+                        penilaian tugas dan tidak diubah di sini.
                     </p>
                 )}
                 <InputError
@@ -700,7 +718,7 @@ export default function ReportGradeSummative(props: Props) {
                 {scoreErrors.length > 0 && (
                     <InputError message={scoreErrors[0]} />
                 )}
-                {editing && editable && !editingLocked && (
+                {editing && editable && !editingSent && (
                     <Button
                         type="button"
                         variant="outline"

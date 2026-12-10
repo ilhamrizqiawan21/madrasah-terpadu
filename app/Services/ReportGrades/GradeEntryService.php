@@ -6,6 +6,7 @@ namespace App\Services\ReportGrades;
 
 use App\Enums\ReportTerm;
 use App\Models\AssessmentScope;
+use App\Models\Assignment;
 use App\Models\CompetencyOverride;
 use App\Models\GradeSubmission;
 use App\Models\GradingConfig;
@@ -127,6 +128,7 @@ final class GradeEntryService
                 'scores' => $scope->scores()->whereNotNull('score')->count(),
             ], null, $actor->id);
             $sequence = $scope->sequence;
+            Assignment::query()->where('report_scope_id', $scope->id)->update(['count_in_report' => false]);
             $scope->delete();
 
             // Urutan dirapatkan agar LM ke-n tetap sama dengan sheet "SUM n" di template RDM.
@@ -152,6 +154,7 @@ final class GradeEntryService
         $rosterIds = $this->sheets->students($assignment)->pluck('id')->all();
         $scopes = AssessmentScope::query()->where('teaching_assignment_id', $assignment->id)->get()->keyBy('id');
         $submitted = $this->submittedTerms($assignment);
+        $fromTask = Assignment::query()->whereIn('report_scope_id', $scopes->keys())->pluck('title', 'report_scope_id');
 
         $existingScores = SummativeScore::query()
             ->whereIn('assessment_scope_id', $scopes->keys())
@@ -179,6 +182,9 @@ final class GradeEntryService
                 $value = $this->normalize($value);
                 if ($value === $this->normalize($existingScores->get("{$scope->id}:{$entry['student_id']}"))) {
                     continue;
+                }
+                if ($fromTask->has($scope->id)) {
+                    throw ValidationException::withMessages(['entries' => "SUM {$scope->sequence} berasal dari tugas \"{$fromTask->get($scope->id)}\"; ubah nilainya lewat penilaian tugas."]);
                 }
                 if ($this->scopeLocked($scope, $submitted)) {
                     throw ValidationException::withMessages(['entries' => "Nilai SUM {$scope->sequence} sudah dikirim dan tidak bisa diubah."]);

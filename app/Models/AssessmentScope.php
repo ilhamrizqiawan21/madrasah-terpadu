@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Lingkup materi (sumatif) satu penugasan mengajar; satu LM = satu sheet `SUM n` di RDM.
@@ -42,6 +43,16 @@ class AssessmentScope extends Model
     public function learningObjective(): BelongsTo
     {
         return $this->belongsTo(LearningObjective::class);
+    }
+
+    /**
+     * Tugas e-learning yang nilainya mengisi lingkup ini (ADR-081); kosong untuk lingkup manual atau impor.
+     *
+     * @return HasOne<Assignment, $this>
+     */
+    public function sourceAssignment(): HasOne
+    {
+        return $this->hasOne(Assignment::class, 'report_scope_id');
     }
 
     /**

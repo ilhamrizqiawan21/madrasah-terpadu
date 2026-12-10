@@ -13,6 +13,7 @@ import { RowActions } from '@/components/app/row-actions';
 import { TimeInput } from '@/components/app/time-input';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -42,6 +43,7 @@ type AssignmentRow = {
     due_date: string;
     due_time: string;
     has_attachment: boolean;
+    count_in_report: boolean;
     submitted_count: number;
     graded_count: number;
     can_edit: boolean;
@@ -77,6 +79,7 @@ export default function AssignmentsIndex({
         due_date: string;
         due_time: string;
         attachment: File | null;
+        count_in_report: boolean;
     }>({
         subject_id: subjects[0] ? String(subjects[0].id) : '',
         classroom_id: classrooms[0] ? String(classrooms[0].id) : '',
@@ -85,6 +88,7 @@ export default function AssignmentsIndex({
         due_date: '',
         due_time: '23:59',
         attachment: null,
+        count_in_report: true,
     });
 
     function visitFilters(next: Partial<Props['filters']>, page?: number) {
@@ -126,6 +130,7 @@ export default function AssignmentsIndex({
             due_date: '',
             due_time: '23:59',
             attachment: null,
+            count_in_report: true,
         });
         setFormOpen(true);
     }
@@ -141,6 +146,7 @@ export default function AssignmentsIndex({
             due_date: row.due_date,
             due_time: row.due_time,
             attachment: null,
+            count_in_report: row.count_in_report,
         });
         setFormOpen(true);
     }
@@ -176,6 +182,7 @@ export default function AssignmentsIndex({
                     <div className="font-medium">{row.title}</div>
                     <div className="text-xs text-muted-foreground">
                         {row.subject_name} · {row.classroom_name}
+                        {row.count_in_report && ' · masuk nilai rapor'}
                     </div>
                 </div>
             ),
@@ -519,6 +526,27 @@ export default function AssignmentsIndex({
                             }
                         />
                         <InputError message={form.errors.attachment} />
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                        <Checkbox
+                            id="asg-report"
+                            checked={form.data.count_in_report}
+                            onCheckedChange={(c) =>
+                                form.setData('count_in_report', c === true)
+                            }
+                        />
+                        <div className="space-y-0.5">
+                            <Label htmlFor="asg-report">
+                                Hitung ke nilai rapor (sumatif)
+                            </Label>
+                            <p className="text-xs text-muted-foreground">
+                                Nilai tugas ini otomatis menjadi satu SUM di
+                                e-rapor mapel dan rombel yang sama. Nilai kosong
+                                tidak dihitung. Mematikannya menghapus SUM-nya
+                                selama nilai rapor belum dikirim.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </FormDialog>

@@ -3,6 +3,25 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-081 — Nilai tugas e-learning menjadi sumatif e-rapor, berdampingan dengan nilai manual (Usulan Claude 2026-12-10; klien: tugas otomatis dihitung sumatif, ditambah nilai manual tanpa mengesampingkan tugas; pemilik memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/nilai-tugas`. **Melengkapi** ADR-043 dan ADR-080. Sebelumnya tugas **tidak** terhubung ke rapor sama sekali (hanya ujian CBT yang menyalin skor ke nilai tes STS/SAS).
+
+### Keputusan
+
+1. Tugas punya pilihan **Hitung ke nilai rapor (sumatif)** (`assignments.count_in_report`). Bawaan kotak **menyala** untuk tugas baru di formulir; **tugas lama tetap tidak dihitung** (bawaan kolom `false`) supaya rapor yang sudah dikerjakan tidak berubah sendiri. Guru bisa menyalakannya per tugas; nilai yang sudah ada langsung disalin.
+2. **Satu tugas = satu SUM** pada penugasan mengajar yang cocok (mapel + rombel + tahun ajaran aktif rombel). SUM dibuat saat nilai pertama masuk (bukan saat tugas dibuat), ringkasannya = judul tugas, KKTP = KKTP penugasan, ikut STS bila nilai STS belum dikirim. Tautan di `assignments.report_scope_id`.
+3. **Nilai kosong tetap kosong**, bukan 0: hanya siswa yang dinilai guru yang punya nilai di SUM itu. Menilai ulang memperbarui SUM; mengganti judul memperbarui ringkasan. Siswa di luar rombel aktif diabaikan.
+4. **Nilai manual berdampingan:** SUM manual, SUM dari impor RDM (ADR-080), dan SUM dari tugas semuanya masuk rata-rata sumatif dengan rumus dan bobot yang sama; tidak ada yang mengesampingkan yang lain.
+5. **SUM dari tugas hanya-baca di halaman Sumatif** (penanda "Dari tugas"); mengubah nilainya lewat penilaian tugas. Server menolak penyimpanan manual ke SUM itu; impor RDM melewatinya dengan catatan.
+6. **Pengaman:** bila nilai rapor mapel itu sudah dikirim (atau SUM ikut STS yang sudah dikirim), nilai tugas tidak menyentuh rapor dan guru diberi peringatan. Bila mapel belum punya penugasan mengajar di rombel itu, nilai tugas tersimpan tetapi rapor tidak berubah, dengan peringatan.
+7. **Mematikan hitungan** menghapus SUM-nya (nomor SUM sesudahnya dirapatkan) selama belum terkirim; bila sudah terkirim, SUM tetap ada sebagai SUM biasa. Menghapus SUM dari halaman Sumatif mematikan hitungan tugasnya. Menghapus tugas membiarkan SUM-nya sebagai SUM biasa (riwayat nilai tidak hilang).
+8. Audit `grades.task_synced` (jumlah sel yang disalin).
+
+### Dampak
+
+Satu migrasi aditif `2026_12_10_000002` (dua kolom pada `assignments`; kode lama tidak terganggu, jalankan sebelum kode digabung). Tanpa izin baru. CBT tidak berubah (tetap ke nilai tes). Kelas 1–3 yang tidak memakai tugas digital tetap memakai input manual atau impor RDM.
+
 ## ADR-080 — Impor nilai dari berkas template RDM yang sudah diisi (Usulan Claude 2026-12-10; klien ingin nilai e-rapor dan RDM sinkron, pemilik memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/impor-rdm`. **Melengkapi** ADR-043 (ekspor ke RDM sudah ada; kini arah sebaliknya).

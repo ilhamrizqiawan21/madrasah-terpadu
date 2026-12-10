@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property CarbonImmutable $due_at
  * @property string|null $attachment_path
+ * @property bool $count_in_report
+ * @property int|null $report_scope_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Subject $subject
@@ -38,6 +40,8 @@ use Illuminate\Support\Carbon;
     'description',
     'due_at',
     'attachment_path',
+    'count_in_report',
+    'report_scope_id',
 ])]
 class Assignment extends Model
 {
@@ -48,7 +52,16 @@ class Assignment extends Model
     {
         return [
             'due_at' => 'immutable_datetime',
+            'count_in_report' => 'boolean',
         ];
+    }
+
+    /**
+     * @return BelongsTo<AssessmentScope, $this>
+     */
+    public function reportScope(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentScope::class, 'report_scope_id');
     }
 
     /**

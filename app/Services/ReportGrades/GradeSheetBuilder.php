@@ -67,7 +67,7 @@ final class GradeSheetBuilder
             ->mapWithKeys(fn (ReportKktpDefault $d): array => ["{$d->subject_id}:{$d->grade}" => $d->kktp]);
 
         /** @var Collection<int, Collection<int, AssessmentScope>> $scopesByAssignment */
-        $scopesByAssignment = AssessmentScope::query()->whereIn('teaching_assignment_id', $ids)->orderBy('sequence')->get()->groupBy('teaching_assignment_id');
+        $scopesByAssignment = AssessmentScope::query()->with('sourceAssignment:id,title,report_scope_id')->whereIn('teaching_assignment_id', $ids)->orderBy('sequence')->get()->groupBy('teaching_assignment_id');
         $scopeIds = $scopesByAssignment->flatten()->pluck('id');
         /** @var Collection<string, string|null> $summative */
         $summative = SummativeScore::query()
@@ -219,6 +219,7 @@ final class GradeSheetBuilder
                     'kktp' => $s->kktp,
                     'include_in_mid' => $s->include_in_mid,
                     'learning_objective_id' => $s->learning_objective_id,
+                    'source_assignment' => $s->sourceAssignment === null ? null : ['id' => $s->sourceAssignment->id, 'title' => $s->sourceAssignment->title],
                     'counted' => $term === ReportTerm::Final || $s->include_in_mid,
                 ])->all()),
                 'students' => $students,

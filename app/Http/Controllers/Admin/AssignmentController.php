@@ -15,6 +15,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Elearning\AssignmentService;
 use App\Services\Elearning\AssignmentSubmissionService;
+use App\Services\ReportGrades\TaskScoreSyncService;
 use App\Support\AppTimezone;
 use App\Support\ClassroomScope;
 use App\Support\Paginated;
@@ -35,6 +36,7 @@ class AssignmentController extends Controller
 {
     public function __construct(
         private readonly AssignmentService $service,
+        private readonly TaskScoreSyncService $reportSync,
     ) {}
 
     public function index(Request $request): Response
@@ -87,6 +89,7 @@ class AssignmentController extends Controller
                 'due_date' => $a->due_at->setTimezone(AppTimezone::name())->toDateString(),
                 'due_time' => $a->due_at->setTimezone(AppTimezone::name())->format('H:i'),
                 'has_attachment' => $a->attachment_path !== null,
+                'count_in_report' => $a->count_in_report,
                 'submitted_count' => (int) $a->getAttribute('submitted_count'),
                 'graded_count' => (int) $a->getAttribute('graded_count'),
                 'can_edit' => $isAdmin || ($isTeacher && $a->teacher_id === $user->id),
@@ -136,9 +139,9 @@ class AssignmentController extends Controller
         abort_unless($user instanceof User, 403);
 
         $validated = $this->validatePayload($request);
-        $this->service->save(null, $validated, $request->file('attachment'), $user);
+        $saved = $this->service->save(null, $validated, $request->file('attachment'), $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Tugas berhasil ditambahkan.']);
+        $this->flashSaved('Tugas berhasil ditambahkan.', $this->reportSync->reconcile($saved));
 
         return back();
     }
@@ -151,9 +154,9 @@ class AssignmentController extends Controller
         abort_unless($user instanceof User, 403);
 
         $validated = $this->validatePayload($request);
-        $this->service->save($assignment, $validated, $request->file('attachment'), $user);
+        $saved = $this->service->save($assignment, $validated, $request->file('attachment'), $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Tugas berhasil diperbarui.']);
+        $this->flashSaved('Tugas berhasil diperbarui.', $this->reportSync->reconcile($saved));
 
         return back();
     }
@@ -216,7 +219,7 @@ class AssignmentController extends Controller
         ], [], ['score' => 'nilai', 'feedback' => 'catatan guru']);
 
         $submissions->grade($assignment, $student, (int) $data['score'], $data['feedback'] ?? null, $user);
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Nilai {$student->name} disimpan."]);
+        $this->flashSaved("Nilai {$student->name} disimpan.", $this->reportSync->reconcile($assignment->refresh()));
 
         return back();
     }
@@ -239,8 +242,19 @@ class AssignmentController extends Controller
         return Storage::disk('local')->download($submission->file_path, $filename);
     }
 
+    /** Toast sukses; bila nilai tugas tidak bisa masuk rapor, beri peringatan yang jelas (ADR-081). */
+    private function flashSaved(string $message, string $reportStatus): void
+    {
+        $note = match ($reportStatus) {
+            TaskScoreSyncService::NO_TEACHING_ASSIGNMENT => 'Nilai belum masuk rapor: mapel ini belum punya penugasan mengajar di rombel tersebut pada tahun ajaran aktif.',
+            TaskScoreSyncService::LOCKED => 'Nilai rapor mapel ini sudah dikirim, jadi nilai tugas tidak ikut berubah di rapor.',
+            default => null,
+        };
+        Inertia::flash('toast', ['type' => $note === null ? 'success' : 'warning', 'message' => $note === null ? $message : "{$message} {$note}"]);
+    }
+
     /**
-     * @return array{subject_id: int, classroom_id: int, title: string, description: ?string, due_date: string, due_time: string}
+     * @return array{subject_id: int, classroom_id: int, title: string, description: ?string, due_date: string, due_time: string, count_in_report?: bool}
      */
     private function validatePayload(Request $request): array
     {
@@ -254,6 +268,7 @@ class AssignmentController extends Controller
                 'due_date' => ['required', 'date'],
                 'due_time' => ['required', 'date_format:H:i'],
                 'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png,zip', 'max:10240'],
+                'count_in_report' => ['sometimes', 'boolean'],
             ],
             [],
             [
@@ -264,10 +279,12 @@ class AssignmentController extends Controller
                 'due_date' => 'tanggal tenggat',
                 'due_time' => 'jam tenggat',
                 'attachment' => 'lampiran',
+                'count_in_report' => 'hitung ke nilai rapor',
             ],
         );
 
         return [
+            ...($request->has('count_in_report') ? ['count_in_report' => $request->boolean('count_in_report')] : []),
             'subject_id' => (int) $validated['subject_id'],
             'classroom_id' => (int) $validated['classroom_id'],
             'title' => $validated['title'],
