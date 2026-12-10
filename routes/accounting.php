@@ -60,6 +60,7 @@ Route::prefix('akuntansi')
             Route::post('jurnal', 'store')->name('journals.store');
             Route::put('jurnal/{journal}', 'update')->whereNumber('journal')->name('journals.update');
             Route::post('jurnal/{journal}/koreksi', 'reverse')->whereNumber('journal')->name('journals.reverse');
+            Route::post('jurnal/{journal}/pindah-unit', 'moveUnit')->whereNumber('journal')->name('journals.move-unit');
         });
 
         Route::controller(CashBookController::class)->group(function (): void {

@@ -71,6 +71,59 @@ final class JournalService
         });
     }
 
+    /**
+     * Pindah unit (ADR-079): jurnal yang salah unit dibalik di unit asal, lalu dicatat ulang di unit tujuan
+     * dengan tanggal, keterangan, dan nominal yang sama. Akun dipetakan ke akun unit tujuan (kunci sistem
+     * yang sama, atau kode + jenis yang sama); bila ada yang tidak ada padanannya, seluruhnya ditolak.
+     */
+    public function moveToUnit(Journal $journal, int $targetUnitId, string $reason, User $actor): Journal
+    {
+        return DB::transaction(function () use ($journal, $targetUnitId, $reason, $actor): Journal {
+            $locked = Journal::query()->whereKey($journal->id)->lockForUpdate()->firstOrFail();
+            if ((int) $locked->unit_id === $targetUnitId) {
+                throw ValidationException::withMessages(['unit_id' => 'Pilih unit tujuan yang berbeda dari unit jurnal.']);
+            }
+
+            $sourceLines = $locked->lines()->orderBy('id')->get();
+            $sourceAccounts = LedgerAccount::query()->whereIn('id', $sourceLines->pluck('ledger_account_id')->unique())->get()->keyBy('id');
+            $targetAccounts = LedgerAccount::query()->where('unit_id', $targetUnitId)->where('is_active', true)->get();
+
+            $lines = [];
+            $missing = [];
+            foreach ($sourceLines as $line) {
+                $source = $sourceAccounts->get($line->ledger_account_id);
+                $match = $source === null ? null : $targetAccounts->first(
+                    fn (LedgerAccount $t): bool => $source->system_key !== null
+                        ? $t->system_key === $source->system_key
+                        : ($t->system_key === null && $t->code === $source->code && $t->type === $source->type),
+                );
+                if ($match === null) {
+                    $missing[$line->ledger_account_id] = $source?->label() ?? '#'.$line->ledger_account_id;
+
+                    continue;
+                }
+                $lines[] = ['ledger_account_id' => $match->id, 'debit' => $line->debit, 'credit' => $line->credit, 'memo' => $line->memo];
+            }
+            if ($missing !== []) {
+                throw ValidationException::withMessages([
+                    'unit_id' => 'Unit tujuan belum punya akun padanan untuk: '.implode(', ', $missing).'. Buat akunnya dulu di Akun Rekening unit tujuan.',
+                ]);
+            }
+            $this->assertBalanced($targetUnitId, $lines);
+
+            $reversal = $this->reverseLocked($locked, 'Pindah unit: '.$reason, $actor);
+            $new = Journal::query()->create([
+                'unit_id' => $targetUnitId, 'entry_date' => $locked->entry_date->toDateString(), 'description' => $locked->description, 'created_by' => $actor->id,
+            ]);
+            $this->finish($new, $lines, 'journal.moved_unit', $actor, [
+                'moved_from' => $locked->id, 'moved_from_number' => $locked->number, 'from_unit' => $locked->unit_id,
+                'to_unit' => $targetUnitId, 'reversal' => $reversal->id, 'reason' => $reason,
+            ]);
+
+            return $new;
+        });
+    }
+
     private function reverseLocked(Journal $locked, string $reason, User $actor): Journal
     {
         if ($locked->reverses_journal_id !== null) {

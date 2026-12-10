@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import {
     ArrowRightLeft,
     BookOpenCheck,
+    MoveRight,
     Pencil,
     Plus,
     Trash2,
@@ -116,6 +117,9 @@ export default function Journals({
     const [reclass, setReclass] = useState<Row | null>(null);
     const [reversing, setReversing] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
+    const [moving, setMoving] = useState<Row | null>(null);
+    const [moveUnit, setMoveUnit] = useState('');
+    const [moveErrors, setMoveErrors] = useState<Record<string, string>>({});
 
     const form = useForm<{
         unit_id: string;
@@ -384,6 +388,25 @@ export default function Journals({
                                                     <Pencil aria-hidden /> Edit
                                                 </Button>
                                             )}
+                                            {j.origin === 'manual' &&
+                                                !unitScoped && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => {
+                                                            setReason('');
+                                                            setMoveUnit('');
+                                                            setMoveErrors({});
+                                                            setMoving(j);
+                                                        }}
+                                                    >
+                                                        <MoveRight
+                                                            aria-hidden
+                                                        />{' '}
+                                                        Pindah unit
+                                                    </Button>
+                                                )}
                                             <Button
                                                 type="button"
                                                 variant="outline"
@@ -709,6 +732,56 @@ export default function Journals({
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
                     />
+                </div>
+            </FormDialog>
+            <FormDialog
+                open={moving !== null}
+                onOpenChange={(o) => !o && setMoving(null)}
+                title="Pindah unit jurnal"
+                description={`Jurnal ${moving?.number ?? ''} dibalik di unit ini, lalu dicatat ulang di unit tujuan dengan tanggal dan nominal yang sama. Akun dipadankan otomatis.`}
+                submitLabel="Pindahkan"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!moving) {
+                        return;
+                    }
+                    router.post(
+                        JournalController.moveUnit.url(moving.id),
+                        { unit_id: moveUnit, reason },
+                        {
+                            preserveScroll: true,
+                            onError: (errs) => setMoveErrors(errs),
+                            onSuccess: () => setMoving(null),
+                        },
+                    );
+                }}
+            >
+                <div className="space-y-1.5">
+                    <Label htmlFor="move-unit">Unit tujuan</Label>
+                    <Select value={moveUnit} onValueChange={setMoveUnit}>
+                        <SelectTrigger id="move-unit" className="w-full">
+                            <SelectValue placeholder="Pilih unit tujuan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {unitOptions
+                                .filter((o) => o.value !== String(filters.unit))
+                                .map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>
+                                        {o.label}
+                                    </SelectItem>
+                                ))}
+                        </SelectContent>
+                    </Select>
+                    <InputError message={moveErrors.unit_id} />
+                </div>
+                <div className="space-y-1.5">
+                    <Label htmlFor="move-reason">Alasan pemindahan</Label>
+                    <Input
+                        id="move-reason"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                    />
+                    <InputError message={moveErrors.reason} />
                 </div>
             </FormDialog>
         </StaffLayout>

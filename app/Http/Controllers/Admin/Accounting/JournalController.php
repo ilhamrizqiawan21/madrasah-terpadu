@@ -153,6 +153,25 @@ class JournalController extends Controller
         return CashAccountController::done('Jurnal diubah. Jurnal lama dibalik dan jurnal baru dicatat.');
     }
 
+    /** Pindah unit (ADR-079): balik di unit asal, catat ulang di unit tujuan. Hanya akun lintas unit. */
+    public function moveUnit(Request $request, Journal $journal): RedirectResponse
+    {
+        $actor = CashAccountController::actor($request);
+        if (UnitScope::boundUnitId($actor) !== null) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'unit_id' => ['required', Rule::exists('units', 'id')->where('is_active', true)],
+            'reason' => ['required', 'string', 'max:200'],
+        ], [], ['unit_id' => 'unit tujuan', 'reason' => 'alasan pemindahan']);
+
+        $this->accounts->ensureDefaults((int) $data['unit_id']);
+        $this->journals->moveToUnit($journal, (int) $data['unit_id'], trim((string) $data['reason']), $actor);
+
+        return CashAccountController::done('Jurnal dipindahkan ke unit tujuan. Jurnal lama dibalik dan jurnal baru dicatat.');
+    }
+
     /** @return array<string, list<mixed>> */
     private static function bodyRules(): array
     {

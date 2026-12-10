@@ -3,6 +3,21 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-079 — Pindah unit jurnal manual lewat balik-dan-catat-ulang (Usulan Claude 2026-12-10; klien salah memilih unit saat menjurnal, pemilik menyetujui Opsi 2 dan memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/pindah-unit-jurnal`. **Melengkapi** ADR-037 dan ADR-078; jurnal tetap append-only. Permintaan "hapus jurnal tanpa jurnal pembalik" **ditolak**: jurnal akuntansi tidak punya soft delete karena menghapus baris mengubah saldo laporan tanpa jejak.
+
+### Keputusan
+
+1. Jurnal manual yang belum dikoreksi punya tombol **Pindah unit** (hanya pengguna tanpa ikatan unit: admin dan bendahara yayasan). Pengguna terikat satu unit ditolak (403).
+2. Satu transaksi: jurnal asal dibalik di unit asal (alasan `Pindah unit: <alasan>`), lalu jurnal baru dicatat di unit tujuan dengan **tanggal, keterangan, nominal, dan memo yang sama**. Alasan wajib; audit `journal.moved_unit` menautkan jurnal asal, pembalik, unit asal, dan unit tujuan.
+3. Akun dipadankan ke unit tujuan: kunci sistem yang sama (kas, ekuitas, dst.), atau kode + jenis yang sama untuk akun buatan sendiri. Akun unit tujuan harus aktif. Bila ada akun tanpa padanan, **seluruh pemindahan ditolak** dengan daftar akunnya; tidak ada pemindahan sebagian.
+4. Jurnal pembalik dan jurnal yang sudah dikoreksi tidak bisa dipindah. Jurnal turunan Buku Kas tidak bisa dipindah di sini (koreksi lewat Buku Kas).
+
+### Dampak
+
+Tanpa migrasi dan tanpa izin baru. Rute `POST /admin/akuntansi/jurnal/{journal}/pindah-unit` (`admin.journals.move-unit`). Saldo unit asal kembali seperti sebelum jurnal; saldo unit tujuan bertambah pada tanggal jurnal asli.
+
 ## ADR-078 — Edit jurnal manual lewat balik-dan-ganti (Usulan Claude 2026-12-10; klien meminta edit akun dan angka jurnal, pemilik memilih Opsi A dan memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/edit-jurnal`. **Melengkapi** ADR-037 (jurnal tetap append-only), tidak membaliknya.

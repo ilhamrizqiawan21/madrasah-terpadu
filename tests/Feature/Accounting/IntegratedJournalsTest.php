@@ -11,6 +11,7 @@ use App\Models\CashAccount;
 use App\Models\FeeType;
 use App\Models\Invoice;
 use App\Models\Journal;
+use App\Models\LedgerAccount;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Unit;
@@ -257,6 +258,53 @@ it('menandai baris turunan Buku Kas bisa direklasifikasi dan jurnal reklasifikas
             ['ledger_account_id' => $creditLine['ledger_account_id'], 'debit' => 0, 'credit' => 400_000],
         ],
     ])->assertSessionHasNoErrors();
+
+    expect(Journal::query()->count())->toBe(1);
+});
+
+it('memindahkan jurnal manual ke unit lain: dibalik di unit asal, dicatat ulang dengan akun padanan', function (): void {
+    $miIds = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $raIds = app(LedgerAccountService::class)->ensureDefaults($this->ra->id);
+    $old = app(JournalService::class)->create($this->mi->id, '2026-12-01', 'Saldo awal TPQ', [
+        ['ledger_account_id' => $miIds['kas'], 'debit' => 100_000, 'credit' => 0, 'memo' => 'kas'],
+        ['ledger_account_id' => $miIds['equity'], 'debit' => 0, 'credit' => 100_000],
+    ], $this->admin);
+
+    // Akun unit terikat tidak boleh memindahkan lintas unit; alasan dan unit tujuan wajib.
+    $this->actingAs($this->miTreasurer)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->ra->id, 'reason' => 'Salah unit'])->assertForbidden();
+    $this->actingAs($this->admin)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->ra->id])->assertSessionHasErrors('reason');
+    $this->actingAs($this->admin)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->mi->id, 'reason' => 'Sama'])->assertSessionHasErrors('unit_id');
+    expect(Journal::query()->count())->toBe(1);
+
+    $this->actingAs($this->admin)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->ra->id, 'reason' => 'Salah unit'])
+        ->assertSessionHasNoErrors();
+
+    expect(Journal::query()->count())->toBe(3);
+    $reversal = Journal::query()->where('reverses_journal_id', $old->id)->firstOrFail();
+    expect($reversal->unit_id)->toBe($this->mi->id)
+        ->and($reversal->reversal_reason)->toBe('Pindah unit: Salah unit');
+
+    $new = Journal::query()->where('unit_id', $this->ra->id)->firstOrFail();
+    expect($new->entry_date->toDateString())->toBe('2026-12-01')
+        ->and($new->description)->toBe('Saldo awal TPQ')
+        ->and($new->lines()->where('ledger_account_id', $raIds['kas'])->value('debit'))->toBe(100_000)
+        ->and($new->lines()->where('ledger_account_id', $raIds['equity'])->value('credit'))->toBe(100_000);
+
+    // Jurnal asal sudah dikoreksi: tidak bisa dipindah lagi.
+    $this->actingAs($this->admin)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->ra->id, 'reason' => 'Ulang'])->assertSessionHasErrors('reason');
+    expect(Journal::query()->count())->toBe(3);
+});
+
+it('menolak pindah unit bila unit tujuan belum punya akun padanan', function (): void {
+    $miIds = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $custom = LedgerAccount::query()->create(['unit_id' => $this->mi->id, 'code' => '9-900', 'name' => 'Akun khusus MI', 'type' => 'expense', 'is_active' => true]);
+    $old = app(JournalService::class)->create($this->mi->id, $this->today, 'Beban khusus', [
+        ['ledger_account_id' => $custom->id, 'debit' => 5_000, 'credit' => 0],
+        ['ledger_account_id' => $miIds['kas'], 'debit' => 0, 'credit' => 5_000],
+    ], $this->admin);
+
+    $this->actingAs($this->admin)->post(route('admin.journals.move-unit', $old), ['unit_id' => $this->ra->id, 'reason' => 'Salah unit'])
+        ->assertSessionHasErrors('unit_id');
 
     expect(Journal::query()->count())->toBe(1);
 });
