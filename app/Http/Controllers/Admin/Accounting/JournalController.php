@@ -99,26 +99,14 @@ class JournalController extends Controller
 
         $data = $request->validate([
             'unit_id' => ['required', Rule::exists('units', 'id')->where('is_active', true)],
-            'entry_date' => ['required', 'date'],
-            'description' => ['required', 'string', 'max:255'],
-            'lines' => ['required', 'array', 'min:2', 'max:30'],
-            'lines.*.ledger_account_id' => ['required', 'integer', 'exists:ledger_accounts,id'],
-            'lines.*.debit' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
-            'lines.*.credit' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
-            'lines.*.memo' => ['nullable', 'string', 'max:150'],
-        ], [], [
-            'entry_date' => 'tanggal', 'description' => 'keterangan', 'lines' => 'baris jurnal',
-            'lines.*.ledger_account_id' => 'akun', 'lines.*.debit' => 'debit', 'lines.*.credit' => 'kredit',
-        ]);
+            ...self::bodyRules(),
+        ], [], self::bodyAttributes());
 
         if ($boundUnitId !== null && (int) $data['unit_id'] !== $boundUnitId) {
             abort(403);
         }
 
-        $lines = array_values(array_map(static fn (array $l): array => [
-            'ledger_account_id' => (int) $l['ledger_account_id'], 'debit' => (int) ($l['debit'] ?? 0),
-            'credit' => (int) ($l['credit'] ?? 0), 'memo' => isset($l['memo']) && trim((string) $l['memo']) !== '' ? trim((string) $l['memo']) : null,
-        ], $data['lines']));
+        $lines = self::normalizeLines($data['lines']);
 
         $this->journals->create((int) $data['unit_id'], (string) $data['entry_date'], trim((string) $data['description']), $lines, $actor);
 
@@ -137,5 +125,66 @@ class JournalController extends Controller
         $this->journals->reverse($journal, trim((string) $data['reason']), $actor);
 
         return CashAccountController::done('Jurnal dikoreksi dengan jurnal pembalik.');
+    }
+
+    /** Edit jurnal manual (ADR-078): balik jurnal lama + catat jurnal baru. */
+    public function update(Request $request, Journal $journal): RedirectResponse
+    {
+        $actor = CashAccountController::actor($request);
+        $boundUnitId = UnitScope::boundUnitId($actor);
+        if ($boundUnitId !== null && $journal->unit_id !== $boundUnitId) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            ...self::bodyRules(),
+            'reason' => ['required', 'string', 'max:200'],
+        ], [], self::bodyAttributes() + ['reason' => 'alasan perubahan']);
+
+        $this->journals->amend(
+            $journal,
+            (string) $data['entry_date'],
+            trim((string) $data['description']),
+            self::normalizeLines($data['lines']),
+            trim((string) $data['reason']),
+            $actor,
+        );
+
+        return CashAccountController::done('Jurnal diubah. Jurnal lama dibalik dan jurnal baru dicatat.');
+    }
+
+    /** @return array<string, list<mixed>> */
+    private static function bodyRules(): array
+    {
+        return [
+            'entry_date' => ['required', 'date'],
+            'description' => ['required', 'string', 'max:255'],
+            'lines' => ['required', 'array', 'min:2', 'max:30'],
+            'lines.*.ledger_account_id' => ['required', 'integer', 'exists:ledger_accounts,id'],
+            'lines.*.debit' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
+            'lines.*.credit' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
+            'lines.*.memo' => ['nullable', 'string', 'max:150'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private static function bodyAttributes(): array
+    {
+        return [
+            'entry_date' => 'tanggal', 'description' => 'keterangan', 'lines' => 'baris jurnal',
+            'lines.*.ledger_account_id' => 'akun', 'lines.*.debit' => 'debit', 'lines.*.credit' => 'kredit',
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $raw
+     * @return list<array{ledger_account_id: int, debit: int, credit: int, memo: string|null}>
+     */
+    private static function normalizeLines(array $raw): array
+    {
+        return array_map(static fn (array $l): array => [
+            'ledger_account_id' => (int) $l['ledger_account_id'], 'debit' => (int) ($l['debit'] ?? 0),
+            'credit' => (int) ($l['credit'] ?? 0), 'memo' => isset($l['memo']) && trim((string) $l['memo']) !== '' ? trim((string) $l['memo']) : null,
+        ], $raw);
     }
 }

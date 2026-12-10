@@ -42,29 +42,59 @@ final class JournalService
     {
         return DB::transaction(function () use ($journal, $reason, $actor): Journal {
             $locked = Journal::query()->whereKey($journal->id)->lockForUpdate()->firstOrFail();
-            if ($locked->reverses_journal_id !== null) {
-                throw ValidationException::withMessages(['reason' => 'Jurnal pembalik tidak bisa dikoreksi lagi.']);
-            }
-            if (Journal::query()->where('reverses_journal_id', $locked->id)->exists()) {
-                throw ValidationException::withMessages(['reason' => 'Jurnal ini sudah dikoreksi.']);
-            }
 
-            $reversal = Journal::query()->create([
-                'unit_id' => $locked->unit_id,
-                'entry_date' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
-                'description' => mb_substr('Koreksi: '.$locked->description, 0, 255),
-                'reverses_journal_id' => $locked->id,
-                'reversal_reason' => mb_substr($reason, 0, 255),
-                'created_by' => $actor->id,
-            ]);
-            $lines = [];
-            foreach ($locked->lines()->orderBy('id')->get() as $line) {
-                $lines[] = ['ledger_account_id' => $line->ledger_account_id, 'debit' => $line->credit, 'credit' => $line->debit, 'memo' => $line->memo];
-            }
-            $this->finish($reversal, $lines, 'journal.reversed', $actor, ['reverses' => $locked->id, 'reason' => $reason]);
-
-            return $reversal;
+            return $this->reverseLocked($locked, $reason, $actor);
         });
+    }
+
+    /**
+     * Edit jurnal manual (ADR-078): jurnal lama dibalik lalu jurnal baru yang benar dicatat, satu transaksi.
+     * Riwayat tetap append-only; keduanya tertaut di audit.
+     *
+     * @param  list<array{ledger_account_id: int, debit: int, credit: int, memo: string|null}>  $lines
+     */
+    public function amend(Journal $journal, string $date, string $description, array $lines, string $reason, User $actor): Journal
+    {
+        return DB::transaction(function () use ($journal, $date, $description, $lines, $reason, $actor): Journal {
+            $locked = Journal::query()->whereKey($journal->id)->lockForUpdate()->firstOrFail();
+            $this->assertBalanced((int) $locked->unit_id, $lines);
+
+            $reversal = $this->reverseLocked($locked, 'Diedit: '.$reason, $actor);
+            $new = Journal::query()->create([
+                'unit_id' => $locked->unit_id, 'entry_date' => $date, 'description' => mb_substr($description, 0, 255), 'created_by' => $actor->id,
+            ]);
+            $this->finish($new, $lines, 'journal.amended', $actor, [
+                'replaces' => $locked->id, 'replaces_number' => $locked->number, 'reversal' => $reversal->id, 'reason' => $reason,
+            ]);
+
+            return $new;
+        });
+    }
+
+    private function reverseLocked(Journal $locked, string $reason, User $actor): Journal
+    {
+        if ($locked->reverses_journal_id !== null) {
+            throw ValidationException::withMessages(['reason' => 'Jurnal pembalik tidak bisa dikoreksi lagi.']);
+        }
+        if (Journal::query()->where('reverses_journal_id', $locked->id)->exists()) {
+            throw ValidationException::withMessages(['reason' => 'Jurnal ini sudah dikoreksi.']);
+        }
+
+        $reversal = Journal::query()->create([
+            'unit_id' => $locked->unit_id,
+            'entry_date' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
+            'description' => mb_substr('Koreksi: '.$locked->description, 0, 255),
+            'reverses_journal_id' => $locked->id,
+            'reversal_reason' => mb_substr($reason, 0, 255),
+            'created_by' => $actor->id,
+        ]);
+        $lines = [];
+        foreach ($locked->lines()->orderBy('id')->get() as $line) {
+            $lines[] = ['ledger_account_id' => $line->ledger_account_id, 'debit' => $line->credit, 'credit' => $line->debit, 'memo' => $line->memo];
+        }
+        $this->finish($reversal, $lines, 'journal.reversed', $actor, ['reverses' => $locked->id, 'reason' => $reason]);
+
+        return $reversal;
     }
 
     public static function numberFor(Journal $journal): string

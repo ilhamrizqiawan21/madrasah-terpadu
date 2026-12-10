@@ -58,6 +58,7 @@ Route::prefix('akuntansi')
         Route::controller(JournalController::class)->group(function (): void {
             Route::get('jurnal', 'index')->name('journals.index');
             Route::post('jurnal', 'store')->name('journals.store');
+            Route::put('jurnal/{journal}', 'update')->whereNumber('journal')->name('journals.update');
             Route::post('jurnal/{journal}/koreksi', 'reverse')->whereNumber('journal')->name('journals.reverse');
         });
 

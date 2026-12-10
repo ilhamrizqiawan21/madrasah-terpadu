@@ -3,6 +3,21 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-078 — Edit jurnal manual lewat balik-dan-ganti (Usulan Claude 2026-12-10; klien meminta edit akun dan angka jurnal, pemilik memilih Opsi A dan memerintahkan eksekusi)
+
+**Status:** Usulan, dieksekusi di cabang `wip/edit-jurnal`. **Melengkapi** ADR-037 (jurnal tetap append-only), tidak membaliknya.
+
+### Keputusan
+
+1. Jurnal manual yang belum dikoreksi punya tombol **Edit** (tanggal, keterangan, akun, debit/kredit, memo). Aturan sama dengan jurnal baru: minimal dua baris, seimbang, akun aktif milik unit.
+2. Di balik layar, satu transaksi: jurnal lama **dibalik** (jurnal pembalik, alasan `Diedit: <alasan>`) lalu jurnal baru dicatat. Tidak ada baris yang diubah atau dihapus; alasan perubahan wajib; audit `journal.amended` menautkan jurnal lama, pembalik, dan alasan.
+3. Jurnal pembalik dan jurnal yang sudah dikoreksi atau diedit tidak bisa diedit lagi (jurnal hasil edit bisa). Cakupan unit sama dengan koreksi (`UnitScope`).
+4. Jurnal turunan Buku Kas **tidak** bisa diedit di sini; dikoreksi lewat Buku Kas (entri pembalik).
+
+### Dampak
+
+Tanpa migrasi dan tanpa izin baru. Rute `PUT /admin/akuntansi/jurnal/{journal}` (`admin.journals.update`).
+
 ## ADR-077 — Penggajian tahap 2: draf mengikuti master, tarif JP menurut aturan, JP presensi otomatis dari jadwal (Usulan Claude 2026-12-10; pemilik menyetujui dan memerintahkan eksekusi)
 
 **Status:** Usulan, dieksekusi di cabang `wip/otomatis-gaji` (bertumpuk di atas ADR-076). **Mengubah** satu aturan ADR-074: JP yang tidak dicatat kini **dibayar** pada dasar presensi (default hadir, koreksi oleh admin), bukan tidak dibayar.
@@ -12,7 +27,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 1. **Draf mengikuti master:** setiap perubahan Master Tunjangan (jenis, penugasan, ceklis jabatan) dan Master Tarif JP (simpan, hapus, terapkan) memicu `PayrollMasterChanged`; pendengarnya menyegarkan rincian tunjangan semua draf bulan ini dan mengisi tarif draf yang masih Rp 0. Slip dibayar atau dibatalkan tidak pernah berubah. "Terapkan ke pegawai" juga menimpa tarif draf pegawai itu. Tombol "Siapkan gaji" tetap ada untuk jadwal dan JP.
 2. **Tarif JP menurut aturan:** kolom baru `jp_rates.employment_status` (kosong = semua status). Tarif berlaku otomatis: tarif di profil pegawai (bila > 0) didahulukan; selain itu master aktif yang cocok unit dan status, yang paling spesifik menang (unit bernilai 2, status bernilai 1; seri: terbaru). Guru baru langsung bertarif tanpa "Terapkan" manual.
 3. **JP presensi otomatis:** `TeachingSessionService::autoRecord` mencatat hadir untuk setiap JP terjadwal pada hari sekolah yang sudah lewat (kemarin ke belakang) dalam rentang tahun ajaran aktif, melewati hari libur sekolah (`school_holidays.is_day_off`, per unit atau semua unit), tidak menyentuh JP yang sudah punya catatan (absen, pengganti, dilepas), dan idempoten (`insertOrIgnore` pada kunci unik). Dipanggil lazy setiap kali honor presensi dihitung, dan harian lewat `teaching-sessions:auto-record` (01:30 Makassar). Admin atau guru mengoreksi JP yang tidak diajar; catatan otomatis ditandai "Otomatis dari jadwal".
-3. Dasar honor bawaan tetap `schedule`; admin boleh memilih presensi kapan saja.
+4. Dasar honor bawaan tetap `schedule`; admin boleh memilih presensi kapan saja.
 
 ### Dampak
 

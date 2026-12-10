@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { BookOpenCheck, Plus, Trash2, Undo2 } from 'lucide-react';
+import { BookOpenCheck, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import JournalController from '@/actions/App/Http/Controllers/Admin/Accounting/JournalController';
@@ -47,6 +47,12 @@ type Row = {
     reversed: boolean;
     reversal_reason: string | null;
     can_reverse: boolean;
+    edit_lines?: {
+        ledger_account_id: string;
+        debit: number;
+        credit: number;
+        memo: string | null;
+    }[];
     lines: JournalLine[];
 };
 type Props = {
@@ -98,6 +104,7 @@ export default function Journals({
     );
     const [search, setSearch] = useState(filters.search);
     const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState<Row | null>(null);
     const [reversing, setReversing] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
 
@@ -105,11 +112,13 @@ export default function Journals({
         unit_id: string;
         entry_date: string;
         description: string;
+        reason: string;
         lines: FormLine[];
     }>({
         unit_id: String(filters.unit),
         entry_date: '',
         description: '',
+        reason: '',
         lines: [blank(), blank()],
     });
 
@@ -137,13 +146,37 @@ export default function Journals({
                 memo: l.memo,
             })),
         }));
-        form.post(JournalController.store.url(), {
+        const options = {
             preserveScroll: true,
             onSuccess: () => {
                 setOpen(false);
+                setEditing(null);
                 form.reset();
             },
+        };
+        if (editing) {
+            form.put(JournalController.update.url(editing.id), options);
+        } else {
+            form.post(JournalController.store.url(), options);
+        }
+    };
+
+    const startEdit = (j: Row) => {
+        form.clearErrors();
+        form.setData({
+            unit_id: String(filters.unit),
+            entry_date: j.date,
+            description: j.description,
+            reason: '',
+            lines: (j.edit_lines ?? []).map((l) => ({
+                ledger_account_id: l.ledger_account_id,
+                debit: l.debit > 0 ? String(l.debit) : '',
+                credit: l.credit > 0 ? String(l.credit) : '',
+                memo: l.memo ?? '',
+            })),
         });
+        setEditing(j);
+        setOpen(true);
     };
 
     const errorOf = (key: string) =>
@@ -173,7 +206,9 @@ export default function Journals({
                             <Button
                                 type="button"
                                 onClick={() => {
+                                    form.reset();
                                     form.clearErrors();
+                                    setEditing(null);
                                     setOpen(true);
                                 }}
                             >
@@ -283,17 +318,29 @@ export default function Journals({
                                         </p>
                                     </div>
                                     {j.can_reverse && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                setReason('');
-                                                setReversing(j);
-                                            }}
-                                        >
-                                            <Undo2 aria-hidden /> Koreksi
-                                        </Button>
+                                        <div className="flex gap-2">
+                                            {j.origin === 'manual' && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => startEdit(j)}
+                                                >
+                                                    <Pencil aria-hidden /> Edit
+                                                </Button>
+                                            )}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    setReason('');
+                                                    setReversing(j);
+                                                }}
+                                            >
+                                                <Undo2 aria-hidden /> Koreksi
+                                            </Button>
+                                        </div>
                                     )}
                                 </header>
                                 <table className="w-full text-sm">
@@ -394,9 +441,22 @@ export default function Journals({
 
             <FormDialog
                 open={open}
-                onOpenChange={setOpen}
-                title="Jurnal baru"
-                description="Minimal dua baris. Isi debit atau kredit pada setiap baris."
+                onOpenChange={(o) => {
+                    setOpen(o);
+                    if (!o) {
+                        setEditing(null);
+                        form.reset();
+                        form.clearErrors();
+                    }
+                }}
+                title={
+                    editing ? `Edit jurnal ${editing.number}` : 'Jurnal baru'
+                }
+                description={
+                    editing
+                        ? 'Jurnal lama dibalik otomatis, lalu jurnal baru ini dicatat. Riwayat tetap tersimpan.'
+                        : 'Minimal dua baris. Isi debit atau kredit pada setiap baris.'
+                }
                 onSubmit={submit}
                 processing={form.processing}
                 contentClassName="sm:max-w-3xl"
@@ -542,6 +602,21 @@ export default function Journals({
                         ? ' · seimbang'
                         : ` · selisih ${formatRupiah(Math.abs(debit - credit))}`}
                 </p>
+
+                {editing && (
+                    <div className="space-y-1.5">
+                        <Label htmlFor="edit_reason">Alasan perubahan</Label>
+                        <Input
+                            id="edit_reason"
+                            value={form.data.reason}
+                            placeholder="Mis. Salah pilih akun"
+                            onChange={(e) =>
+                                form.setData('reason', e.target.value)
+                            }
+                        />
+                        <InputError message={form.errors.reason} />
+                    </div>
+                )}
             </FormDialog>
 
             <FormDialog

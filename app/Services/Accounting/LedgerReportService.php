@@ -431,6 +431,12 @@ final class LedgerReportService
                     'reversed' => $j->reversedBy !== null,
                     'reversal_reason' => $j->reversal_reason,
                     'can_reverse' => $j->reverses_journal_id === null && $j->reversedBy === null,
+                    'edit_lines' => $j->lines->map(fn (JournalLine $l): array => [
+                        'ledger_account_id' => (string) $l->ledger_account_id,
+                        'debit' => $l->debit,
+                        'credit' => $l->credit,
+                        'memo' => $l->memo,
+                    ])->values()->all(),
                     'lines' => $j->lines->map(fn (JournalLine $l): array => [
                         'account' => $l->account->label(),
                         'debit' => $l->debit,

@@ -186,3 +186,44 @@ it('menegakkan filter unit (IDOR) pada daftar, pembuatan, dan koreksi jurnal', f
 
     expect(Journal::query()->whereKey($miJournal->id)->exists())->toBeTrue();
 });
+
+it('mengedit jurnal manual: jurnal lama dibalik, jurnal baru dicatat, saldo mengikuti angka baru', function (): void {
+    $ids = app(LedgerAccountService::class)->ensureDefaults($this->mi->id);
+    $old = app(JournalService::class)->create($this->mi->id, $this->today, 'Saldo awal', [
+        ['ledger_account_id' => $ids['kas'], 'debit' => 100_000, 'credit' => 0],
+        ['ledger_account_id' => $ids['equity'], 'debit' => 0, 'credit' => 100_000],
+    ], $this->admin);
+
+    $payload = [
+        'entry_date' => $this->today,
+        'description' => 'Saldo awal (benar)',
+        'reason' => 'Salah angka',
+        'lines' => [
+            ['ledger_account_id' => $ids['kas'], 'debit' => 150_000, 'credit' => 0],
+            ['ledger_account_id' => $ids['equity'], 'debit' => 0, 'credit' => 150_000],
+        ],
+    ];
+
+    // Tidak seimbang ditolak dan tidak mengubah apa pun.
+    $bad = $payload;
+    $bad['lines'][1]['credit'] = 140_000;
+    $this->actingAs($this->miTreasurer)->put(route('admin.journals.update', $old), $bad)->assertSessionHasErrors('lines');
+    expect(Journal::query()->count())->toBe(1);
+
+    $this->actingAs($this->miTreasurer)->put(route('admin.journals.update', $old), $payload)->assertSessionHasNoErrors();
+
+    expect(Journal::query()->count())->toBe(3)
+        ->and(Journal::query()->where('reverses_journal_id', $old->id)->exists())->toBeTrue();
+    $new = Journal::query()->where('description', 'Saldo awal (benar)')->firstOrFail();
+    expect((int) $new->lines()->sum('debit'))->toBe(150_000);
+
+    // Jurnal yang sudah dikoreksi/diedit tidak bisa diedit lagi.
+    $this->actingAs($this->miTreasurer)->put(route('admin.journals.update', $old), $payload)->assertSessionHasErrors('reason');
+
+    // Jurnal baru bisa diedit lagi.
+    $this->actingAs($this->miTreasurer)->put(route('admin.journals.update', $new), $payload)->assertSessionHasNoErrors();
+    expect(Journal::query()->count())->toBe(5);
+
+    // Lintas unit ditolak.
+    $this->actingAs($this->raTreasurer)->put(route('admin.journals.update', $new), $payload)->assertForbidden();
+});
