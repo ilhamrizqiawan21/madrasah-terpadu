@@ -8,7 +8,7 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { registerServiceWorker } from '@/lib/pwa';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Madrasah Terpadu';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
