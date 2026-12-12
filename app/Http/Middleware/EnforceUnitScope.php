@@ -41,7 +41,9 @@ final class EnforceUnitScope
         }
 
         foreach ($request->route()?->parameters() ?? [] as $parameter) {
-            if ($parameter instanceof Model && $parameter->getAttribute('unit_id') !== null
+            // Model tanpa kolom `unit_id` (mis. Invoice, Payment) dilewati; mode ketat Eloquent melempar galat bila dibaca.
+            if ($parameter instanceof Model && array_key_exists('unit_id', $parameter->getAttributes())
+                && $parameter->getAttribute('unit_id') !== null
                 && (int) $parameter->getAttribute('unit_id') !== $bound) {
                 abort(403, 'Anda hanya dapat mengakses data unit Anda sendiri.');
             }

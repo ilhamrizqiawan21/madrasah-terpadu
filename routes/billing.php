@@ -59,8 +59,9 @@ Route::prefix('keuangan')->group(function (): void {
             Route::post('saldo-awal', 'store')->name('opening-balances.store');
         });
 
+    // `unit.scope`: pengguna terikat unit (mis. kepala unit) hanya melihat unitnya; pengguna lintas unit tidak terdampak.
     Route::controller(InvoiceController::class)
-        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
+        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value, 'unit.scope'])
         ->group(function (): void {
             Route::get('tagihan', 'index')->name('invoices.index');
             Route::get('tagihan/{invoice}', 'show')->withTrashed()->name('invoices.show');
@@ -68,7 +69,7 @@ Route::prefix('keuangan')->group(function (): void {
         });
 
     Route::controller(SppCardController::class)
-        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value])
+        ->middleware(['permission:'.Permission::InvoicesView->value, 'feature:'.Feature::Billing->value, 'unit.scope'])
         ->group(function (): void {
             Route::get('kartu-spp', 'index')->name('spp-cards.index');
             Route::get('kartu-spp/{student}/pdf', 'pdf')->whereNumber('student')->name('spp-cards.pdf');
@@ -111,7 +112,7 @@ Route::prefix('keuangan')->group(function (): void {
         ->name('payments.reverse');
 
     Route::get('pembayaran/{payment}/kuitansi', [ReceiptController::class, 'staff'])
-        ->middleware(['permission:'.Permission::InvoicesView->value.'|'.Permission::PaymentsReceive->value, 'feature:'.Feature::Billing->value])
+        ->middleware(['permission:'.Permission::InvoicesView->value.'|'.Permission::PaymentsReceive->value, 'feature:'.Feature::Billing->value, 'unit.scope'])
         ->name('payments.receipt');
 
     Route::controller(TransferProofController::class)

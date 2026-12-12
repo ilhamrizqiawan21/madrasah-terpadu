@@ -6,7 +6,9 @@ namespace App\Policies;
 
 use App\Enums\Permission;
 use App\Models\Invoice;
+use App\Models\Student;
 use App\Models\User;
+use App\Support\UnitScope;
 
 class InvoicePolicy
 {
@@ -15,9 +17,20 @@ class InvoicePolicy
         return $user->can(Permission::InvoicesView->value);
     }
 
+    /** Pengguna terikat unit hanya melihat tagihan siswa unitnya (ADR-050 butir 8); pengguna lintas unit tidak dibatasi. */
     public function view(User $user, Invoice $invoice): bool
     {
-        return $user->can(Permission::InvoicesView->value);
+        if (! $user->can(Permission::InvoicesView->value)) {
+            return false;
+        }
+
+        if (UnitScope::boundUnitId($user) === null) {
+            return true;
+        }
+
+        $unitId = Student::withTrashed()->whereKey($invoice->student_id)->value('unit_id');
+
+        return UnitScope::allows($user, $unitId === null ? null : (int) $unitId);
     }
 
     public function issue(User $user): bool

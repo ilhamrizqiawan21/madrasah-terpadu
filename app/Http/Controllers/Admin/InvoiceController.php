@@ -22,6 +22,7 @@ use App\Services\Billing\InvoiceDeletionService;
 use App\Services\Ppdb\PpdbStudentPaymentHistory;
 use App\Support\Money;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +39,11 @@ class InvoiceController extends Controller
 
         $search = trim((string) $request->string('search'));
         $unitId = $request->filled('unit_id') ? $request->integer('unit_id') : null;
+        // Pengguna terikat unit dipaksa ke unitnya (ADR-050 butir 8); pengguna lintas unit tetap bebas memilih.
+        $boundUnitId = $request->user() instanceof User ? UnitScope::boundUnitId($request->user()) : null;
+        if ($boundUnitId !== null) {
+            $unitId = $boundUnitId;
+        }
         $classroomId = $request->filled('classroom_id') ? $request->integer('classroom_id') : null;
         $feeTypeId = $request->filled('fee_type_id') ? $request->integer('fee_type_id') : null;
         $status = $request->string('status')->toString();
@@ -163,6 +169,7 @@ class InvoiceController extends Controller
             ? Classroom::query()
                 ->where('academic_year_id', $activeYear->id)
                 ->where('is_active', true)
+                ->when($boundUnitId !== null, fn (Builder $q) => $q->where('unit_id', $boundUnitId))
                 ->orderBy('grade')
                 ->orderBy('name')
                 ->get(['id', 'unit_id', 'name'])
@@ -187,7 +194,7 @@ class InvoiceController extends Controller
                 'total_paid' => $totalPaid,
                 'total_remaining' => max(0, $totalBilled - $totalPaid),
             ],
-            'units' => Unit::query()->orderBy('name')->get(['id', 'code', 'name']),
+            'units' => Unit::query()->when($boundUnitId !== null, fn (Builder $q) => $q->whereKey($boundUnitId))->orderBy('name')->get(['id', 'code', 'name']),
             'classrooms' => $classrooms,
             'feeTypes' => FeeType::query()->orderBy('name')->get(['id', 'name']),
             'statuses' => [
