@@ -16,7 +16,7 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
-**Audit keamanan/bug/backend putaran 3 — Claude, 2026-12-12.** Hasil di `docs/security-review.md` §7. APP_DEBUG produksi false + `config:cache`. Branch `fix/audit-r3` (worktree `/var/www/madrasah-terpadu-wt/audit-r3`): cakupan unit Keuangan Siswa + bug `EnforceUnitScope` (`4aeb120`), patch dependensi 31→0 advisori (`e9f2360`); `composer check` hijau (1545 tes), tanpa migrasi/aset. Menunggu skrip pasang dijalankan pemilik. Belum: peran wali tertempel ke staf lewat PPDB publik (butuh keputusan pemilik), akar masalah signature Midtrans.
+**Audit keamanan/bug/backend putaran 3 — Claude, 2026-12-12.** Hasil di `docs/security-review.md` §7. APP_DEBUG produksi false + `config:cache`. cakupan unit Keuangan Siswa + bug `EnforceUnitScope` (`4aeb120`), patch dependensi 31→0 advisori (`e9f2360`); `composer check` hijau (1545 tes), tanpa migrasi/aset. Terpasang di produksi 2026-12-12 09:35 UTC (`78b05e9`), situs 200, 0 galat log, worker hidup ulang. Belum: peran wali tertempel ke staf lewat PPDB publik (butuh keputusan pemilik), akar masalah signature Midtrans.
 
 **Beranda guru (ADR-082, `wip/dashboard-guru`) — Claude, 2026-12-10.** Prop `teacher` (`TeacherDashboardService`): JP hari ini, tugas perlu dinilai, kemajuan nilai rapor; panel "Perlu tindakan" di badan beranda; presensi/izin disembunyikan bagi non-wali kelas. Tanpa migrasi; cek browser 1280/390 untuk guru, kepala unit, bendahara, ketua yayasan sudah dilakukan. **Pasang: `~/pasang-dashboard-guru.sh`.**
 
