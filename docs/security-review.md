@@ -132,3 +132,22 @@ Sapuan menyeluruh pada seluruh 698 rute (`route:list --json`), sink berbahaya PH
 
 - **Pest (`tests/Feature/Security/`):** 8/8 lulus (118 asersi), termasuk regresi unggah gambar bernama `.html` pada bukti transfer, bukti perilaku, dan gambar soal CBT.
 - **Pint (`--test`) & PHPStan (`analyse --memory-limit=1G`) pada 9 berkas `app/` + tes yang diubah:** lulus (0 galat).
+
+---
+
+## 7. Audit Keamanan, Bug & Backend — Putaran 3 (2026-12-12 — Claude)
+
+Cakupan: perubahan sejak putaran 2 (337 commit, ±318 berkas backend), konfigurasi produksi, dependensi, log produksi.
+
+### A. Temuan
+
+1. **[Kritis — sudah ditutup] `APP_DEBUG=true` di produksi.** Galat 500 menampilkan halaman debug (jejak tumpukan, kueri, isi request). Pemilik mengubah `.env` ke `false`; cache konfigurasi dimuat ulang (`php artisan config:cache`) karena `bootstrap/cache/config.php` masih memakai nilai lama. Terverifikasi `app.debug = false`.
+2. **[Sedang — diperbaiki `4aeb120`] Cakupan unit tidak ditegakkan di Keuangan Siswa.** `kepala_unit` (terikat unit, punya `invoices.view`) dapat membuka tagihan, kartu tagihan siswa, PDF kartu SPP, dan kuitansi **unit lain** (siswa bersaudara ternyata sudah dibatasi di `SiblingFamilyService`). Perbaikan: `unit.scope` pada grup tagihan, kartu SPP, dan kuitansi; `InvoicePolicy::view` dan `ReceiptController::staff` mengecek unit siswa; daftar tagihan memaksa unit pengguna. Pengguna lintas unit (admin, bendahara yayasan, kasir) tidak terdampak karena `UnitScope::boundUnitId()` = null. Data produksi 2026-12-12: hanya satu akun aktif yang terikat unit dengan izin tagihan. Tes: `tests/Feature/Security/BillingUnitScopeTest.php`.
+   - **Bug ikutan (diperbaiki):** `EnforceUnitScope` melempar `MissingAttributeException` (500) untuk model rute tanpa kolom `unit_id` (mode ketat Eloquent). Kini model tanpa kolom itu dilewati.
+3. **[Sedang — diperbaiki `e9f2360`] Dependensi usang:** 31 advisori → 0. Hanya patch: laravel/framework 13.44.1→13.46.0, guzzle 8.6.0→8.6.5, psr7 3.6.1, carbon 3.15.2, web-token/jwt-library 4.2.10, webauthn-lib 5.3.18, cbor-php 3.4.3, pki-framework 1.6.4. Tanpa paket baru. `npm audit --omit=dev` → 0.
+4. **[Rendah — sengaja belum diubah] Form PPDB publik bisa menempelkan peran `wali` ke akun staf.** `GuardianService::create` dengan nomor HP milik staf → `assignRole(wali)` + baris `guardians` dari isian publik. Tidak menaikkan hak penyerang. Ditahan karena menutupnya mengubah alur (staf yang mendaftarkan anaknya sendiri lewat PPDB online tidak lagi otomatis tertaut); perlu keputusan pemilik.
+5. **[Operasional] Tanda tangan webhook Midtrans tidak pernah valid di produksi (0 dari 67).** Jalur ADR-046 (konfirmasi via Get Status) bekerja, antrean sehat (0 job gagal, 0 order tertahan). Akar masalah belum ditemukan; `MIDTRANS_MERCHANT_ID` kosong di `.env`. Cocokkan server key di dasbor Midtrans untuk merchant pengirim notifikasi.
+
+### B. Diperiksa dan aman
+
+Rute publik PPDB (honeypot, throttle, sesi terverifikasi untuk bayar), portal siswa PPDB & pembayaran (cek kepemilikan order), rute bersarang `/wali/anak/{student}/*` (cek `student_id` tiap model), kantin/dompet (`lockForUpdate`, saldo & limit harian, idempoten `client_uuid`, batas pembalikan kasir), webhook (Get Status + nominal cocok), unggahan situs (gambar di-encode ulang WebP, ekstensi dari MIME), SQL mentah (literal konstan), redirect login (host dicek), ADR-079 pindah unit jurnal (hanya jurnal manual, pengguna lintas unit), ADR-080 impor RDM (`editGrades`, pratinjau di-rollback), 7 rute tulis admin tanpa `permission:` (semua memakai `Gate::authorize`), penyimpanan privat tidak terekspos web, penjadwal & worker hidup.
