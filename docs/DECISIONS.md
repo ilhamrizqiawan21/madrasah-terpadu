@@ -3,6 +3,41 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-083 — Tombol Hapus untuk data master: hapus bila belum dipakai, nonaktifkan bila sudah dipakai (Diterima pemilik 2026-12-16; permintaan klien "fitur hapus belum dimunculkan" di Aturan Poin, lalu sisir menu lain; usulan Claude)
+
+**Status:** Diterima pemilik 2026-12-16 ("oke tambahkan semuanya", "yang anda usulkan"). Mengubah KP T-901 ("nonaktifkan bukan hapus") menjadi pola yang sudah dipakai Jenis Tagihan (T-601), Tahun Ajaran (T-203), Pos Akun (ADR-030), dan Materi Hafalan.
+
+### Konteks
+
+Sisir rute 2026-12-16: sepuluh menu data master punya tambah/ubah tetapi tidak punya Hapus, sehingga salah ketik atau data uji tidak bisa dibuang. PIB bahkan tidak punya Ubah. Catatan transaksi (perilaku, kas, jurnal, ZIS, kasir, dompet) sengaja dikoreksi lewat void/reverse/batalkan dan **tidak** termasuk ADR ini. Unit (MI/RA/TPQ) tetap tanpa Hapus. Diskon siswa (keuangan) tetap nonaktifkan saja, mengikuti keputusan yang ada.
+
+### Keputusan
+
+1. **Aturan umum.** Tombol **Hapus** muncul di menu aksi baris. Server menolak bila data sudah dipakai; pesan menyebut alasannya dan menyarankan **Nonaktifkan** (atau ubah status). Penjaga ada di Service + Policy (`delete`, izin sama dengan izin kelola menu itu), bukan hanya disembunyikan di UI. Hapus permanen (bukan soft delete), konfirmasi dialog, tercatat di audit (`<entitas>.deleted`, berisi kode/nama). Baris yang sudah dipakai: tombol tetap tampil tetapi nonaktif dengan alasan terbaca (tooltip + aria), sama dengan pola T-2403.
+2. **Jangan andalkan FK.** Beberapa tabel anak memakai `cascadeOnDelete` (rombel, mapel, dimensi karakter, periode ujian, bab PIB), jadi pemeriksaan "sudah dipakai" wajib eksplisit di Service sebelum `delete()`, dalam transaksi dengan kunci baris.
+3. **Arti "sudah dipakai" per menu:**
+
+| Menu | Boleh dihapus bila | 
+|---|---|
+| Aturan Poin | belum ada `behavior_records` / `point_entries` yang menautkannya, dan bukan aturan sistem prestasi `PRS-*` (dipakai otomatis oleh Prestasi Siswa) |
+| PIB: materi | belum ada `pib_scores` |
+| PIB: subbab / bab | tidak ada materi di bawahnya yang punya nilai; materi/subbab kosong ikut terhapus (cascade yang sudah ada) |
+| Rombel | tidak ada enrollment, penugasan mengajar, jadwal/JP, tugas, nilai (sumatif, tes, karakter, rapor), kunci rapor, catatan wali kelas, atau sesi mengajar |
+| Mapel | tidak ada penugasan mengajar, jadwal, ujian CBT, tugas, tujuan pembelajaran, atau sesi mengajar |
+| Periode Ujian | belum pernah diaktifkan (status draf) dan belum ada dispensasi/override kelayakan |
+| Dimensi Karakter | belum ada `character_assessments` / `character_reviews` / profil yang memakainya; komponennya ikut terhapus |
+| Target Hafalan | selalu boleh (tidak ada tabel yang menautkan; capaian siswa dihitung dari setoran, bukan dari target) |
+| Penawaran Hadiah | belum ada penukaran (`reward_redemptions`) atau voucher kantin yang menautkannya |
+| Ambang Disiplin | belum ada tindak lanjut (`discipline_followups`) yang menautkannya |
+| Sesi Seleksi PPDB | belum ada pendaftar yang ditempatkan (`ppdb_applicants.selection_session_id`) |
+
+4. **PIB ditambah Ubah** (nama bab/subbab/materi, urutan bila ada) sekalian, karena tanpa Ubah salah ketik tidak bisa diperbaiki.
+5. Catatan harian tanpa pembatalan (setoran hafalan, catatan kebersihan kelas) **di luar** ADR ini; alur koreksinya diperiksa terpisah.
+
+### Dampak
+
+Tanpa migrasi dan tanpa izin baru. Rute `DELETE` baru per menu di berkas rute yang sudah ada. Tes per menu: hapus data belum dipakai berhasil + audit; data dipakai ditolak (422) dan tidak ada baris anak yang hilang; pengguna tanpa izin 403; lintas unit (UnitScope) ditolak. UI mengikuti mockup menu terkait dan diverifikasi antislop-ui + Playwright 360/1280.
+
 ## ADR-082 — Beranda guru berisi keputusan harian guru, dan panel rombel disembunyikan bila tidak berlaku (Usulan Claude 2026-12-10; pemilik: "dashboard guru masih jelek, hanya ujian saja"; periksa juga beranda kepala unit, bendahara, ketua yayasan)
 
 **Status:** Usulan, dieksekusi di cabang `wip/dashboard-guru`. Mengikuti DESIGN §Beranda staf (disusun dari keputusan, bukan kartu statistik). Tanpa migrasi.
