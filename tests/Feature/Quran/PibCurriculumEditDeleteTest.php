@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Feature;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\AcademicYear;
 use App\Models\AuditLog;
@@ -11,7 +12,9 @@ use App\Models\PibChapter;
 use App\Models\PibMaterial;
 use App\Models\PibScore;
 use App\Models\PibSubchapter;
+use App\Models\StaffProfile;
 use App\Models\Student;
+use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -123,4 +126,36 @@ it('marks scored nodes on the page so delete is locked', function (): void {
             ->where('chapters.0.subchapters.0.materials.0.scored', true)
             ->where('chapters.0.subchapters.0.materials.1.id', $free->id)
             ->where('chapters.0.subchapters.0.materials.1.scored', false));
+});
+
+it('limits unit-bound managers to PIB chapters of their own unit', function (): void {
+    $mi = Unit::factory()->create(['code' => 'MI']);
+    $ra = Unit::factory()->create(['code' => 'RA']);
+    $raChapter = PibChapter::query()->create(['unit_id' => $ra->id, 'name' => 'Shalat', 'sort_order' => 2]);
+    $raSub = PibSubchapter::query()->create(['pib_chapter_id' => $raChapter->id, 'name' => 'Rukun', 'sort_order' => 1]);
+    $raMaterial = PibMaterial::query()->create(['pib_subchapter_id' => $raSub->id, 'name' => 'Takbir', 'weight' => 1, 'sort_order' => 1]);
+    $miChapter = PibChapter::query()->create(['unit_id' => $mi->id, 'name' => 'Puasa', 'sort_order' => 3]);
+
+    $miStaff = User::factory()->create();
+    $miStaff->assignRole(Role::Teacher->value);
+    $miStaff->givePermissionTo([Permission::QuranView->value, Permission::QuranManage->value]);
+    StaffProfile::query()->create(['user_id' => $miStaff->id, 'unit_id' => $mi->id]);
+
+    // Bab unit lain dan bab semua unit (unit_id null) ditolak.
+    foreach ([$raChapter, $this->chapter] as $chapter) {
+        $this->actingAs($miStaff)->put(route('admin.quran.pib.chapters.update', $chapter), ['name' => 'X'])->assertForbidden();
+        $this->actingAs($miStaff)->delete(route('admin.quran.pib.chapters.destroy', $chapter))->assertForbidden();
+    }
+    $this->actingAs($miStaff)->put(route('admin.quran.pib.subchapters.update', $raSub), ['name' => 'X'])->assertForbidden();
+    $this->actingAs($miStaff)->delete(route('admin.quran.pib.subchapters.destroy', $raSub))->assertForbidden();
+    $this->actingAs($miStaff)->put(route('admin.quran.pib.materials.update', $raMaterial), ['name' => 'X', 'weight' => 1])->assertForbidden();
+    $this->actingAs($miStaff)->delete(route('admin.quran.pib.materials.destroy', $raMaterial))->assertForbidden();
+
+    expect($raChapter->refresh()->name)->toBe('Shalat')
+        ->and(PibSubchapter::query()->whereKey($raSub->id)->exists())->toBeTrue()
+        ->and(PibMaterial::query()->whereKey($raMaterial->id)->exists())->toBeTrue();
+
+    // Bab unitnya sendiri boleh.
+    $this->actingAs($miStaff)->delete(route('admin.quran.pib.chapters.destroy', $miChapter))->assertRedirect()->assertSessionHasNoErrors();
+    expect(PibChapter::query()->whereKey($miChapter->id)->exists())->toBeFalse();
 });

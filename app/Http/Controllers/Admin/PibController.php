@@ -20,6 +20,7 @@ use App\Services\Quran\PibAssessmentService;
 use App\Services\Quran\PibCurriculumService;
 use App\Support\ClassroomScope;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -235,7 +236,7 @@ class PibController extends Controller
 
     public function updateChapter(Request $request, PibChapter $chapter): RedirectResponse
     {
-        $actor = $this->manager($request);
+        $actor = $this->manager($request, self::nullableInt($chapter->unit_id));
         $validated = $request->validate(['name' => ['required', 'string', 'max:150']]);
         $this->curriculum->updateChapter($actor, $chapter, (string) $validated['name']);
 
@@ -244,7 +245,7 @@ class PibController extends Controller
 
     public function updateSubchapter(Request $request, PibSubchapter $subchapter): RedirectResponse
     {
-        $actor = $this->manager($request);
+        $actor = $this->manager($request, $this->subchapterUnit($subchapter));
         $validated = $request->validate(['name' => ['required', 'string', 'max:150']]);
         $this->curriculum->updateSubchapter($actor, $subchapter, (string) $validated['name']);
 
@@ -253,7 +254,7 @@ class PibController extends Controller
 
     public function updateMaterial(Request $request, PibMaterial $material): RedirectResponse
     {
-        $actor = $this->manager($request);
+        $actor = $this->manager($request, $this->materialUnit($material));
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'weight' => ['required', 'numeric', 'min:0.1', 'max:100'],
@@ -265,32 +266,54 @@ class PibController extends Controller
 
     public function destroyChapter(Request $request, PibChapter $chapter): RedirectResponse
     {
-        $this->curriculum->deleteChapter($this->manager($request), $chapter);
+        $this->curriculum->deleteChapter($this->manager($request, self::nullableInt($chapter->unit_id)), $chapter);
 
         return back()->with('success', 'Bab PIB dihapus.');
     }
 
     public function destroySubchapter(Request $request, PibSubchapter $subchapter): RedirectResponse
     {
-        $this->curriculum->deleteSubchapter($this->manager($request), $subchapter);
+        $this->curriculum->deleteSubchapter($this->manager($request, $this->subchapterUnit($subchapter)), $subchapter);
 
         return back()->with('success', 'Subbab PIB dihapus.');
     }
 
     public function destroyMaterial(Request $request, PibMaterial $material): RedirectResponse
     {
-        $this->curriculum->deleteMaterial($this->manager($request), $material);
+        $this->curriculum->deleteMaterial($this->manager($request, $this->materialUnit($material)), $material);
 
         return back()->with('success', 'Materi PIB dihapus.');
     }
 
-    private function manager(Request $request): User
+    /**
+     * Pengelola kurikulum PIB untuk bab milik unit $unitId: izin kelola + cakupan unit
+     * (bab semua unit hanya oleh pengguna tanpa ikatan unit), ADR-083.
+     */
+    private function manager(Request $request, ?int $unitId): User
     {
         /** @var User $actor */
         $actor = $request->user();
         abort_unless($actor->can(Permission::QuranManage->value), 403);
+        abort_unless(UnitScope::allows($actor, $unitId), 403);
 
         return $actor;
+    }
+
+    private function subchapterUnit(PibSubchapter $subchapter): ?int
+    {
+        return self::nullableInt($subchapter->chapter()->value('unit_id'));
+    }
+
+    private function materialUnit(PibMaterial $material): ?int
+    {
+        return self::nullableInt(PibChapter::query()
+            ->whereKey(PibSubchapter::query()->whereKey($material->pib_subchapter_id)->select('pib_chapter_id'))
+            ->value('unit_id'));
+    }
+
+    private static function nullableInt(mixed $value): ?int
+    {
+        return is_numeric($value) ? (int) $value : null;
     }
 
     public function storeScore(Request $request): RedirectResponse
