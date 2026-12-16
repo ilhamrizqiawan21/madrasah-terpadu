@@ -10,8 +10,10 @@ use App\Models\Classroom;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\UsageGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Satu-satunya penulis rombel (T-204). Rombel tidak dihapus, hanya dinonaktifkan,
@@ -77,6 +79,34 @@ final class ClassroomService
             );
 
             return $classroom;
+        });
+    }
+
+    public const string DELETE_BLOCKED = 'Sudah dipakai (siswa, jadwal, tugas, nilai, atau ujian); nonaktifkan saja.';
+
+    /**
+     * Rombel (dari daftar) yang tidak boleh dihapus karena sudah dipakai (ADR-083).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, true>
+     */
+    public function usedIds(array $ids): array
+    {
+        return UsageGuard::usedIds(UsageGuard::CLASSROOM, $ids) + UsageGuard::examTargetedClassroomIds($ids);
+    }
+
+    public function delete(Classroom $classroom, User $actor): void
+    {
+        DB::transaction(function () use ($classroom, $actor): void {
+            $locked = Classroom::query()->lockForUpdate()->findOrFail($classroom->id);
+            if ($this->usedIds([$locked->id]) !== []) {
+                throw ValidationException::withMessages(['classroom' => self::DELETE_BLOCKED]);
+            }
+
+            $before = $locked->only(['unit_id', 'academic_year_id', 'grade', 'name', 'homeroom_teacher_id', 'is_active']);
+            $locked->delete();
+
+            $this->auditLogger->record(action: 'deleted', subject: $locked, before: $before, userId: $actor->id);
         });
     }
 

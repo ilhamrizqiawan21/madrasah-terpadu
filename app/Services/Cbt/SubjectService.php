@@ -8,7 +8,9 @@ use App\Enums\SubjectCategory;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\UsageGuard;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Satu-satunya penulis mata pelajaran (T-1501). Mapel tidak dihapus, hanya dinonaktifkan.
@@ -65,6 +67,32 @@ final class SubjectService
             );
 
             return $subject;
+        });
+    }
+
+    public const string DELETE_BLOCKED = 'Sudah dipakai (penugasan, jadwal, tugas, TP, atau ujian); nonaktifkan saja.';
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, true>
+     */
+    public function usedIds(array $ids): array
+    {
+        return UsageGuard::usedIds(UsageGuard::SUBJECT, $ids);
+    }
+
+    public function delete(Subject $subject, User $actor): void
+    {
+        DB::transaction(function () use ($subject, $actor): void {
+            $locked = Subject::query()->lockForUpdate()->findOrFail($subject->id);
+            if ($this->usedIds([$locked->id]) !== []) {
+                throw ValidationException::withMessages(['subject' => self::DELETE_BLOCKED]);
+            }
+
+            $before = $locked->only(['unit_id', 'code', 'name', 'category', 'is_active']);
+            $locked->delete();
+
+            $this->auditLogger->record(action: 'deleted', subject: $locked, before: $before, userId: $actor->id);
         });
     }
 

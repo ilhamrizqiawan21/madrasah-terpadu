@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CopyPlus, Plus, Power, PowerOff, Printer } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import AcademicYearController from '@/actions/App/Http/Controllers/Admin/AcademicYearController';
 import ClassroomController from '@/actions/App/Http/Controllers/Admin/ClassroomController';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
@@ -58,6 +59,7 @@ type Filters = {
 type Props = {
     classrooms: PaginatedResource<Classroom>;
     studentCounts: Record<number, number>;
+    deleteBlocked: Record<number, string>;
     filters: Filters;
     unitOptions: UnitOption[];
     academicYearOptions: YearOption[];
@@ -88,6 +90,7 @@ const NO_TEACHER = 'tanpa';
 export default function ClassroomsIndex({
     classrooms,
     studentCounts,
+    deleteBlocked,
     filters,
     unitOptions,
     academicYearOptions,
@@ -270,6 +273,17 @@ export default function ClassroomsIndex({
         );
     };
 
+    const destroyClassroom = (classroom: { id: number }): void => {
+        router.delete(ClassroomController.destroy.url(classroom.id), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Rombel gagal dihapus.',
+                );
+            },
+        });
+    };
+
     const addButton = (
         <Button type="button" onClick={openCreate} disabled={!ready}>
             <Plus className="size-4" strokeWidth={1.75} />
@@ -434,6 +448,10 @@ export default function ClassroomsIndex({
                 <RowActions
                     itemName={`rombel ${classroom.name}`}
                     onEdit={() => openEdit(classroom)}
+                    onDelete={() => destroyClassroom(classroom)}
+                    deleteTitle="Hapus rombel?"
+                    deleteDescription={`Rombel ${classroom.name} akan dihapus permanen. Hanya rombel yang belum dipakai yang bisa dihapus.`}
+                    deleteDisabledReason={deleteBlocked[classroom.id] ?? null}
                 >
                     <Tooltip>
                         <TooltipTrigger asChild>

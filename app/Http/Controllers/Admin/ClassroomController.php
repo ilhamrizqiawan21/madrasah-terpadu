@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Classrooms\ClassroomService;
 use App\Support\SchoolContext;
 use App\Support\TableExport;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,8 +92,12 @@ class ClassroomController extends Controller
             ->pluck('aggregate', 'classroom_id')
             ->map(fn (mixed $count): int => (int) $count);
 
+        $pageIds = array_values(array_map(intval(...), $classrooms->getCollection()->modelKeys()));
+
         return Inertia::render('admin/classrooms/index', [
             'classrooms' => ClassroomResource::collection($classrooms),
+            // ADR-083: rombel yang sudah dipakai → tombol Hapus terkunci.
+            'deleteBlocked' => array_map(fn (): string => ClassroomService::DELETE_BLOCKED, $this->service->usedIds($pageIds)),
             'studentCounts' => $studentCounts,
             'filters' => [
                 'unit_id' => $unitId,
@@ -144,6 +149,16 @@ class ClassroomController extends Controller
         $this->service->setActive($classroom, $active, $this->actor($request));
 
         return $this->done('success', $active ? 'Rombel diaktifkan kembali.' : 'Rombel dinonaktifkan.');
+    }
+
+    public function destroy(Request $request, Classroom $classroom): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless(UnitScope::allows($actor, $classroom->unit_id), 403);
+
+        $this->service->delete($classroom, $actor);
+
+        return $this->done('success', "Rombel {$classroom->name} dihapus.");
     }
 
     public function copy(CopyClassroomsRequest $request): RedirectResponse

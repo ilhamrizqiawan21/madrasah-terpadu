@@ -70,6 +70,7 @@ Route::middleware('feature:'.Feature::Cbt->value)
             Route::post('mapel', [CbtSubjectController::class, 'store'])->name('subjects.store');
             Route::put('mapel/{subject}', [CbtSubjectController::class, 'update'])->whereNumber('subject')->name('subjects.update');
             Route::patch('mapel/{subject}/status', [CbtSubjectController::class, 'updateStatus'])->whereNumber('subject')->name('subjects.status.update');
+            Route::delete('mapel/{subject}', [CbtSubjectController::class, 'destroy'])->whereNumber('subject')->name('subjects.destroy');
 
             Route::post('penugasan', [CbtTeachingAssignmentController::class, 'store'])->name('assignments.store');
             Route::patch('penugasan/{assignment}/jam', [CbtTeachingAssignmentController::class, 'updateLoad'])->whereNumber('assignment')->name('assignments.load.update');

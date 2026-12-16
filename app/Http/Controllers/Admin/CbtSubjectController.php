@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Cbt\SubjectService;
 use App\Services\Cbt\TeachingAssignmentService;
 use App\Support\SchoolContext;
+use App\Support\UnitScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -133,9 +134,13 @@ class CbtSubjectController extends Controller
                 ->values()
             : collect();
 
+        $pageIds = array_values(array_map(intval(...), $subjects->getCollection()->modelKeys()));
+
         return Inertia::render('admin/cbt/subjects/index', [
             'canManage' => $canManage,
             'subjects' => SubjectResource::collection($subjects),
+            // ADR-083: mapel yang sudah dipakai → tombol Hapus terkunci.
+            'deleteBlocked' => $canManage ? array_map(fn (): string => SubjectService::DELETE_BLOCKED, $this->service->usedIds($pageIds)) : [],
             'assignments' => TeachingAssignmentResource::collection($assignments),
             'filters' => [
                 'unit_id' => $unitId,
@@ -181,6 +186,16 @@ class CbtSubjectController extends Controller
         $this->service->setActive($subject, $active, $this->actor($request));
 
         return $this->done('success', $active ? 'Mata pelajaran diaktifkan kembali.' : 'Mata pelajaran dinonaktifkan.');
+    }
+
+    public function destroy(Request $request, Subject $subject): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        abort_unless(UnitScope::allows($actor, $subject->unit_id), 403);
+
+        $this->service->delete($subject, $actor);
+
+        return $this->done('success', "Mata pelajaran {$subject->name} dihapus.");
     }
 
     private function done(string $type, string $message): RedirectResponse

@@ -19,4 +19,5 @@ Route::middleware('permission:'.Permission::ClassroomsManage->value)
         Route::post('salin', 'copy')->name('copy');
         Route::put('{classroom}', 'update')->whereNumber('classroom')->name('update');
         Route::patch('{classroom}/status', 'updateStatus')->whereNumber('classroom')->name('status.update');
+        Route::delete('{classroom}', 'destroy')->whereNumber('classroom')->name('destroy');
     });

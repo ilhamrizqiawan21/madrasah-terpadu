@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Power, PowerOff } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import AdminDashboardController from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import CbtSubjectController from '@/actions/App/Http/Controllers/Admin/CbtSubjectController';
 import CbtTeachingAssignmentController from '@/actions/App/Http/Controllers/Admin/CbtTeachingAssignmentController';
@@ -68,6 +69,7 @@ type Filters = {
 type Props = {
     canManage: boolean;
     subjects: PaginatedResource<SubjectRow>;
+    deleteBlocked: Record<number, string>;
     assignments: PaginatedResource<AssignmentRow>;
     filters: Filters;
     unitOptions: UnitOption[];
@@ -96,6 +98,7 @@ type AssignmentForm = {
 export default function CbtSubjectsIndex({
     canManage,
     subjects,
+    deleteBlocked,
     assignments,
     filters,
     unitOptions,
@@ -367,6 +370,25 @@ export default function CbtSubjectsIndex({
                           <RowActions
                               itemName={row.name}
                               onEdit={() => openEditSubject(row)}
+                              onDelete={() =>
+                                  router.delete(
+                                      CbtSubjectController.destroy.url(row.id),
+                                      {
+                                          preserveScroll: true,
+                                          onError: (errors) => {
+                                              toast.error(
+                                                  Object.values(errors)[0] ??
+                                                      'Mata pelajaran gagal dihapus.',
+                                              );
+                                          },
+                                      },
+                                  )
+                              }
+                              deleteTitle="Hapus mata pelajaran?"
+                              deleteDescription={`${row.name} akan dihapus permanen. Hanya mapel yang belum dipakai yang bisa dihapus.`}
+                              deleteDisabledReason={
+                                  deleteBlocked[row.id] ?? null
+                              }
                           >
                               <Tooltip>
                                   <TooltipTrigger asChild>
