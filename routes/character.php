@@ -21,6 +21,7 @@ Route::middleware(['feature:'.Feature::Attitude->value, 'permission:'.Permission
         Route::put('{unit}/skala', 'updateScale')->whereNumber('unit')->name('scale');
         Route::post('{unit}/dimensi', 'storeDimension')->whereNumber('unit')->name('dimensions.store');
         Route::put('{unit}/dimensi/{dimension}', 'updateDimension')->whereNumber(['unit', 'dimension'])->name('dimensions.update');
+        Route::delete('{unit}/dimensi/{dimension}', 'destroyDimension')->whereNumber(['unit', 'dimension'])->name('dimensions.destroy');
     });
 
 Route::middleware(['feature:'.Feature::Attitude->value, 'permission:'.Permission::AttitudeView->value])

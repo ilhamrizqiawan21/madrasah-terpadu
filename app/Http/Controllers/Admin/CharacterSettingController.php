@@ -18,6 +18,8 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Character\CharacterSettingsService;
 use App\Support\SchoolContext;
+use App\Support\UnitScope;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -47,7 +49,9 @@ class CharacterSettingController extends Controller
                 ->orderBy('position')
                 ->orderBy('id')
                 ->get()
-            : collect();
+            : new EloquentCollection;
+
+        $assessedIds = $this->service->assessedDimensionIds(array_values(array_map(intval(...), $dimensions->modelKeys())));
 
         $habitItems = $unit !== null
             ? HabitItem::query()->forUnit($unit->id)->orderBy('aspect')->orderBy('id')->get(['id', 'name', 'aspect', 'is_active'])
@@ -68,6 +72,7 @@ class CharacterSettingController extends Controller
                 'name' => $d->name,
                 'is_active' => $d->is_active,
                 'description_templates' => $d->description_templates,
+                'delete_block_reason' => $this->service->deleteBlockReason($d, isset($assessedIds[$d->id])),
                 'components' => $d->components->map(fn (CharacterComponent $c): array => [
                     'source' => $c->source->value,
                     'weight' => $c->weight,
@@ -133,6 +138,20 @@ class CharacterSettingController extends Controller
         $this->service->saveDimension($unit, $dimension, $request->dimensionData(), $this->actor($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Dimensi diperbarui.']);
+
+        return to_route('admin.settings.character.edit', ['unit' => $unit->code]);
+    }
+
+    public function destroyDimension(Request $request, Unit $unit, CharacterDimension $dimension): RedirectResponse
+    {
+        abort_unless($dimension->unit_id === $unit->id, 404);
+
+        $actor = $this->actor($request);
+        abort_unless(UnitScope::allows($actor, $unit->id), 403);
+
+        $this->service->deleteDimension($dimension, $actor);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Dimensi {$dimension->name} dihapus."]);
 
         return to_route('admin.settings.character.edit', ['unit' => $unit->code]);
     }

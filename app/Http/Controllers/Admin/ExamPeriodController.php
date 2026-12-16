@@ -87,6 +87,8 @@ class ExamPeriodController extends Controller
                     'value' => $period->status->value,
                     'label' => $period->status->label(),
                 ],
+                'can_delete' => $user->can('delete', $period),
+                'delete_block_reason' => $this->service->deleteBlockReason($period),
                 'requirements' => array_values($period->requirements->map(fn (ExamPeriodRequirement $req): array => [
                     'id' => $req->id,
                     'fee_type_id' => $req->fee_type_id,
@@ -186,6 +188,18 @@ class ExamPeriodController extends Controller
         $this->service->activate($user, $examPeriod);
 
         return back()->with('success', 'Periode ujian diaktifkan.');
+    }
+
+    public function destroy(Request $request, ExamPeriod $examPeriod): RedirectResponse
+    {
+        Gate::authorize('delete', $examPeriod);
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $this->service->delete($user, $examPeriod);
+
+        return back()->with('success', 'Periode ujian dihapus.');
     }
 
     public function close(Request $request, ExamPeriod $examPeriod): RedirectResponse

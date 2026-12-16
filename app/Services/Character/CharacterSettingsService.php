@@ -18,9 +18,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Satu-satunya penulis konfigurasi penilaian karakter per unit (ADR-029, T-1201).
  *
- * Dimensi tidak pernah dihapus: mengganti kurikulum menonaktifkan dimensi lama dan
- * mengaktifkan/ membuat dimensi bawaan kurikulum baru, sehingga hasil penilaian lama
- * tetap menunjuk dimensi yang ada.
+ * Mengganti kurikulum menonaktifkan dimensi lama dan mengaktifkan/membuat dimensi bawaan
+ * kurikulum baru, sehingga hasil penilaian lama tetap menunjuk dimensi yang ada. Dimensi yang
+ * belum pernah dinilai boleh dihapus beserta komponennya (ADR-083); yang sudah dinilai
+ * hanya dinonaktifkan.
  */
 final class CharacterSettingsService
 {
@@ -157,6 +158,59 @@ final class CharacterSettingsService
             );
 
             return $dimension;
+        });
+    }
+
+    /**
+     * ID dimensi (dari daftar yang diberikan) yang sudah punya hasil penilaian karakter.
+     *
+     * @param  list<int>  $dimensionIds
+     * @return array<int, true>
+     */
+    public function assessedDimensionIds(array $dimensionIds): array
+    {
+        if ($dimensionIds === []) {
+            return [];
+        }
+
+        $used = [];
+        DB::table('character_assessments')->whereIn('character_dimension_id', $dimensionIds)
+            ->distinct()->pluck('character_dimension_id')
+            ->each(function (mixed $id) use (&$used): void {
+                $used[(int) $id] = true;
+            });
+
+        return $used;
+    }
+
+    /** Alasan dimensi tidak bisa dihapus, atau null bila boleh. */
+    public function deleteBlockReason(CharacterDimension $dimension, ?bool $assessed = null): ?string
+    {
+        $assessed ??= isset($this->assessedDimensionIds([$dimension->id])[$dimension->id]);
+
+        return $assessed ? 'Sudah dipakai di penilaian karakter siswa; nonaktifkan saja.' : null;
+    }
+
+    public function deleteDimension(CharacterDimension $dimension, User $actor): void
+    {
+        DB::transaction(function () use ($dimension, $actor): void {
+            $locked = CharacterDimension::query()->with('components')->lockForUpdate()->findOrFail($dimension->id);
+
+            $reason = $this->deleteBlockReason($locked);
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['dimension' => $reason]);
+            }
+
+            $before = ['unit_id' => $locked->unit_id, 'code' => $locked->code] + $this->snapshot($locked);
+            $locked->components()->delete();
+            $locked->delete();
+
+            $this->auditLogger->record(
+                action: 'character.dimension_deleted',
+                subject: $locked,
+                before: $before,
+                userId: $actor->id,
+            );
         });
     }
 

@@ -121,6 +121,45 @@ final class ExamPeriodService
         return $this->transition($period, ExamPeriodStatus::Closed, 'exam_period.closed');
     }
 
+    /**
+     * Alasan periode tidak boleh dihapus (ADR-083), atau null. Hanya draf (belum pernah
+     * diaktifkan, status tidak bisa kembali ke draf) tanpa dispensasi/pengingat dan tanpa
+     * ujian CBT yang menautkannya (`exams.exam_period_id` tanpa FK). Syarat tagihan ikut terhapus.
+     */
+    public function deleteBlockReason(ExamPeriod $period): ?string
+    {
+        if ($period->status !== ExamPeriodStatus::Draft) {
+            return 'Periode sudah pernah diaktifkan; tutup saja.';
+        }
+
+        $hasHistory = DB::table('exam_eligibility_overrides')->where('exam_period_id', $period->id)->exists()
+            || DB::table('exam_eligibility_reminders')->where('exam_period_id', $period->id)->exists();
+
+        if ($hasHistory) {
+            return 'Sudah ada dispensasi atau pengingat; tidak bisa dihapus.';
+        }
+
+        return DB::table('exams')->where('exam_period_id', $period->id)->exists()
+            ? 'Sudah ditautkan ke ujian CBT; tidak bisa dihapus.'
+            : null;
+    }
+
+    public function delete(User $actor, ExamPeriod $period): void
+    {
+        DB::transaction(function () use ($actor, $period): void {
+            $locked = ExamPeriod::query()->whereKey($period->id)->lockForUpdate()->firstOrFail();
+            $reason = $this->deleteBlockReason($locked);
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['exam_period' => $reason]);
+            }
+
+            $before = $locked->only(['unit_id', 'name', 'starts_on', 'ends_on', 'status']);
+            $locked->delete();
+
+            $this->audit->record('exam_period.deleted', $locked, $before, null, $actor->id);
+        });
+    }
+
     private function transition(ExamPeriod $period, ExamPeriodStatus $next, string $action): ExamPeriod
     {
         return DB::transaction(function () use ($period, $next, $action): ExamPeriod {

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import ExamDispensationController from '@/actions/App/Http/Controllers/Admin/ExamDispensationController';
 import ExamEligibilityController from '@/actions/App/Http/Controllers/Admin/ExamEligibilityController';
 import ExamPeriodController from '@/actions/App/Http/Controllers/Admin/ExamPeriodController';
@@ -70,6 +71,8 @@ type ExamPeriodRow = {
     starts_on: string;
     ends_on: string;
     status: { value: 'draft' | 'active' | 'closed'; label: string };
+    can_delete: boolean;
+    delete_block_reason: string | null;
     requirements: RequirementRow[];
     overrides: OverrideRow[];
 };
@@ -283,6 +286,17 @@ export default function ExamPeriodsIndex({
         router.patch(route, {}, { preserveScroll: true });
     }
 
+    function destroyPeriod(row: ExamPeriodRow) {
+        router.delete(ExamPeriodController.destroy({ examPeriod: row.id }), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Periode ujian gagal dihapus.',
+                );
+            },
+        });
+    }
+
     const columns: DataTableColumn<ExamPeriodRow>[] = [
         {
             key: 'name',
@@ -345,6 +359,12 @@ export default function ExamPeriodsIndex({
             render: (row) => (
                 <RowActions
                     onEdit={canManage ? () => openEdit(row) : undefined}
+                    onDelete={
+                        row.can_delete ? () => destroyPeriod(row) : undefined
+                    }
+                    deleteTitle="Hapus periode ujian?"
+                    deleteDescription={`${row.name} beserta syarat kelayakannya akan dihapus permanen. Hanya periode draf yang bisa dihapus.`}
+                    deleteDisabledReason={row.delete_block_reason}
                     itemName={row.name}
                 >
                     <Tooltip>

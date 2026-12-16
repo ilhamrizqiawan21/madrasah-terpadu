@@ -1,10 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import CharacterSettingController from '@/actions/App/Http/Controllers/Admin/CharacterSettingController';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { FormDialog } from '@/components/app/form-dialog';
+import { RowActions } from '@/components/app/row-actions';
 import { SettingsShell } from '@/components/app/settings-shell';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
@@ -37,6 +39,7 @@ type Dimension = {
     name: string;
     is_active: boolean;
     description_templates: Record<string, string>;
+    delete_block_reason: string | null;
     components: ComponentRow[];
 };
 
@@ -173,6 +176,24 @@ export default function CharacterSettings(props: Props) {
                                     dimension={dimension}
                                     sourceLabel={sourceLabel}
                                     onEdit={() => setEditing(dimension)}
+                                    onDelete={() =>
+                                        router.delete(
+                                            CharacterSettingController.destroyDimension.url(
+                                                [unit.id, dimension.id],
+                                            ),
+                                            {
+                                                preserveScroll: true,
+                                                onError: (errors) => {
+                                                    toast.error(
+                                                        Object.values(
+                                                            errors,
+                                                        )[0] ??
+                                                            'Dimensi gagal dihapus.',
+                                                    );
+                                                },
+                                            },
+                                        )
+                                    }
                                 />
                             ))}
                         </div>
@@ -404,10 +425,12 @@ function DimensionCard({
     dimension,
     sourceLabel,
     onEdit,
+    onDelete,
 }: {
     dimension: Dimension;
     sourceLabel: (value: string) => string;
     onEdit: () => void;
+    onDelete: () => void;
 }) {
     return (
         <article
@@ -434,15 +457,14 @@ function DimensionCard({
                     {!dimension.is_active && (
                         <StatusBadge variant="muted">Nonaktif</StatusBadge>
                     )}
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Ubah dimensi ${dimension.name}`}
-                        onClick={onEdit}
-                    >
-                        <Pencil className="size-4" strokeWidth={1.75} />
-                    </Button>
+                    <RowActions
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                        deleteTitle="Hapus dimensi?"
+                        deleteDescription={`Dimensi ${dimension.name} beserta sumber datanya akan dihapus permanen. Hanya dimensi yang belum pernah dinilai yang bisa dihapus.`}
+                        deleteDisabledReason={dimension.delete_block_reason}
+                        itemName={`dimensi ${dimension.name}`}
+                    />
                 </div>
             </div>
 

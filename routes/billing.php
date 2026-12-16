@@ -146,6 +146,7 @@ Route::prefix('keuangan')->group(function (): void {
             Route::put('kelayakan-ujian/{examPeriod}', 'update')->name('exam-periods.update');
             Route::patch('kelayakan-ujian/{examPeriod}/aktifkan', 'activate')->name('exam-periods.activate');
             Route::patch('kelayakan-ujian/{examPeriod}/tutup', 'close')->name('exam-periods.close');
+            Route::delete('kelayakan-ujian/{examPeriod}', 'destroy')->name('exam-periods.destroy');
         });
 
     Route::controller(ExamDispensationController::class)
