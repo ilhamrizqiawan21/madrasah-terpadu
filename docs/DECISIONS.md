@@ -34,6 +34,8 @@ Sisir rute 2026-12-16: sepuluh menu data master punya tambah/ubah tetapi tidak p
 4. **PIB ditambah Ubah** (nama bab/subbab/materi, urutan bila ada) sekalian, karena tanpa Ubah salah ketik tidak bisa diperbaiki.
 5. Catatan harian tanpa pembatalan (setoran hafalan, catatan kebersihan kelas) **di luar** ADR ini; alur koreksinya diperiksa terpisah.
 
+**Catatan pelaksanaan 2026-12-16 (Claude):** baris **Sesi Seleksi PPDB gugur**. Sejak ADR-057/058 sesi dibuat otomatis per jam wawancara saat pendaftar memilih jadwal, dan tidak ada layar daftar sesi untuk panitia, jadi tidak ada tempat untuk tombol Hapus. Sesi kosong tidak tampil di mana pun dan tidak mengurangi kuota. Periode Ujian juga ditolak bila sudah ditautkan ujian CBT (`exams.exam_period_id`, tanpa FK). Penawaran Hadiah: penanda pemberitahuan `reward_offer_notices` ikut terhapus.
+
 ### Dampak
 
 Tanpa migrasi dan tanpa izin baru. Rute `DELETE` baru per menu di berkas rute yang sudah ada. Tes per menu: hapus data belum dipakai berhasil + audit; data dipakai ditolak (422) dan tidak ada baris anak yang hilang; pengguna tanpa izin 403; lintas unit (UnitScope) ditolak. UI mengikuti mockup menu terkait dan diverifikasi antislop-ui + Playwright 360/1280.
