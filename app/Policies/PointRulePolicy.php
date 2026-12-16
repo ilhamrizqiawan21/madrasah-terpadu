@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\Permission;
 use App\Models\PointRule;
 use App\Models\User;
+use App\Support\UnitScope;
 
 class PointRulePolicy
 {
@@ -29,5 +30,12 @@ class PointRulePolicy
     public function toggle(User $user, PointRule $pointRule): bool
     {
         return $user->can(Permission::PointRulesManage->value);
+    }
+
+    /** Hapus: izin kelola + cakupan unit (aturan semua unit hanya oleh pengguna tanpa ikatan unit). */
+    public function delete(User $user, PointRule $pointRule): bool
+    {
+        return $user->can(Permission::PointRulesManage->value)
+            && UnitScope::allows($user, $pointRule->unit_id);
     }
 }

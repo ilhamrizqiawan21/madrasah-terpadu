@@ -74,6 +74,7 @@ Route::prefix('perilaku')
                 Route::post('/', 'store')->name('store');
                 Route::put('{pointRule}', 'update')->whereNumber('pointRule')->name('update');
                 Route::patch('{pointRule}/status', 'toggle')->whereNumber('pointRule')->name('toggle');
+                Route::delete('{pointRule}', 'destroy')->whereNumber('pointRule')->name('destroy');
                 Route::post('impor', 'import')->name('import');
                 Route::get('templat', 'template')->name('template');
             });

@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Download, Plus, Power, PowerOff, Upload } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import PointRuleController from '@/actions/App/Http/Controllers/Admin/PointRuleController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -43,6 +44,8 @@ type PointRuleRow = {
     severity_label: string | null;
     points: number;
     is_active: boolean;
+    can_delete: boolean;
+    delete_block_reason: string | null;
 };
 
 type UnitOption = { id: number; code: string; name: string };
@@ -254,6 +257,17 @@ export default function PointRulesIndex({
         );
     }
 
+    function deleteRule(row: PointRuleRow) {
+        router.delete(PointRuleController.destroy.url(row.id), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Aturan poin gagal dihapus.',
+                );
+            },
+        });
+    }
+
     function submitImport(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!importForm.data.file) {
@@ -372,6 +386,12 @@ export default function PointRulesIndex({
                 canManage ? (
                     <RowActions
                         onEdit={() => openEdit(row)}
+                        onDelete={
+                            row.can_delete ? () => deleteRule(row) : undefined
+                        }
+                        deleteTitle="Hapus aturan poin?"
+                        deleteDescription={`Aturan ${row.code} (${row.name}) akan dihapus permanen. Aturan yang belum pernah dipakai saja yang bisa dihapus.`}
+                        deleteDisabledReason={row.delete_block_reason}
                         itemName={row.code}
                     >
                         <Tooltip>

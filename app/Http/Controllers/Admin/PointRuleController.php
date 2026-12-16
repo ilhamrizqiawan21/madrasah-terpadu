@@ -55,6 +55,9 @@ class PointRuleController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $user = $request->user();
+        $usedIds = $this->service->usedRuleIds(array_values(array_map(intval(...), $rules->getCollection()->modelKeys())));
+
         $items = $rules->getCollection()
             ->map(fn (PointRule $rule): array => [
                 'id' => $rule->id,
@@ -69,11 +72,11 @@ class PointRuleController extends Controller
                 'severity_label' => $rule->severity?->label(),
                 'points' => $rule->points,
                 'is_active' => $rule->is_active,
+                'can_delete' => $user instanceof User && $user->can('delete', $rule),
+                'delete_block_reason' => $this->service->deleteBlockReason($rule, isset($usedIds[$rule->id])),
             ])
             ->values()
             ->all();
-
-        $user = $request->user();
 
         return Inertia::render('admin/behavior/rules', [
             'rules' => [
@@ -138,6 +141,17 @@ class PointRuleController extends Controller
         $this->service->toggleActive($actor, $pointRule, (bool) $validated['is_active']);
 
         return back()->with('success', $validated['is_active'] ? 'Aturan poin diaktifkan.' : 'Aturan poin dinonaktifkan.');
+    }
+
+    public function destroy(Request $request, PointRule $pointRule): RedirectResponse
+    {
+        Gate::authorize('delete', $pointRule);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->service->delete($actor, $pointRule);
+
+        return back()->with('success', "Aturan poin {$pointRule->code} dihapus.");
     }
 
     public function import(ImportPointRulesRequest $request): RedirectResponse

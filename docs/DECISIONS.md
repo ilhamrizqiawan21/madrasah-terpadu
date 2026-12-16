@@ -17,19 +17,19 @@ Sisir rute 2026-12-16: sepuluh menu data master punya tambah/ubah tetapi tidak p
 2. **Jangan andalkan FK.** Beberapa tabel anak memakai `cascadeOnDelete` (rombel, mapel, dimensi karakter, periode ujian, bab PIB), jadi pemeriksaan "sudah dipakai" wajib eksplisit di Service sebelum `delete()`, dalam transaksi dengan kunci baris.
 3. **Arti "sudah dipakai" per menu:**
 
-| Menu | Boleh dihapus bila | 
-|---|---|
-| Aturan Poin | belum ada `behavior_records` / `point_entries` yang menautkannya, dan bukan aturan sistem prestasi `PRS-*` (dipakai otomatis oleh Prestasi Siswa) |
-| PIB: materi | belum ada `pib_scores` |
-| PIB: subbab / bab | tidak ada materi di bawahnya yang punya nilai; materi/subbab kosong ikut terhapus (cascade yang sudah ada) |
-| Rombel | tidak ada enrollment, penugasan mengajar, jadwal/JP, tugas, nilai (sumatif, tes, karakter, rapor), kunci rapor, catatan wali kelas, atau sesi mengajar |
-| Mapel | tidak ada penugasan mengajar, jadwal, ujian CBT, tugas, tujuan pembelajaran, atau sesi mengajar |
-| Periode Ujian | belum pernah diaktifkan (status draf) dan belum ada dispensasi/override kelayakan |
-| Dimensi Karakter | belum ada `character_assessments` / `character_reviews` / profil yang memakainya; komponennya ikut terhapus |
-| Target Hafalan | selalu boleh (tidak ada tabel yang menautkan; capaian siswa dihitung dari setoran, bukan dari target) |
-| Penawaran Hadiah | belum ada penukaran (`reward_redemptions`) atau voucher kantin yang menautkannya |
-| Ambang Disiplin | belum ada tindak lanjut (`discipline_followups`) yang menautkannya |
-| Sesi Seleksi PPDB | belum ada pendaftar yang ditempatkan (`ppdb_applicants.selection_session_id`) |
+| Menu              | Boleh dihapus bila                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Aturan Poin       | belum ada `behavior_records` / `point_entries` yang menautkannya, dan bukan aturan sistem prestasi `PRS-*` (dipakai otomatis oleh Prestasi Siswa)      |
+| PIB: materi       | belum ada `pib_scores`                                                                                                                                 |
+| PIB: subbab / bab | tidak ada materi di bawahnya yang punya nilai; materi/subbab kosong ikut terhapus (cascade yang sudah ada)                                             |
+| Rombel            | tidak ada enrollment, penugasan mengajar, jadwal/JP, tugas, nilai (sumatif, tes, karakter, rapor), kunci rapor, catatan wali kelas, atau sesi mengajar |
+| Mapel             | tidak ada penugasan mengajar, jadwal, ujian CBT, tugas, tujuan pembelajaran, atau sesi mengajar                                                        |
+| Periode Ujian     | belum pernah diaktifkan (status draf) dan belum ada dispensasi/override kelayakan                                                                      |
+| Dimensi Karakter  | belum ada `character_assessments` / `character_reviews` / profil yang memakainya; komponennya ikut terhapus                                            |
+| Target Hafalan    | selalu boleh (tidak ada tabel yang menautkan; capaian siswa dihitung dari setoran, bukan dari target)                                                  |
+| Penawaran Hadiah  | belum ada penukaran (`reward_redemptions`) atau voucher kantin yang menautkannya                                                                       |
+| Ambang Disiplin   | belum ada tindak lanjut (`discipline_followups`) yang menautkannya                                                                                     |
+| Sesi Seleksi PPDB | belum ada pendaftar yang ditempatkan (`ppdb_applicants.selection_session_id`)                                                                          |
 
 4. **PIB ditambah Ubah** (nama bab/subbab/materi, urutan bila ada) sekalian, karena tanpa Ubah salah ketik tidak bisa diperbaiki.
 5. Catatan harian tanpa pembatalan (setoran hafalan, catatan kebersihan kelas) **di luar** ADR ini; alur koreksinya diperiksa terpisah.

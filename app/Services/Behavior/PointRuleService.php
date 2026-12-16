@@ -22,13 +22,20 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Kelola aturan poin (tata tertib): kode, nama, kategori (pelanggaran/prestasi/kebaikan), poin.
  *
- * Aturan TIDAK dihapus, hanya dinonaktifkan, karena catatan lama merujuk ke aturannya.
- * Kode unik per unit; unit_id null = berlaku semua unit. Beberapa kode dipakai otomatis
- * oleh sistem: `TGS-TELAT*` (tugas terlambat), `PRS-*` (prestasi), `KBR-KELAS-*` (kebersihan
- * kelas). Jangan ganti kodenya, cukup ubah poinnya atau nonaktifkan.
+ * Aturan yang belum pernah dipakai boleh dihapus; yang sudah dipakai hanya dinonaktifkan,
+ * karena catatan lama merujuk ke aturannya (ADR-083). Kode unik per unit; unit_id null =
+ * berlaku semua unit. Beberapa kode dipakai otomatis oleh sistem: `TGS-TELAT*` (tugas
+ * terlambat), `PRS-*` (prestasi), `KBR-KELAS-*` (kebersihan kelas). Jangan ganti kodenya,
+ * cukup ubah poinnya atau nonaktifkan; aturan sistem tidak bisa dihapus.
  */
 class PointRuleService
 {
+    /** Awalan kode yang dipakai otomatis oleh sistem. */
+    public const array SYSTEM_CODE_PREFIXES = ['TGS-TELAT', 'PRS-', 'KBR-KELAS-'];
+
+    /** Tabel yang menautkan aturan poin lewat `point_rule_id`. */
+    private const array USAGE_TABLES = ['behavior_records', 'class_cleanliness_awards'];
+
     public function __construct(
         private readonly AuditLogger $audit,
     ) {}
@@ -92,6 +99,74 @@ class PointRuleService
             );
 
             return $rule;
+        });
+    }
+
+    public static function isSystemCode(string $code): bool
+    {
+        foreach (self::SYSTEM_CODE_PREFIXES as $prefix) {
+            if (str_starts_with($code, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * ID aturan (dari daftar yang diberikan) yang sudah dirujuk catatan lain.
+     *
+     * @param  list<int>  $ruleIds
+     * @return array<int, true>
+     */
+    public function usedRuleIds(array $ruleIds): array
+    {
+        $used = [];
+        if ($ruleIds === []) {
+            return $used;
+        }
+
+        foreach (self::USAGE_TABLES as $table) {
+            DB::table($table)->whereIn('point_rule_id', $ruleIds)->distinct()->pluck('point_rule_id')
+                ->each(function (mixed $id) use (&$used): void {
+                    $used[(int) $id] = true;
+                });
+        }
+
+        return $used;
+    }
+
+    /** Alasan aturan tidak bisa dihapus, atau null bila boleh. */
+    public function deleteBlockReason(PointRule $rule, ?bool $used = null): ?string
+    {
+        if (self::isSystemCode($rule->code)) {
+            return 'Aturan sistem dipakai otomatis; ubah poinnya atau nonaktifkan.';
+        }
+
+        $used ??= isset($this->usedRuleIds([$rule->id])[$rule->id]);
+
+        return $used ? 'Sudah dipakai di catatan siswa; nonaktifkan saja.' : null;
+    }
+
+    public function delete(User $actor, PointRule $rule): void
+    {
+        DB::transaction(function () use ($actor, $rule): void {
+            $locked = PointRule::query()->lockForUpdate()->findOrFail($rule->id);
+
+            $reason = $this->deleteBlockReason($locked);
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['rule' => $reason]);
+            }
+
+            $before = $locked->only(['unit_id', 'code', 'name', 'category', 'level', 'severity', 'points', 'is_active']);
+            $locked->delete();
+
+            $this->audit->record(
+                action: 'point_rule.deleted',
+                subject: $locked,
+                before: $before,
+                userId: $actor->id,
+            );
         });
     }
 

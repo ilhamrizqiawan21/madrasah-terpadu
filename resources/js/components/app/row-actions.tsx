@@ -18,6 +18,11 @@ type RowActionsProps = {
     deleteTitle?: string;
     deleteDescription?: string;
     deleting?: boolean;
+    /**
+     * Bila diisi, tombol Hapus tetap tampil tetapi nonaktif, dengan alasan ini
+     * di tooltip dan label pembaca layar (mis. data sudah dipakai).
+     */
+    deleteDisabledReason?: string | null;
     itemName?: string;
     /** Aksi icon-only tambahan (dengan tooltip), ditempatkan sebelum Hapus. */
     children?: ReactNode;
@@ -31,6 +36,7 @@ export function RowActions({
     deleteTitle = 'Hapus data?',
     deleteDescription,
     deleting = false,
+    deleteDisabledReason,
     itemName,
     children,
 }: RowActionsProps) {
@@ -106,7 +112,38 @@ export function RowActions({
 
                 {children}
 
-                {onDelete && (
+                {onDelete && deleteDisabledReason && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            {/* span: tombol disabled tidak memicu tooltip */}
+                            <span
+                                tabIndex={0}
+                                aria-label={`${labelFor('Hapus')}: ${deleteDisabledReason}`}
+                                className="inline-flex rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled
+                                    tabIndex={-1}
+                                    aria-hidden="true"
+                                    className="pointer-events-none text-muted-foreground"
+                                >
+                                    <Trash2
+                                        className="size-4"
+                                        strokeWidth={1.75}
+                                    />
+                                </Button>
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-60">
+                            {deleteDisabledReason}
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+
+                {onDelete && !deleteDisabledReason && (
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button
@@ -125,7 +162,7 @@ export function RowActions({
                 )}
             </div>
 
-            {onDelete && (
+            {onDelete && !deleteDisabledReason && (
                 <ConfirmDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
