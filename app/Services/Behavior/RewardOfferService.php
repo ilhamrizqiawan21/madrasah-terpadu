@@ -64,6 +64,57 @@ class RewardOfferService
         });
     }
 
+    /**
+     * ID penawaran yang sudah pernah ditukar (penukaran menautkan voucher kantin).
+     *
+     * @return array<int, true>
+     */
+    public function redeemedOfferIds(): array
+    {
+        $used = [];
+        DB::table('reward_redemptions')->distinct()->pluck('reward_offer_id')
+            ->each(function (mixed $id) use (&$used): void {
+                $used[(int) $id] = true;
+            });
+
+        return $used;
+    }
+
+    /** Alasan penawaran tidak bisa dihapus, atau null bila boleh. */
+    public function deleteBlockReason(RewardOffer $offer, ?bool $redeemed = null): ?string
+    {
+        $redeemed ??= DB::table('reward_redemptions')->where('reward_offer_id', $offer->id)->exists();
+
+        return $redeemed ? 'Sudah pernah ditukar siswa; nonaktifkan saja.' : null;
+    }
+
+    /**
+     * Hapus penawaran yang belum pernah ditukar (ADR-083). Catatan pemberitahuan
+     * "penawaran tersedia" ikut dihapus; isinya hanya penanda agar wali tidak diberi tahu dua kali.
+     */
+    public function delete(User $actor, RewardOffer $offer): void
+    {
+        DB::transaction(function () use ($actor, $offer): void {
+            $locked = RewardOffer::query()->lockForUpdate()->findOrFail($offer->id);
+
+            $reason = $this->deleteBlockReason($locked);
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['offer' => $reason]);
+            }
+
+            $before = $locked->only(['unit_id', 'name', 'cost_points', 'voucher_amount', 'voucher_valid_days', 'stock', 'is_active']);
+            DB::table('reward_offer_notices')->where('reward_offer_id', $locked->id)->delete();
+            $locked->delete();
+
+            $this->audit->record(
+                action: 'reward_offer.deleted',
+                subject: $locked,
+                before: $before,
+                userId: $actor->id,
+            );
+        });
+    }
+
     public function toggleActive(User $actor, RewardOffer $offer, bool $isActive): RewardOffer
     {
         return DB::transaction(function () use ($actor, $offer, $isActive): RewardOffer {

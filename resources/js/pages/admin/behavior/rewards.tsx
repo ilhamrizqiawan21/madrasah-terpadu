@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Check, Plus, Power, PowerOff, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import RewardController from '@/actions/App/Http/Controllers/Admin/RewardController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -59,6 +60,8 @@ type OfferRow = {
     voucher_valid_days: number;
     stock: number | null;
     is_active: boolean;
+    can_delete: boolean;
+    delete_block_reason: string | null;
     redeem_at_canteen: boolean;
     min_balance: number;
 };
@@ -237,6 +240,17 @@ export default function RewardsIndex({
             onSuccess: () => setOfferOpen(false),
             onError: (errors) =>
                 offerForm.setError(errors as Record<keyof OfferForm, string>),
+        });
+    }
+
+    function deleteOffer(row: OfferRow) {
+        router.delete(RewardController.destroyOffer.url(row.id), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Penawaran gagal dihapus.',
+                );
+            },
         });
     }
 
@@ -504,6 +518,12 @@ export default function RewardsIndex({
                 canApprove ? (
                     <RowActions
                         onEdit={() => openEditOffer(row)}
+                        onDelete={
+                            row.can_delete ? () => deleteOffer(row) : undefined
+                        }
+                        deleteTitle="Hapus penawaran reward?"
+                        deleteDescription={`Penawaran ${row.name} akan dihapus permanen. Hanya penawaran yang belum pernah ditukar yang bisa dihapus.`}
+                        deleteDisabledReason={row.delete_block_reason}
                         itemName={row.name}
                     >
                         <Tooltip>

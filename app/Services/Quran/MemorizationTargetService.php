@@ -67,6 +67,23 @@ class MemorizationTargetService
         });
     }
 
+    /** Target tidak dirujuk tabel lain (capaian dihitung dari setoran), jadi selalu boleh dihapus (ADR-083). */
+    public function delete(User $actor, MemorizationTarget $target): void
+    {
+        DB::transaction(function () use ($actor, $target): void {
+            $locked = MemorizationTarget::query()->lockForUpdate()->findOrFail($target->id);
+            $before = $locked->only(['unit_id', 'grade', 'academic_year_id', 'kind', 'title', 'ranges', 'material_ids', 'is_active']);
+            $locked->delete();
+
+            $this->audit->record(
+                action: 'quran_target.deleted',
+                subject: $locked,
+                before: $before,
+                userId: $actor->id,
+            );
+        });
+    }
+
     public function toggleActive(User $actor, MemorizationTarget $target, bool $isActive): MemorizationTarget
     {
         return DB::transaction(function () use ($actor, $target, $isActive): MemorizationTarget {

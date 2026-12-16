@@ -43,6 +43,8 @@ class MemorizationTargetController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $user = $request->user();
+
         $items = $targets->getCollection()
             ->map(fn (MemorizationTarget $t): array => [
                 'id' => $t->id,
@@ -57,11 +59,10 @@ class MemorizationTargetController extends Controller
                 'ranges' => $t->ayahRanges(),
                 'material_ids' => $t->material_ids ?? [],
                 'is_active' => $t->is_active,
+                'can_delete' => $user instanceof User && $user->can('delete', $t),
             ])
             ->values()
             ->all();
-
-        $user = $request->user();
 
         return Inertia::render('admin/quran/targets', [
             'targets' => [
@@ -139,6 +140,17 @@ class MemorizationTargetController extends Controller
         $this->service->update($actor, $target, $validated);
 
         return back()->with('success', 'Target hafalan berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, MemorizationTarget $target): RedirectResponse
+    {
+        Gate::authorize('delete', $target);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->service->delete($actor, $target);
+
+        return back()->with('success', 'Target hafalan dihapus.');
     }
 
     public function toggle(Request $request, MemorizationTarget $target): RedirectResponse

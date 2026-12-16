@@ -68,6 +68,9 @@ class RewardController extends Controller
             ->values()
             ->all();
 
+        $user = $request->user();
+        $redeemedOfferIds = $this->offerService->redeemedOfferIds();
+
         $offers = RewardOffer::query()
             ->with('unit:id,code,name')
             ->orderBy('is_active', 'desc')
@@ -85,6 +88,8 @@ class RewardController extends Controller
                 'is_active' => $o->is_active,
                 'redeem_at_canteen' => $o->redeem_at_canteen,
                 'min_balance' => $o->min_balance,
+                'can_delete' => $user instanceof User && $user->can('delete', $o),
+                'delete_block_reason' => $this->offerService->deleteBlockReason($o, isset($redeemedOfferIds[$o->id])),
             ])
             ->all();
 
@@ -97,8 +102,6 @@ class RewardController extends Controller
                 'label' => "{$s->name} ({$s->nis})",
             ])
             ->all();
-
-        $user = $request->user();
 
         return Inertia::render('admin/behavior/rewards', [
             'redemptions' => [
@@ -163,6 +166,17 @@ class RewardController extends Controller
         $this->offerService->update($actor, $rewardOffer, $validated);
 
         return back()->with('success', 'Penawaran reward berhasil diperbarui.');
+    }
+
+    public function destroyOffer(Request $request, RewardOffer $rewardOffer): RedirectResponse
+    {
+        Gate::authorize('delete', $rewardOffer);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->offerService->delete($actor, $rewardOffer);
+
+        return back()->with('success', "Penawaran {$rewardOffer->name} dihapus.");
     }
 
     public function toggleOffer(Request $request, RewardOffer $rewardOffer): RedirectResponse

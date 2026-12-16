@@ -98,6 +98,10 @@ Route::prefix('perilaku')
                     ->whereNumber('threshold')
                     ->middleware('permission:'.Permission::ThresholdsManage->value)
                     ->name('thresholds.toggle');
+                Route::delete('ambang/{threshold}', 'destroyThreshold')
+                    ->whereNumber('threshold')
+                    ->middleware('permission:'.Permission::ThresholdsManage->value)
+                    ->name('thresholds.destroy');
             });
 
         Route::prefix('reward')
@@ -119,6 +123,10 @@ Route::prefix('perilaku')
                     ->whereNumber('rewardOffer')
                     ->middleware('permission:'.Permission::RewardsApprove->value)
                     ->name('offers.toggle');
+                Route::delete('penawaran/{rewardOffer}', 'destroyOffer')
+                    ->whereNumber('rewardOffer')
+                    ->middleware('permission:'.Permission::RewardsApprove->value)
+                    ->name('offers.destroy');
                 Route::post('penukaran', 'requestRedemption')
                     ->name('redemptions.store');
                 Route::post('penukaran/{rewardRedemption}/setujui', 'approve')

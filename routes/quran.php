@@ -48,6 +48,7 @@ Route::prefix('hafalan')
                 Route::post('/', 'store')->name('store');
                 Route::put('{target}', 'update')->whereNumber('target')->name('update');
                 Route::patch('{target}/status', 'toggle')->whereNumber('target')->name('toggle');
+                Route::delete('{target}', 'destroy')->whereNumber('target')->name('destroy');
             });
 
         Route::prefix('rubrik')

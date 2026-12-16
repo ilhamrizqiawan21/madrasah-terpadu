@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import MemorizationTargetController from '@/actions/App/Http/Controllers/Admin/MemorizationTargetController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -44,6 +45,7 @@ type TargetRow = {
     ranges: RangeItem[];
     material_ids: number[];
     is_active: boolean;
+    can_delete: boolean;
 };
 
 type UnitOption = { id: number; code: string; name: string };
@@ -186,6 +188,17 @@ export default function MemorizationTargetsIndex({
         });
     }
 
+    function deleteTarget(row: TargetRow) {
+        router.delete(MemorizationTargetController.destroy.url(row.id), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Target hafalan gagal dihapus.',
+                );
+            },
+        });
+    }
+
     function toggleTarget(row: TargetRow) {
         router.patch(
             MemorizationTargetController.toggle.url(row.id),
@@ -261,6 +274,11 @@ export default function MemorizationTargetsIndex({
                 canManage ? (
                     <RowActions
                         onEdit={() => openEdit(row)}
+                        onDelete={
+                            row.can_delete ? () => deleteTarget(row) : undefined
+                        }
+                        deleteTitle="Hapus target hafalan?"
+                        deleteDescription={`Target ${row.title} (${row.unit_code} kelas ${row.grade}) akan dihapus permanen. Setoran dan capaian siswa tidak berubah.`}
                         itemName={row.title}
                     >
                         <Tooltip>

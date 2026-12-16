@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Plus, Power, PowerOff } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import DisciplineController from '@/actions/App/Http/Controllers/Admin/DisciplineController';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -56,6 +57,8 @@ type ThresholdRow = {
     action_name: string;
     notify_guardian: boolean;
     is_active: boolean;
+    can_delete: boolean;
+    delete_block_reason: string | null;
 };
 
 type UnitOption = { id: number; code: string; name: string };
@@ -185,6 +188,17 @@ export default function DisciplineIndex({
                 thresholdForm.setError(
                     errors as Record<keyof ThresholdForm, string>,
                 ),
+        });
+    }
+
+    function deleteThreshold(row: ThresholdRow) {
+        router.delete(DisciplineController.destroyThreshold.url(row.id), {
+            preserveScroll: true,
+            onError: (errors) => {
+                toast.error(
+                    Object.values(errors)[0] ?? 'Ambang gagal dihapus.',
+                );
+            },
         });
     }
 
@@ -358,6 +372,14 @@ export default function DisciplineIndex({
                 canManageThresholds ? (
                     <RowActions
                         onEdit={() => openEditThreshold(row)}
+                        onDelete={
+                            row.can_delete
+                                ? () => deleteThreshold(row)
+                                : undefined
+                        }
+                        deleteTitle="Hapus ambang disiplin?"
+                        deleteDescription={`Ambang ${row.points} poin (${row.action_name}) akan dihapus permanen. Hanya ambang yang belum memicu tindak lanjut yang bisa dihapus.`}
+                        deleteDisabledReason={row.delete_block_reason}
                         itemName={row.action_name}
                     >
                         <Tooltip>

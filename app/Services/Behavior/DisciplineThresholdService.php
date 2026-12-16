@@ -64,6 +64,52 @@ class DisciplineThresholdService
         });
     }
 
+    /**
+     * ID ambang yang sudah memicu tindak lanjut.
+     *
+     * @return array<int, true>
+     */
+    public function triggeredThresholdIds(): array
+    {
+        $used = [];
+        DB::table('discipline_followups')->distinct()->pluck('discipline_threshold_id')
+            ->each(function (mixed $id) use (&$used): void {
+                $used[(int) $id] = true;
+            });
+
+        return $used;
+    }
+
+    /** Alasan ambang tidak bisa dihapus, atau null bila boleh. */
+    public function deleteBlockReason(DisciplineThreshold $threshold, ?bool $triggered = null): ?string
+    {
+        $triggered ??= DB::table('discipline_followups')->where('discipline_threshold_id', $threshold->id)->exists();
+
+        return $triggered ? 'Sudah memicu tindak lanjut siswa; nonaktifkan saja.' : null;
+    }
+
+    public function delete(User $actor, DisciplineThreshold $threshold): void
+    {
+        DB::transaction(function () use ($actor, $threshold): void {
+            $locked = DisciplineThreshold::query()->lockForUpdate()->findOrFail($threshold->id);
+
+            $reason = $this->deleteBlockReason($locked);
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['threshold' => $reason]);
+            }
+
+            $before = $locked->only(['unit_id', 'points', 'action_name', 'notify_guardian', 'is_active']);
+            $locked->delete();
+
+            $this->audit->record(
+                action: 'threshold.deleted',
+                subject: $locked,
+                before: $before,
+                userId: $actor->id,
+            );
+        });
+    }
+
     public function toggleActive(User $actor, DisciplineThreshold $threshold, bool $isActive): DisciplineThreshold
     {
         return DB::transaction(function () use ($actor, $threshold, $isActive): DisciplineThreshold {

@@ -64,6 +64,9 @@ class DisciplineController extends Controller
             ->values()
             ->all();
 
+        $user = $request->user();
+        $triggeredIds = $this->thresholdService->triggeredThresholdIds();
+
         $thresholds = DisciplineThreshold::query()
             ->with('unit:id,code,name')
             ->orderBy('unit_id')
@@ -77,10 +80,10 @@ class DisciplineController extends Controller
                 'action_name' => $t->action_name,
                 'notify_guardian' => $t->notify_guardian,
                 'is_active' => $t->is_active,
+                'can_delete' => $user instanceof User && $user->can('delete', $t),
+                'delete_block_reason' => $this->thresholdService->deleteBlockReason($t, isset($triggeredIds[$t->id])),
             ])
             ->all();
-
-        $user = $request->user();
 
         return Inertia::render('admin/behavior/discipline', [
             'followups' => [
@@ -141,6 +144,17 @@ class DisciplineController extends Controller
         $this->thresholdService->update($actor, $threshold, $validated);
 
         return back()->with('success', 'Ambang batas disiplin berhasil diperbarui.');
+    }
+
+    public function destroyThreshold(Request $request, DisciplineThreshold $threshold): RedirectResponse
+    {
+        Gate::authorize('delete', $threshold);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->thresholdService->delete($actor, $threshold);
+
+        return back()->with('success', 'Ambang disiplin dihapus.');
     }
 
     public function toggleThreshold(Request $request, DisciplineThreshold $threshold): RedirectResponse
