@@ -47,28 +47,38 @@ class PibController extends Controller
             ->orderBy('sort_order')
             ->get();
 
+        // Node yang punya materi bernilai tidak bisa dihapus (ADR-083).
+        $scored = $this->curriculum->scoredMaterialIds();
         $chapters = [];
         foreach ($chapterModels as $chapter) {
             $subchapters = [];
+            $chapterScored = false;
             foreach ($chapter->subchapters as $subchapter) {
                 $materials = [];
+                $subScored = false;
                 foreach ($subchapter->materials as $material) {
+                    $isScored = isset($scored[$material->id]);
+                    $subScored = $subScored || $isScored;
                     $materials[] = [
                         'id' => $material->id,
                         'name' => $material->name,
                         'weight' => $material->weight,
+                        'scored' => $isScored,
                     ];
                 }
+                $chapterScored = $chapterScored || $subScored;
                 $subchapters[] = [
                     'id' => $subchapter->id,
                     'name' => $subchapter->name,
                     'materials' => $materials,
+                    'scored' => $subScored,
                 ];
             }
             $chapters[] = [
                 'id' => $chapter->id,
                 'name' => $chapter->name,
                 'subchapters' => $subchapters,
+                'scored' => $chapterScored,
             ];
         }
 
@@ -221,6 +231,66 @@ class PibController extends Controller
         $this->curriculum->createMaterial($actor, $sub, (string) $validated['name'], (float) $validated['weight']);
 
         return back()->with('success', 'Materi PIB berhasil ditambahkan.');
+    }
+
+    public function updateChapter(Request $request, PibChapter $chapter): RedirectResponse
+    {
+        $actor = $this->manager($request);
+        $validated = $request->validate(['name' => ['required', 'string', 'max:150']]);
+        $this->curriculum->updateChapter($actor, $chapter, (string) $validated['name']);
+
+        return back()->with('success', 'Bab PIB berhasil diperbarui.');
+    }
+
+    public function updateSubchapter(Request $request, PibSubchapter $subchapter): RedirectResponse
+    {
+        $actor = $this->manager($request);
+        $validated = $request->validate(['name' => ['required', 'string', 'max:150']]);
+        $this->curriculum->updateSubchapter($actor, $subchapter, (string) $validated['name']);
+
+        return back()->with('success', 'Subbab PIB berhasil diperbarui.');
+    }
+
+    public function updateMaterial(Request $request, PibMaterial $material): RedirectResponse
+    {
+        $actor = $this->manager($request);
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'weight' => ['required', 'numeric', 'min:0.1', 'max:100'],
+        ]);
+        $this->curriculum->updateMaterial($actor, $material, (string) $validated['name'], (float) $validated['weight']);
+
+        return back()->with('success', 'Materi PIB berhasil diperbarui.');
+    }
+
+    public function destroyChapter(Request $request, PibChapter $chapter): RedirectResponse
+    {
+        $this->curriculum->deleteChapter($this->manager($request), $chapter);
+
+        return back()->with('success', 'Bab PIB dihapus.');
+    }
+
+    public function destroySubchapter(Request $request, PibSubchapter $subchapter): RedirectResponse
+    {
+        $this->curriculum->deleteSubchapter($this->manager($request), $subchapter);
+
+        return back()->with('success', 'Subbab PIB dihapus.');
+    }
+
+    public function destroyMaterial(Request $request, PibMaterial $material): RedirectResponse
+    {
+        $this->curriculum->deleteMaterial($this->manager($request), $material);
+
+        return back()->with('success', 'Materi PIB dihapus.');
+    }
+
+    private function manager(Request $request): User
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        abort_unless($actor->can(Permission::QuranManage->value), 403);
+
+        return $actor;
     }
 
     public function storeScore(Request $request): RedirectResponse

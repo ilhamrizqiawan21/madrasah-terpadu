@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Save } from 'lucide-react';
+import { ListTree, Plus, Save } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import PibController from '@/actions/App/Http/Controllers/Admin/PibController';
@@ -8,6 +8,8 @@ import { FormDialog } from '@/components/app/form-dialog';
 import { MistakeCounterGroup } from '@/components/app/mistake-counter';
 import { ExportButtons } from '@/components/app/export-buttons';
 import { PageHeader } from '@/components/app/page-header';
+import type { PibChapterNode } from '@/components/quran/pib-curriculum-sheet';
+import { PibCurriculumSheet } from '@/components/quran/pib-curriculum-sheet';
 import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -22,9 +24,6 @@ import {
 } from '@/components/ui/select';
 import StaffLayout from '@/layouts/staff-layout';
 
-type MaterialNode = { id: number; name: string; weight: number };
-type SubchapterNode = { id: number; name: string; materials: MaterialNode[] };
-type ChapterNode = { id: number; name: string; subchapters: SubchapterNode[] };
 type ClassroomOption = { id: number; label: string };
 type UnitOption = { id: number; code: string; name: string };
 type StudentRow = {
@@ -36,7 +35,7 @@ type StudentRow = {
 };
 
 type Props = {
-    chapters: ChapterNode[];
+    chapters: PibChapterNode[];
     classrooms: ClassroomOption[];
     units: UnitOption[];
     selectedClassroomId: number | null;
@@ -72,6 +71,7 @@ export default function PibIndex({
     const [chapterOpen, setChapterOpen] = useState(false);
     const [subchapterOpen, setSubchapterOpen] = useState(false);
     const [materialOpen, setMaterialOpen] = useState(false);
+    const [curriculumOpen, setCurriculumOpen] = useState(false);
 
     const chapterForm = useForm({ unit_id: 'semua', name: '' });
     const subchapterForm = useForm({
@@ -228,6 +228,14 @@ export default function PibIndex({
                             <ExportButtons current />
                             {canManage ? (
                                 <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setCurriculumOpen(true)}
+                                    >
+                                        <ListTree className="mr-2 h-4 w-4" />
+                                        Kelola kurikulum
+                                    </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -436,6 +444,14 @@ export default function PibIndex({
                     </div>
                 )}
             </div>
+
+            {canManage ? (
+                <PibCurriculumSheet
+                    open={curriculumOpen}
+                    onOpenChange={setCurriculumOpen}
+                    chapters={chapters}
+                />
+            ) : null}
 
             <FormDialog
                 open={chapterOpen}

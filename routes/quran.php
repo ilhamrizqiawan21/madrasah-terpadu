@@ -76,6 +76,14 @@ Route::prefix('hafalan')
                 Route::post('materi', 'storeMaterial')
                     ->middleware('permission:'.Permission::QuranManage->value)
                     ->name('materials.store');
+                Route::middleware('permission:'.Permission::QuranManage->value)->group(function (): void {
+                    Route::put('bab/{chapter}', 'updateChapter')->whereNumber('chapter')->name('chapters.update');
+                    Route::delete('bab/{chapter}', 'destroyChapter')->whereNumber('chapter')->name('chapters.destroy');
+                    Route::put('subbab/{subchapter}', 'updateSubchapter')->whereNumber('subchapter')->name('subchapters.update');
+                    Route::delete('subbab/{subchapter}', 'destroySubchapter')->whereNumber('subchapter')->name('subchapters.destroy');
+                    Route::put('materi/{material}', 'updateMaterial')->whereNumber('material')->name('materials.update');
+                    Route::delete('materi/{material}', 'destroyMaterial')->whereNumber('material')->name('materials.destroy');
+                });
                 Route::post('nilai', 'storeScore')
                     ->middleware('permission:'.Permission::QuranRecord->value)
                     ->name('scores.store');
