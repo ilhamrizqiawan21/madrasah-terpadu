@@ -16,6 +16,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Usulan paket lanjutan (ADR-083–086, P-40–P-43) — Claude, 2026-12-10.** Hasil pemeriksaan proyek atas permintaan pemilik; **hanya dokumen, belum ada kode, dikerjakan nanti**. P-40 kesiapan produksi (T-2444 hijaukan 3 tes 302≠404 + T-1402/1403/1405/1418/1416), P-41 gateway WhatsApp (T-2445–2449, termasuk banner `/ppdb/cek`), P-42 rekonsiliasi bank (T-2450–2451), P-43 input cepat guru & tren wali (T-2452–2453). Setiap ADR punya pertanyaan untuk pemilik; jangan mulai sebelum dijawab. Catatan: pengingat tagihan H-3/H+1 sudah ada (`SendInvoiceDueReminders`); P-26 Remedial sudah diimplementasikan, menunggu tinjauan akhir Claude.
+
 **Beranda guru (ADR-082, `wip/dashboard-guru`) — Claude, 2026-12-10.** Prop `teacher` (`TeacherDashboardService`): JP hari ini, tugas perlu dinilai, kemajuan nilai rapor; panel "Perlu tindakan" di badan beranda; presensi/izin disembunyikan bagi non-wali kelas. Tanpa migrasi; cek browser 1280/390 untuk guru, kepala unit, bendahara, ketua yayasan sudah dilakukan. **Pasang: `~/pasang-dashboard-guru.sh`.**
 
 **Nilai tugas jadi sumatif rapor (ADR-081, `wip/nilai-tugas`) — Claude, 2026-12-10.** Arah klien: tugas otomatis dihitung sumatif + nilai manual berdampingan. Tugas punya kotak "Hitung ke nilai rapor" (bawaan menyala untuk tugas baru, **mati untuk tugas lama**); satu tugas = satu SUM (`TaskScoreSyncService`), nilai kosong tetap kosong, SUM dari tugas hanya-baca di halaman Sumatif, dikunci bila nilai sudah dikirim. Migrasi aditif `2026_12_10_000002` (dua kolom `assignments`). **Pasang: `~/pasang-nilai-tugas.sh`** (migrasi sebelum merge). Belum: cek browser Playwright.
@@ -455,8 +457,9 @@ Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi de
 1. **Instalasi server** mengikuti `docs/DEPLOYMENT.md` (ada daftar periksa pasca-instal di §9). Mulai dengan `ProductionSeeder` + `app:create-admin`, **bukan** seeder demo.
 2. **Kesiapan produksi** (belum dikerjakan): T-1404 (kesiapan produksi), T-1416 (2FA, `APP_DEBUG=false`, cookie aman), T-1402/T-1403 (backup dan uji pulih; paket `spatie/laravel-backup` **belum terpasang**), T-1405 (`app:health`, perintah belum ada), T-1406 (uji beban), T-1417 (uji HP/RFID/Midtrans nyata).
 3. **Serah terima:** T-1411 (migrasi data awal), T-1412 (UAT per peran), T-1413 (panduan admin/bendahara/wali; baru ada `docs/handover/ujian-cbt.md`), T-1419 (kebijakan privasi), T-1420 (pilot).
-4. **Usulan kecil dari klien (belum jadi tugas):** halaman `/ppdb/cek` setelah bayar perlu banner "pembayaran sedang dikonfirmasi" dan langkah berikutnya setelah lunas (selama worker belum memproses, halaman masih menawarkan "Bayar sekarang").
-5. **Menu Remedial: ADR-051 diterima sementara (2026-12-04)**, dengan kelima pertanyaan memakai rekomendasi Claude atas permintaan pemilik. Mockup `docs/mockup/remedial.html` (R1–R7) dan Fase 21 / P-26 (T-2101–T-2106) di TODO sudah ada; belum dimulai. Eksekutor ditentukan pemilik (bawaan: Gemini, tinjau Claude). Mockup belum dilihat di browser (tidak ada browser di server); buka berkasnya di laptop untuk memeriksa tampilan.
+4. **Banner `/ppdb/cek` setelah bayar** kini tugas T-2449 (P-41).
+5. **Menu Remedial (P-26):** sudah diimplementasikan 2026-12-04, menunggu tinjauan akhir Claude (lihat TODO P-26).
+7. **Paket usulan 2026-12-10:** P-40 → P-41 → P-42/P-43 (ADR-083–086), menunggu jawaban pemilik atas pertanyaan di tiap ADR.
 6. **Lanjutan adab siswa** (belum diputuskan): tren dan riwayat lintas tahun di portal wali, form cepat guru di HP, audit peran pencatat, jalur keberatan wali.
 
 ## Temuan terbuka

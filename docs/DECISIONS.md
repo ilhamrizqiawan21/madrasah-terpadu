@@ -3,6 +3,85 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-083 — Paket kesiapan operasional produksi: tes hijau, backup + uji pulih, `app:health`, pemantau galat, 2FA staf keuangan (Usulan Claude 2026-12-10; hasil pemeriksaan proyek, pemilik: "masukkan, dikerjakan nanti")
+
+**Status:** Usulan. Belum dikerjakan. Paket **P-40**. Tugas T-1402/1403/1405/1416/1418 sudah ada di Fase 14 dan tetap memakai nomornya; ADR ini hanya menetapkan urutan dan prioritas.
+
+### Alasan
+
+Aplikasi sudah dipakai klien dengan uang, nilai, dan data anak yang asli (Midtrans aktif sejak 2026-12-08), tetapi `spatie/laravel-backup` belum terpasang, perintah `app:health` belum ada, tidak ada pelacak galat, dan 2FA belum wajib. Kejadian `amount_mismatch` dan antrean yang tidak berjalan baru diketahui dari keluhan klien. Selain itu `composer check` belum hijau: 3 tes otorisasi menerima 302, bukan 404 (catatan Codex 2026-12-10).
+
+### Keputusan yang diusulkan
+
+1. **Tes hijau dulu** (T-2444): perbaiki 3 tes otorisasi yang menerima 302 (`StaffUserManagementTest`, `CardDeleteAndUnifyTest`, satu lagi). Tentukan apakah tes atau middleware yang salah; jangan melonggarkan asersi.
+2. **Backup harian + uji pulih** (T-1402, T-1403): basis data + `storage/app/public`, retensi 7 harian / 4 mingguan / 6 bulanan, salinan **di luar server**, notifikasi gagal ke admin. Menu Cadangan Data menampilkan status nyata dari paket ini.
+3. **`app:health`** (T-1405) dijadwalkan tiap 5 menit: antrean macet > 10 menit, scheduler tidak jalan, backup gagal/terlambat, order Midtrans pending > 48 jam, selisih saldo dompet, order `amount_mismatch`. Hasil masuk lonceng admin dan Web Push.
+4. **Pemantau galat dan uptime** (T-1418).
+5. **2FA wajib** untuk peran admin dan bendahara (T-1416). Peran lain tetap opsional. Sandi awal default (ADR keputusan pemilik 2026-12-03) tidak diubah.
+
+### Pertanyaan untuk pemilik
+
+1. Tujuan salinan backup di luar server: S3-kompatibel (mis. IDCloudHost/Biznet Object Storage), Google Drive, atau server kedua?
+2. Pelacak galat: Sentry (layanan, ada paket gratis, data galat keluar negeri) atau cukup email/Telegram ke pengembang dari log Laravel (tanpa pihak ketiga)? **Rekomendasi Claude:** Sentry dengan `send_default_pii=false`.
+3. 2FA untuk admin dan bendahara langsung wajib, atau diberi masa tenggang 7 hari?
+
+## ADR-084 — Gateway WhatsApp aktif untuk notifikasi wali dan akun (Usulan Claude 2026-12-10; mengubah ADR-005 bila diterima; pemilik: "masukkan, dikerjakan nanti")
+
+**Status:** Usulan. Belum dikerjakan. Paket **P-41**.
+
+### Alasan
+
+ADR-005 menyiapkan `WhatsAppChannel` sebagai no-op, dan menu Pengaturan › WhatsApp sudah ada, tetapi belum ada yang terkirim. Beberapa alur menunggu kanal ini: sandi akun PPDB (HANDOFF › Sisa PPDB), notifikasi pelanggaran sedang/berat (ADR-048), dan pengingat tagihan. Web Push hanya sampai ke wali yang memasang PWA dan mengizinkan notifikasi; WhatsApp adalah kanal yang paling dibaca wali.
+
+### Keputusan yang diusulkan
+
+1. **Driver di balik antarmuka** (`WhatsAppGateway`): satu implementasi penyedia + `LogGateway` untuk lokal/tes. Kelas notifikasi tidak berubah (sesuai ADR-005); `WhatsAppChannel` memanggil gateway lewat antrean, dengan batas kirim per menit dan percobaan ulang.
+2. **Log kirim** (`whatsapp_messages`: penerima tersamar, templat, status, galat) dan tombol **Kirim uji** di Pengaturan › WhatsApp. Token penyedia disimpan terenkripsi, tidak pernah tampil ulang.
+3. **Notifikasi yang dikirim lewat WA** (lainnya tetap Web Push + kotak masuk): pengingat tagihan, pembayaran diterima, pelanggaran sedang/berat, sandi/akun baru, hasil seleksi PPDB. Wali boleh mematikan WA per jenis dari portal wali.
+4. **Pengingat tagihan bertahap** (T-2447): `SendInvoiceDueReminders` saat ini mengirim H-3 (`before_due`) dan H+1 (`overdue`). Tambah H+7 dan H+30, gabungkan beberapa tagihan satu wali menjadi satu pesan, sertakan tautan bayar. Idempotensi tetap lewat `invoice_reminders`.
+5. **Akun portal untuk siswa lama** (T-2448): siswa dari impor/kantor yang belum punya akun dibuatkan massal (pratinjau → konfirmasi → audit), sandi awal default sesuai keputusan pemilik, dikirim lewat WA ke wali.
+
+### Pertanyaan untuk pemilik
+
+1. Penyedia: **WhatsApp Cloud API resmi Meta** (perlu verifikasi bisnis dan templat disetujui, biaya per percakapan, nomor tidak diblokir) atau penyedia lokal tidak resmi seperti Fonnte/Wablas (murah dan cepat dipasang, risiko nomor diblokir)? **Rekomendasi Claude:** Cloud API resmi untuk produksi; penyedia lokal hanya bila klien menerima risiko blokir.
+2. Nomor pengirim milik siapa, dan siapa yang menanggung biaya bulanan?
+3. Pengingat H+30 juga dikirim ke bendahara/wali kelas, atau hanya ke wali murid?
+
+## ADR-085 — Rekonsiliasi rekening bank dari berkas mutasi (Usulan Claude 2026-12-10; lanjutan ADR-050; pemilik: "masukkan, dikerjakan nanti")
+
+**Status:** Usulan. Belum dikerjakan. Paket **P-42**. Dikerjakan setelah P-25 dicentang ulang.
+
+### Alasan
+
+ADR-050 memisahkan Buku Kas per rekening bank, dan ADR-078/079 menunjukkan klien sering mengoreksi jurnal setelah faktanya. Saat ini tidak ada cara memeriksa apakah saldo rekening di aplikasi cocok dengan rekening koran bank.
+
+### Keputusan yang diusulkan
+
+1. Menu Akuntansi & Kas › **Rekonsiliasi Bank**: pilih rekening (`cash_boxes.kind = bank`) dan periode, unggah mutasi CSV/Excel dari internet banking.
+2. Pencocokan otomatis per baris (nominal + arah + tanggal ±2 hari), hasil tiga kelompok: cocok, hanya di bank, hanya di aplikasi. Pencocokan manual untuk sisanya.
+3. Baris "hanya di bank" bisa langsung dicatat ke Buku Kas lewat dialog terisi (pos akun dipilih bendahara); tidak ada perubahan pada entri yang sudah ada (append-only, ADR-037).
+4. Rekonsiliasi yang ditutup menyimpan saldo bank, saldo aplikasi, selisih, dan siapa yang menutup (audit). Periode tertutup bisa dibuka ulang dengan alasan.
+
+### Pertanyaan untuk pemilik
+
+1. Bank apa saja yang dipakai klien (format CSV berbeda per bank)? Minta satu contoh berkas mutasi per bank.
+2. Perlu persetujuan kepala/ketua yayasan saat menutup rekonsiliasi, atau cukup bendahara?
+
+## ADR-086 — Input cepat guru dari HP dan tren perkembangan anak di portal wali (Usulan Claude 2026-12-10; menjawab "lanjutan adab siswa" di HANDOFF; pemilik: "masukkan, dikerjakan nanti")
+
+**Status:** Usulan. Belum dikerjakan. Paket **P-43**.
+
+### Keputusan yang diusulkan
+
+1. **Input cepat guru** (T-2452): dari beranda guru (ADR-082), satu layar HP dengan tiga aksi: presensi JP yang sedang berlangsung, catat adab (cari siswa → pilih aturan poin → simpan), setoran tahfidz. Memakai layanan yang sudah ada; tidak ada aturan bisnis baru. Uji di lebar 360.
+2. **Tren di portal wali** (T-2453): per anak, grafik per bulan untuk kehadiran, poin kebaikan/pelanggaran, dan capaian hafalan, dengan pilihan tahun ajaran (memakai arsip ADR-062). Hanya data yang sudah boleh dilihat wali (flag fitur dan izin wali tetap berlaku).
+3. **Jalur keberatan wali** atas catatan pelanggaran, **tidak** termasuk paket ini; butuh keputusan terpisah (siapa yang memutuskan, apakah poin ditahan selama keberatan).
+
+### Pertanyaan untuk pemilik
+
+1. Urutan aksi input cepat: apakah ketiganya dipakai guru biasa, atau setoran tahfidz hanya untuk guru tahfidz?
+2. Tren wali menampilkan peringkat/perbandingan dengan teman sekelas? **Rekomendasi Claude:** tidak; hanya perkembangan anak sendiri.
+
 ## ADR-082 — Beranda guru berisi keputusan harian guru, dan panel rombel disembunyikan bila tidak berlaku (Usulan Claude 2026-12-10; pemilik: "dashboard guru masih jelek, hanya ujian saja"; periksa juga beranda kepala unit, bendahara, ketua yayasan)
 
 **Status:** Usulan, dieksekusi di cabang `wip/dashboard-guru`. Mengikuti DESIGN §Beranda staf (disusun dari keputusan, bukan kartu statistik). Tanpa migrasi.

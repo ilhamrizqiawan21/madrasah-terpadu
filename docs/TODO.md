@@ -45,6 +45,30 @@ Jalur **A** = Claude (risiko tinggi: uang, Midtrans, ledger, sesi ujian). Jalur 
 - [x] **T-2405 Pendaftar tampil sebagai anak di portal wali** (risiko S) — `GuardianContext.ppdbChildren` (layout tidak lagi menampilkan "Belum ada anak terhubung"), `PpdbPortalService::guardianOverview`: Tagihan menampilkan biaya formulir & uang pangkal calon siswa dengan tombol bayar lewat rute PPDB wali yang ada (server tetap memeriksa kelayakan), Riwayat menampilkan tahapan pendaftaran; pendaftar kedaluwarsa/gugur tampil tanpa tombol bayar. Bukti 2026-12-05 (Claude, worktree): PpdbGuardianBillingHistoryTest 4/4, composer check lulus 1271 tes / 11559 asersi. Belum cek browser. Catatan kinerja: `applicantsForGuardian` memuat pendaftar tanpa `student_id` lalu menyaring nomor HP di PHP, kini dipanggil di setiap halaman wali; cukup untuk skala sekarang, perlu kolom HP ternormalisasi berindeks bila pendaftar ribuan.
 - [x] **T-2406 Alihkan Gelombang 1 ke alur bertahap** (risiko T, data) — `PpdbSelectionSessionService::switchLegacyWaveToStaged` + `php artisan ppdb:switch-to-staged {wave} --deadline="Y-m-d H:i" --by=<username> --reason=...`: hanya gelombang legacy belum diumumkan, tanpa sesi, tanpa pendaftar terkonversi, TA belum mulai, batas di masa depan; data pendaftar tidak diubah; audit `ppdb.flow_switched_to_staged`. Bukti 2026-12-05 (Claude, worktree): PpdbSwitchToStagedTest 3/3. **Belum dijalankan di server** (butuh backup + batas pilih sesi dari klien).
 
+**Usulan 2026-12-10 dari pemeriksaan proyek (Claude). Jangan mulai paket mana pun sebelum pemilik menjawab pertanyaan di ADR-nya.** Urutan yang disarankan: P-40 → P-41 → P-42/P-43. Pelaksana ditentukan pemilik; tinjau Claude tiap tugas.
+
+**P-40 Kesiapan operasional produksi** (ADR-083 **Usulan**, risiko T). Urutan: T-2444 → T-1402 → T-1403 → T-1405 → T-1418 → T-1416 (tugas Fase 14 memakai nomornya sendiri).
+
+- [ ] **T-2444 Hijaukan `composer check`** (risiko S) — 3 tes otorisasi menerima 302, bukan 404 (`StaffUserManagementTest`, `CardDeleteAndUnifyTest`, satu lagi; catatan Codex 2026-12-10). KP: akar ditemukan (tes atau middleware), asersi tidak dilonggarkan, `composer check` hijau penuh.
+
+**P-41 Gateway WhatsApp** (ADR-084 **Usulan**, risiko T). Urutan: T-2445 → T-2446 → T-2447 → T-2448. T-2449 bebas, boleh lebih dulu.
+
+- [ ] **T-2445 Driver WhatsApp + log kirim** (risiko T) — Ref: ADR-084 butir 1–2. `WhatsAppGateway` (penyedia terpilih + `LogGateway`), `WhatsAppChannel` lewat antrean dengan batas kirim + percobaan ulang, tabel `whatsapp_messages`, token terenkripsi, tombol Kirim uji di Pengaturan › WhatsApp. Tes: tanpa jaringan (fake HTTP).
+- [ ] **T-2446 Notifikasi wali lewat WA + preferensi** (risiko S) [UI] — Ref: ADR-084 butir 3. Daftar jenis notifikasi WA, saklar per jenis di akun portal wali.
+- [ ] **T-2447 Pengingat tagihan bertahap** (risiko T, uang) — Ref: ADR-084 butir 4. `SendInvoiceDueReminders` tambah `overdue_7` dan `overdue_30`, satu pesan per wali untuk beberapa tagihan, tautan bayar; idempoten lewat `invoice_reminders`.
+- [ ] **T-2448 Akun portal massal untuk siswa lama** (risiko T, data) — Ref: ADR-084 butir 5. Pratinjau → konfirmasi → audit; sandi awal default; kirim WA ke wali; siswa yang sudah punya akun dilewati.
+- [ ] **T-2449 Banner status di `/ppdb/cek` setelah bayar** (risiko R) [UI] — usulan klien (HANDOFF › Langkah berikutnya butir 4). Order gateway yang menunggu worker menampilkan "Pembayaran sedang dikonfirmasi" dan menyembunyikan "Bayar sekarang"; setelah lunas tampil langkah berikutnya. Tidak menunggu ADR-084.
+
+**P-42 Rekonsiliasi bank** (ADR-085 **Usulan**, risiko T, uang). Mulai setelah P-25 dicentang ulang. Urutan: T-2450 → T-2451.
+
+- [ ] **T-2450 Impor mutasi + pencocokan otomatis** (risiko T) — Ref: ADR-085 butir 1–2. Parser per bank (contoh berkas dari klien), pencocokan nominal + arah + tanggal ±2 hari, tiga kelompok hasil.
+- [ ] **T-2451 Pencocokan manual, catat ke Buku Kas, tutup periode** (risiko T) [UI] — Ref: ADR-085 butir 2–4. Append-only; audit tutup/buka ulang.
+
+**P-43 Input cepat guru & tren wali** (ADR-086 **Usulan**, risiko S).
+
+- [ ] **T-2452 Input cepat guru di HP** (risiko S) [UI] — Ref: ADR-086 butir 1. Dari beranda guru (ADR-082); presensi JP berjalan, catat adab, setoran tahfidz; uji 360/390.
+- [ ] **T-2453 Tren perkembangan anak di portal wali** (risiko S) [UI] — Ref: ADR-086 butir 2. Grafik bulanan kehadiran, poin, hafalan; pilih tahun ajaran; ikut flag fitur dan izin wali.
+
 **P-39 Penyederhanaan alur kartu RFID siswa & pegawai (daftar, cetak, cabut, hapus)** (ADR-072 **diterima pemilik 2026-12-08**). Worktree `/var/www/madrasah-terpadu-wt/P-39`, cabang `wip/P-39`. Urutan: T-2442 → T-2443.
 
 - [x] **T-2442 Layanan, rute, dan status kartu untuk cabut + hapus permanen (RFID siswa & pegawai)** (risiko S) — ✅ 2026-12-08 (worktree `P-39`). `StudentCardService::deleteRfid` (hanya `kind = rfid`, audit `student_card_deleted`), `StaffCardService::delete` (audit `staff_card_deleted`), rute `DELETE admin.students.cards.rfid.destroy` & `DELETE admin.staff-cards.rfid.destroy`, `AttendanceCardController::rfid` mengalihkan ke `admin.student-cards.index`, `rfid_status` (`active|revoked|none`) + filter `revoked`/`none`, `PrintStaffCardsRequest` menerima `revoked`, dan `Navigation` menggabungkan menu siswa menjadi **Kartu Siswa**. Bukti: `CardDeleteAndUnifyTest` 6/6, Attendance + AttendanceCards 76/76 (849 asersi), Pint, PHPStan 0 galat. Rincian awal: Ref ADR-072.
