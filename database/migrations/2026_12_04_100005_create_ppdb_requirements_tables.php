@@ -43,7 +43,7 @@ return new class extends Migration
         });
 
         Schema::table('ppdb_applicants', function (Blueprint $table): void {
-            $table->unsignedInteger('requirement_version')->nullable()->after('reregistered_at');
+            $table->unsignedInteger('requirement_version')->nullable();
         });
 
         Schema::table('ppdb_applicant_documents', function (Blueprint $table): void {
