@@ -77,15 +77,15 @@ export default function ProfitLoss({ filters, unitOptions, report }: Props) {
         <StaffLayout
             breadcrumbs={[
                 { title: 'Akuntansi & Kas', href: '#' },
-                { title: 'Laporan Laba Rugi', href: url },
+                { title: 'Laporan Penghasilan Komprehensif', href: url },
             ]}
         >
-            <Head title="Laporan Laba Rugi" />
+            <Head title="Laporan Penghasilan Komprehensif" />
             <div className="@container space-y-4">
                 <PageHeader
                     icon={TrendingUp}
                     accent="teal"
-                    title="Laporan Laba Rugi"
+                    title="Laporan Penghasilan Komprehensif"
                     description="Pendapatan dikurangi beban pada periode terpilih, dihitung dari Buku Kas Umum dan jurnal manual berdasarkan akun pembukuan tiap pos."
                     actions={<ExportButtons current />}
                 />

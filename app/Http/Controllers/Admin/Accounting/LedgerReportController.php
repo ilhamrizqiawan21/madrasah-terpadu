@@ -16,7 +16,7 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * Akuntansi > Laporan Akuntansi (neraca saldo + buku besar), Laba Rugi, dan Neraca (ADR-037).
+ * Akuntansi > Laporan Akuntansi (neraca saldo + buku besar), Penghasilan Komprehensif (dulu Laba Rugi), dan Neraca (ADR-037).
  */
 class LedgerReportController extends Controller
 {
@@ -92,7 +92,7 @@ class LedgerReportController extends Controller
         $unitName = CashAccountController::unitLabel($unitId);
         $subtitle = sprintf('%s · Periode %s s.d. %s', $unitName, CarbonImmutable::parse($from)->format('d/m/Y'), CarbonImmutable::parse($to)->format('d/m/Y'));
         if ($export = TableExport::respond(
-            $request, 'Laporan Laba Rugi', $subtitle, ['Kelompok', 'Kode', 'Akun', 'Jumlah'],
+            $request, 'Laporan Penghasilan Komprehensif', $subtitle, ['Kelompok', 'Kode', 'Akun', 'Jumlah'],
             fn (): array => [
                 ...array_map(static fn (array $l): array => ['Pendapatan', $l['code'], $l['name'], $l['amount']], $report['income']),
                 ['Pendapatan', '', 'Total pendapatan', $report['total_income']],

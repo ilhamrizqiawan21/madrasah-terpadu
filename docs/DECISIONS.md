@@ -3,6 +3,14 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-085 — Laporan Laba Rugi bernama Laporan Penghasilan Komprehensif (Diterima 2026-12-23; permintaan klien)
+
+**Status:** Diterima, permintaan klien yang diteruskan pemilik 2026-12-23: yayasan adalah usaha nirlaba.
+
+**Keputusan:** nama "Laporan Laba Rugi" menjadi "Laporan Penghasilan Komprehensif" di menu, judul halaman, breadcrumb, serta judul dan nama berkas ekspor PDF/Excel. Perhitungan, izin akses, dan alamat halaman (`/akuntansi/laba-rugi`) tidak berubah. ADR lama tetap memakai nama lama.
+
+**Belum diputuskan:** label "Laba bersih"/"Rugi bersih" di laporan ini dan "Laba (rugi) berjalan" di Neraca tidak termasuk permintaan, jadi tetap.
+
 ## ADR-084 — Saldo kas = Buku Kas + jurnal manual (Diterima pemilik 2026-12-23; klien: saldo beranda Rp500 jt, seharusnya ±Rp300 jt; usulan Claude)
 
 **Status:** Diterima pemilik 2026-12-23 ("oke perbaiki dengan hati2"). Melaksanakan ADR-050 butir 9 ("semua jenis transaksi") untuk jurnal manual; ADR-037 (sumber jurnal) tidak berubah. Tanpa migrasi dan tanpa mengubah data.

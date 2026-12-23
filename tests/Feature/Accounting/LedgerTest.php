@@ -167,6 +167,19 @@ test('halaman pembukuan terbuka, bisa diekspor, rute pemetaan lama 404, dan hany
     $this->actingAs($teacher)->post(route('admin.journals.store'), [])->assertForbidden();
 });
 
+test('laporan laba rugi tampil dengan nama Laporan Penghasilan Komprehensif di menu dan berkas ekspor', function (): void {
+    $this->actingAs($this->treasurer);
+    $response = $this->get(route('admin.profit-loss.index', ['unit' => $this->unit->id]))->assertOk();
+    $props = json_encode($response->viewData('page')['props'], JSON_THROW_ON_ERROR);
+    expect($props)->toContain('Laporan Penghasilan Komprehensif')->not->toContain('Laporan Laba Rugi');
+
+    foreach (['pdf', 'excel'] as $format) {
+        $disposition = (string) $this->get(route('admin.profit-loss.index', ['unit' => $this->unit->id, 'export' => $format]))
+            ->assertOk()->headers->get('content-disposition');
+        expect($disposition)->toContain('laporan-penghasilan-komprehensif-');
+    }
+});
+
 test('akun bawaan tidak bisa dihapus dan akun yang terhubung ke pos kas tidak bisa dihapus', function (): void {
     $this->actingAs($this->treasurer)->delete(route('admin.ledger-accounts.destroy', $this->ids['kas']))->assertSessionHasErrors('master');
 
