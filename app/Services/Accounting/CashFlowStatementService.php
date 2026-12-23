@@ -47,12 +47,12 @@ final class CashFlowStatementService
         $systemKeys = CashAccount::query()->whereIn('ledger_account_id', $ledgers->keys())->whereNotNull('system_key')
             ->pluck('system_key', 'ledger_account_id');
 
-        /** @var array<string, array{section: string, side: string, name: string, code: string, amount: int}> $rows */
+        /** @var array<string, array{section: string, side: string, name: string, rank: int, code: string, amount: int}> $rows */
         $rows = [];
         $add = function (string $key, string $side, string $type, ?string $system, string $name, string $code, string $unit, int $amount) use (&$rows, $withUnit): void {
             $section = self::section($type, $name, $system);
             $rows["{$key}|{$side}"] ??= [
-                'section' => $section, 'side' => $side, 'code' => $code, 'amount' => 0,
+                'section' => $section, 'side' => $side, 'rank' => self::rank($type, $side, $name, $system), 'code' => $code, 'amount' => 0,
                 'name' => self::describe($section, $type, $side, $name).($withUnit ? " ({$unit})" : ''),
             ];
             $rows["{$key}|{$side}"]['amount'] += $amount;
@@ -81,7 +81,7 @@ final class CashFlowStatementService
         }
 
         $rows = array_filter($rows, fn (array $r): bool => $r['amount'] !== 0);
-        uasort($rows, fn (array $a, array $b): int => [$a['code'], $a['name']] <=> [$b['code'], $b['name']]);
+        uasort($rows, fn (array $a, array $b): int => [$a['rank'], $a['code'], $a['name']] <=> [$b['rank'], $b['code'], $b['name']]);
 
         $sections = [];
         foreach (self::SECTIONS as $key => $title) {
@@ -107,7 +107,8 @@ final class CashFlowStatementService
         return match (true) {
             // Klien mencatat pembangunan dan peralatan sebagai beban, tetapi menyajikannya sebagai investasi.
             $type === 'expense' => preg_match('/pembangunan|peralatan/i', $name) === 1 ? 'investing' : 'operating',
-            $type === 'asset' => self::isReceivable($name) ? 'financing' : 'investing',
+            // Contoh klien menaruh "piutang unit RA" di pengeluaran operasi, bukan investasi/pendanaan.
+            $type === 'asset' => self::isReceivable($name) ? 'operating' : 'investing',
             // Titipan (saldo kantin, ZIS) berjenis kewajiban tetapi bukan pinjaman.
             $type === 'liability' => $systemKey === null ? 'financing' : 'operating',
             $type === 'equity' => 'financing',
@@ -118,10 +119,22 @@ final class CashFlowStatementService
     private static function describe(string $section, string $type, string $side, string $name): string
     {
         return match (true) {
+            $section === 'financing' && $type === 'liability' && $side === 'in' && str_starts_with(mb_strtolower($name), 'pinjaman') => $name,
             $section === 'financing' && $type === 'liability' => ($side === 'in' ? 'Penerimaan pinjaman' : 'Pengembalian pinjaman')." · {$name}",
-            $section === 'financing' && $type === 'asset' => ($side === 'in' ? 'Penerimaan kembali pinjaman' : 'Pemberian pinjaman')." · {$name}",
+            $section === 'operating' && $type === 'asset' => $side === 'in' ? "Penerimaan kembali · {$name}" : $name,
             $section === 'investing' && $type === 'asset' => ($side === 'in' ? 'Pelepasan aset' : 'Pembelian aset')." · {$name}",
             default => $name,
+        };
+    }
+
+    /** Urutan contoh klien: belanja BOS pertama, lain-lain di akhir, lalu piutang; selebihnya menurut kode akun. */
+    private static function rank(string $type, string $side, string $name, ?string $systemKey): int
+    {
+        return match (true) {
+            $type === 'asset' && self::isReceivable($name) => 3,
+            preg_match('/lain\s*-?\s*lain/i', $name) === 1 => 2,
+            $side === 'out' && $systemKey === CashAccount::SYSTEM_BOS_EXPENSE => 0,
+            default => 1,
         };
     }
 

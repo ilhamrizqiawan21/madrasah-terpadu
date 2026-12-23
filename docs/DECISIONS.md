@@ -3,15 +3,15 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
-## ADR-086 — Laporan Arus Kas menurut aktivitas operasi, investasi, dan pendanaan (Permintaan klien 2026-12-23; aturan pengelompokan usulan Claude, menunggu konfirmasi klien)
+## ADR-086 — Laporan Arus Kas menurut aktivitas operasi, investasi, dan pendanaan (Permintaan klien 2026-12-23)
 
-**Status:** format diminta klien lewat contoh Excel (lembar RA) yang diteruskan pemilik 2026-12-23. Lembar MI dan TPQ belum dilihat.
+**Status:** format diminta klien lewat contoh Excel berisi lembar MI, RA, dan TPQ yang diteruskan pemilik 2026-12-23. Akun yang tidak ada di contoh (Inventaris MI) dikelompokkan Claude ke investasi, menunggu konfirmasi klien.
 
 **Keputusan:**
 
 1. Susunan: A operasi (penerimaan, pengeluaran, kas neto), B investasi, C pendanaan, D kenaikan/penurunan kas beserta saldo awal dan akhir. Sama di layar, PDF, dan Excel; pengeluaran ditulis dalam kurung. Bawaan periode menjadi "Tahun ini".
-2. Buku Kas dan jurnal manual pada akun yang sama menjadi satu baris, urut kode akun. Akun tanpa mutasi tidak ditampilkan.
-3. Beban bernama "pembangunan"/"peralatan" dan pembelian aset masuk investasi. Kewajiban, ekuitas, dan akun aset bernama "piutang"/"pinjaman" masuk pendanaan. Titipan sistem (saldo kantin, ZIS) dan lainnya masuk operasi.
+2. Buku Kas dan jurnal manual pada akun yang sama menjadi satu baris. Urutan mengikuti contoh: belanja BOS pertama, lain-lain di akhir, lalu piutang; selebihnya menurut kode akun. Akun tanpa mutasi tidak ditampilkan.
+3. Beban bernama "pembangunan"/"peralatan" dan pembelian aset masuk investasi. Kewajiban dan ekuitas masuk pendanaan. Akun aset bernama "piutang"/"pinjaman" masuk pengeluaran operasi sesuai contoh klien. Titipan sistem (saldo kantin, ZIS) dan lainnya masuk operasi.
 4. Uang kembali atas beban mengurangi beban itu, bukan menjadi penerimaan.
 5. Tanda tangan: kepala unit dan bendahara; "Semua unit" memakai Ketua Yayasan.
 

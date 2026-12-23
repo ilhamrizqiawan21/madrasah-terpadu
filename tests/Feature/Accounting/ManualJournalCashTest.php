@@ -219,6 +219,9 @@ test('Laporan Arus Kas mengelompokkan operasi, investasi, dan pendanaan seperti 
     $tools = ledgerAccount($this->mi, '5-803', 'Biaya Peralatan MI', 'expense');
     manualJournal($this, $this->mi, '2026-12-10', [[$build->id, 500_000, 0], [$bank, 0, 500_000]]);
     manualJournal($this, $this->mi, '2026-12-11', [[$tools->id, 900_000, 0], [$bank, 0, 900_000]]);
+    // Kode lebih kecil, tetapi lain-lain tetap di akhir.
+    $misc = ledgerAccount($this->mi, '5-104', 'Beban Lain-lain Uji', 'expense');
+    manualJournal($this, $this->mi, '2026-12-11', [[$misc->id, 50_000, 0], [$bank, 0, 50_000]]);
     // Uang kembali mengurangi beban, bukan penerimaan.
     manualJournal($this, $this->mi, '2026-12-12', [[$bank, 200_000, 0], [$tools->id, 0, 200_000]]);
 
@@ -234,23 +237,24 @@ test('Laporan Arus Kas mengelompokkan operasi, investasi, dan pendanaan seperti 
         [1, 'Hibah', 10_000_000],
         [null, 'Jumlah penerimaan operasi', 10_000_000],
         [1, 'Biaya Operasional MI', -1_000_000],
-        [null, 'Jumlah pengeluaran operasi', -1_000_000],
-        [null, 'Kas neto dari aktivitas operasi', 9_000_000],
+        [2, 'Beban Lain-lain Uji', -50_000],
+        [3, 'Piutang Unit RA', -700_000],
+        [null, 'Jumlah pengeluaran operasi', -1_750_000],
+        [null, 'Kas neto dari aktivitas operasi', 8_250_000],
         [null, 'B. ARUS KAS DARI AKTIVITAS INVESTASI', null],
         [1, 'Pembelian aset · Inventaris', -2_000_000],
         [2, 'Biaya Pembangunan MI', -500_000],
         [3, 'Biaya Peralatan MI', -700_000],
         [null, 'Kas neto dari aktivitas investasi', -3_200_000],
         [null, 'C. ARUS KAS DARI AKTIVITAS PENDANAAN', null],
-        [1, 'Penerimaan pinjaman · Pinjaman Pembangunan', 5_000_000],
-        [2, 'Pemberian pinjaman · Piutang Unit RA', -700_000],
-        [3, 'Pengembalian pinjaman · Pinjaman Pembangunan', -400_000],
-        [null, 'Kas neto dari aktivitas pendanaan', 3_900_000],
+        [1, 'Pinjaman Pembangunan', 5_000_000],
+        [2, 'Pengembalian pinjaman · Pinjaman Pembangunan', -400_000],
+        [null, 'Kas neto dari aktivitas pendanaan', 4_600_000],
         [null, 'D. KENAIKAN / PENURUNAN KAS', null],
-        [null, 'Kenaikan/(penurunan) kas dan setara kas', 9_700_000],
+        [null, 'Kenaikan/(penurunan) kas dan setara kas', 9_650_000],
         [null, 'Saldo kas dan setara kas awal tahun', 0],
-        [null, 'SALDO KAS DAN SETARA KAS AKHIR TAHUN', 9_700_000],
-    ])->and($rows[19]['amount'])->toBe(sheetCash($this->mi, '2026-12-20'));
+        [null, 'SALDO KAS DAN SETARA KAS AKHIR TAHUN', 9_650_000],
+    ])->and($rows[20]['amount'])->toBe(sheetCash($this->mi, '2026-12-20'));
 
     foreach (['pdf', 'excel'] as $format) {
         foreach ([$this->mi->id, null] as $unit) {
