@@ -70,6 +70,10 @@ final class CheckPaymentConfig extends Command
             return self::FAILURE;
         }
 
+        if ((string) config('services.midtrans.signature_key') === '') {
+            $this->components->warn('MIDTRANS_SIGNATURE_KEY kosong: tanda tangan notifikasi diperiksa dengan Server Key dan akan dianggap tidak valid bila keduanya berbeda.');
+        }
+
         // Jangan pernah mencetak kunci; cukup mode dan URL notifikasi.
         $this->components->info(sprintf(
             'Konfigurasi Midtrans konsisten: mode %s, notifikasi ke %s/webhooks/midtrans.',

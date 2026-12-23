@@ -43,7 +43,7 @@ QUEUE_CONNECTION=database
 CACHE_STORE=database
 MAIL_MAILER=log                                # ganti bila kirim surel dipakai
 MIDTRANS_IS_PRODUCTION=false                   # true hanya setelah §7
-MIDTRANS_SERVER_KEY= / MIDTRANS_CLIENT_KEY= / MIDTRANS_MERCHANT_ID=
+MIDTRANS_SERVER_KEY= / MIDTRANS_SIGNATURE_KEY= / MIDTRANS_CLIENT_KEY= / MIDTRANS_MERCHANT_ID=
 TWO_FACTOR_ENABLED=true                        # ADR-025/026; wajib untuk Admin & Bendahara bila REQUIRE_TWO_FACTOR=true
 REQUIRE_TWO_FACTOR=true
 ```

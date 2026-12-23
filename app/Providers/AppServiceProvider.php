@@ -29,8 +29,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Kunci Midtrans hanya dibaca dari config (PAYMENTS §1.6); dibuat saat dipakai agar aplikasi tetap
         // berjalan ketika kunci belum diisi dan fitur pembayaran online nonaktif.
+        // Sejak 2026-10-28 Midtrans menandatangani notifikasi dengan Signature Secret Key, terpisah dari Server Key.
+        // Nilainya sama hanya untuk akun lama yang belum mengganti kunci, jadi Server Key cukup sebagai cadangan.
         $this->app->bind(MidtransSignature::class, static fn (): MidtransSignature => new MidtransSignature(
-            (string) config('services.midtrans.server_key'),
+            (string) (config('services.midtrans.signature_key') ?: config('services.midtrans.server_key')),
         ));
 
         $this->app->bind(MidtransClient::class, static fn (): MidtransClient => new MidtransClient(

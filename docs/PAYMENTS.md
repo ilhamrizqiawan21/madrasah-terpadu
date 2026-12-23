@@ -18,11 +18,11 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 | `ppdb_entrance_fee` | `PPE-` + ULID     | `ppdb_entrance_bill` | `ppdb_entrance_bills.amount`     |
 
 5. Pemrosesan idempoten: notifikasi yang sama boleh datang berkali-kali dan urutannya tidak dijamin.
-6. Server Key hanya di `.env` dan `config('services.midtrans.server_key')`. Client Key boleh ke frontend.
+6. Server Key dan Signature Secret Key hanya di `.env` dan `config('services.midtrans.*')`. Client Key boleh ke frontend.
 
 ## 2. Konfigurasi
 
-`.env`: `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_MERCHANT_ID` (sudah ada di `.env.example`, dibaca di `config/services.php` ✅).
+`.env`: `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_MERCHANT_ID` (sudah ada di `.env.example`, dibaca di `config/services.php` ✅).
 
 |                   | Sandbox                                                 | Production                                      |
 | ----------------- | ------------------------------------------------------- | ----------------------------------------------- |
@@ -30,6 +30,8 @@ Referensi resmi: https://docs.midtrans.com (Snap, HTTP Notification, Get Status 
 | Snap JS           | `https://app.sandbox.midtrans.com/snap/snap.js`         | `https://app.midtrans.com/snap/snap.js`         |
 | Core API (status) | `https://api.sandbox.midtrans.com/v2/{order_id}/status` | `https://api.midtrans.com/v2/{order_id}/status` |
 | Auth              | HTTP Basic, username = Server Key, password kosong      | sama                                            |
+
+**Kunci tanda tangan (2026-12-23).** Sejak 28 Oktober 2026 `signature_key` = SHA512(order_id + status_code + gross_amount + **Signature Secret Key**), bukan lagi Server Key ([Access Keys](https://docs.midtrans.com/docs/access-keys)). Server Key tetap untuk memanggil API. `MIDTRANS_SIGNATURE_KEY` kosong → memakai Server Key, yang hanya benar bila akun belum pernah mengganti salah satu kunci.
 
 **Kerahasiaan lokasi kunci (arahan pemilik 2026-11-29).** Kunci Midtrans hanya diisi pengelola server di `.env`. Antarmuka web (termasuk Pengaturan > Payment Gateway) **tidak boleh** menyebut lokasi penyimpanan kunci, nama variabel `MIDTRANS_*`, atau potongan kunci; cukup status "Terpasang/Belum dipasang", kecocokan mode, dan hasil Tes koneksi (`GatewayHealthService`). Pesan berbahasa teknis (nama variabel) hanya di CLI `payments:check-config`.
 

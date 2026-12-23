@@ -11,6 +11,7 @@ function configureMidtrans(array $overrides): void
         'services.midtrans.is_production' => false,
         'services.midtrans.server_key' => 'SB-Mid-server-abc',
         'services.midtrans.client_key' => 'SB-Mid-client-abc',
+        'services.midtrans.signature_key' => 'tanda-tangan-abc',
         'app.url' => 'http://localhost',
     ], $overrides));
 }
@@ -21,6 +22,19 @@ it('lulus untuk sandbox dengan kunci sandbox tanpa mencetak kunci', function ():
     $this->artisan('payments:check-config')
         ->expectsOutputToContain('mode sandbox')
         ->doesntExpectOutputToContain('SB-Mid-server-abc')
+        ->assertSuccessful();
+});
+
+it('memperingatkan tanpa menggagalkan bila Signature Secret Key kosong, dan tidak mencetaknya bila ada', function (): void {
+    configureMidtrans(['services.midtrans.signature_key' => '']);
+    $this->artisan('payments:check-config')
+        ->expectsOutputToContain('MIDTRANS_SIGNATURE_KEY kosong')
+        ->assertSuccessful();
+
+    configureMidtrans([]);
+    $this->artisan('payments:check-config')
+        ->doesntExpectOutputToContain('MIDTRANS_SIGNATURE_KEY')
+        ->doesntExpectOutputToContain('tanda-tangan-abc')
         ->assertSuccessful();
 });
 

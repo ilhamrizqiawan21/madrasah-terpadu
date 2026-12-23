@@ -39,6 +39,8 @@ return [
     'midtrans' => [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
         'server_key' => env('MIDTRANS_SERVER_KEY', ''),
+        // Pemeriksa tanda tangan notifikasi; kosong = memakai server_key (akun sebelum 2026-10-28).
+        'signature_key' => env('MIDTRANS_SIGNATURE_KEY', ''),
         'client_key' => env('MIDTRANS_CLIENT_KEY', ''),
         'merchant_id' => env('MIDTRANS_MERCHANT_ID', ''),
     ],

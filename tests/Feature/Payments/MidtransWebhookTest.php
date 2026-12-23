@@ -95,14 +95,14 @@ beforeEach(function (): void {
 /**
  * @return array<string, string>
  */
-function webhookBody(string $orderId, string $status = 'settlement', string $gross = '150000.00', string $statusCode = '200'): array
+function webhookBody(string $orderId, string $status = 'settlement', string $gross = '150000.00', string $statusCode = '200', string $key = WEBHOOK_SERVER_KEY): array
 {
     return [
         'order_id' => $orderId,
         'status_code' => $statusCode,
         'gross_amount' => $gross,
         'transaction_status' => $status,
-        'signature_key' => hash('sha512', $orderId.$statusCode.$gross.WEBHOOK_SERVER_KEY),
+        'signature_key' => hash('sha512', $orderId.$statusCode.$gross.$key),
     ];
 }
 
@@ -160,6 +160,50 @@ test('settlement valid melunasi tagihan, membuat kuitansi, dan memberi tahu wali
 
     Notification::assertSentTo($this->guardianUser, InvoicePaidNotification::class);
     $this->assertDatabaseHas('audit_logs', ['action' => 'payment_order.paid', 'subject_id' => $order->id]);
+});
+
+test('Signature Secret Key yang berbeda dari Server Key dipakai memeriksa webhook, Get Status tetap memakai Server Key', function (): void {
+    config(['services.midtrans.signature_key' => 'KUNCI-TANDA-TANGAN-UJI']);
+    fakeMidtransStatus('settlement');
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI', key: 'KUNCI-TANDA-TANGAN-UJI'))
+        ->assertOk()
+        ->assertJson(['status' => 'ok']);
+
+    expect(PaymentNotification::query()->sole()->signature_valid)->toBeTrue()
+        ->and($this->order->fresh()->status)->toBe(PaymentOrderStatus::Paid);
+    Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Basic '.base64_encode(WEBHOOK_SERVER_KEY.':')));
+});
+
+test('webhook bertanda tangan Server Key dianggap tidak valid setelah Signature Secret Key dipasang', function (): void {
+    config(['services.midtrans.signature_key' => 'KUNCI-TANDA-TANGAN-UJI']);
+    fakeMidtransStatus('pending');
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI'))->assertJson(['status' => 'confirming']);
+
+    expect(PaymentNotification::query()->sole()->signature_valid)->toBeFalse();
+});
+
+test('Signature Secret Key kosong kembali memakai Server Key', function (): void {
+    config(['services.midtrans.signature_key' => '']);
+    fakeMidtransStatus('pending');
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI'))->assertJson(['status' => 'ok']);
+
+    expect(PaymentNotification::query()->sole()->signature_valid)->toBeTrue();
+});
+
+test('pelunasan yang datang beberapa detik setelah notifikasi pending langsung diproses bila tanda tangan valid', function (): void {
+    config(['services.midtrans.signature_key' => 'KUNCI-TANDA-TANGAN-UJI']);
+    Http::fake(['api.sandbox.midtrans.com/v2/*' => Http::sequence()
+        ->push(midtransStatusBody('pending'))
+        ->push(midtransStatusBody('settlement'))]);
+
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI', 'pending', '150000.00', '201', 'KUNCI-TANDA-TANGAN-UJI'))->assertOk();
+    $this->travel(5)->seconds();
+    $this->postJson(route('webhooks.midtrans'), webhookBody('INV-01JWEBHOOKUJI', key: 'KUNCI-TANDA-TANGAN-UJI'))->assertOk();
+
+    expect($this->order->fresh()->status)->toBe(PaymentOrderStatus::Paid);
 });
 
 test('webhook yang sama dua kali hanya membuat satu pembayaran (§6 no. 2–3)', function (): void {

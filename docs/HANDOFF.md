@@ -16,6 +16,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**Webhook Midtrans "signature tidak valid": penyebab ditemukan, perbaikan SIAP DIPASANG — Claude, 2026-12-23.** Sejak 28 Oktober 2026 Midtrans menandatangani notifikasi dengan Signature Secret Key, terpisah dari Server Key; aplikasi masih memakai Server Key (138/138 notifikasi sejak 8 Desember tidak valid). Tidak ada pembayaran hilang (48 order lunas, lewat ADR-046); dampaknya pelunasan yang tiba <30 detik setelah notifikasi pending tertunda 1–2 menit. Cabang `fix/midtrans-signature-key`: `MIDTRANS_SIGNATURE_KEY`, kosong = Server Key seperti sebelumnya. Tanpa migrasi/aset. Pest 1608/1608, PHPStan, Pint, vp check hijau. **Pemilik:** (1) `bash ~/pasang-midtrans-signature-key.sh`; (2) di terminal SSH `bash ~/isi-kunci-midtrans.sh` (mencocokkan kunci dengan notifikasi tersimpan sebelum mengubah `.env`). **Berikutnya:** pastikan notifikasi baru `signature_valid=1`.
+
 **ADR-085 DIPASANG di produksi: "Laporan Laba Rugi" → "Laporan Penghasilan Komprehensif" — Claude, 2026-12-23.** Permintaan klien (usaha nirlaba). Cabang `wip/penghasilan-komprehensif`, sudah menggabungkan 4 commit `origin/main` yang ditinjau (patch `composer.lock` guzzle/symfony, CI MariaDB, dan migrasi lama PPDB tanpa `after()`; migrasi itu sudah jalan di produksi sehingga tidak berpengaruh). Tanpa migrasi baru, hitungan tidak berubah. Label menu samping yang panjang kini turun ke baris kedua, tidak dipotong. `composer check` hijau (Pest 1603/1603) sebelum perubahan menu samping; sesudahnya tsc, vp check, build, dan 41 tes terkait hijau. Playwright 360/768/1280 mode terang (aplikasi dikunci ke mode terang): 0 error konsol, tanpa overflow. Skill antislop-ui tidak tersedia. Terpasang 2026-12-23 (ff `main` f36ba95 → 24c383d, `composer install`, push); /up dan /login 200.
 
 - **Menunggu pemilik/klien:** "Laba bersih"/"Rugi bersih" di laporan ini dan "Laba (rugi) berjalan" di Neraca belum diganti.
@@ -480,7 +482,6 @@ Pint dan PHPStan dijalankan di salinan kerja terpisah yang memakai dependensi de
 
 ## Temuan terbuka
 
-- **Signature webhook Midtrans tidak cocok** (akar belum diketahui): SHA512(order_id+status_code+gross_amount+ServerKey) tidak cocok dengan Server Key di `.env`, padahal key itu valid (Get Status 200). Dugaan: akun sandbox punya lebih dari satu kunci/merchant. Cek dasbor Midtrans › Settings › Access Keys. Sementara ditutup ADR-046 (konfirmasi via Get Status); jangan menganggap `signature_valid` bermakna sebelum ini jelas. Untuk produksi, pastikan Server Key yang dipakai milik merchant yang sama dengan dasbor.
 - **Worker antrean wajib aktif.** Di lokal hanya lewat cron user (`schedule:run` + `queue:work --stop-when-empty`, PHP 8.4 eksplisit). Tanpa worker, pembayaran Midtrans tidak pernah dilunasi. Server produksi: Supervisor (DEPLOYMENT §4).
 - **Belum diuji ulang setelah ADR-046:** isi saldo (top-up) online. Demo publik `/madrasah-demo` belum diperbarui.
 - **Belum dilihat di browser:** Aturan Poin (kolom tingkat), Perilaku wali (lencana tingkat), Rekap Bulanan Adab.

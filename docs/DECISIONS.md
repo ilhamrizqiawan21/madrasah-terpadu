@@ -1211,6 +1211,8 @@ Menggantikan aturan lama "siswa tidak dihapus, hanya dinonaktifkan". Hapus = sof
 
 **Tindak lanjut bila diterima:** ubah `MidtransWebhookController`, tes `MidtransWebhookTest` (tanda tangan salah + order pending → lunas; order tak dikenal → 403 tanpa panggilan HTTP; throttle per order), perbarui PAYMENTS §1/§4 dan HANDOFF.
 
+**Penyebab ditemukan (2026-12-23):** sejak 28 Oktober 2026 Midtrans memakai Signature Secret Key yang terpisah dari Server Key untuk `signature_key`, sedangkan aplikasi masih memakai Server Key. Diperbaiki dengan `MIDTRANS_SIGNATURE_KEY` (PAYMENTS §2). Jalur konfirmasi tanpa tanda tangan di ADR ini tetap berlaku sebagai cadangan.
+
 ## ADR-047 — Akun siswa dibuat saat pendaftaran PPDB online (Diterima, 2026-12-02; permintaan klien, pemilik memilih rancangan ini)
 
 **Konteks:** aplikasi lama klien membuat akun siswa **dan** orang tua saat pendaftaran berhasil. Aplikasi ini hanya membuat akun wali (ADR-045); siswa tidak punya akun (PRD §3, hanya NIS + PIN untuk ujian CBT).

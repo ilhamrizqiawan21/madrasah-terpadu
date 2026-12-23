@@ -7,7 +7,8 @@ namespace App\Domain\Payments;
 /**
  * Verifies the `signature_key` Midtrans attaches to every HTTP notification.
  *
- * Midtrans signs as SHA512(order_id + status_code + gross_amount + server_key).
+ * Midtrans signs as SHA512(order_id + status_code + gross_amount + signature secret key).
+ * Since 28 October 2026 that key is separate from the Server Key used for API calls.
  * `gross_amount` must be hashed exactly as received (e.g. "150000.00"); never
  * reformat it first, or valid notifications will be rejected.
  *
@@ -15,16 +16,16 @@ namespace App\Domain\Payments;
  */
 final readonly class MidtransSignature
 {
-    public function __construct(private string $serverKey)
+    public function __construct(private string $signatureKey)
     {
-        if ($serverKey === '') {
-            throw new \InvalidArgumentException('Midtrans server key is not configured.');
+        if ($signatureKey === '') {
+            throw new \InvalidArgumentException('Midtrans signature key is not configured.');
         }
     }
 
     public function expected(string $orderId, string $statusCode, string $grossAmount): string
     {
-        return hash('sha512', $orderId.$statusCode.$grossAmount.$this->serverKey);
+        return hash('sha512', $orderId.$statusCode.$grossAmount.$this->signatureKey);
     }
 
     /**
