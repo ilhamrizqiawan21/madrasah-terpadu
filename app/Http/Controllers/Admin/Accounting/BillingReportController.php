@@ -13,9 +13,10 @@ use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\FeeType;
 use App\Models\Invoice;
-use App\Models\LedgerAccount;
 use App\Models\Unit;
+use App\Services\Accounting\CashFlowStatementService;
 use App\Services\Accounting\ManualJournalCashService;
+use App\Services\Reports\CashFlowStatementExport;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
 use App\Support\Money;
@@ -39,6 +40,8 @@ class BillingReportController extends Controller
     public function __construct(
         private readonly ReportExportService $exports,
         private readonly ManualJournalCashService $manualCash,
+        private readonly CashFlowStatementService $statement,
+        private readonly CashFlowStatementExport $statementExport,
     ) {}
 
     // ── Tunggakan / piutang ──────────────────────────────────────────────
@@ -160,7 +163,7 @@ class BillingReportController extends Controller
 
     public function cashflow(Request $request): mixed
     {
-        $range = PeriodRange::fromRequest($request, 'this_month');
+        $range = PeriodRange::fromRequest($request, 'this_year');
         $unitId = $request->integer('unit') ?: null;
         $start = $range->start?->toDateString();
         $end = $range->end?->addDay()->toDateString();
@@ -181,52 +184,22 @@ class BillingReportController extends Controller
         $period = $scoped()->when($start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $start))
             ->when($end !== null, fn (Builder $q) => $q->where('entry_date', '<', $end))
             ->groupBy('cash_account_id', 'direction')->selectRaw('cash_account_id, direction, SUM(amount) AS total')->get();
-        $accounts = CashAccount::query()->whereIn('id', $period->pluck('cash_account_id')->unique())->with('unit:id,code')->get()->keyBy('id');
 
-        // Per pos: pendapatan = masuk − koreksinya; pengeluaran = keluar − koreksinya.
         $net = [];
         foreach ($period as $row) {
             $id = (int) $row->getAttribute('cash_account_id');
             $sign = $row->getAttribute('direction') === CashAccount::IN ? 1 : -1;
             $net[$id] = ($net[$id] ?? 0) + $sign * (int) $row->getAttribute('total');
         }
-        $inflows = $outflows = [];
-        foreach ($net as $id => $value) {
-            $a = $accounts[$id];
-            $label = $a->label().($unitId === null ? ' ('.$a->unit->code.')' : '');
-            if ($a->direction === CashAccount::IN) {
-                $inflows[] = ['account' => $label, 'amount' => $value];
-            } else {
-                $outflows[] = ['account' => $label, 'amount' => -$value];
-            }
-        }
-        [$manualIn, $manualOut] = $this->manualCashLines($manualPeriod, $unitId === null);
-        $inflows = [...$inflows, ...$manualIn];
-        $outflows = [...$outflows, ...$manualOut];
-        usort($inflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
-        usort($outflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
-        $in = array_sum(array_column($inflows, 'amount'));
-        $out = array_sum(array_column($outflows, 'amount'));
-        $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
-        $unitConsolidation = $unitId === null ? $this->cashflowConsolidation($start, $end, $manualPeriod) : null;
+        $sections = $this->statement->build($net, $manualPeriod, $unitId === null);
+        $in = array_sum(array_column($sections, 'receipts_total'));
+        $out = array_sum(array_column($sections, 'payments_total'));
+        [$periodTitle, $column, $yearly] = $this->statementPeriod($range);
 
         if ($format = $this->exportFormat($request)) {
-            $table = [['I. ARUS KAS MASUK', null]];
-            foreach ($inflows as $r) {
-                $table[] = ['   '.$r['account'], $r['amount']];
-            }
-            $table[] = ['Total penerimaan kas', $in];
-            $table[] = ['II. ARUS KAS KELUAR', null];
-            foreach ($outflows as $r) {
-                $table[] = ['   '.$r['account'], $r['amount']];
-            }
-            $table[] = ['Total pengeluaran kas', $out];
-            $table[] = ['Kenaikan / (penurunan) bersih kas', $in - $out];
-            $table[] = ['Saldo kas awal periode', $opening];
-            $table[] = ['SALDO AKHIR KAS', $opening + $in - $out];
-
-            return $this->export($format, 'arus-kas', 'Laporan Arus Kas', "{$unitName} · {$range->label}", ['Uraian', 'Jumlah (Rp)'], $table);
+            return $this->statementExport->respond($format, $unitId === null ? null : Unit::query()->findOrFail($unitId), $sections, $opening, $periodTitle, $column, $yearly);
         }
+        $unitConsolidation = $unitId === null ? $this->cashflowConsolidation($start, $end, $manualPeriod) : null;
 
         // Arus kas per bulan pada tahun akhir periode (grafik kolom), dari Buku Kas Umum.
         $year = ($range->end ?? CarbonImmutable::now(AppTimezone::name()))->year;
@@ -248,7 +221,9 @@ class BillingReportController extends Controller
                 'label' => CarbonImmutable::create(2000, $m, 1)->translatedFormat('M'), 'values' => $v,
             ], array_keys($monthly), $monthly),
             'monthlyYear' => $year,
-            'inflows' => $inflows, 'outflows' => $outflows,
+            'rows' => CashFlowStatementExport::rows($sections, $opening, $yearly),
+            'periodTitle' => $periodTitle,
+            'column' => $column,
             'unitConsolidation' => $unitConsolidation,
             'summary' => ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out],
             'filters' => [...$range->toFilters(), 'unit' => $unitId],
@@ -261,31 +236,22 @@ class BillingReportController extends Controller
     // ── Bantuan ──────────────────────────────────────────────────────────
 
     /**
-     * Arus kas dari jurnal manual per akun lawan.
+     * Judul periode dan kolom nominal; satu tahun buku memakai kalimat baku laporan tahunan.
      *
-     * @param  list<Flow>  $flows
-     * @return array{0: list<array{account: string, amount: int}>, 1: list<array{account: string, amount: int}>}
+     * @return array{0: string, 1: string, 2: bool}
      */
-    private function manualCashLines(array $flows, bool $withUnit): array
+    private function statementPeriod(PeriodRange $range): array
     {
-        $totals = ['in' => [], 'out' => []];
-        foreach ($flows as $flow) {
-            foreach ($flow['items'] as $item) {
-                $totals[$item['side']][$item['account_id']] = ($totals[$item['side']][$item['account_id']] ?? 0) + $item['amount'];
-            }
+        $start = $range->start;
+        $end = $range->end ?? CarbonImmutable::now(AppTimezone::name());
+        $yearly = $range->period === 'this_year'
+            || ($start !== null && $start->isSameDay($end->startOfYear()) && $end->isSameDay($end->endOfYear()));
+        if ($yearly) {
+            return ["Untuk Tahun yang Berakhir pada 31 Desember {$end->year}", (string) $end->year, true];
         }
-        $accounts = LedgerAccount::query()->whereIn('id', [...array_keys($totals['in']), ...array_keys($totals['out'])])->with('unit:id,code')->get()->keyBy('id');
-        $present = function (array $rows) use ($accounts, $withUnit): array {
-            $lines = [];
-            foreach (array_filter($rows) as $id => $amount) {
-                $a = $accounts[$id];
-                $lines[] = ['account' => $a->label().($withUnit ? ' ('.$a->unit->code.')' : '').' · jurnal manual', 'amount' => $amount];
-            }
+        $until = $end->translatedFormat('j F Y');
 
-            return $lines;
-        };
-
-        return [$present($totals['in']), $present($totals['out'])];
+        return [$start === null ? "Sampai dengan {$until}" : "Untuk Periode {$start->translatedFormat('j F Y')} s.d. {$until}", 'Jumlah', false];
     }
 
     /**

@@ -3,6 +3,20 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-086 — Laporan Arus Kas menurut aktivitas operasi, investasi, dan pendanaan (Permintaan klien 2026-12-23; aturan pengelompokan usulan Claude, menunggu konfirmasi klien)
+
+**Status:** format diminta klien lewat contoh Excel (lembar RA) yang diteruskan pemilik 2026-12-23. Lembar MI dan TPQ belum dilihat.
+
+**Keputusan:**
+
+1. Susunan: A operasi (penerimaan, pengeluaran, kas neto), B investasi, C pendanaan, D kenaikan/penurunan kas beserta saldo awal dan akhir. Sama di layar, PDF, dan Excel; pengeluaran ditulis dalam kurung. Bawaan periode menjadi "Tahun ini".
+2. Buku Kas dan jurnal manual pada akun yang sama menjadi satu baris, urut kode akun. Akun tanpa mutasi tidak ditampilkan.
+3. Beban bernama "pembangunan"/"peralatan" dan pembelian aset masuk investasi. Kewajiban, ekuitas, dan akun aset bernama "piutang"/"pinjaman" masuk pendanaan. Titipan sistem (saldo kantin, ZIS) dan lainnya masuk operasi.
+4. Uang kembali atas beban mengurangi beban itu, bukan menjadi penerimaan.
+5. Tanda tangan: kepala unit dan bendahara; "Semua unit" memakai Ketua Yayasan.
+
+**Dampak:** saldo akhir tidak berubah dan tetap sama dengan Neraca (ADR-084).
+
 ## ADR-085 — Laporan Laba Rugi bernama Laporan Penghasilan Komprehensif (Diterima 2026-12-23; permintaan klien)
 
 **Status:** Diterima, permintaan klien yang diteruskan pemilik 2026-12-23: yayasan adalah usaha nirlaba.

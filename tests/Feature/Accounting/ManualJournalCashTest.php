@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
 use App\Services\Accounting\JournalService;
+use App\Services\Accounting\LedgerAccountService;
 use App\Services\Accounting\LedgerReportService;
 use App\Services\Dashboard\FoundationModulesService;
 use App\Services\Features\FeatureFlags;
@@ -209,6 +210,65 @@ test('Laporan Arus Kas berakhir pada saldo yang sama', function (): void {
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.cashflow', ['period' => 'this_month']))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('summary', ['opening' => -1_000_000, 'in' => 15_700_000, 'out' => 3_100_000, 'closing' => 11_600_000]));
+});
+
+test('Laporan Arus Kas mengelompokkan operasi, investasi, dan pendanaan seperti format klien', function (): void {
+    clientJournals($this);
+    $bank = $this->bank->ledger_account_id;
+    $build = ledgerAccount($this->mi, '5-802', 'Biaya Pembangunan MI', 'expense');
+    $tools = ledgerAccount($this->mi, '5-803', 'Biaya Peralatan MI', 'expense');
+    manualJournal($this, $this->mi, '2026-12-10', [[$build->id, 500_000, 0], [$bank, 0, 500_000]]);
+    manualJournal($this, $this->mi, '2026-12-11', [[$tools->id, 900_000, 0], [$bank, 0, 900_000]]);
+    // Uang kembali mengurangi beban, bukan penerimaan.
+    manualJournal($this, $this->mi, '2026-12-12', [[$bank, 200_000, 0], [$tools->id, 0, 200_000]]);
+
+    $rows = null;
+    $this->actingAs($this->treasurer)->get(route('admin.reports.finance.cashflow', ['unit' => $this->mi->id]))
+        ->assertOk()->assertInertia(function (Assert $page) use (&$rows): void {
+            $rows = $page->toArray()['props']['rows'];
+            $page->where('periodTitle', 'Untuk Tahun yang Berakhir pada 31 Desember 2026')->where('column', '2026');
+        });
+
+    expect(array_map(fn (array $r): array => [$r['no'], $r['label'], $r['amount']], $rows))->toBe([
+        [null, 'A. ARUS KAS DARI AKTIVITAS OPERASI', null],
+        [1, 'Hibah', 10_000_000],
+        [null, 'Jumlah penerimaan operasi', 10_000_000],
+        [1, 'Biaya Operasional MI', -1_000_000],
+        [null, 'Jumlah pengeluaran operasi', -1_000_000],
+        [null, 'Kas neto dari aktivitas operasi', 9_000_000],
+        [null, 'B. ARUS KAS DARI AKTIVITAS INVESTASI', null],
+        [1, 'Pembelian aset · Inventaris', -2_000_000],
+        [2, 'Biaya Pembangunan MI', -500_000],
+        [3, 'Biaya Peralatan MI', -700_000],
+        [null, 'Kas neto dari aktivitas investasi', -3_200_000],
+        [null, 'C. ARUS KAS DARI AKTIVITAS PENDANAAN', null],
+        [1, 'Penerimaan pinjaman · Pinjaman Pembangunan', 5_000_000],
+        [2, 'Pemberian pinjaman · Piutang Unit RA', -700_000],
+        [3, 'Pengembalian pinjaman · Pinjaman Pembangunan', -400_000],
+        [null, 'Kas neto dari aktivitas pendanaan', 3_900_000],
+        [null, 'D. KENAIKAN / PENURUNAN KAS', null],
+        [null, 'Kenaikan/(penurunan) kas dan setara kas', 9_700_000],
+        [null, 'Saldo kas dan setara kas awal tahun', 0],
+        [null, 'SALDO KAS DAN SETARA KAS AKHIR TAHUN', 9_700_000],
+    ])->and($rows[19]['amount'])->toBe(sheetCash($this->mi, '2026-12-20'));
+
+    foreach (['pdf', 'excel'] as $format) {
+        foreach ([$this->mi->id, null] as $unit) {
+            $this->get(route('admin.reports.finance.cashflow', ['unit' => $unit, 'export' => $format]))->assertOk();
+        }
+    }
+});
+
+test('entri Buku Kas dan jurnal manual pada akun yang sama menjadi satu baris Laporan Arus Kas', function (): void {
+    $grant = CashAccount::query()->where('name', 'Hibah')->sole();
+    app(LedgerAccountService::class)->ensureCashAccountLedger($grant);
+    $grant->refresh();
+    manualJournal($this, $this->mi, '2026-12-02', [[$this->bank->ledger_account_id, 250_000, 0], [$grant->ledger_account_id, 0, 250_000]]);
+
+    $this->actingAs($this->treasurer)->get(route('admin.reports.finance.cashflow', ['unit' => $this->mi->id, 'period' => 'this_month']))
+        ->assertInertia(fn (Assert $page) => $page->where('rows.1.label', 'Hibah')->where('rows.1.amount', 10_250_000)
+            ->where('rows.2.label', 'Jumlah penerimaan operasi')->where('column', 'Jumlah')
+            ->where('periodTitle', 'Untuk Periode 1 Desember 2026 s.d. 20 Desember 2026'));
 });
 
 test('rekening yang dipakai jurnal tidak bisa dihapus dan Pindah Dana mengikuti saldo sebenarnya', function (): void {

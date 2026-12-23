@@ -13,7 +13,6 @@ import { SummaryTile } from '@/components/accounting/bos-scope';
 import type { Option } from '@/components/accounting/report-filters';
 import { cleanQuery } from '@/components/accounting/report-filters';
 import { ExportButtons } from '@/components/app/export-buttons';
-import { MoneyText } from '@/components/app/money-text';
 import { PageHeader } from '@/components/app/page-header';
 import { PeriodFilter } from '@/components/app/period-filter';
 import {
@@ -28,12 +27,18 @@ import { ColumnChart } from '@/components/charts/column-chart';
 import StaffLayout from '@/layouts/staff-layout';
 import { formatRupiah } from '@/lib/format';
 
-type Line = { account: string; amount: number };
+type StatementRow = {
+    kind: 'section' | 'line' | 'subtotal' | 'plain' | 'total';
+    no: number | null;
+    label: string;
+    amount: number | null;
+};
 type Props = {
     monthly: { label: string; values: { in: number; out: number } }[];
     monthlyYear: number;
-    inflows: Line[];
-    outflows: Line[];
+    rows: StatementRow[];
+    periodTitle: string;
+    column: string;
     unitConsolidation?: UnitConsolidation | null;
     summary: { opening: number; in: number; out: number; closing: number };
     filters: {
@@ -49,43 +54,80 @@ type Props = {
 
 const ALL = 'semua';
 
-function Section({
-    title,
-    lines,
-    total,
-    totalLabel,
-}: {
-    title: string;
-    lines: Line[];
-    total: number;
-    totalLabel: string;
-}) {
+const ROW_CLASS: Record<StatementRow['kind'], string> = {
+    section: 'bg-primary/15 font-semibold text-primary uppercase',
+    line: '',
+    subtotal: 'bg-primary/5 font-semibold text-primary',
+    plain: 'font-semibold',
+    total: 'border-b-2 border-primary bg-primary/5 font-semibold text-primary',
+};
+
+/** Format laporan keuangan: nol "-", pengeluaran dalam kurung. */
+function statementAmount(amount: number): string {
+    if (amount === 0) {
+        return '-';
+    }
+    const text = formatRupiah(Math.abs(amount)).replace('Rp ', '');
+
+    return amount < 0 ? `(${text})` : text;
+}
+
+function Statement({
+    rows,
+    periodTitle,
+    column,
+}: Pick<Props, 'rows' | 'periodTitle' | 'column'>) {
     return (
-        <section className="rounded-xl border border-border bg-card shadow-xs">
-            <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">
-                {title}
-            </h2>
-            {lines.length === 0 ? (
-                <p className="px-4 py-3 text-sm text-muted-foreground">
-                    Tidak ada catatan pada periode ini.
-                </p>
-            ) : (
-                <ul className="divide-y divide-border text-sm">
-                    {lines.map((l) => (
-                        <li
-                            key={l.account}
-                            className="flex justify-between gap-2 px-4 py-2"
-                        >
-                            <span>{l.account}</span>
-                            <MoneyText amount={l.amount} />
-                        </li>
-                    ))}
-                </ul>
-            )}
-            <div className="flex justify-between gap-2 border-t border-border bg-muted/30 px-4 py-2 text-sm font-semibold">
-                <span>{totalLabel}</span>
-                <MoneyText amount={total} />
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <div className="px-4 py-3 text-center">
+                <h2 className="text-sm font-semibold">{periodTitle}</h2>
+                <p className="text-xs text-muted-foreground">(Dalam Rupiah)</p>
             </div>
+            <table className="w-full text-sm">
+                <thead>
+                    <tr>
+                        <th scope="col" className="w-10 px-2 py-2">
+                            No
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                            Keterangan
+                        </th>
+                        <th scope="col" className="px-3 py-2">
+                            {column}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((r) => (
+                        <tr
+                            key={`${r.kind}-${r.no ?? ''}-${r.label}`}
+                            className={`border-b border-border ${ROW_CLASS[r.kind]}`}
+                        >
+                            {r.kind === 'section' ? (
+                                <th
+                                    scope="rowgroup"
+                                    colSpan={3}
+                                    className="px-3 py-2 text-left font-semibold"
+                                >
+                                    {r.label}
+                                </th>
+                            ) : (
+                                <>
+                                    <td className="px-2 py-2 text-right align-top text-muted-foreground tabular-nums">
+                                        {r.no}
+                                    </td>
+                                    <td className="px-2 py-2 text-left">
+                                        {r.label}
+                                    </td>
+                                    <td className="px-3 py-2 text-right align-top whitespace-nowrap tabular-nums">
+                                        {statementAmount(r.amount ?? 0)}
+                                    </td>
+                                </>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </section>
     );
 }
@@ -94,8 +136,9 @@ export default function CashflowReport(props: Props) {
     const {
         monthly,
         monthlyYear,
-        inflows,
-        outflows,
+        rows,
+        periodTitle,
+        column,
         summary,
         filters,
         periodLabel,
@@ -124,7 +167,7 @@ export default function CashflowReport(props: Props) {
                     icon={ArrowLeftRight}
                     accent="violet"
                     title="Laporan Arus Kas"
-                    description="Kas masuk dan keluar per pos akun dari Buku Kas Umum dan jurnal manual, beserta saldo awal dan akhir periode."
+                    description="Arus kas dari aktivitas operasi, investasi, dan pendanaan, dihitung dari Buku Kas Umum dan jurnal manual."
                     actions={
                         <ExportButtons
                             pdfHref={`${url}?${qs}&export=pdf`}
@@ -164,7 +207,7 @@ export default function CashflowReport(props: Props) {
                 </div>
 
                 <UnitConsolidationTable data={props.unitConsolidation} />
-                <section className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+                <section className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
                     <SummaryTile
                         icon={History}
                         accent="magenta"
@@ -192,6 +235,12 @@ export default function CashflowReport(props: Props) {
                     />
                 </section>
 
+                <Statement
+                    rows={rows}
+                    periodTitle={periodTitle}
+                    column={column}
+                />
+
                 <ChartCard
                     title={`Kas masuk dan keluar per bulan · ${monthlyYear}`}
                     series={[
@@ -212,21 +261,6 @@ export default function CashflowReport(props: Props) {
                         ariaLabel={`Grafik kas masuk dan keluar per bulan tahun ${monthlyYear}`}
                     />
                 </ChartCard>
-
-                <div className="grid gap-4 @3xl:grid-cols-2">
-                    <Section
-                        title="I. Arus kas masuk"
-                        lines={inflows}
-                        total={summary.in}
-                        totalLabel="Total penerimaan kas"
-                    />
-                    <Section
-                        title="II. Arus kas keluar"
-                        lines={outflows}
-                        total={summary.out}
-                        totalLabel="Total pengeluaran kas"
-                    />
-                </div>
             </div>
         </StaffLayout>
     );

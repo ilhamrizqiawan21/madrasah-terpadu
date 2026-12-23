@@ -117,7 +117,7 @@ test('laporan tunggakan, proyeksi pemasukan, dan arus kas', function (): void {
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.cashflow', ['period' => 'this_month']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('admin/reports/cashflow')
-            ->where('summary.in', 50_000)->where('inflows.0.amount', 50_000));
+            ->where('summary.in', 50_000)->where('rows.1.amount', 50_000)->where('rows.2.label', 'Jumlah penerimaan operasi'));
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.cashflow', ['export' => 'pdf']))->assertOk();
     $this->actingAs($this->treasurer)->get(route('admin.reports.finance.arrears', ['export' => 'excel']))->assertOk();
     expect($overdue->fresh()->paid_total)->toBe(0);
