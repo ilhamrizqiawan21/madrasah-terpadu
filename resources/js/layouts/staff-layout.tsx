@@ -378,14 +378,14 @@ function NavLeaf({ item, active }: { item: StaffNavItem; active: boolean }) {
             <SidebarMenuSubButton
                 asChild
                 isActive={active}
-                className="h-8 text-sidebar-foreground/85 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground"
+                className="h-auto min-h-8 py-1.5 text-sidebar-foreground/85 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground [&>span:last-child]:whitespace-normal"
             >
                 <Link
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setOpenMobile(false)}
                 >
-                    <span className="truncate">{item.label}</span>
+                    <span className="leading-5">{item.label}</span>
                 </Link>
             </SidebarMenuSubButton>
         </SidebarMenuSubItem>

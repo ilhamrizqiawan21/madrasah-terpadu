@@ -7,7 +7,7 @@ Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu ber
 
 **Status:** Diterima, permintaan klien yang diteruskan pemilik 2026-12-23: yayasan adalah usaha nirlaba.
 
-**Keputusan:** nama "Laporan Laba Rugi" menjadi "Laporan Penghasilan Komprehensif" di menu, judul halaman, breadcrumb, serta judul dan nama berkas ekspor PDF/Excel. Perhitungan, izin akses, dan alamat halaman (`/akuntansi/laba-rugi`) tidak berubah. ADR lama tetap memakai nama lama.
+**Keputusan:** nama "Laporan Laba Rugi" menjadi "Laporan Penghasilan Komprehensif" di menu, judul halaman, breadcrumb, serta judul dan nama berkas ekspor PDF/Excel. Perhitungan, izin akses, dan alamat halaman (`/admin/akuntansi/laba-rugi`) tidak berubah. ADR lama tetap memakai nama lama.
 
 **Belum diputuskan:** label "Laba bersih"/"Rugi bersih" di laporan ini dan "Laba (rugi) berjalan" di Neraca tidak termasuk permintaan, jadi tetap.
 
