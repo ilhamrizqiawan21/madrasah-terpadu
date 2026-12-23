@@ -124,7 +124,7 @@ export default function CashflowReport(props: Props) {
                     icon={ArrowLeftRight}
                     accent="violet"
                     title="Laporan Arus Kas"
-                    description="Kas masuk dan keluar per pos akun dari Buku Kas Umum, beserta saldo awal dan akhir periode."
+                    description="Kas masuk dan keluar per pos akun dari Buku Kas Umum dan jurnal manual, beserta saldo awal dan akhir periode."
                     actions={
                         <ExportButtons
                             pdfHref={`${url}?${qs}&export=pdf`}

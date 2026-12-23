@@ -103,7 +103,8 @@ final class FoundationDashboardService
             'composition_extra' => array_values(array_filter([
                 ['label' => 'Dana BOS', 'amount' => $ledger['in']['bos']],
                 ['label' => 'Zakat & infak', 'amount' => $ledger['in']['zis']],
-                ['label' => 'Pemasukan lain', 'amount' => $ledger['in']['other']],
+                ['label' => 'Pinjaman diterima', 'amount' => $ledger['in']['loan']],
+                ['label' => 'Pemasukan lain', 'amount' => $ledger['in']['other'] + $ledger['in']['equity'] + $ledger['in']['asset']],
             ], fn (array $r): bool => $r['amount'] > 0)),
         ];
     }

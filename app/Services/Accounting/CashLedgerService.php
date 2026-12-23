@@ -25,6 +25,7 @@ final class CashLedgerService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly LedgerAccountService $ledgerAccounts,
+        private readonly ManualJournalCashService $manualCash,
     ) {}
 
     /**
@@ -256,10 +257,13 @@ final class CashLedgerService
         });
     }
 
-    /** Saldo satu rekening kas/bank dari seluruh entri yang tercatat. */
+    /** Saldo satu rekening kas/bank: Buku Kas + jurnal manual (ADR-084), sama dengan Neraca hari ini. */
     public function cashBoxBalance(int $cashBoxId): int
     {
-        return (int) CashEntry::query()
+        $unitId = CashBox::query()->whereKey($cashBoxId)->value('unit_id');
+        $manual = $unitId === null ? 0 : ($this->manualCash->balances((int) $unitId)[$cashBoxId] ?? 0);
+
+        return $manual + (int) CashEntry::query()
             ->where('cash_box_id', $cashBoxId)
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS balance")
             ->value('balance');

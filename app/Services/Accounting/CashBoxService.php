@@ -10,6 +10,7 @@ use App\Enums\PaymentOrderStatus;
 use App\Models\CashBox;
 use App\Models\CashBoxChannel;
 use App\Models\CashEntry;
+use App\Models\JournalLine;
 use App\Models\LedgerAccount;
 use App\Models\Payment;
 use App\Models\PaymentOrder;
@@ -30,6 +31,7 @@ final class CashBoxService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly LedgerAccountService $ledgerAccounts,
+        private readonly ManualJournalCashService $manualCash,
     ) {}
 
     /**
@@ -165,13 +167,13 @@ final class CashBoxService
     }
 
     /**
-     * Saldo bersih per rekening dalam satu kueri agregat (tanpa N+1).
+     * Saldo bersih per rekening: Buku Kas + jurnal manual (ADR-084), dua kueri agregat (tanpa N+1).
      *
      * @return array<int, int> cash_box_id => saldo
      */
     public function balancesByUnit(?int $unitId = null): array
     {
-        return CashEntry::query()
+        $balances = CashEntry::query()
             ->when($unitId !== null, fn (Builder $q) => $q->where('unit_id', $unitId))
             ->whereNotNull('cash_box_id')
             ->groupBy('cash_box_id')
@@ -179,6 +181,11 @@ final class CashBoxService
             ->pluck('balance', 'cash_box_id')
             ->map(fn (mixed $v): int => (int) $v)
             ->all();
+        foreach ($this->manualCash->balances($unitId) as $boxId => $amount) {
+            $balances[$boxId] = ($balances[$boxId] ?? 0) + $amount;
+        }
+
+        return $balances;
     }
 
     /**
@@ -334,6 +341,9 @@ final class CashBoxService
             }
 
             $ledgerAccountId = $locked->ledger_account_id;
+            if ($ledgerAccountId !== null && JournalLine::query()->where('ledger_account_id', $ledgerAccountId)->exists()) {
+                throw ValidationException::withMessages(['cash_box' => 'Rekening ini sudah dipakai di jurnal. Nonaktifkan saja agar riwayat tetap utuh.']);
+            }
             $this->audit->record('cash_box.deleted', $locked, $locked->only(['unit_id', 'kind', 'name']), null, $actor->id);
             $locked->delete();
 

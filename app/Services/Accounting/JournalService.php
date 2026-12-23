@@ -26,6 +26,7 @@ final class JournalService
      */
     public function create(int $unitId, string $date, string $description, array $lines, User $actor): Journal
     {
+        self::assertNotFuture($date);
         $this->assertBalanced($unitId, $lines);
 
         return DB::transaction(function () use ($unitId, $date, $description, $lines, $actor): Journal {
@@ -55,6 +56,8 @@ final class JournalService
      */
     public function amend(Journal $journal, string $date, string $description, array $lines, string $reason, User $actor): Journal
     {
+        self::assertNotFuture($date);
+
         return DB::transaction(function () use ($journal, $date, $description, $lines, $reason, $actor): Journal {
             $locked = Journal::query()->whereKey($journal->id)->lockForUpdate()->firstOrFail();
             $this->assertBalanced((int) $locked->unit_id, $lines);
@@ -133,9 +136,11 @@ final class JournalService
             throw ValidationException::withMessages(['reason' => 'Jurnal ini sudah dikoreksi.']);
         }
 
+        // Jurnal lama bertanggal masa depan (salah ketik tahun) dibalik pada tanggal yang sama agar saling
+        // meniadakan; pembalik bertanggal hari ini akan menambah saldo sampai tanggal itu tiba.
         $reversal = Journal::query()->create([
             'unit_id' => $locked->unit_id,
-            'entry_date' => CarbonImmutable::now(AppTimezone::name())->toDateString(),
+            'entry_date' => max($locked->entry_date->toDateString(), CarbonImmutable::now(AppTimezone::name())->toDateString()),
             'description' => mb_substr('Koreksi: '.$locked->description, 0, 255),
             'reverses_journal_id' => $locked->id,
             'reversal_reason' => mb_substr($reason, 0, 255),
@@ -148,6 +153,14 @@ final class JournalService
         $this->finish($reversal, $lines, 'journal.reversed', $actor, ['reverses' => $locked->id, 'reason' => $reason]);
 
         return $reversal;
+    }
+
+    private static function assertNotFuture(string $date): void
+    {
+        $tz = AppTimezone::name();
+        if (CarbonImmutable::parse($date, $tz)->toDateString() > CarbonImmutable::now($tz)->toDateString()) {
+            throw ValidationException::withMessages(['entry_date' => 'Tanggal jurnal tidak boleh di masa depan. Periksa tahunnya.']);
+        }
     }
 
     public static function numberFor(Journal $journal): string

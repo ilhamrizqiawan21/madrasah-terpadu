@@ -3,6 +3,23 @@
 Status: **Diterima** (mengikat, jangan dibalik tanpa ADR baru dari pemilik) · **Usulan** (menunggu keputusan) · **Ditolak**.
 Agen yang menemukan kebutuhan keputusan baru menulis di bagian _Usulan_ lalu berhenti (AI_RULES §9).
 
+## ADR-084 — Saldo kas = Buku Kas + jurnal manual (Diterima pemilik 2026-12-23; klien: saldo beranda Rp500 jt, seharusnya ±Rp300 jt; usulan Claude)
+
+**Status:** Diterima pemilik 2026-12-23 ("oke perbaiki dengan hati2"). Melaksanakan ADR-050 butir 9 ("semua jenis transaksi") untuk jurnal manual; ADR-037 (sumber jurnal) tidak berubah. Tanpa migrasi dan tanpa mengubah data.
+
+**Konteks:** klien mencatat biaya, pembelian aset, piutang antar unit, dan pinjaman lewat Jurnal Pembukuan. Beranda, Buku Kas, Rekening Kas, dan Laporan Arus Kas hanya menjumlahkan `cash_entries`, sehingga saldo berbeda dari Neraca (selisih Rp192.772.931 per 2026-12-23).
+
+**Keputusan:**
+
+1. Jurnal manual yang mendebit/mengkredit akun rekening kas (`cash_boxes.ledger_account_id`) dihitung sebagai arus kas lewat satu layanan, `ManualJournalCashService`. Dipakai beranda yayasan, Buku Kas Umum (baris, saldo berjalan, ekspor), Rekening Kas, pengaman saldo Pindah Dana, dan Laporan Arus Kas.
+2. Kelompok ditentukan akun lawan: beban/pendapatan → biaya operasional/pemasukan lain (atau gaji, BOS, ZIS, tagihan bila akunnya terkait pos sistem); kewajiban → pinjaman diterima/pembayaran hutang; aset → pembelian aset, atau piutang bila nama akunnya memuat "piutang"/"pinjaman"; ekuitas → modal & saldo awal.
+3. Jurnal pembalik mengurangi arus jurnal asalnya. Perpindahan antar rekening adalah mutasi. Jurnal campuran hanya menghitung uang yang bergerak di rekening.
+4. Jurnal bertanggal masa depan belum dihitung, dan tanggal masa depan ditolak saat mencatat atau mengedit jurnal. Pembalik untuk jurnal lama bertanggal masa depan memakai tanggal jurnal itu, agar keduanya saling meniadakan.
+5. Rata-rata pengeluaran bulanan (ketahanan kas) tidak memasukkan pembelian aset, piutang, dan pembayaran hutang dari jurnal.
+6. Rekening yang sudah dipakai jurnal tidak bisa dihapus.
+
+**Batas:** saldo per sumber dana, laporan BOS, dan laporan ZIS tetap dari Buku Kas saja karena jurnal manual tidak menyebut sumber dana.
+
 ## ADR-083 — Tombol Hapus untuk data master: hapus bila belum dipakai, nonaktifkan bila sudah dipakai (Diterima pemilik 2026-12-16; permintaan klien "fitur hapus belum dimunculkan" di Aturan Poin, lalu sisir menu lain; usulan Claude)
 
 **Status:** Diterima pemilik 2026-12-16 ("oke tambahkan semuanya", "yang anda usulkan"). Mengubah KP T-901 ("nonaktifkan bukan hapus") menjadi pola yang sudah dipakai Jenis Tagihan (T-601), Tahun Ajaran (T-203), Pos Akun (ADR-030), dan Materi Hafalan.

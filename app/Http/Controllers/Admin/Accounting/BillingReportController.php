@@ -13,7 +13,9 @@ use App\Models\Classroom;
 use App\Models\Enrollment;
 use App\Models\FeeType;
 use App\Models\Invoice;
+use App\Models\LedgerAccount;
 use App\Models\Unit;
+use App\Services\Accounting\ManualJournalCashService;
 use App\Services\Reports\ReportExportService;
 use App\Support\AppTimezone;
 use App\Support\Money;
@@ -27,12 +29,17 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Laporan > Proyeksi Pemasukan, Tunggakan (piutang), dan Arus Kas. Hanya baca; `?export=pdf|excel`.
+ *
+ * @phpstan-import-type Flow from ManualJournalCashService
  */
 class BillingReportController extends Controller
 {
     private const array OPEN = [InvoiceStatus::Unpaid->value, InvoiceStatus::Partial->value];
 
-    public function __construct(private readonly ReportExportService $exports) {}
+    public function __construct(
+        private readonly ReportExportService $exports,
+        private readonly ManualJournalCashService $manualCash,
+    ) {}
 
     // ── Tunggakan / piutang ──────────────────────────────────────────────
 
@@ -161,6 +168,16 @@ class BillingReportController extends Controller
 
         $opening = $start === null ? 0 : (int) $scoped()->where('entry_date', '<', $start)
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS v")->value('v');
+        // Jurnal manual yang menyentuh rekening kas (ADR-084).
+        $manualFlows = $this->manualCash->flows($unitId, null, $range->end ?? CarbonImmutable::now(AppTimezone::name()));
+        $manualPeriod = [];
+        foreach ($manualFlows as $flow) {
+            if ($start !== null && $flow['date'] < $start) {
+                $opening += $flow['in'] - $flow['out'];
+            } else {
+                $manualPeriod[] = $flow;
+            }
+        }
         $period = $scoped()->when($start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $start))
             ->when($end !== null, fn (Builder $q) => $q->where('entry_date', '<', $end))
             ->groupBy('cash_account_id', 'direction')->selectRaw('cash_account_id, direction, SUM(amount) AS total')->get();
@@ -183,12 +200,15 @@ class BillingReportController extends Controller
                 $outflows[] = ['account' => $label, 'amount' => -$value];
             }
         }
+        [$manualIn, $manualOut] = $this->manualCashLines($manualPeriod, $unitId === null);
+        $inflows = [...$inflows, ...$manualIn];
+        $outflows = [...$outflows, ...$manualOut];
         usort($inflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
         usort($outflows, fn (array $x, array $y): int => $y['amount'] <=> $x['amount']);
         $in = array_sum(array_column($inflows, 'amount'));
         $out = array_sum(array_column($outflows, 'amount'));
         $unitName = $unitId === null ? 'Semua unit' : (string) Unit::query()->whereKey($unitId)->value('name');
-        $unitConsolidation = $unitId === null ? $this->cashflowConsolidation($start, $end) : null;
+        $unitConsolidation = $unitId === null ? $this->cashflowConsolidation($start, $end, $manualPeriod) : null;
 
         if ($format = $this->exportFormat($request)) {
             $table = [['I. ARUS KAS MASUK', null]];
@@ -216,6 +236,12 @@ class BillingReportController extends Controller
             ->each(function (CashEntry $e) use (&$monthly): void {
                 $monthly[$e->entry_date->month][$e->direction] += $e->amount;
             });
+        $yearStart = CarbonImmutable::parse("{$year}-01-01", AppTimezone::name());
+        foreach ($this->manualCash->flows($unitId, $yearStart, $yearStart->endOfYear()) as $flow) {
+            $month = (int) substr($flow['date'], 5, 2);
+            $monthly[$month]['in'] += $flow['in'];
+            $monthly[$month]['out'] += $flow['out'];
+        }
 
         return Inertia::render('admin/reports/cashflow', [
             'monthly' => array_map(fn (int $m, array $v): array => [
@@ -233,6 +259,34 @@ class BillingReportController extends Controller
     }
 
     // ── Bantuan ──────────────────────────────────────────────────────────
+
+    /**
+     * Arus kas dari jurnal manual per akun lawan.
+     *
+     * @param  list<Flow>  $flows
+     * @return array{0: list<array{account: string, amount: int}>, 1: list<array{account: string, amount: int}>}
+     */
+    private function manualCashLines(array $flows, bool $withUnit): array
+    {
+        $totals = ['in' => [], 'out' => []];
+        foreach ($flows as $flow) {
+            foreach ($flow['items'] as $item) {
+                $totals[$item['side']][$item['account_id']] = ($totals[$item['side']][$item['account_id']] ?? 0) + $item['amount'];
+            }
+        }
+        $accounts = LedgerAccount::query()->whereIn('id', [...array_keys($totals['in']), ...array_keys($totals['out'])])->with('unit:id,code')->get()->keyBy('id');
+        $present = function (array $rows) use ($accounts, $withUnit): array {
+            $lines = [];
+            foreach (array_filter($rows) as $id => $amount) {
+                $a = $accounts[$id];
+                $lines[] = ['account' => $a->label().($withUnit ? ' ('.$a->unit->code.')' : '').' · jurnal manual', 'amount' => $amount];
+            }
+
+            return $lines;
+        };
+
+        return [$present($totals['in']), $present($totals['out'])];
+    }
 
     /**
      * @return array{unit: int|null, classroom: int|null, fee_type: int|null, search: string}
@@ -399,9 +453,10 @@ class BillingReportController extends Controller
     }
 
     /**
+     * @param  list<Flow>  $manualPeriod
      * @return array{columns: list<string>, rows: list<array{label: string, values: array<string, int>, is_money: bool}>}
      */
-    private function cashflowConsolidation(?string $start, ?string $end): array
+    private function cashflowConsolidation(?string $start, ?string $end, array $manualPeriod): array
     {
         $units = Unit::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']);
         $codeById = $units->pluck('code', 'id')->all();
@@ -427,6 +482,13 @@ class BillingReportController extends Controller
                 $in[$code] += $amt;
             } else {
                 $out[$code] += $amt;
+            }
+        }
+        foreach ($manualPeriod as $flow) {
+            $code = $codeById[$flow['unit_id']] ?? null;
+            if ($code !== null) {
+                $in[$code] += $flow['in'];
+                $out[$code] += $flow['out'];
             }
         }
         foreach ($codes as $code) {

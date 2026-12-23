@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowDownLeft,
     ArrowLeftRight,
@@ -15,6 +15,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import CashBookController from '@/actions/App/Http/Controllers/Admin/Accounting/CashBookController';
+import JournalController from '@/actions/App/Http/Controllers/Admin/Accounting/JournalController';
 import { VoucherLink } from '@/components/accounting/voucher-link';
 import type { DataTableColumn } from '@/components/app/data-table';
 import { DataTable } from '@/components/app/data-table';
@@ -48,6 +49,9 @@ import { formatRupiah } from '@/lib/format';
 type Option = { value: string; label: string };
 export type CashRow = {
     id: number;
+    /** `journal` = baris kas dari jurnal manual; dikoreksi di Jurnal Pembukuan. */
+    origin: 'entry' | 'journal';
+    unit_id: number;
     entry_date: string;
     reference_no: string | null;
     account: string;
@@ -332,6 +336,7 @@ export default function CashBook(props: Props) {
                         {[
                             r.counterparty,
                             r.cash_box === 'bank' ? 'Bank' : 'Tunai',
+                            r.origin === 'journal' ? 'Jurnal manual' : null,
                         ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -396,7 +401,23 @@ export default function CashBook(props: Props) {
             align: 'center',
             render: (r) => (
                 <div className="flex justify-center gap-1">
-                    <VoucherLink entryId={r.id} />
+                    {r.origin === 'entry' ? (
+                        <VoucherLink entryId={r.id} />
+                    ) : (
+                        <Button size="sm" variant="ghost" asChild>
+                            <Link
+                                href={JournalController.index.url({
+                                    query: {
+                                        unit: r.unit_id,
+                                        source: 'manual',
+                                        search: r.reference_no ?? '',
+                                    },
+                                })}
+                            >
+                                Lihat jurnal
+                            </Link>
+                        </Button>
+                    )}
                     {r.can_reverse ? (
                         <Button
                             size="sm"
@@ -433,7 +454,7 @@ export default function CashBook(props: Props) {
                   icon: ArrowUpRight,
                   accent: 'orange' as const,
                   value: cashSummary.out.total,
-                  hint: 'Operasional, gaji, BOS, ZIS',
+                  hint: 'Buku Kas dan jurnal manual',
               },
               {
                   label:
@@ -513,7 +534,7 @@ export default function CashBook(props: Props) {
                     icon={BookOpen}
                     accent="blue"
                     title="Buku Kas Umum"
-                    description="Jurnal kas masuk dan keluar dengan saldo berjalan. Entri tidak bisa diubah atau dihapus; kesalahan dikoreksi dengan entri pembalik."
+                    description="Kas masuk dan keluar dengan saldo berjalan, termasuk jurnal manual pada rekening kas. Entri tidak bisa diubah atau dihapus; kesalahan dikoreksi dengan entri pembalik."
                     actions={
                         <>
                             <ExportButtons
@@ -747,7 +768,7 @@ export default function CashBook(props: Props) {
                 <DataTable
                     columns={columns}
                     data={rows.data}
-                    rowKey={(r) => r.id}
+                    rowKey={(r) => `${r.origin}-${r.id}`}
                     loading={loading}
                     pagination={{
                         currentPage: rows.meta.current_page,

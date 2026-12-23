@@ -10,6 +10,7 @@ use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\PpdbApplicant;
 use App\Models\Unit;
+use App\Services\Accounting\ManualJournalCashService;
 use App\Support\AppTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -20,14 +21,19 @@ use Illuminate\Support\Facades\DB;
  * Buku Kas (masuk, keluar, selisih, saldo, ketahanan kas), BOS, ZIS, PPDB, asrama, aset & perpustakaan.
  *
  * Nilai kas dihitung bersih per arah pos akun: entri pembalik (arah berlawanan) mengurangi, jadi
- * koreksi tidak tercatat ganda sebagai pemasukan atau pengeluaran.
+ * koreksi tidak tercatat ganda sebagai pemasukan atau pengeluaran. Jurnal manual yang menyentuh
+ * rekening kas ikut dihitung (ADR-084), sehingga saldo di sini sama dengan Neraca.
+ *
+ * @phpstan-import-type Flow from ManualJournalCashService
  */
 final class FoundationModulesService
 {
+    public function __construct(private readonly ManualJournalCashService $manualCash) {}
+
     /**
      * @return array{
-     *     in: array{total: int, invoices: int, ppdb: int, wallet: int, bos: int, zis: int, other: int},
-     *     out: array{total: int, operational: int, payroll: int, bos: int, zis: int},
+     *     in: array{total: int, invoices: int, ppdb: int, wallet: int, bos: int, zis: int, loan: int, equity: int, asset: int, other: int},
+     *     out: array{total: int, operational: int, payroll: int, bos: int, zis: int, asset: int, receivable: int, debt: int, equity: int},
      *     transfer_total: int,
      *     surplus: int,
      *     receivables: int,
@@ -60,24 +66,67 @@ final class FoundationModulesService
             'zis' => $sum(fn (string $k): bool => $k === CashAccount::SYSTEM_ZIS_DISTRIBUTION, 'out'),
         ];
         $out['operational'] = $sum(fn (string $k): bool => $k !== CashAccount::SYSTEM_TRANSFER, 'out') - array_sum($out);
+
+        $allFlows = $this->manualCash->flows($unit?->id, null, $end);
+        $periodFlows = $start === null ? $allFlows : array_values(array_filter($allFlows, fn (array $f): bool => $f['date'] >= $start->toDateString()));
+        $manual = ['in' => [], 'out' => []];
+        foreach ($periodFlows as $flow) {
+            foreach ($flow['items'] as $item) {
+                $manual[$item['side']][$item['key']] = ($manual[$item['side']][$item['key']] ?? 0) + $item['amount'];
+            }
+        }
+        $in = [
+            'invoices' => $in['invoices'] + ($manual['in']['invoices'] ?? 0),
+            'ppdb' => $in['ppdb'] + ($manual['in']['ppdb'] ?? 0),
+            'wallet' => $in['wallet'] + ($manual['in']['wallet'] ?? 0),
+            'bos' => $in['bos'] + ($manual['in']['bos'] ?? 0),
+            'zis' => $in['zis'] + ($manual['in']['zis'] ?? 0),
+            'loan' => $manual['in']['loan'] ?? 0,
+            'equity' => $manual['in']['equity'] ?? 0,
+            'asset' => $manual['in']['asset'] ?? 0,
+            'other' => $in['other'] + ($manual['in']['other'] ?? 0),
+        ];
+        $out = [
+            'operational' => $out['operational'] + ($manual['out']['operational'] ?? 0),
+            'payroll' => $out['payroll'] + ($manual['out']['payroll'] ?? 0),
+            'bos' => $out['bos'] + ($manual['out']['bos'] ?? 0),
+            'zis' => $out['zis'] + ($manual['out']['zis'] ?? 0),
+            'asset' => $manual['out']['asset'] ?? 0,
+            'receivable' => $manual['out']['receivable'] ?? 0,
+            'debt' => $manual['out']['debt'] ?? 0,
+            'equity' => $manual['out']['equity'] ?? 0,
+        ];
         $totalIn = array_sum($in);
         $totalOut = array_sum($out);
 
-        $transferTotal = $this->transferVolume($unit, $start, $end);
+        $transferTotal = $this->transferVolume($unit, $start, $end) + array_sum(array_column($periodFlows, 'transfer'));
         $receivables = $this->receivablesTotal($unit, $end);
-        $cashBoxes = $this->cashBoxBreakdown($unit, $start, $end);
-        $byUnit = $this->unitBreakdown($unit, $start, $end, $cashBoxes);
+        $cashBoxes = $this->cashBoxBreakdown($unit, $start, $end, $allFlows);
+        $byUnit = $this->unitBreakdown($unit, $start, $end, $cashBoxes, $periodFlows);
 
         $all = $this->netByKey($unit, null, $end);
         $balance = (int) DB::table('cash_entries')
             ->when($unit !== null, fn (Builder $q) => $q->where('unit_id', $unit?->id))
             ->whereDate('entry_date', '<=', $end->toDateString())
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS bal")
-            ->value('bal');
+            ->value('bal') + array_sum(array_column($allFlows, 'in')) - array_sum(array_column($allFlows, 'out'));
 
         $monthStart = $end->startOfMonth();
-        $last3 = $this->netByKey($unit, $monthStart->subMonthsNoOverflow(3), $monthStart->subDay()->endOfDay());
-        $avgOut = (int) round(collect($last3)->filter(fn (array $r): bool => $r['direction'] === 'out' && $r['key'] !== CashAccount::SYSTEM_TRANSFER)->sum('net') / 3);
+        $last3Start = $monthStart->subMonthsNoOverflow(3);
+        $last3 = $this->netByKey($unit, $last3Start, $monthStart->subDay()->endOfDay());
+        $last3Out = (int) collect($last3)->filter(fn (array $r): bool => $r['direction'] === 'out' && $r['key'] !== CashAccount::SYSTEM_TRANSFER)->sum('net');
+        foreach ($allFlows as $flow) {
+            if ($flow['date'] < $last3Start->toDateString() || $flow['date'] >= $monthStart->toDateString()) {
+                continue;
+            }
+            foreach ($flow['items'] as $item) {
+                // Pembelian aset, piutang, dan pembayaran hutang bukan biaya operasional bulanan.
+                if ($item['side'] === 'out' && in_array($item['key'], ['operational', 'payroll', 'bos', 'zis'], true)) {
+                    $last3Out += $item['amount'];
+                }
+            }
+        }
+        $avgOut = (int) round($last3Out / 3);
 
         return [
             'in' => ['total' => $totalIn, ...$in],
@@ -88,7 +137,7 @@ final class FoundationModulesService
             'balance' => $balance,
             'avg_monthly_out' => $avgOut,
             'runway_months' => $avgOut > 0 ? round($balance / $avgOut, 1) : null,
-            'has_entries' => $all !== [],
+            'has_entries' => $all !== [] || $allFlows !== [],
             'cash_boxes' => $cashBoxes,
             'by_unit' => $byUnit,
         ];
@@ -169,6 +218,13 @@ final class FoundationModulesService
             }
         }
 
+        $yearStart = CarbonImmutable::create($year, 1, 1) ?? CarbonImmutable::now();
+        foreach ($this->manualCash->flows($unit?->id, $yearStart, $yearStart->endOfYear()) as $flow) {
+            $m = (int) substr($flow['date'], 5, 2);
+            $in[$m] += $flow['in'];
+            $out[$m] += $flow['out'];
+        }
+
         $result = [];
         foreach (range(1, 12) as $m) {
             $result[] = ['month' => $m, 'in' => $in[$m], 'out' => $out[$m]];
@@ -224,9 +280,10 @@ final class FoundationModulesService
     }
 
     /**
+     * @param  list<Flow>  $allFlows
      * @return list<array{id: int, unit_id: int, unit_code: string, unit_name: string, kind: string, name: string, is_active: bool, opening: int, in: int, out: int, transfer_in: int, transfer_out: int, balance: int}>
      */
-    private function cashBoxBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end): array
+    private function cashBoxBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end, array $allFlows): array
     {
         $boxes = CashBox::query()
             ->with('unit:id,code,name')
@@ -267,14 +324,31 @@ final class FoundationModulesService
             ->get()
             ->keyBy('cash_box_id');
 
+        $manual = [];
+        foreach ($allFlows as $flow) {
+            $before = $startStr !== null && $flow['date'] < $startStr;
+            foreach ($flow['boxes'] as $boxId => $m) {
+                $manual[$boxId] ??= ['opening' => 0, 'in' => 0, 'out' => 0, 'transfer_in' => 0, 'transfer_out' => 0];
+                if ($before) {
+                    $manual[$boxId]['opening'] += $m['in'] - $m['out'] + $m['transfer_in'] - $m['transfer_out'];
+                } else {
+                    $manual[$boxId]['in'] += $m['in'];
+                    $manual[$boxId]['out'] += $m['out'];
+                    $manual[$boxId]['transfer_in'] += $m['transfer_in'];
+                    $manual[$boxId]['transfer_out'] += $m['transfer_out'];
+                }
+            }
+        }
+
         $out = [];
         foreach ($boxes as $b) {
-            $open = (int) ($openings[$b->id] ?? 0);
+            $mj = $manual[$b->id] ?? ['opening' => 0, 'in' => 0, 'out' => 0, 'transfer_in' => 0, 'transfer_out' => 0];
+            $open = (int) ($openings[$b->id] ?? 0) + $mj['opening'];
             $p = $period->get($b->id);
-            $normIn = (int) ($p->norm_in ?? 0);
-            $normOut = (int) ($p->norm_out ?? 0);
-            $trfIn = (int) ($p->trf_in ?? 0);
-            $trfOut = (int) ($p->trf_out ?? 0);
+            $normIn = (int) ($p->norm_in ?? 0) + $mj['in'];
+            $normOut = (int) ($p->norm_out ?? 0) + $mj['out'];
+            $trfIn = (int) ($p->trf_in ?? 0) + $mj['transfer_in'];
+            $trfOut = (int) ($p->trf_out ?? 0) + $mj['transfer_out'];
             $balance = $open + $normIn - $normOut + $trfIn - $trfOut;
 
             if (! $b->is_active && $open === 0 && $normIn === 0 && $normOut === 0 && $trfIn === 0 && $trfOut === 0) {
@@ -303,9 +377,10 @@ final class FoundationModulesService
 
     /**
      * @param  list<array{unit_id: int, balance: int}>  $cashBoxes
+     * @param  list<Flow>  $periodFlows
      * @return list<array{unit_id: int, code: string, name: string, in: int, out: int, transfer: int, surplus: int, receivables: int, balance: int}>
      */
-    private function unitBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end, array $cashBoxes): array
+    private function unitBreakdown(?Unit $unit, ?CarbonImmutable $start, CarbonImmutable $end, array $cashBoxes, array $periodFlows): array
     {
         $units = Unit::query()
             ->where('is_active', true)
@@ -348,12 +423,21 @@ final class FoundationModulesService
             $boxBalancesByUnit[$box['unit_id']] = ($boxBalancesByUnit[$box['unit_id']] ?? 0) + $box['balance'];
         }
 
+        $manual = [];
+        foreach ($periodFlows as $flow) {
+            $manual[$flow['unit_id']] ??= ['in' => 0, 'out' => 0, 'transfer' => 0];
+            $manual[$flow['unit_id']]['in'] += $flow['in'];
+            $manual[$flow['unit_id']]['out'] += $flow['out'];
+            $manual[$flow['unit_id']]['transfer'] += $flow['transfer'];
+        }
+
         $out = [];
         foreach ($units as $u) {
+            $mj = $manual[$u->id] ?? ['in' => 0, 'out' => 0, 'transfer' => 0];
             $f = $flows->get($u->id);
-            $in = (int) ($f->net_in ?? 0);
-            $outAmt = (int) ($f->net_out ?? 0);
-            $trf = (int) ($f->trf ?? 0);
+            $in = (int) ($f->net_in ?? 0) + $mj['in'];
+            $outAmt = (int) ($f->net_out ?? 0) + $mj['out'];
+            $trf = (int) ($f->trf ?? 0) + $mj['transfer'];
             $out[] = [
                 'unit_id' => $u->id,
                 'code' => $u->code,

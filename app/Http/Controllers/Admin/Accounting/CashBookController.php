@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Models\CashAccount;
 use App\Models\CashBox;
 use App\Models\CashEntry;
+use App\Models\Journal;
+use App\Models\JournalLine;
 use App\Models\Unit;
 use App\Services\Accounting\CashBoxService;
 use App\Services\Accounting\CashLedgerService;
+use App\Services\Accounting\ManualJournalCashService;
 use App\Services\Dashboard\FoundationModulesService;
 use App\Services\Reports\ReportExportService;
 use App\Services\Settings\SettingsRepository;
@@ -22,6 +25,7 @@ use App\Support\UnitScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,7 +36,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * Akuntansi & Kas > Buku Kas Umum: jurnal kas masuk/keluar dengan saldo berjalan (ADR-030).
+ * Akuntansi & Kas > Buku Kas Umum: jurnal kas masuk/keluar dengan saldo berjalan (ADR-030). Baris jurnal
+ * manual pada rekening kas ikut tampil dan dihitung (ADR-084); koreksinya tetap dari Jurnal Pembukuan.
  */
 class CashBookController extends Controller
 {
@@ -44,6 +49,7 @@ class CashBookController extends Controller
         private readonly ReportExportService $exports,
         private readonly SettingsRepository $settings,
         private readonly FoundationModulesService $modules,
+        private readonly ManualJournalCashService $manualCash,
     ) {}
 
     /**
@@ -96,34 +102,18 @@ class CashBookController extends Controller
         $f = $this->filters($request);
         $range = $f['range'];
 
-        $paginator = $this->query($f)->with(['account:id,code,name', 'fundingAccount:id,name', 'recorder:id,name', 'cashBox:id,name'])
-            ->orderBy('entry_date')->orderBy('id')
-            ->paginate(50)->withQueryString();
-        $entries = $paginator->items();
+        $paginator = $this->ordered($this->query($f))->paginate(50)->withQueryString();
 
         $summary = $this->summary($f);
         // Saldo berjalan hanya bermakna bila tidak disaring arah/kata kunci.
         $running = null;
-        if ($f['direction'] === null && $f['search'] === '' && $entries !== []) {
-            $first = $entries[0];
-            $before = (int) $this->scoped($f)
-                ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
-                ->where(fn (Builder $q) => $q->where('entry_date', '<', $first->entry_date->toDateString())
-                    ->orWhere(fn (Builder $x) => $x->where('entry_date', '>=', $first->entry_date->toDateString())
-                        ->where('entry_date', '<', $first->entry_date->addDay()->toDateString())
-                        ->where('id', '<', $first->id)))
-                ->selectRaw(self::SIGNED_SUM.' AS v')->value('v');
-            $running = $summary['opening'] + $before;
+        if ($f['direction'] === null && $f['search'] === '' && $paginator->isNotEmpty()) {
+            $skip = ($paginator->currentPage() - 1) * $paginator->perPage();
+            $running = $summary['opening'] + ($skip === 0 ? 0 : (int) $this->query($f)->newQuery()
+                ->fromSub($this->ordered($this->query($f))->limit($skip), 'previous_rows')
+                ->selectRaw(self::SIGNED_SUM.' AS v')->value('v'));
         }
-
-        $reversed = self::reversedIds(array_map(static fn (CashEntry $e): int => $e->id, $entries));
-        $rows = [];
-        foreach ($entries as $e) {
-            if ($running !== null) {
-                $running += $e->signedAmount();
-            }
-            $rows[] = self::present($e, $reversed, $running);
-        }
+        $rows = $this->presentMovements(array_values($paginator->items()), $running);
 
         $unitId = $f['unit'];
         $accounts = $unitId === null ? collect() : CashAccount::query()->where('unit_id', $unitId)->where('is_active', true)
@@ -288,15 +278,16 @@ class CashBookController extends Controller
         $summary = $this->summary($f);
         $balance = $summary['opening'];
         $rows = [['', '', 'Saldo awal periode', '', null, null, $balance]];
-        $entries = $this->query($f)->with(['account:id,code,name', 'fundingAccount:id,name'])->orderBy('entry_date')->orderBy('id')->limit(10000)->get();
-        foreach ($entries as $e) {
-            $balance += $e->signedAmount();
+        $withBalance = $f['direction'] === null && $f['search'] === '';
+        $movements = array_values($this->ordered($this->query($f))->limit(10000)->get()->all());
+        foreach ($this->presentMovements($movements, $withBalance ? $balance : null) as $row) {
+            $isIn = $row['direction'] === CashAccount::IN;
             $rows[] = [
-                $e->entry_date->format('d/m/Y'), $e->reference_no ?? '-', $e->account->label(),
-                $e->description.($e->counterparty !== null ? ' · '.$e->counterparty : ''),
-                $e->direction === CashAccount::IN ? $e->amount : null,
-                $e->direction === CashAccount::OUT ? $e->amount : null,
-                $f['direction'] === null && $f['search'] === '' ? $balance : null,
+                CarbonImmutable::parse((string) $row['entry_date'])->format('d/m/Y'), $row['reference_no'] ?? '-', $row['account'],
+                $row['description'].($row['counterparty'] !== null ? ' · '.$row['counterparty'] : ''),
+                $isIn ? $row['amount'] : null,
+                $isIn ? null : $row['amount'],
+                $row['running'],
             ];
         }
 
@@ -324,32 +315,108 @@ class CashBookController extends Controller
     }
 
     /**
-     * Unit + kas saja (dasar saldo).
+     * Unit + kas saja (dasar saldo): entri Buku Kas digabung baris kas jurnal manual.
      *
      * @param  array{unit: int|null, box: string|null}  $f
-     * @return Builder<CashEntry>
      */
-    private function scoped(array $f): Builder
+    private function scoped(array $f): QueryBuilder
     {
-        return CashEntry::query()
-            ->when($f['unit'] !== null, fn (Builder $q) => $q->where('unit_id', $f['unit']))
-            ->when($f['box'] !== null, fn (Builder $q) => $q->where('cash_box', $f['box']));
+        return $this->manualCash->cashBookQuery($f['unit'])
+            ->when($f['box'] !== null, fn (QueryBuilder $q) => $q->where('cash_box', $f['box']));
     }
 
     /**
      * @param  array{range: PeriodRange, unit: int|null, direction: string|null, box: string|null, search: string}  $f
-     * @return Builder<CashEntry>
      */
-    private function query(array $f): Builder
+    private function periodScoped(array $f): QueryBuilder
     {
         $range = $f['range'];
 
         return $this->scoped($f)
-            ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
-            ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()))
-            ->when($f['direction'] !== null, fn (Builder $q) => $q->where('direction', $f['direction']))
-            ->when($f['search'] !== '', fn (Builder $q) => $q->where(fn (Builder $i) => $i->whereLike('description', "%{$f['search']}%")
+            ->when($range->start !== null, fn (QueryBuilder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
+            ->when($range->end !== null, fn (QueryBuilder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()));
+    }
+
+    /**
+     * @param  array{range: PeriodRange, unit: int|null, direction: string|null, box: string|null, search: string}  $f
+     */
+    private function query(array $f): QueryBuilder
+    {
+        return $this->periodScoped($f)
+            ->when($f['direction'] !== null, fn (QueryBuilder $q) => $q->where('direction', $f['direction']))
+            ->when($f['search'] !== '', fn (QueryBuilder $q) => $q->where(fn (QueryBuilder $i) => $i->whereLike('description', "%{$f['search']}%")
                 ->orWhereLike('reference_no', "%{$f['search']}%")->orWhereLike('counterparty', "%{$f['search']}%")));
+    }
+
+    private function ordered(QueryBuilder $query): QueryBuilder
+    {
+        return $query->orderBy('entry_date')->orderBy('origin')->orderBy('row_id');
+    }
+
+    /**
+     * @param  list<object>  $movements
+     * @return list<array<string, mixed>>
+     */
+    private function presentMovements(array $movements, ?int $running): array
+    {
+        $ids = ['entry' => [], 'journal' => []];
+        foreach ($movements as $m) {
+            $ids[(string) data_get($m, 'origin')][] = (int) data_get($m, 'row_id');
+        }
+        $entries = CashEntry::query()->whereIn('id', $ids['entry'])
+            ->with(['account:id,code,name', 'fundingAccount:id,name', 'recorder:id,name', 'cashBox:id,name'])->get()->keyBy('id');
+        $reversed = self::reversedIds($ids['entry']);
+        $lines = JournalLine::query()->whereIn('id', $ids['journal'])->get()->keyBy('id');
+        $journals = Journal::query()->whereIn('id', $lines->pluck('journal_id')->unique())
+            ->with(['lines' => fn ($q) => $q->orderBy('id'), 'lines.account:id,code,name', 'reversedBy:id,reverses_journal_id,reversal_reason', 'author:id,name'])
+            ->get()->keyBy('id');
+        $boxNames = CashBox::query()->whereIn('ledger_account_id', $lines->pluck('ledger_account_id')->unique())
+            ->orderByDesc('id')->pluck('name', 'ledger_account_id');
+
+        $rows = [];
+        foreach ($movements as $m) {
+            $rowId = (int) data_get($m, 'row_id');
+            $amount = (int) data_get($m, 'amount');
+            $isIn = data_get($m, 'direction') === CashAccount::IN;
+            if ($running !== null) {
+                $running += $isIn ? $amount : -$amount;
+            }
+            if (data_get($m, 'origin') === 'entry') {
+                $rows[] = self::present($entries->get($rowId) ?? CashEntry::query()->findOrFail($rowId), $reversed, $running);
+
+                continue;
+            }
+
+            $line = $lines->get($rowId) ?? JournalLine::query()->findOrFail($rowId);
+            $journal = $journals->get($line->journal_id) ?? Journal::query()->findOrFail($line->journal_id);
+            // Akun lawan: sisi seberang baris kas ini; bila tidak ada, semua akun lain di jurnal itu.
+            $others = $journal->lines->where('ledger_account_id', '!=', $line->ledger_account_id);
+            $counter = $others->filter(fn (JournalLine $l): bool => $isIn ? $l->credit > 0 : $l->debit > 0);
+            $labels = ($counter->isNotEmpty() ? $counter : $others)->map(fn (JournalLine $l): string => $l->account->label())->unique()->implode(', ');
+            $rows[] = [
+                'id' => $rowId,
+                'origin' => 'journal',
+                'unit_id' => $journal->unit_id,
+                'entry_date' => $journal->entry_date->toDateString(),
+                'reference_no' => $journal->number,
+                'account' => $labels !== '' ? $labels : $line->account->label(),
+                'funding' => null,
+                'description' => $journal->description,
+                'counterparty' => null,
+                'cash_box' => (string) data_get($m, 'cash_box'),
+                'cash_box_name' => (string) ($boxNames[$line->ledger_account_id] ?? ''),
+                'direction' => $isIn ? CashAccount::IN : CashAccount::OUT,
+                'amount' => $amount,
+                'running' => $running,
+                'is_reversal' => $journal->reverses_journal_id !== null,
+                'reversal_reason' => $journal->reversal_reason,
+                'reversed_reason' => $journal->reversedBy?->reversal_reason,
+                'can_reverse' => false,
+                'recorder' => $journal->author->name,
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -361,19 +428,16 @@ class CashBookController extends Controller
     private function dailyBalance(array $f, int $opening): array
     {
         $range = $f['range'];
-        $days = $this->scoped($f)
-            ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
-            ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()))
-            ->orderBy('entry_date')->limit(20000)->get(['entry_date', 'direction', 'amount'])
-            ->groupBy(fn (CashEntry $e): string => $e->entry_date->toDateString());
+        $days = $this->periodScoped($f)->groupBy('entry_date')->orderBy('entry_date')
+            ->selectRaw('entry_date, '.self::SIGNED_SUM.' AS v')->get();
         $balance = $opening;
         $out = [];
         if ($range->start !== null && $days->isNotEmpty()) {
             $out[] = ['date' => $range->start->toDateString(), 'value' => $opening];
         }
-        foreach ($days as $date => $entries) {
-            $balance += (int) $entries->sum(fn (CashEntry $e): int => $e->signedAmount());
-            $out[] = ['date' => (string) $date, 'value' => $balance];
+        foreach ($days as $day) {
+            $balance += (int) $day->v;
+            $out[] = ['date' => substr((string) $day->entry_date, 0, 10), 'value' => $balance];
         }
 
         return array_slice($out, -400);
@@ -385,16 +449,14 @@ class CashBookController extends Controller
      */
     private function summary(array $f): array
     {
-        $range = $f['range'];
-        $opening = $range->start === null ? 0 : (int) $this->scoped($f)->where('entry_date', '<', $range->start->toDateString())->selectRaw(self::SIGNED_SUM.' AS v')->value('v');
-        $period = $this->scoped($f)
-            ->when($range->start !== null, fn (Builder $q) => $q->where('entry_date', '>=', $range->start?->toDateString()))
-            ->when($range->end !== null, fn (Builder $q) => $q->where('entry_date', '<', $range->end?->addDay()->toDateString()))
+        $start = $f['range']->start;
+        $opening = $start === null ? 0 : (int) $this->scoped($f)->where('entry_date', '<', $start->toDateString())->selectRaw(self::SIGNED_SUM.' AS v')->value('v');
+        $period = $this->periodScoped($f)
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE 0 END), 0) AS total_in")
             ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'out' THEN amount ELSE 0 END), 0) AS total_out")
             ->first();
-        $in = (int) ($period?->getAttribute('total_in') ?? 0);
-        $out = (int) ($period?->getAttribute('total_out') ?? 0);
+        $in = (int) ($period->total_in ?? 0);
+        $out = (int) ($period->total_out ?? 0);
 
         return ['opening' => $opening, 'in' => $in, 'out' => $out, 'closing' => $opening + $in - $out];
     }
@@ -417,6 +479,8 @@ class CashBookController extends Controller
     {
         return [
             'id' => $e->id,
+            'origin' => 'entry',
+            'unit_id' => $e->unit_id,
             'entry_date' => $e->entry_date->toDateString(),
             'reference_no' => $e->reference_no,
             'account' => $e->account->label(),

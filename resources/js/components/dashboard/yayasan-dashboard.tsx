@@ -102,6 +102,9 @@ export type YayasanDashboardData = {
             wallet: number;
             bos: number;
             zis: number;
+            loan: number;
+            equity: number;
+            asset: number;
             other: number;
         };
         out: {
@@ -110,6 +113,10 @@ export type YayasanDashboardData = {
             payroll: number;
             bos: number;
             zis: number;
+            asset: number;
+            receivable: number;
+            debt: number;
+            equity: number;
         };
         transfer_total: number;
         surplus: number;
@@ -226,6 +233,9 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                         ['Isi saldo kantin', ledger.in.wallet],
                         ['Dana BOS', ledger.in.bos],
                         ['Zakat & infak', ledger.in.zis],
+                        ['Pinjaman diterima', ledger.in.loan],
+                        ['Modal & saldo awal', ledger.in.equity],
+                        ['Pelunasan piutang & aset', ledger.in.asset],
                         ['Pemasukan lain', ledger.in.other],
                     ])}
                     footer={
@@ -245,10 +255,14 @@ export function YayasanDashboard({ data }: { data: YayasanDashboardData }) {
                     label="Kas keluar"
                     value={<MoneyText amount={ledger.out.total} />}
                     rows={nonZero([
-                        ['Operasional', ledger.out.operational],
+                        ['Biaya operasional', ledger.out.operational],
                         ['Gaji pegawai', ledger.out.payroll],
                         ['Belanja BOS (K-7)', ledger.out.bos],
                         ['Penyaluran ZIS', ledger.out.zis],
+                        ['Pembelian aset', ledger.out.asset],
+                        ['Piutang diberikan', ledger.out.receivable],
+                        ['Pembayaran hutang', ledger.out.debt],
+                        ['Penarikan modal', ledger.out.equity],
                     ])}
                     footer={
                         href('cash_out') && (
