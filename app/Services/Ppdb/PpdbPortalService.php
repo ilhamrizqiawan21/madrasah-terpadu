@@ -1119,12 +1119,15 @@ final class PpdbPortalService
                 $expired = $a->isExpired();
                 $active = ! $expired && $a->disqualified_at === null;
                 $bills = [];
-                if ($a->wave->form_fee > 0) {
+                $formPaid = $a->isPaid();
+                // Paid applicants retain the recorded amount even when the wave tariff changes.
+                $formAmount = $formPaid && $a->fee_amount > 0 ? $a->fee_amount : $a->wave->form_fee;
+                if ($formAmount > 0) {
                     $bills[] = [
-                        'key' => 'form', 'label' => 'Biaya formulir pendaftaran', 'amount' => $a->wave->form_fee,
-                        'paid' => $a->isPaid(), 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
+                        'key' => 'form', 'label' => 'Biaya formulir pendaftaran', 'amount' => $formAmount,
+                        'paid' => $formPaid, 'paid_at' => $a->fee_paid_at?->setTimezone($tz)->toIso8601String(),
                         'due_at' => null, 'overdue' => false,
-                        'can_pay' => $gatewayEnabled && $active && ! $a->isPaid(),
+                        'can_pay' => $gatewayEnabled && $active && ! $formPaid,
                     ];
                 }
                 $bill = $a->entranceBill;

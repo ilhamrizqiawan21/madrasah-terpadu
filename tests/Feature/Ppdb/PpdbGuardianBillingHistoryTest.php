@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\AcademicYear;
+use App\Models\PpdbApplicant;
 use App\Models\PpdbWave;
 use App\Models\Unit;
 use App\Models\User;
@@ -71,3 +72,17 @@ test('pendaftar kedaluwarsa tetap tampil tetapi tidak bisa dibayar', function ()
             ->where('ppdb.0.expired', true)
             ->where('ppdb.0.bills.0.can_pay', false));
 });
+
+test('biaya formulir yang sudah dibayar tetap memakai nominal transaksi ketika tarif gelombang berubah', function (int $newFee): void {
+    $this->child->forceFill([
+        'status' => PpdbApplicant::PAID, 'fee_amount' => 150000, 'fee_paid_at' => now(),
+    ])->save();
+    $this->wave->forceFill(['form_fee' => $newFee])->save();
+
+    $this->actingAs($this->guardian)->get(route('guardian.billing'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ppdb.0.bills.0.key', 'form')
+            ->where('ppdb.0.bills.0.amount', 150000)
+            ->where('ppdb.0.bills.0.paid', true)
+            ->where('ppdb.0.bills.0.can_pay', false));
+})->with([200000, 0]);
