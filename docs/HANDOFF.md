@@ -16,6 +16,8 @@ Catatan sesi sebelum 2026-12-02 (audit, demo, inspeksi UI, ADR lama) ada di [`do
 
 ## Terakhir diperbarui
 
+**CI — Seva, 2026-12-26.** Perbaikan terpisah dari `main`: label bagian Laporan Arus Kas A–C dipetakan langsung ke jenis aktivitas (PHPStan PHP 8.5), dan empat dependensi Composer yang terdampak advisori diperbarui di lockfile. `composer audit --locked` lolos (0 advisori); format dan perhitungan ADR-086 tidak berubah. Verifikasi matriks CI melalui draft PR; belum di-merge atau dipasang.
+
 **ADR-086 Laporan Arus Kas format klien, SIAP DIPASANG bersama perbaikan Midtrans — Claude, 2026-12-23.** Cabang `wip/arus-kas-format` (di atas `fix/midtrans-signature-key`, worktree `midtrans-signature-key`). Tanpa migrasi. `CashFlowStatementService` + `CashFlowStatementExport`. Dicek baca-saja dengan data produksi: saldo akhir = Neraca di MI, RA, TPQ, dan gabungan. Pemilik meminta **pasang ditahan** sampai permintaan klien terkumpul. **Pasang: `bash ~/pasang-arus-kas-midtrans.sh`**, lalu `bash ~/isi-kunci-midtrans.sh` di terminal SSH.
 
 - **Menunggu klien:** pengelompokan Inventaris MI (kini investasi; tidak ada di contoh Excel klien).
