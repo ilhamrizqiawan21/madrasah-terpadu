@@ -65,9 +65,15 @@ final class CashFlowStatementExport
     {
         $rows = [];
         $net = 0;
-        foreach ($sections as $i => $s) {
+        foreach ($sections as $s) {
             $activity = str_replace('Arus kas dari ', '', $s['title']);
-            $rows[] = ['kind' => 'section', 'no' => null, 'label' => chr(65 + $i).'. '.mb_strtoupper($s['title']), 'amount' => null];
+            $prefix = match ($s['key']) {
+                'operating' => 'A',
+                'investing' => 'B',
+                'financing' => 'C',
+                default => throw new \InvalidArgumentException('Unknown cash flow section: '.$s['key']),
+            };
+            $rows[] = ['kind' => 'section', 'no' => null, 'label' => $prefix.'. '.mb_strtoupper($s['title']), 'amount' => null];
             foreach ($s['receipts'] as $n => $line) {
                 $rows[] = ['kind' => 'line', 'no' => $n + 1, 'label' => $line['name'], 'amount' => $line['amount']];
             }
